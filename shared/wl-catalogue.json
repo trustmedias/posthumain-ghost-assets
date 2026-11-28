@@ -34,7 +34,7 @@
       "contexte": ["fiches"],
       "mail": null,
       "plan": { "x": 1460, "y": 215, "teinte": 265 },
-      "capacites": ["chercher_contacts", "questions", "reponse_fiche", "citations", "sujet_usine", "ouvrir"]
+      "capacites": ["chercher_contacts", "questions", "reponse_fiche", "citations", "portrait", "sujet_usine", "ouvrir"]
     },
     {
       "id": "mk",
@@ -300,6 +300,27 @@
       "carte": {
         "titre": "✅ Citations à placer dans l’article",
         "bouton": "✅ Ouvrir la fiche et proposer les emplacements"
+      }
+    },
+    {
+      "id": "portrait",
+      "nom": "🖼️ Photo et encart d'interview",
+      "postes": ["assistant"],
+      "description": "ouvre la fiche (qui a déjà une réponse) et l'outil pour choisir la photo du contact, sa citation courte et sa fonction : son encart interview dans les articles gratuits. Paramètres : fiche_id",
+      "aide": "Ouvre l'outil photo d'un contact qui a répondu : vous choisissez sa photo, confirmez que c'est bien lui ou elle, cadrez le visage, puis choisissez la citation et la fonction de son encart interview.",
+      "fournir": "le nom du contact (sa fiche doit avoir une réponse)",
+      "exemples": ["Cherche la photo de M. Schwab pour son encart interview.", "Prépare l'encart interview de Mme Martin."],
+      "params": { "fiche_id": { "type": "fiche", "requis": true, "avec_reponse": true } },
+      "droits": "tous",
+      "mode": "clic",
+      "executeur": {
+        "type": "page",
+        "fonction": "portrait",
+        "resultat": "outil photo ouvert"
+      },
+      "carte": {
+        "titre": "🖼️ Photo et encart d’interview",
+        "bouton": "🖼️ Ouvrir l’outil photo"
       }
     },
     {

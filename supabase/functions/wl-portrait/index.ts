@@ -1,0 +1,299 @@
+// Writinglab — wl-portrait (28/11/2026, demande de Jonathan) : la photo du chercheur interviewé, pour les encarts « interview ».
+//
+// Idée : chaque article gratuit (et chaque mail) montre une de nos interviews — visage du chercheur, nom, fonction, une citation,
+// bouton vers l'enquête PREMIUM où elle se trouve — pour que les lecteurs voient ce travail et ce qu'ils ratent sans abonnement.
+//
+// Qui fait quoi
+//  - La journaliste (ou le rédacteur en chef) ouvre la fiche du contact, clique « Chercher la photo » : la fonction propose des images
+//    trouvées sur le web (page de l'institution, du labo, profil professionnel). Elle peut aussi coller l'adresse d'une image ou
+//    choisir un fichier. C'EST ELLE QUI VALIDE que c'est bien la bonne personne : rien n'est publié sans ce clic.
+//  - Le recadrage (carré, centré sur le visage proposé par Claude puis ajustable) et l'habillage Posthumain (fond noir, vert, viseur)
+//    sont faits dans la page ; la fonction ne reçoit que l'image finale (JPEG 400 × 400) et la range dans le bucket public « portraits ».
+//  - Elle choisit la citation courte de l'encart : MOT POUR MOT dans ce qui a été publié ou répondu (vérifié ici, portrait.ts), et la
+//    fonction courte affichée sous le nom.
+//  - Accord du contact : le mail de relecture des citations (wl-citations) le prévient que son nom, sa fonction et une photo publique
+//    pourront accompagner ses citations ; s'il s'y oppose, même après publication, « Retirer la photo » supprime l'image et l'encart.
+//
+// Encarts publics (lecture sans jeton) : GET, ou POST { action: "encarts" } → les interviews affichables, c'est-à-dire photo validée +
+// citation courte + fiche « inséré » + article Ghost PUBLIÉ et RÉSERVÉ AUX ABONNÉS (visibilité paid ou tiers). Jamais un article gratuit :
+// l'encart doit donner envie de s'abonner, pas offrir l'interview. Rien d'autre que ce qui s'affiche ne sort (aucune adresse e-mail).
+//
+// Appels de l'équipe : POST { token (jeton du membre Ghost), action, ... } ; lecture pour toute l'équipe, écriture pour la rédactrice de
+// la fiche ou un rédacteur en chef (comme wl-citations).
+//   lire { fiche_id } · chercher { fiche_id } · image { url | data } · enregistrer { fiche_id, image, source_url, source_page,
+//   citation_courte, fonction } · texte { fiche_id, citation_courte, fonction } · retirer { fiche_id, motif }
+// Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { parEmail, type Membre } from "./equipe.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, sansGuillemets } from "./portrait.ts";
+
+const env = (k: string) => (Deno.env.get(k) || "").trim();
+const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
+const SITE = "https://posthumain.com";
+const BUCKET = "portraits";
+const MODELE_RECHERCHE = "claude-sonnet-5-5"; // trouver les pages où figure une photo officielle (recherche web)
+const MODELE_VISAGE = "claude-haiku-5-5";     // situer le visage dans l'image choisie (cadre proposé, ajustable à la main)
+const IMAGE_MAX = 6 * 1024 * 1024, FINALE_MAX = 400 * 1024;
+const NAVIGATEUR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+
+function cors(req: Request) {
+  const o = req.headers.get("origin") || "";
+  return { "Access-Control-Allow-Origin": ORIGINES.includes(o) ? o : ORIGINES[0], "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "content-type", "Vary": "Origin" };
+}
+const b64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+// deno-lint-ignore no-explicit-any
+let jwksCache: { at: number; keys: any[] } | null = null;
+// Identité : jeton du membre Ghost (signé, vérifié avec les clés publiques du site) + membre actif de l'équipe (comme wl-citations).
+async function membre(token: string): Promise<Membre | null> {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) return null;
+  // deno-lint-ignore no-explicit-any
+  let header: any, payload: any;
+  try { header = JSON.parse(new TextDecoder().decode(b64u(parts[0]))); payload = JSON.parse(new TextDecoder().decode(b64u(parts[1]))); } catch { return null; }
+  const hashes: Record<string, string> = { RS256: "SHA-256", RS384: "SHA-384", RS512: "SHA-512" };
+  if (!hashes[header.alg]) return null;
+  if (!jwksCache || Date.now() - jwksCache.at > 3600e3) {
+    const r = await fetch(SITE + "/members/.well-known/jwks.json"); if (!r.ok) return null;
+    jwksCache = { at: Date.now(), keys: (await r.json()).keys || [] };
+  }
+  // deno-lint-ignore no-explicit-any
+  const jwk = jwksCache.keys.find((k: any) => !header.kid || k.kid === header.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: header.alg, ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: hashes[header.alg] }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+  if (!ok || !payload.exp || payload.exp * 1000 < Date.now()) return null;
+  if (payload.iss && !/^https:\/\/(posthumain\.com|the-last-journal\.ghost\.io)\//.test(String(payload.iss))) return null;
+  return await parEmail(db, String(payload.sub || ""));
+}
+// deno-lint-ignore no-explicit-any
+const pj = (v: any) => { if (v == null) return null; if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return null; } };
+const b64 = (by: Uint8Array) => { let r = ""; for (let i = 0; i < by.length; i += 0x8000) r += String.fromCharCode(...by.subarray(i, i + 0x8000)); return btoa(r); };
+
+// ---------- Claude ----------
+// deno-lint-ignore no-explicit-any
+async function claude(corps: any, qui: string, usage: string): Promise<any> {
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
+    headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify(corps) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j) throw new Error("Claude " + r.status);
+  try { // comptage facultatif : jetons notés, coût laissé à 0 (pas de tarif fiable ici pour ces modèles)
+    const u = j.usage || {};
+    await db.from("wl_couts").insert({ membre: qui || null, usage, modele: String(j.model || corps.model), tokens_in: Number(u.input_tokens || 0), tokens_out: Number(u.output_tokens || 0), cout_eur: 0 });
+  } catch (_) { /* jamais bloquant */ }
+  // deno-lint-ignore no-explicit-any
+  return { ...j, texte: (j.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n") };
+}
+
+// ---------- Recherche de photos ----------
+// deno-lint-ignore no-explicit-any
+async function chercher(f: any, qui: string): Promise<{ candidats: Candidat[]; pages: string[] }> {
+  const nom = String(f.contact_nom || "").trim();
+  const consigne = "Tu aides une journaliste à trouver une photo de portrait d'une personne qu'elle vient d'interviewer, pour la présenter à côté de sa citation.\n" +
+    "Personne : " + nom + "\nFonction : " + String(f.contact_role || "") + "\nInstitution : " + String(f.contact_institution || "") + "\n\n" +
+    "Cherche sur le web les pages où figure une photo de CETTE personne (pas un homonyme) : d'abord sa page sur le site de son institution ou de son laboratoire, " +
+    "sa page personnelle, une page d'orateur de conférence, un communiqué de son institution ; à défaut un profil professionnel public.\n" +
+    "Réponds UNIQUEMENT par un objet JSON : {\"pages\":[\"https://…\"],\"images\":[\"https://…\"]} — « pages » : jusqu'à 6 adresses de pages, les plus officielles d'abord ; " +
+    "« images » : adresses directes d'images du portrait si tu en as vu dans les résultats (sinon tableau vide). N'invente aucune adresse.";
+  const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 1200, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4 }], messages: [{ role: "user", content: consigne }] }, qui, "portrait_recherche");
+  const { pages, images } = pagesDepuisReponse(j.texte);
+  const candidats: Candidat[] = images.map((img) => ({ img, page: "", indice: "image trouvée par la recherche" }));
+  const lus = await Promise.all(pages.map(async (p) => {
+    try {
+      const r = await fetch(p, { headers: { "User-Agent": NAVIGATEUR, "Accept": "text/html" }, redirect: "follow", signal: AbortSignal.timeout(8000) });
+      if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return [] as Candidat[];
+      return candidatsDepuisPage((await r.text()).slice(0, 1_500_000), r.url || p, nom);
+    } catch { return [] as Candidat[]; }
+  }));
+  const tous = [...lus.flat(), ...candidats].filter((c, i, a) => a.findIndex((x) => x.img === c.img) === i).slice(0, 12);
+  return { candidats: tous, pages };
+}
+
+// ---------- Image choisie : téléchargée ici (la page ne peut pas lire les pixels d'un autre site), visage situé par Claude ----------
+async function telecharger(u: string): Promise<{ type: string; octets: Uint8Array }> {
+  const x = adresseSure(u); if (!x) throw new Error("adresse d’image refusée");
+  const r = await fetch(x.toString(), { headers: { "User-Agent": NAVIGATEUR, "Accept": "image/*" }, redirect: "follow", signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("image inaccessible (" + r.status + ")");
+  if (r.url && !adresseSure(r.url)) throw new Error("adresse d’image refusée");
+  const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) throw new Error("ce lien n’est pas une image (" + (type || "type inconnu") + ")");
+  const octets = new Uint8Array(await r.arrayBuffer());
+  if (octets.length > IMAGE_MAX) throw new Error("image trop lourde (plus de 6 Mo)");
+  if (octets.length < 2000) throw new Error("image trop petite pour un portrait");
+  return { type, octets };
+}
+function depuisData(d: string): { type: string; octets: Uint8Array } {
+  const m = String(d || "").match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) throw new Error("image illisible");
+  const octets = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  if (octets.length > IMAGE_MAX) throw new Error("image trop lourde (plus de 6 Mo)");
+  return { type: m[1], octets };
+}
+async function situerVisage(type: string, octets: Uint8Array, qui: string) {
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(type) || octets.length > 3_500_000) return null;
+  try {
+    const j = await claude({ model: MODELE_VISAGE, max_tokens: 120, messages: [{ role: "user", content: [
+      { type: "image", source: { type: "base64", media_type: type, data: b64(octets) } },
+      { type: "text", text: "Situe le visage de la personne principale de cette image (du haut du front au menton, d'une oreille à l'autre). Réponds UNIQUEMENT par un objet JSON {\"x\":…,\"y\":…,\"w\":…,\"h\":…} : coin supérieur gauche, largeur et hauteur, en fractions (0 à 1) de la largeur et de la hauteur de l'image. S'il n'y a pas de visage, ou plusieurs personnes au même plan : {\"x\":null}." }] }] }, qui, "portrait_visage");
+    return cadreVisage(j.texte);
+  } catch { return null; }
+}
+
+// ---------- Encarts publics ----------
+const enc = new TextEncoder();
+const b64e = (x: ArrayBuffer | string) => { const by = typeof x === "string" ? enc.encode(x) : new Uint8Array(x); let r = ""; for (const c of by) r += String.fromCharCode(c); return btoa(r).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_"); };
+async function ghostJwt() {
+  const [id, sec] = env("GHOST_ADMIN_API_KEY").split(":");
+  if (!id || !sec) throw new Error("clé Ghost absente");
+  const iat = Math.floor(Date.now() / 1000), head = b64e(JSON.stringify({ alg: "HS256", kid: id, typ: "JWT" })), body = b64e(JSON.stringify({ iat, exp: iat + 300, aud: "/admin/" }));
+  const k = await crypto.subtle.importKey("raw", new Uint8Array(sec.match(/.{2}/g)!.map((x) => parseInt(x, 16))), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return head + "." + body + "." + b64e(await crypto.subtle.sign("HMAC", k, enc.encode(head + "." + body)));
+}
+// deno-lint-ignore no-explicit-any
+async function articlesGhost(ids: string[]): Promise<Map<string, any>> {
+  // deno-lint-ignore no-explicit-any
+  const m = new Map<string, any>();
+  const propres = [...new Set(ids.filter((x) => /^[0-9a-f]{24}$/.test(x)))];
+  if (!propres.length) return m;
+  const base = (env("GHOST_ADMIN_API_URL") || "https://the-last-journal.ghost.io").replace(/\/+$/g, "");
+  const u = base + "/ghost/api/admin/posts/?fields=id,title,url,visibility,status,published_at&limit=100&filter=" + encodeURIComponent("id:[" + propres.join(",") + "]");
+  const r = await fetch(u, { headers: { Authorization: "Ghost " + await ghostJwt(), "Accept-Version": "v5.0" }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("Ghost " + r.status);
+  for (const p of (await r.json()).posts || []) m.set(String(p.id), p);
+  return m;
+}
+// deno-lint-ignore no-explicit-any
+const estPremiumPublie = (p: any) => !!p && p.status === "published" && (p.visibility === "paid" || p.visibility === "tiers") && /^https:\/\/(www\.)?posthumain\.com\//.test(String(p.url || ""));
+// deno-lint-ignore no-explicit-any
+let encartsCache: { at: number; liste: any[] } | null = null;
+async function encarts(frais = false) {
+  if (!frais && encartsCache && Date.now() - encartsCache.at < 5 * 60e3) return encartsCache.liste;
+  const { data: ps } = await db.from("wl_portraits").select("fiche_id,photo_url,citation_courte,fonction,validee_le").eq("statut", "validee").not("photo_url", "is", null).not("citation_courte", "is", null);
+  const portraits = (ps || []).filter((p) => String(p.citation_courte || "").trim() && String(p.photo_url || "").trim());
+  // deno-lint-ignore no-explicit-any
+  let liste: any[] = [];
+  if (portraits.length) {
+    const { data: fs } = await db.from("wl_fiches").select("fiche_id,contact_nom,article_id,statut,reponse_le").in("fiche_id", portraits.map((p) => p.fiche_id)).eq("statut", "inséré");
+    const fiches = new Map((fs || []).map((f) => [f.fiche_id, f]));
+    const articles = await articlesGhost((fs || []).map((f) => String(f.article_id || "")));
+    for (const p of portraits) {
+      const f = fiches.get(p.fiche_id); if (!f) continue;
+      const a = articles.get(String(f.article_id || "")); if (!estPremiumPublie(a)) continue;
+      liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: p.photo_url,
+        url: a.url, titre: String(a.title || "").trim(), le: p.validee_le });
+    }
+    liste.sort((x, y) => String(y.le || "").localeCompare(String(x.le || "")));
+    liste = liste.slice(0, 12);
+  }
+  encartsCache = { at: Date.now(), liste };
+  return liste;
+}
+
+// deno-lint-ignore no-explicit-any
+async function historique(f: any, texte: string, par: string) {
+  const h = pj(f.historique) || []; h.push({ t: new Date().toISOString(), e: texte, par });
+  await db.from("wl_fiches").update({ historique: JSON.stringify(h.slice(-60)) }).eq("fiche_id", f.fiche_id);
+}
+// Textes de l'encart : citation mot pour mot (publié, répondu ou passages proposés), fonction courte.
+// deno-lint-ignore no-explicit-any
+async function textesValides(f: any, citation: string, fonction: string): Promise<{ ok: boolean; why?: string; citation?: string; fonction?: string }> {
+  const c = sansGuillemets(citation), fo = norm(fonction);
+  if (c.length > CIT_MAX) return { ok: false, why: "citation trop longue pour un encart (" + c.length + " caractères, " + CIT_MAX + " au plus)" };
+  if (fo.length > FONCTION_MAX) return { ok: false, why: "fonction trop longue (" + FONCTION_MAX + " caractères au plus)" };
+  const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
+  // deno-lint-ignore no-explicit-any
+  const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => [x.texte, x.intro, x.citation, x.encart_citation].filter(Boolean).join(" "));
+  if (c && !estMotPourMot(c, [String(f.citation || ""), String(f.reponse || ""), ...props])) return { ok: false, why: "la citation doit reprendre mot pour mot un passage publié ou de sa réponse (au moins 20 caractères) : choisissez-la dans la liste, puis raccourcissez-la sans changer les mots" };
+  return { ok: true, citation: c, fonction: fo };
+}
+
+Deno.serve(async (req) => {
+  const h = { ...cors(req), "Content-Type": "application/json", "Cache-Control": "no-store" };
+  if (req.method === "OPTIONS") return new Response(null, { headers: h });
+  const out = (v: unknown, s = 200, cache = "") => new Response(JSON.stringify(v), { status: s, headers: cache ? { ...h, "Cache-Control": cache } : h });
+  try {
+    if (req.method === "GET") return out({ ok: true, encarts: await encarts() }, 200, "public, max-age=300");
+    if (req.method !== "POST") return out({ ok: false, why: "method" }, 405);
+    // deno-lint-ignore no-explicit-any
+    let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
+    if (b.action === "encarts" && !b.token) return out({ ok: true, encarts: await encarts() });
+
+    const me = await membre(String(b.token || "")).catch(() => null);
+    if (!me) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
+    if (b.action === "encarts") return out({ ok: true, encarts: await encarts(true) });
+
+    // image : indépendante d'une fiche (aperçu avant validation)
+    if (b.action === "image") {
+      const src = b.data ? depuisData(String(b.data)) : await telecharger(String(b.url || ""));
+      const visage = await situerVisage(src.type, src.octets, me.id);
+      return out({ ok: true, data: b.data ? null : "data:" + src.type + ";base64," + b64(src.octets), type: src.type, octets: src.octets.length, visage });
+    }
+
+    const { data: f0 } = await db.from("wl_fiches").select("fiche_id,article_id,article_titre,redacteur,statut,contact_nom,contact_role,contact_institution,reponse,citation,historique").eq("fiche_id", String(b.fiche_id || "")).limit(1);
+    const f = f0 && f0[0];
+    if (!f) return out({ ok: false, why: "fiche introuvable" }, 404);
+    const peut = me.chef || f.redacteur === me.id;
+    const lire = async () => { const { data } = await db.from("wl_portraits").select("*").eq("fiche_id", f.fiche_id).limit(1); return (data && data[0]) || null; };
+
+    if (b.action === "lire") {
+      const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
+      // deno-lint-ignore no-explicit-any
+      const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => String(x.texte || [x.intro, x.citation].filter(Boolean).join(" "))).join("\n");
+      const liste = extraits(String(f.citation || "") + "\n" + props);
+      let article = null;
+      try { const a = (await articlesGhost([String(f.article_id || "")])).get(String(f.article_id || "")); if (a) article = { publie: a.status === "published", premium: a.visibility === "paid" || a.visibility === "tiers", url: a.url || "", titre: a.title || "" }; } catch (_) { /* info facultative */ }
+      return out({ ok: true, portrait: await lire(), peut, extraits: liste, fonction_defaut: fonctionDefaut(String(f.contact_role || ""), String(f.contact_institution || "")), insere: f.statut === "inséré", article, cit_max: CIT_MAX, fonction_max: FONCTION_MAX });
+    }
+    if (!peut) return out({ ok: false, why: "seule la rédactrice de cette fiche (ou le rédacteur en chef) peut gérer sa photo" }, 403);
+
+    if (b.action === "chercher") {
+      if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
+      const r = await chercher(f, me.id);
+      return out({ ok: true, ...r });
+    }
+    if (b.action === "enregistrer") {
+      const m = String(b.image || "").match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
+      if (!m) return out({ ok: false, why: "image finale illisible" });
+      const octets = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+      if (octets.length > FINALE_MAX || octets.length < 3000) return out({ ok: false, why: "image finale hors gabarit" });
+      const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""));
+      if (!t.ok) return out({ ok: false, why: t.why });
+      const avant = await lire();
+      const chemin = f.fiche_id.replace(/[^a-zA-Z0-9_-]/g, "") + "-" + Date.now().toString(36) + ".jpg";
+      const up = await db.storage.from(BUCKET).upload(chemin, octets, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+      if (up.error) throw new Error("rangement de l’image : " + up.error.message);
+      const url = db.storage.from(BUCKET).getPublicUrl(chemin).data.publicUrl;
+      const src = adresseSure(String(b.source_url || "")), page = adresseSure(String(b.source_page || ""));
+      const now = new Date().toISOString();
+      const { data, error } = await db.from("wl_portraits").upsert({ fiche_id: f.fiche_id, statut: "validee", photo_url: url, photo_chemin: chemin, source_url: src ? src.toString().slice(0, 1000) : (b.source_url === "fichier" ? "fichier" : null),
+        source_page: page ? page.toString().slice(0, 1000) : null, citation_courte: t.citation || null, fonction: t.fonction || null, validee_par: me.id, validee_le: now, retiree_par: null, retiree_le: null, retrait_motif: null, updated_at: now }, { onConflict: "fiche_id" }).select("*");
+      if (error) throw error;
+      if (avant && avant.photo_chemin && avant.photo_chemin !== chemin) await db.storage.from(BUCKET).remove([avant.photo_chemin]).catch(() => null);
+      await historique(f, "photo validée pour l’encart interview" + (src ? " (source : " + src.hostname + ")" : ""), me.id);
+      encartsCache = null;
+      return out({ ok: true, portrait: data && data[0], peut });
+    }
+    if (b.action === "texte") {
+      const p = await lire(); if (!p || p.statut !== "validee") return out({ ok: false, why: "pas de photo validée pour cette fiche" });
+      const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""));
+      if (!t.ok) return out({ ok: false, why: t.why });
+      const { data, error } = await db.from("wl_portraits").update({ citation_courte: t.citation || null, fonction: t.fonction || null, updated_at: new Date().toISOString() }).eq("fiche_id", f.fiche_id).select("*");
+      if (error) throw error;
+      encartsCache = null;
+      return out({ ok: true, portrait: data && data[0], peut });
+    }
+    if (b.action === "retirer") {
+      const p = await lire(); if (!p) return out({ ok: false, why: "pas de photo pour cette fiche" });
+      if (p.photo_chemin) await db.storage.from(BUCKET).remove([p.photo_chemin]).catch(() => null);
+      const now = new Date().toISOString(), motif = norm(String(b.motif || "")).slice(0, 300);
+      const { data, error } = await db.from("wl_portraits").update({ statut: "retiree", photo_url: null, photo_chemin: null, retiree_par: me.id, retiree_le: now, retrait_motif: motif || null, updated_at: now }).eq("fiche_id", f.fiche_id).select("*");
+      if (error) throw error;
+      await historique(f, "photo retirée de l’encart interview" + (motif ? " (" + motif + ")" : ""), me.id);
+      encartsCache = null;
+      return out({ ok: true, portrait: data && data[0], peut });
+    }
+    return out({ ok: false, why: "action inconnue" }, 400);
+  } catch (e) {
+    return out({ ok: false, why: String((e as Error).message || e).slice(0, 300) }, 200);
+  }
+});
