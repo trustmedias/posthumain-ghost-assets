@@ -1,0 +1,161 @@
+<!-- Posthumain — /offrir/ (landing « Offrir Posthumain »).
+     MISE EN PLACE (une fois, dans Ghost) :
+       - Page Ghost « Offrir Posthumain », slug « offrir », accès public, titre et image masqués si le thème le permet.
+       - Contenu = une seule carte HTML avec TOUT ce fichier, {{COMMIT}} remplacé par le hash du commit voulu
+         (version figée : le cache jsDelivr de @main peut servir l'ancienne version pendant des heures).
+     Le paiement, le message, la date d'envoi, l'activation et les rappels sont gérés par les abonnements cadeaux natifs de Ghost.
+     Source : github.com/trustmedias/posthumain-ghost-assets/offrir/ -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@{{COMMIT}}/offrir/offrir.css">
+<div id="phg">
+<div class="wrap">
+  <!-- 1. OFFRES DÈS LE HAUT -->
+  <section class="hero" id="phg-offres">
+    <div class="stage" aria-hidden="true">
+      <div class="card" data-card="hero">
+        <div class="top">
+          <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00f170" stroke-width="2"><circle cx="12" cy="13" r="8"/><line x1="12" y1="2" x2="12" y2="9"/></svg>POSTHUMAIN</div>
+          <span class="chip"></span>
+        </div>
+        <div><div class="dur" data-c="dur">1 AN</div><div class="durl">d'accès premium offert</div></div>
+        <div class="who"><span>Pour <b data-c="to">Camille</b></span><span>De la part de <b data-c="from">Alex</b></span></div>
+      </div>
+    </div>
+
+    <div>
+      <span class="kicker">Idée cadeau de Noël</span>
+      <h1 class="t">Offrez un an d'avance sur le futur</h1>
+      <p class="sub">Les enquêtes, les interviews de chercheurs et les documentaires Posthumain, sans aucune pub. Livré par e-mail le jour que vous choisissez, avec votre message.</p>
+      <p class="deadline">Pour Noël : commandez avant le 24 décembre et programmez l'envoi au 25.</p>
+
+      <div class="offers" role="radiogroup" aria-label="Durée du cadeau">
+        <label class="offer" data-m="3">
+          <input type="radio" name="phg-pack" value="3"><span class="dot"></span>
+          <span><span class="n">3 mois</span><br><span class="pm">6,90 € / mois</span></span>
+          <span class="p">20,70 €</span>
+        </label>
+        <label class="offer" data-m="6">
+          <input type="radio" name="phg-pack" value="6"><span class="dot"></span>
+          <span><span class="n">6 mois</span><br><span class="pm">6,90 € / mois</span></span>
+          <span class="p">41,40 €</span>
+        </label>
+        <label class="offer" data-m="12">
+          <span class="tag">Meilleure offre · 2 mois offerts</span>
+          <input type="radio" name="phg-pack" value="12" checked><span class="dot"></span>
+          <span><span class="n">1 an</span><br><span class="pm">soit <b>5,75 € / mois</b></span></span>
+          <span class="p">69 €<span class="was">au lieu de 82,80 € en mensuel</span></span>
+        </label>
+      </div>
+
+      <p class="gifts-h">Cadeaux débloqués</p>
+      <div class="gifts">
+        <div class="gift" data-min="3"><span class="ico">✓</span>Message et envoi le jour J</div>
+        <div class="gift" data-min="3"><span class="ico">✓</span>Carte à imprimer</div>
+        <div class="gift" data-min="6"><span class="ico">🔒</span>Mot d'accueil de Jonathan<span class="req">dès 6 mois</span></div>
+        <div class="gift" data-min="12"><span class="ico">🔒</span>1 mois offert pour vous<span class="req">avec 1 an</span></div>
+      </div>
+
+      <button class="btn" type="button" data-buy>Offrir 1 an · 69 €</button>
+      <div class="reass"><span>Paiement unique, sans renouvellement</span><span>Aucune carte demandée au destinataire</span><span>Paiement sécurisé Stripe</span></div>
+    </div>
+  </section>
+</div>
+
+<!-- 2. TITRE POUR LA PERSONNE QUI REÇOIT -->
+<section class="band"><div class="wrap">
+  <h2 class="h2">Pour celui qui vous envoie des articles sur l'IA à 23 h</h2>
+  <p class="lead">Il lit tout sur ChatGPT, les robots, la génétique ou le cerveau, mais tombe surtout sur des titres racoleurs. Posthumain lui donne le fond : ce qui change vraiment, ce que ça veut dire pour sa vie, expliqué sans jargon.</p>
+
+  <!-- 3. CE QU'IL REÇOIT, ET POURQUOI -->
+  <div class="grid3">
+    <div class="box"><h3>Les enquêtes premium</h3><p>Plusieurs grandes enquêtes par semaine : métiers, argent, santé, futur proche.</p><span class="why">Pourquoi : c'est là qu'on creuse ce que les autres survolent.</span></div>
+    <div class="box"><h3>Les interviews de chercheurs</h3><p>Plusieurs entretiens exclusifs par semaine, ajoutés aux enquêtes.</p><span class="why">Pourquoi : l'avis de ceux qui font la science, pas des commentateurs.</span></div>
+    <div class="box"><h3>Posthumain TV</h3><p>Le catalogue de documentaires réservé aux abonnés, sur mobile comme sur la télé.</p><span class="why">Pourquoi : quand on préfère regarder plutôt que lire.</span></div>
+    <div class="box"><h3>Le vote des sujets</h3><p>Les abonnés choisissent le sujet d'une prochaine enquête.</p><span class="why">Pourquoi : il devient acteur du média, pas seulement lecteur.</span></div>
+    <div class="box"><h3>Zéro publicité</h3><p>Aucune bannière, aucun article sponsorisé déguisé.</p><span class="why">Pourquoi : ce sont les abonnés qui financent, pas les annonceurs.</span></div>
+    <div class="box"><h3>La newsletter</h3><p>Les articles et enquêtes du jour directement dans sa boîte mail.</p><span class="why">Pourquoi : il n'a rien à chercher, tout arrive chez lui.</span></div>
+  </div>
+</div></section>
+
+<!-- 4. LE GESTE EN 3 ÉTAPES -->
+<section class="band"><div class="wrap">
+  <h2 class="h2">Offert en deux minutes</h2>
+  <div class="steps">
+    <div class="step"><div class="k">1</div><h3>Choisissez la durée</h3><p>3 mois, 6 mois ou 1 an. Un paiement unique, rien d'automatique ensuite.</p></div>
+    <div class="step"><div class="k">2</div><h3>Écrivez votre message</h3><p>Ajoutez un mot personnel et choisissez le jour d'envoi, par exemple le 25 décembre.</p></div>
+    <div class="step"><div class="k">3</div><h3>Il active en un clic</h3><p>Il reçoit un e-mail, entre son nom et son adresse. Pas de carte bancaire, et l'abonnement démarre seulement à l'activation.</p></div>
+  </div>
+</div></section>
+
+<!-- 5. COMPARATIF -->
+<section class="band"><div class="wrap">
+  <h2 class="h2">Un cadeau qui dure plus longtemps qu'un livre</h2>
+  <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+  <table class="cmp">
+    <thead><tr><th></th><th class="us">Posthumain 1 an</th><th>Un livre de vulgarisation</th><th>Une carte cadeau générique</th></tr></thead>
+    <tbody>
+      <tr><th>Durée du plaisir</th><td class="us">12 mois de nouveautés</td><td class="n">Quelques soirées</td><td class="n">Un achat</td></tr>
+      <tr><th>Toujours à jour</th><td class="us y">✓ Chaque jour</td><td class="n">Figé à sa parution</td><td class="n">—</td></tr>
+      <tr><th>Personnel</th><td class="us y">✓ Message + jour d'envoi</td><td class="n">Dédicace à la main</td><td class="n">Rarement</td></tr>
+      <tr><th>Livré à temps</th><td class="us y">✓ Par e-mail, même le 24 au soir</td><td class="n">Dépend de la livraison</td><td class="y">✓</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div></section>
+
+<!-- ATELIER : CARTE À IMPRIMER -->
+<section class="band" id="phg-atelier"><div class="wrap">
+  <h2 class="h2">Créez la carte à glisser sous le sapin</h2>
+  <p class="lead">Le cadeau part par e-mail, mais rien ne vaut un objet à ouvrir. Remplissez, imprimez, pliez.</p>
+  <div class="atelier">
+    <form id="phg-form" autocomplete="off">
+      <div class="field"><label for="phg-to">Pour</label><input id="phg-to" maxlength="28" value="Camille"></div>
+      <div class="field"><label for="phg-from">De la part de</label><input id="phg-from" maxlength="28" value="Alex"></div>
+      <div class="field"><label for="phg-msg">Votre message (optionnel)</label><textarea id="phg-msg" rows="2" maxlength="90">Pour que tu aies toujours un coup d'avance.</textarea></div>
+      <div class="field"><label for="phg-dur">Durée offerte</label>
+        <select id="phg-dur"><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>1 an</option></select></div>
+      <button class="btn ghost" type="button" data-print>Imprimer la carte</button>
+      <p class="note">Le lien d'activation arrive par e-mail à la date que vous choisirez au paiement.</p>
+    </form>
+    <div style="display:grid;place-items:center">
+      <div class="card" id="phg-print" style="transform:none">
+        <div class="top">
+          <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00f170" stroke-width="2"><circle cx="12" cy="13" r="8"/><line x1="12" y1="2" x2="12" y2="9"/></svg>POSTHUMAIN</div>
+          <span class="chip"></span>
+        </div>
+        <div><div class="dur" data-c="dur">1 AN</div><div class="durl">d'accès premium offert</div></div>
+        <div>
+          <p class="msg" data-c="msg">Pour que tu aies toujours un coup d'avance.</p>
+          <div class="who" style="margin-top:6px"><span>Pour <b data-c="to">Camille</b></span><span>De la part de <b data-c="from">Alex</b></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 7. FAQ (objections) -->
+<section class="band"><div class="wrap">
+  <h2 class="h2">Vos questions avant d'offrir</h2>
+  <div class="faq">
+    <details><summary>Quand la personne reçoit-elle son cadeau ?</summary><p>Le jour que vous choisissez au moment du paiement, par e-mail, avec votre message. Vous pouvez aussi recevoir le lien vous-même pour le transmettre comme vous voulez.</p></details>
+    <details><summary>Son abonnement commence-t-il tout de suite ?</summary><p>Non. Il démarre seulement quand la personne active son cadeau. Elle a 365 jours pour le faire.</p></details>
+    <details><summary>Y a-t-il un renouvellement automatique ?</summary><p>Aucun. C'est un paiement unique. À la fin, la personne peut choisir de continuer avec son propre abonnement, sans obligation.</p></details>
+    <details><summary>Et si la personne a déjà un compte gratuit ?</summary><p>Aucun problème : le cadeau transforme son compte gratuit en accès premium pour la durée offerte.</p></details>
+    <details><summary>Et si elle est déjà abonnée payante ?</summary><p>Un abonné payant en cours ne peut pas activer un cadeau. Offrez-le plutôt à quelqu'un qui ne l'est pas encore.</p></details>
+    <details><summary>Puis-je offrir Posthumain à plusieurs personnes ?</summary><p>Oui, il suffit de refaire un achat par personne.</p></details>
+    <details><summary>Comment recevoir mon mois offert avec le pack 1 an ?</summary><p>Il est ajouté à votre compte, avec la même adresse e-mail que celle utilisée pour le paiement, dans les jours qui suivent votre achat.</p></details>
+    <details><summary>Et si le cadeau n'est jamais utilisé ?</summary><p>Écrivez-nous : nous étudions chaque demande de remboursement.</p></details>
+  </div>
+</div></section>
+
+<!-- 8. RETOUR AU BLOC D'OFFRES -->
+<section class="band final"><div class="wrap">
+  <h2 class="h2">Le cadeau parfait pour les curieux du futur</h2>
+  <a class="btn" href="#phg-offres" data-top>Choisir ma durée</a>
+</div></section>
+
+<div class="sticky" id="phg-sticky">
+  <div class="sp">Posthumain en cadeau<b data-c="sticky">1 an · 69 €</b></div>
+  <a class="btn" href="#phg-offres" data-top>Offrir</a>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@{{COMMIT}}/offrir/offrir.js" defer></script>
