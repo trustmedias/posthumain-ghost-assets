@@ -1,12 +1,20 @@
 <!-- Posthumain — /offrir/ (landing « Offrir Posthumain »).
-     MISE EN PLACE (une fois, dans Ghost) :
-       - Page Ghost « Offrir Posthumain », slug « offrir », accès public, titre et image masqués si le thème le permet.
-       - Contenu = une seule carte HTML avec TOUT ce fichier, {{COMMIT}} remplacé par le hash du commit voulu
-         (version figée : le cache jsDelivr de @main peut servir l'ancienne version pendant des heures).
+     MISE EN PLACE (une fois, dans Ghost) : page « Offrir Posthumain », slug « offrir », accès public ;
+     contenu = une seule carte HTML avec tout ce fichier, {{COMMIT}} remplacé par le hash du commit voulu
+     (version figée : le cache jsDelivr de @main peut servir l'ancienne version pendant des heures).
+     offrir.js monte le gabarit ci-dessous dans un Shadow DOM (styles isolés du thème) et habille la fenêtre cadeau de Ghost.
      Le paiement, le message, la date d'envoi, l'activation et les rappels sont gérés par les abonnements cadeaux natifs de Ghost.
      Source : github.com/trustmedias/posthumain-ghost-assets/offrir/ -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@{{COMMIT}}/offrir/offrir.css">
-<div id="phg">
+<style>
+body.page-offrir .gh-article-header{display:none}
+body.page-offrir .gh-article{padding-top:0}
+#phg{display:block;margin:0 calc(50% - 50vw)!important;max-width:none!important;min-height:100vh;background:transparent!important}
+html:not(.white-mode) #phg{background:#0f0f0f!important}
+@media print{body *{visibility:hidden!important}#phg{visibility:visible!important}}
+</style>
+<div id="phg" data-css="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@{{COMMIT}}/offrir/offrir.css"></div>
+<template id="phg-tpl">
+<div class="root">
 <div class="wrap">
   <!-- 1. OFFRES DÈS LE HAUT -->
   <section class="hero" id="phg-offres">
@@ -156,4 +164,5 @@
   <a class="btn" href="#phg-offres" data-top>Offrir</a>
 </div>
 </div>
+</template>
 <script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@{{COMMIT}}/offrir/offrir.js" defer></script>
