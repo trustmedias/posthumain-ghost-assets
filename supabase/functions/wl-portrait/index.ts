@@ -77,7 +77,7 @@ async function claude(corps: any, qui: string, usage: string): Promise<any> {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
     headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify(corps) });
   const j = await r.json().catch(() => null);
-  if (!r.ok || !j) throw new Error("Claude " + r.status);
+  if (!r.ok || !j) throw new Error("Claude " + r.status + (j && j.error && j.error.message ? " : " + String(j.error.message).slice(0, 180) : ""));
   try { // comptage facultatif : jetons notés, coût laissé à 0 (pas de tarif fiable ici pour ces modèles)
     const u = j.usage || {};
     await db.from("wl_couts").insert({ membre: qui || null, usage, modele: String(j.model || corps.model), tokens_in: Number(u.input_tokens || 0), tokens_out: Number(u.output_tokens || 0), cout_eur: 0 });
@@ -275,12 +275,15 @@ Deno.serve(async (req) => {
       const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 1500,
         tools: [{ name: "coupes", description: "Renvoie les versions coupées des passages.", input_schema: { type: "object", required: ["coupes"], properties: { coupes: { type: "array", items: { type: "object", required: ["n", "texte"],
           properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […]" } } } } } } }],
-        tool_choice: { type: "tool", name: "coupes" }, messages: [{ role: "user", content: consigne }] }, me.id, "portrait_coupes");
+        messages: [{ role: "user", content: consigne + "\nRéponds uniquement en appelant l'outil « coupes »." }] }, me.id, "portrait_coupes"); // outil proposé, pas imposé : ce modèle refuse un outil imposé
       // deno-lint-ignore no-explicit-any
       const outil = (j.content || []).find((c: any) => c.type === "tool_use");
+      // deno-lint-ignore no-explicit-any
+      let propositions: any[] = (outil && outil.input && outil.input.coupes) || [];
+      if (!propositions.length) { try { const m = String(j.texte || "").match(/\{[\s\S]*\}/); propositions = (m && JSON.parse(m[0]).coupes) || []; } catch (_) { propositions = []; } }
       const coupes: { n: number; texte: string }[] = [];
       // deno-lint-ignore no-explicit-any
-      for (const c of ((outil && outil.input && outil.input.coupes) || []) as any[]) {
+      for (const c of propositions as any[]) {
         const n = Number(c && c.n) - 1; if (!(n >= 0 && n < liste.length)) continue;
         const t = coupeValable(String((c && c.texte) || ""), liste[n], CIT_MAX);
         if (t && !coupes.some((x) => x.texte === t)) coupes.push({ n, texte: t });
