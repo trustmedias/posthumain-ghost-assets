@@ -282,13 +282,16 @@ Deno.serve(async (req) => {
       let propositions: any[] = (outil && outil.input && outil.input.coupes) || [];
       if (!propositions.length) { try { const m = String(j.texte || "").match(/\{[\s\S]*\}/); propositions = (m && JSON.parse(m[0]).coupes) || []; } catch (_) { propositions = []; } }
       const coupes: { n: number; texte: string }[] = [];
+      const ecartees: string[] = [];
       // deno-lint-ignore no-explicit-any
       for (const c of propositions as any[]) {
         const n = Number(c && c.n) - 1; if (!(n >= 0 && n < liste.length)) continue;
         const t = coupeValable(String((c && c.texte) || ""), liste[n], CIT_MAX);
         if (t && !coupes.some((x) => x.texte === t)) coupes.push({ n, texte: t });
+        else if (!t) ecartees.push(String((c && c.texte) || "").slice(0, 240));
       }
-      return out({ ok: true, coupes });
+      // proposees / ecartees : pour comprendre, côté équipe, pourquoi une coupe n'est pas montrée (infidèle, trop longue, sans […]).
+      return out({ ok: true, coupes, proposees: propositions.length, ecartees: ecartees.slice(0, 5) });
     }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
