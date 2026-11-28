@@ -102,7 +102,7 @@
         if (k >= places.length) return;
         var place = places[k]; rang = place.rang; k++;
         if (!x.e) { var Rc = poser(place.apres, x.id, x.html); if (Rc) suivre(Rc, 'utm_source=posthumain&utm_medium=encart_article&utm_campaign=offrir_noel'); return; }
-        var e = x.e, q = String(e.question || '').trim(), genre = e.genre === 'article' ? 'article' : 'enquête';
+        var e = x.e, q = String(e.question || '').trim(), genre = e.genre === 'article' ? 'article premium' : 'enquête'; // actu premium : « article premium », enquête premium : « enquête »
         var champs = { BANDEAU: payant ? 'Vous avez peut-être manqué cette interview' : 'Ce que vous ratez sans l’abonnement premium',
           URL: e.url, GENRE: genre, TITRE: e.titre || '', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', QUESTION: q,
           LIBELLE: q ? '> SA RÉPONSE' : '> EXTRAIT DE L’INTERVIEW', CITATION: e.citation,
