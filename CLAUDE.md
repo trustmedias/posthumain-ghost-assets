@@ -117,3 +117,13 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   `wl-db` (action `piece_photo`, clé `photo:<fiche_id>` dans `wl_pieces`), jamais dans la page. Le rédacteur en chef est prévenu.
 - `wl-portrait` : table `wl_portraits`, bucket public `portraits`. Déploiement : `index.ts`, `portrait.ts`, `equipe.ts`
   (copie identique). Tests hors ligne : `deno test supabase/functions/wl-portrait/portrait_test.ts`.
+
+## Interviews dans les actus premium (28/11/2026)
+
+- Dans une ACTU PREMIUM (tag `actu-premium`), les réponses de la personne interviewée ne se lisent qu'APRÈS le paywall, dans
+  « La stratégie Posthumain » : c'est ce que l'abonnement débloque. Avant le paywall : la mention du début d'article (mode `chapo`,
+  inchangée) et au plus UN rappel sans citation, de préférence peu avant le paywall. Jamais plus de deux évocations avant le paywall.
+- Règle portée par le nœud n8n « Claude — actu premium » (workflow « Posthumain — Writinglab (la rédaction) », juste après
+  « Claude — canal ») : source `n8n/writinglab-claude-actu-premium.js`, à recopier dans le nœud si elle change. Elle ajoute un principe
+  à la consigne de l'Assistant (pas de filtre après coup) et ne bloque jamais : sans paywall ou sans paragraphe après lui, rien ne change.
+- Enquêtes premium et articles gratuits : placement des citations inchangé.
