@@ -100,3 +100,18 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   aperçu exact de Ghost rafraîchi seul ~1 s après chaque modification, onglets Écrire · Aperçu (téléphone) · Julien · Envoi · Versions.
 - Historique : table `wl_mails_versions` (versions, sauvegarde de l'automation Ghost avant chaque écriture) ; réglages : `wl_reglages`
   (clé `mails:<type>`).
+
+## Encarts des articles : cadeau et interview (28/11/2026)
+
+- `encarts/articles.js` place les encarts dans les articles GRATUITS, comme un plugin de publicité : toujours entre deux paragraphes de
+  texte, après le sommaire et au plus tôt après le 3e paragraphe, jamais près d'une image, d'un titre, d'un autre encart ou des sources,
+  jamais sur un premium ni un actu premium ; au moins 5 paragraphes entre deux encarts ; pas de place = pas d'encart. Ne jamais forcer.
+- Encart cadeau : `offrir/encart.html` (source unique mail + web), arrêt automatique à la date `CADEAU_JUSQUAU`.
+- Encart interview : gabarit `encarts/interview.html` (tables + styles en ligne, prévu aussi pour les mails), données de la fonction
+  Supabase `wl-portrait` (GET public). Il ne renvoie QUE vers un article premium publié contenant l'interview, jamais vers un gratuit.
+- Photo du chercheur : choisie et validée par la journaliste dans la fiche du Writinglab (« Encart interview » → outil photo, capacité
+  `portrait` du catalogue). Rien n'est publié sans la case « c'est bien la bonne personne ». La citation de l'encart est vérifiée mot
+  pour mot par le serveur (`portrait.ts`). Le contact est prévenu dans le mail de relecture des citations (`wl-citations`,
+  `MENTION_PHOTO_FR` / `MENTION_PHOTO_EN`) ; « Retirer la photo » supprime l'image et l'encart dès qu'il le demande.
+- `wl-portrait` : table `wl_portraits`, bucket public `portraits`. Déploiement : `index.ts`, `portrait.ts`, `equipe.ts`
+  (copie identique). Tests hors ligne : `deno test supabase/functions/wl-portrait/portrait_test.ts`.

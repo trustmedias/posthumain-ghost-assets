@@ -8,6 +8,11 @@ export function norm(t: string): string {
 export function sansGuillemets(t: string): string {
   return norm(t).replace(/^[«"\s]+/, "").replace(/[»"\s]+$/, "").trim();
 }
+// Citation telle qu'elle sera affichée : typographie d'origine gardée (guillemets anglais, apostrophes), espaces ramenées à une seule,
+// guillemets français d'encadrement retirés (l'encart les remet lui-même).
+export function propre(t: string): string {
+  return String(t || "").replace(/[\u00a0\u202f\u2009\u2007\s]+/g, " ").replace(/^[«\s]+/, "").replace(/[»\s]+$/, "").trim();
+}
 // La citation de l'encart doit reprendre MOT POUR MOT ce qui a été publié ou répondu : jamais de phrase réécrite ou inventée.
 export function estMotPourMot(citation: string, sources: string[]): boolean {
   const c = sansGuillemets(citation);
@@ -18,7 +23,7 @@ export function estMotPourMot(citation: string, sources: string[]): boolean {
 export function extraits(texte: string): string[] {
   const vus = new Set<string>(), out: string[] = [];
   for (const m of String(texte || "").matchAll(/«([^»]{25,900})»/g)) {
-    const c = sansGuillemets(m[1]);
+    const c = propre(m[1]);
     if (c.length >= 25 && !vus.has(c)) { vus.add(c); out.push(c); }
   }
   return out;

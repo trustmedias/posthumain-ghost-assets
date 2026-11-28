@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, sansGuillemets } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, propre, sansGuillemets } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -13,7 +13,8 @@ Deno.test("la citation de l'encart doit être mot pour mot dans le texte publié
 Deno.test("passages entre guillemets proposés à la journaliste", () => {
   const e = extraits(publie);
   assertEquals(e.length, 2);
-  assertEquals(e[1], "la méthode \"moderne\" utilise environ 1 400 qubits.");
+  assertEquals(e[1], "la méthode “moderne” utilise environ 1 400 qubits."); // typographie d'origine gardée
+  assertEquals(propre("«\u00a0C’est “simple”.\u00a0»"), "C’est “simple”.");
   assertEquals(sansGuillemets("« a »"), "a");
 });
 Deno.test("fonction courte par défaut", () => {

@@ -1,0 +1,73 @@
+<!-- ============================================================
+     POSTHUMAIN — Encart « interview » (mail + web) : le visage du chercheur, son nom, sa fonction, une citation,
+     et un bouton vers l'enquête PREMIUM où se trouve l'interview. Tables + styles en ligne (Gmail, Apple Mail, Outlook, web).
+     Gabarit rempli par encarts/articles.js (web) : {{BANDEAU}} {{URL}} {{PHOTO}} {{NOM}} {{FONCTION}} {{CITATION}} {{TITRE}} {{PIED}},
+     valeurs échappées. Données : fonction Supabase wl-portrait (photo validée par la journaliste dans le Writinglab).
+     ============================================================ -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:28px auto;border-collapse:collapse;border:0;">
+  <tr>
+    <td bgcolor="#0f0f0f" style="background-color:#0f0f0f;border:1px solid #00f170;padding:0;">
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
+        <tr>
+          <td bgcolor="#00f170" style="background-color:#00f170;padding:12px 20px;border:0;">
+            <a href="{{URL}}" style="color:#000000;text-decoration:none;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:18px;line-height:24px;font-weight:bold;">{{BANDEAU}}</a>
+          </td>
+        </tr>
+      </table>
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
+        <tr>
+          <td width="96" valign="top" style="width:96px;padding:18px 0 0 20px;border:0;font-size:0;line-height:0;">
+            <a href="{{URL}}" style="text-decoration:none;"><img src="{{PHOTO}}" width="96" height="96" alt="Portrait de {{NOM}}" style="display:block;width:96px;height:96px;border:0;outline:none;"></a>
+          </td>
+          <td valign="top" style="padding:18px 20px 0 14px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;">
+            <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;">&gt; INTERVIEW POSTHUMAIN</div>
+            <div style="font-size:16px;line-height:21px;color:#ffffff;font-weight:bold;padding-top:4px;word-break:break-word;overflow-wrap:anywhere;">{{NOM}}</div>
+            <div style="font-size:13px;line-height:19px;color:#a3a3a3;padding-top:4px;">{{FONCTION}}</div>
+          </td>
+        </tr>
+      </table>
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
+        <tr>
+          <td style="padding:16px 20px 0 20px;border:0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
+              <tr>
+                <td width="3" bgcolor="#00f170" style="width:3px;background-color:#00f170;font-size:0;line-height:0;border:0;">&nbsp;</td>
+                <td style="padding:2px 0 2px 14px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:15px;line-height:23px;color:#ebebeb;">
+                  «&nbsp;{{CITATION}}&nbsp;»
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:14px 20px 0 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:19px;color:#a3a3a3;">
+            À lire dans notre enquête&nbsp;: <a href="{{URL}}" style="color:#ffffff;text-decoration:none;font-weight:bold;">{{TITRE}}</a>
+          </td>
+        </tr>
+      </table>
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
+        <tr>
+          <td align="center" style="padding:18px 20px 8px 20px;border:0;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:0;">
+              <tr>
+                <td align="center" bgcolor="#00f170" style="background-color:#00f170;border:0;">
+                  <a href="{{URL}}" style="display:inline-block;padding:14px 18px;white-space:nowrap;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:16px;line-height:20px;font-weight:bold;color:#000000;text-decoration:none;">Lire l'interview &rarr;</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:0 20px 18px 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:12px;line-height:18px;color:#a3a3a3;">
+            {{PIED}}
+          </td>
+        </tr>
+      </table>
+
+    </td>
+  </tr>
+</table>

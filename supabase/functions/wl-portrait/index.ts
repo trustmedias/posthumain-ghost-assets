@@ -25,7 +25,7 @@
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, sansGuillemets } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, propre } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -205,7 +205,7 @@ async function historique(f: any, texte: string, par: string) {
 // Textes de l'encart : citation mot pour mot (publié, répondu ou passages proposés), fonction courte.
 // deno-lint-ignore no-explicit-any
 async function textesValides(f: any, citation: string, fonction: string): Promise<{ ok: boolean; why?: string; citation?: string; fonction?: string }> {
-  const c = sansGuillemets(citation), fo = norm(fonction);
+  const c = propre(citation), fo = propre(fonction);
   if (c.length > CIT_MAX) return { ok: false, why: "citation trop longue pour un encart (" + c.length + " caractères, " + CIT_MAX + " au plus)" };
   if (fo.length > FONCTION_MAX) return { ok: false, why: "fonction trop longue (" + FONCTION_MAX + " caractères au plus)" };
   const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
@@ -268,7 +268,7 @@ Deno.serve(async (req) => {
       if (!t.ok) return out({ ok: false, why: t.why });
       const avant = await lire();
       const chemin = f.fiche_id.replace(/[^a-zA-Z0-9_-]/g, "") + "-" + Date.now().toString(36) + ".jpg";
-      const up = await db.storage.from(BUCKET).upload(chemin, octets, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+      const up = await db.storage.from(BUCKET).upload(chemin, octets, { contentType: "image/jpeg", cacheControl: "3600", upsert: false });
       if (up.error) throw new Error("rangement de l’image : " + up.error.message);
       const url = db.storage.from(BUCKET).getPublicUrl(chemin).data.publicUrl;
       const src = adresseSure(String(b.source_url || "")), page = adresseSure(String(b.source_page || ""));
