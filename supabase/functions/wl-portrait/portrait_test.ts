@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, propre, sansGuillemets } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, propre, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -51,4 +51,16 @@ Deno.test("coupe proposée par l'IA : gardée seulement si elle retire vraiment 
   assertEquals(coupeValable(passage + " […]", passage, 300), null); // rien retiré
   assertEquals(coupeValable("Les données au repos ne sont pas du tout menacées, mais […]", passage, 300), null); // réécrite
   assertEquals(coupeValable("Les données au repos ne sont en général pas menacées.", passage, 300), null); // pas de […]
+});
+
+Deno.test("« Notre question » : l'une des questions envoyées, jamais une question inventée", () => {
+  const qs = questionsDeFiche(JSON.stringify(["Quelle hypothèse vous paraît la plus difficile ?", "Pour un particulier, quelles données mériteraient d'être protégées dès aujourd'hui face à cette menace ?", "  "]));
+  assertEquals(qs.length, 2);
+  assertEquals(questionsDeFiche("1. Première question assez longue ?\n2) Deuxième question assez longue ?"), ["Première question assez longue ?", "Deuxième question assez longue ?"]);
+  assertEquals(questionValable("Pour un particulier, quelles données mériteraient d’être protégées dès aujourd’hui face à cette menace ?", qs, true).ok, true); // apostrophes unifiées
+  assertEquals(questionValable("Quelles données faut-il protéger ?", qs, true).ok, false); // reformulée en français : refusée
+  assertEquals(questionValable("Which data should people protect today?", qs, false).ok, true); // contact anglophone : traduction relue
+  assertEquals(questionValable("Une affirmation sans point d'interrogation", qs, false).ok, false);
+  assertEquals(questionValable("x".repeat(QUESTION_MAX) + " ?", qs, false).ok, false);
+  assertEquals(questionValable("", qs, true), { ok: true, question: "" }); // sans question : permis
 });

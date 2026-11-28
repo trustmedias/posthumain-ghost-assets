@@ -22,11 +22,11 @@
 // Appels de l'équipe : POST { token (jeton du membre Ghost), action, ... } ; lecture pour toute l'équipe, écriture pour la rédactrice de
 // la fiche ou un rédacteur en chef (comme wl-citations).
 //   lire { fiche_id } · chercher { fiche_id } · accroches { fiche_id } (coupes proposées, terminées par […]) · image { url | data } · enregistrer { fiche_id, image, source_url, source_page,
-//   citation_courte, fonction } · texte { fiche_id, citation_courte, fonction } · retirer { fiche_id, motif }
+//   citation_courte, fonction, question } · texte { fiche_id, citation_courte, fonction, question } · retirer { fiche_id, motif }
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, propre } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, propre, QUESTION_MAX, questionsDeFiche, questionValable } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -165,7 +165,7 @@ async function articlesGhost(ids: string[]): Promise<Map<string, any>> {
   const propres = [...new Set(ids.filter((x) => /^[0-9a-f]{24}$/.test(x)))];
   if (!propres.length) return m;
   const base = (env("GHOST_ADMIN_API_URL") || "https://the-last-journal.ghost.io").replace(/\/+$/g, "");
-  const u = base + "/ghost/api/admin/posts/?fields=id,title,url,visibility,status,published_at&limit=100&filter=" + encodeURIComponent("id:[" + propres.join(",") + "]");
+  const u = base + "/ghost/api/admin/posts/?fields=id,title,url,visibility,status,published_at&include=tags&limit=100&filter=" + encodeURIComponent("id:[" + propres.join(",") + "]");
   const r = await fetch(u, { headers: { Authorization: "Ghost " + await ghostJwt(), "Accept-Version": "v5.0" }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error("Ghost " + r.status);
   for (const p of (await r.json()).posts || []) m.set(String(p.id), p);
@@ -177,7 +177,7 @@ const estPremiumPublie = (p: any) => !!p && p.status === "published" && (p.visib
 let encartsCache: { at: number; liste: any[] } | null = null;
 async function encarts(frais = false) {
   if (!frais && encartsCache && Date.now() - encartsCache.at < 5 * 60e3) return encartsCache.liste;
-  const { data: ps } = await db.from("wl_portraits").select("fiche_id,photo_url,citation_courte,fonction,validee_le").eq("statut", "validee").not("photo_url", "is", null).not("citation_courte", "is", null);
+  const { data: ps } = await db.from("wl_portraits").select("fiche_id,photo_url,citation_courte,fonction,question,validee_le").eq("statut", "validee").not("photo_url", "is", null).not("citation_courte", "is", null);
   const portraits = (ps || []).filter((p) => String(p.citation_courte || "").trim() && String(p.photo_url || "").trim());
   // deno-lint-ignore no-explicit-any
   let liste: any[] = [];
@@ -188,8 +188,10 @@ async function encarts(frais = false) {
     for (const p of portraits) {
       const f = fiches.get(p.fiche_id); if (!f) continue;
       const a = articles.get(String(f.article_id || "")); if (!estPremiumPublie(a)) continue;
+      // deno-lint-ignore no-explicit-any
+      const actu = (a.tags || []).some((t: any) => t && t.slug === "actu-premium");
       liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: p.photo_url,
-        url: a.url, titre: String(a.title || "").trim(), le: p.validee_le });
+        question: String(p.question || "").trim(), url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le });
     }
     liste.sort((x, y) => String(y.le || "").localeCompare(String(x.le || "")));
     liste = liste.slice(0, 12);
@@ -205,15 +207,17 @@ async function historique(f: any, texte: string, par: string) {
 }
 // Textes de l'encart : citation mot pour mot (publié, répondu ou passages proposés), fonction courte.
 // deno-lint-ignore no-explicit-any
-async function textesValides(f: any, citation: string, fonction: string): Promise<{ ok: boolean; why?: string; citation?: string; fonction?: string }> {
+async function textesValides(f: any, citation: string, fonction: string, question = ""): Promise<{ ok: boolean; why?: string; citation?: string; fonction?: string; question?: string }> {
   const c = propre(citation), fo = propre(fonction);
+  const q = questionValable(question, questionsDeFiche(String(f.questions || "")), String(f.langue || "fr") === "fr");
+  if (!q.ok) return { ok: false, why: q.why };
   if (c.length > CIT_MAX) return { ok: false, why: "citation trop longue pour un encart (" + c.length + " caractères, " + CIT_MAX + " au plus)" };
   if (fo.length > FONCTION_MAX) return { ok: false, why: "fonction trop longue (" + FONCTION_MAX + " caractères au plus)" };
   const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
   // deno-lint-ignore no-explicit-any
   const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => [x.texte, x.intro, x.citation, x.encart_citation].filter(Boolean).join(" "));
   if (c && !estMotPourMot(c, [String(f.citation || ""), String(f.reponse || ""), ...props])) return { ok: false, why: "la citation doit reprendre mot pour mot un passage publié ou de sa réponse : choisissez-la dans la liste, puis coupez-la sans changer les mots. Pour retirer un bout, mettez […] à sa place (chaque morceau gardé fait au moins 12 caractères)" };
-  return { ok: true, citation: c, fonction: fo };
+  return { ok: true, citation: c, fonction: fo, question: q.question || "" };
 }
 
 Deno.serve(async (req) => {
@@ -238,7 +242,7 @@ Deno.serve(async (req) => {
       return out({ ok: true, data: b.data ? null : "data:" + src.type + ";base64," + b64(src.octets), type: src.type, octets: src.octets.length, visage });
     }
 
-    const { data: f0 } = await db.from("wl_fiches").select("fiche_id,article_id,article_titre,redacteur,statut,contact_nom,contact_role,contact_institution,reponse,citation,historique").eq("fiche_id", String(b.fiche_id || "")).limit(1);
+    const { data: f0 } = await db.from("wl_fiches").select("fiche_id,article_id,article_titre,redacteur,statut,contact_nom,contact_role,contact_institution,langue,questions,reponse,citation,historique").eq("fiche_id", String(b.fiche_id || "")).limit(1);
     const f = f0 && f0[0];
     if (!f) return out({ ok: false, why: "fiche introuvable" }, 404);
     const peut = me.chef || f.redacteur === me.id;
@@ -251,7 +255,8 @@ Deno.serve(async (req) => {
       const liste = extraits(String(f.citation || "") + "\n" + props);
       let article = null;
       try { const a = (await articlesGhost([String(f.article_id || "")])).get(String(f.article_id || "")); if (a) article = { publie: a.status === "published", premium: a.visibility === "paid" || a.visibility === "tiers", url: a.url || "", titre: a.title || "" }; } catch (_) { /* info facultative */ }
-      return out({ ok: true, portrait: await lire(), peut, extraits: liste, fonction_defaut: fonctionDefaut(String(f.contact_role || ""), String(f.contact_institution || "")), insere: f.statut === "inséré", article, cit_max: CIT_MAX, fonction_max: FONCTION_MAX });
+      return out({ ok: true, portrait: await lire(), peut, extraits: liste, fonction_defaut: fonctionDefaut(String(f.contact_role || ""), String(f.contact_institution || "")), insere: f.statut === "inséré", article, cit_max: CIT_MAX, fonction_max: FONCTION_MAX,
+        questions: questionsDeFiche(String(f.questions || "")), francais: String(f.langue || "fr") === "fr", question_max: QUESTION_MAX });
     }
     if (!peut) return out({ ok: false, why: "seule la rédactrice de cette fiche (ou le rédacteur en chef) peut gérer sa photo" }, 403);
 
@@ -263,37 +268,49 @@ Deno.serve(async (req) => {
       const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => String(x.texte || [x.intro, x.citation].filter(Boolean).join(" "))).join("\n");
       const liste = extraits(String(f.citation || "") + "\n" + props).slice(0, 8);
       if (!liste.length) return out({ ok: true, coupes: [] });
+      const questions = questionsDeFiche(String(f.questions || "")), francais = String(f.langue || "fr") === "fr";
       const consigne = "Tu prépares l'accroche d'un encart qui met en avant l'interview d'un chercheur, pour donner envie de lire l'enquête où elle se trouve.\n" +
+        "L'encart montre la question que Posthumain lui a posée, puis le début de sa réponse, coupé juste avant ce que le lecteur veut savoir.\n" +
         "Chercheur : " + String(f.contact_nom || "") + "\nEnquête : " + String(f.article_titre || "") + "\n\nVoici des passages de ce qu'il a dit, numérotés :\n" +
         liste.map((t, i) => (i + 1) + ". " + t).join("\n") + "\n\n" +
+        (questions.length ? "Questions que Posthumain lui a envoyées, numérotées :\n" + questions.map((t, i) => "Q" + (i + 1) + ". " + t).join("\n") + "\n\n" +
+          "Pour CHAQUE passage, indique dans « q » le numéro de la question à laquelle il répond (0 si aucune ne correspond clairement : ne devine pas)." +
+          (francais ? "" : " Les questions ont été envoyées en anglais : donne aussi dans « question_fr » la traduction française fidèle de cette question, naturelle et courte, sans rien ajouter.") + "\n\n" : "") +
         "Pour chaque passage, propose UNE version coupée : garde ce qui pose l'enjeu (le constat, la tension, la surprise) et coupe JUSTE AVANT l'information que le lecteur attend (la réponse, le chiffre, la conclusion). Termine par « […] ».\n" +
         "Règles strictes :\n- les mots sont repris exactement, dans l'ordre, sans rien ajouter ni reformuler (même ponctuation, mêmes guillemets) ;\n" +
         "- tu peux commencer au début d'une phrase située plus loin dans le passage ;\n" +
         "- la coupe tombe à un endroit naturel (après une virgule, deux-points, un verbe, « que », « car »…) et la partie gardée se lit seule ;\n" +
         "- ne fais jamais dire au chercheur autre chose que ce qu'il dit : ne coupe pas une négation ou une nuance dont l'absence changerait le sens ;\n" +
-        "- entre 60 et 200 caractères ;\n- si un passage ne se prête pas à une coupe, ne le renvoie pas.";
+        "- entre 60 et 200 caractères ;\n- si un passage ne se prête pas à une coupe, renvoie-le quand même avec « q », sans « texte ».";
       const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 8000, // ce modèle réfléchit avant de répondre : la réflexion compte dans max_tokens
-        tools: [{ name: "coupes", description: "Renvoie les versions coupées des passages.", input_schema: { type: "object", required: ["coupes"], properties: { coupes: { type: "array", items: { type: "object", required: ["n", "texte"],
-          properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […]" } } } } } } }],
+        tools: [{ name: "coupes", description: "Renvoie, pour chaque passage, la question à laquelle il répond et sa version coupée.", input_schema: { type: "object", required: ["coupes"], properties: { coupes: { type: "array", items: { type: "object", required: ["n"],
+          properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […] (absent si le passage ne se prête pas à une coupe)" },
+            q: { type: "integer", description: "numéro de la question à laquelle le passage répond, 0 si aucune" }, question_fr: { type: "string", description: "traduction française de cette question (contact interrogé en anglais seulement)" } } } } } } }],
         messages: [{ role: "user", content: consigne + "\nRéponds uniquement en appelant l'outil « coupes »." }] }, me.id, "portrait_coupes"); // outil proposé, pas imposé : ce modèle refuse un outil imposé
       // deno-lint-ignore no-explicit-any
       const outil = (j.content || []).find((c: any) => c.type === "tool_use");
       // deno-lint-ignore no-explicit-any
       let propositions: any[] = (outil && outil.input && outil.input.coupes) || [];
       if (!propositions.length) { try { const m = String(j.texte || "").match(/\{[\s\S]*\}/); propositions = (m && JSON.parse(m[0]).coupes) || []; } catch (_) { propositions = []; } }
-      const coupes: { n: number; texte: string }[] = [];
+      const coupes: { n: number; texte: string; question: string }[] = [];
       const ecartees: string[] = [];
+      const questionsPassages: string[] = liste.map(() => ""); // question (validée) à laquelle répond chaque passage complet
       // deno-lint-ignore no-explicit-any
       for (const c of propositions as any[]) {
         const n = Number(c && c.n) - 1; if (!(n >= 0 && n < liste.length)) continue;
-        const t = coupeValable(String((c && c.texte) || ""), liste[n], CIT_MAX);
-        if (t && !coupes.some((x) => x.texte === t)) coupes.push({ n, texte: t });
-        else if (!t) ecartees.push(String((c && c.texte) || "").slice(0, 240));
+        const k = Number(c && c.q) - 1, brute = k >= 0 && k < questions.length ? (francais ? questions[k] : String((c && c.question_fr) || "")) : "";
+        const qv = brute ? questionValable(brute, questions, francais) : { ok: false };
+        const question = qv.ok ? String(qv.question || "") : "";
+        if (question && !questionsPassages[n]) questionsPassages[n] = question;
+        if (!c || !c.texte) continue;
+        const t = coupeValable(String(c.texte || ""), liste[n], CIT_MAX);
+        if (t && !coupes.some((x) => x.texte === t)) coupes.push({ n, texte: t, question });
+        else if (!t) ecartees.push(String(c.texte || "").slice(0, 240));
       }
       // proposees / ecartees : pour comprendre, côté équipe, pourquoi une coupe n'est pas montrée (infidèle, trop longue, sans […]).
       // deno-lint-ignore no-explicit-any
       const forme = { arret: j.stop_reason, blocs: (j.content || []).map((c: any) => c.type).join(","), texte: String(j.texte || "").slice(0, 300), entree: outil ? JSON.stringify(outil.input).slice(0, 300) : "" };
-      return out({ ok: true, coupes, proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
+      return out({ ok: true, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
     }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
@@ -305,7 +322,7 @@ Deno.serve(async (req) => {
       if (!m) return out({ ok: false, why: "image finale illisible" });
       const octets = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
       if (octets.length > FINALE_MAX || octets.length < 3000) return out({ ok: false, why: "image finale hors gabarit" });
-      const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""));
+      const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""), String(b.question || ""));
       if (!t.ok) return out({ ok: false, why: t.why });
       const avant = await lire();
       const chemin = f.fiche_id.replace(/[^a-zA-Z0-9_-]/g, "") + "-" + Date.now().toString(36) + ".jpg";
@@ -315,7 +332,7 @@ Deno.serve(async (req) => {
       const src = adresseSure(String(b.source_url || "")), page = adresseSure(String(b.source_page || ""));
       const now = new Date().toISOString();
       const { data, error } = await db.from("wl_portraits").upsert({ fiche_id: f.fiche_id, statut: "validee", photo_url: url, photo_chemin: chemin, source_url: src ? src.toString().slice(0, 1000) : (b.source_url === "fichier" ? "fichier" : null),
-        source_page: page ? page.toString().slice(0, 1000) : null, citation_courte: t.citation || null, fonction: t.fonction || null, validee_par: me.id, validee_le: now, retiree_par: null, retiree_le: null, retrait_motif: null, updated_at: now }, { onConflict: "fiche_id" }).select("*");
+        source_page: page ? page.toString().slice(0, 1000) : null, citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, validee_par: me.id, validee_le: now, retiree_par: null, retiree_le: null, retrait_motif: null, updated_at: now }, { onConflict: "fiche_id" }).select("*");
       if (error) throw error;
       if (avant && avant.photo_chemin && avant.photo_chemin !== chemin) await db.storage.from(BUCKET).remove([avant.photo_chemin]).catch(() => null);
       await historique(f, "photo validée pour l’encart interview" + (src ? " (source : " + src.hostname + ")" : ""), me.id);
@@ -332,9 +349,9 @@ Deno.serve(async (req) => {
     }
     if (b.action === "texte") {
       const p = await lire(); if (!p || p.statut !== "validee") return out({ ok: false, why: "pas de photo validée pour cette fiche" });
-      const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""));
+      const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""), String(b.question || ""));
       if (!t.ok) return out({ ok: false, why: t.why });
-      const { data, error } = await db.from("wl_portraits").update({ citation_courte: t.citation || null, fonction: t.fonction || null, updated_at: new Date().toISOString() }).eq("fiche_id", f.fiche_id).select("*");
+      const { data, error } = await db.from("wl_portraits").update({ citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, updated_at: new Date().toISOString() }).eq("fiche_id", f.fiche_id).select("*");
       if (error) throw error;
       encartsCache = null;
       return out({ ok: true, portrait: data && data[0], peut });

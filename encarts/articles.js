@@ -1,7 +1,9 @@
 /* Posthumain — encarts automatiques des articles gratuits (web), placés comme le fait un plugin de publicité.
    Jusqu'à trois encarts, chacun entre DEUX paragraphes de texte, jamais ailleurs, dans cet ordre :
-     1. « Interview » (encarts/interview.html) : une de nos dernières interviews de chercheurs — photo validée par la journaliste dans
-        le Writinglab, nom, fonction, citation mot pour mot — avec un bouton vers l'article PREMIUM où elle se trouve. La liste vient
+     1. « Interview » (encarts/interview.html) : une de nos dernières interviews de chercheurs. Le contexte d'abord : l'enquête pour
+        laquelle nous l'avons interrogé, sa photo (validée par la journaliste dans le Writinglab), son nom, sa fonction, LA QUESTION que
+        nous lui avons posée, puis le début de sa réponse mot pour mot, coupé avant ce que le lecteur veut savoir — avec un bouton vers
+        l'article PREMIUM où se lit la suite. La liste vient
         de la fonction Supabase wl-portrait, qui ne renvoie que des articles publiés et réservés aux abonnés : jamais un article gratuit.
         Abonné payant : le titre devient « Vous avez peut-être manqué cette interview » (il ne rate rien, mais ne l'a peut-être pas vue).
         Elle passe EN PREMIER (28/11/2026) : c'est elle qui vend l'abonnement toute l'année, elle ne doit pas arriver trop tard.
@@ -86,8 +88,8 @@
       cadeau ? texte(BASE + 'offrir/encart.html') : '',
       auPlus(fetch('/members/api/member/', { credentials: 'same-origin' }).then(function (r) { return r.status === 200 ? r.json() : null; }).catch(function () { return null; }), ATTENTE)
     ]).then(function (v) {
-      var gabarit = sansCommentaires(v[1]), htmlCadeau = sansCommentaires(v[2]), payant = !!(v[3] && v[3].paid);
-      var l = gabarit ? ordre(v[0] && v[0].encarts) : [];
+      var gabarit = String(v[1] || ''), htmlCadeau = sansCommentaires(v[2]), payant = !!(v[3] && v[3].paid);
+      var l = gabarit.trim() ? ordre(v[0] && v[0].encarts) : [];
       // Ce qu'on a à montrer, dans l'ordre ; chaque encart prend la première place libre à ECART paragraphes du précédent.
       var suite = [];
       if (l[0]) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'haut' });
@@ -100,10 +102,15 @@
         if (k >= places.length) return;
         var place = places[k]; rang = place.rang; k++;
         if (!x.e) { var Rc = poser(place.apres, x.id, x.html); if (Rc) suivre(Rc, 'utm_source=posthumain&utm_medium=encart_article&utm_campaign=offrir_noel'); return; }
-        var e = x.e, champs = { BANDEAU: payant ? 'Vous avez peut-être manqué cette interview' : 'Ce que vous ratez sans l’abonnement premium',
-          PIED: payant ? 'Incluse dans votre abonnement premium.' : 'Nos interviews de chercheurs sont réservées aux abonnés premium.',
-          URL: e.url, PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', CITATION: e.citation, TITRE: e.titre || '' };
-        var R = poser(place.apres, x.id, gabarit.replace(/\{\{([A-Z]+)\}\}/g, function (m, c2) { return champs[c2] == null ? '' : esc(champs[c2]); }));
+        var e = x.e, q = String(e.question || '').trim(), genre = e.genre === 'article' ? 'article' : 'enquête';
+        var champs = { BANDEAU: payant ? 'Vous avez peut-être manqué cette interview' : 'Ce que vous ratez sans l’abonnement premium',
+          URL: e.url, GENRE: genre, TITRE: e.titre || '', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', QUESTION: q,
+          LIBELLE: q ? '> SA RÉPONSE' : '> EXTRAIT DE L’INTERVIEW', CITATION: e.citation,
+          SUITE: payant ? (q ? 'Sa réponse complète' : 'L’interview complète') + ' est dans l’' + genre + ', incluse dans votre abonnement.'
+            : '🔒 La suite ' + (q ? 'de sa réponse' : 'de l’interview') + ' est réservée aux abonnés premium.',
+          BOUTON: q ? 'Lire toute sa réponse →' : 'Lire l’interview →', PIED: 'Interview exclusive, réalisée pour Posthumain.' };
+        var g = sansCommentaires(q ? gabarit : gabarit.replace(/<!--QUESTION-DEBUT-->[\s\S]*?<!--QUESTION-FIN-->/g, ''));
+        var R = poser(place.apres, x.id, g.replace(/\{\{([A-Z]+)\}\}/g, function (m, c2) { return champs[c2] == null ? '' : esc(champs[c2]); }));
         if (R) suivre(R, 'utm_source=posthumain&utm_medium=encart_interview&utm_campaign=interviews&utm_content=' + x.ou);
       });
     });

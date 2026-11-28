@@ -48,6 +48,31 @@ export function extraits(texte: string): string[] {
   return out;
 }
 export const CIT_MAX = 300, FONCTION_MAX = 140;
+// « Notre question » (28/11/2026, Jonathan) : l'encart montre la question posée au chercheur, puis le début de sa réponse. Sans elle, le
+// lecteur tombe sur une citation sans savoir à quoi elle répond. La question n'est jamais inventée : en français, c'est l'une de celles
+// envoyées au contact, telle quelle ; pour un contact interrogé dans une autre langue, sa traduction française, relue par la journaliste.
+export const QUESTION_MAX = 240;
+export function propreQuestion(t: string): string {
+  return String(t || "").replace(/[\u00a0\u202f\u2009\u2007\s]+/g, " ").replace(/^\s*(?:\d+\s*[.)-]|[-•*])\s*/, "").trim();
+}
+// Questions de la fiche (colonne questions : liste JSON, ou une question par ligne).
+export function questionsDeFiche(t: string): string[] {
+  let l: unknown = null;
+  try { l = JSON.parse(String(t || "")); } catch { l = null; }
+  const brut = Array.isArray(l) ? l : String(t || "").split(/\n+/);
+  const vus = new Set<string>(), out: string[] = [];
+  for (const x of brut) { const q = propreQuestion(String(x || "")); if (q.length >= 10 && !vus.has(norm(q))) { vus.add(norm(q)); out.push(q); } }
+  return out;
+}
+export function questionValable(q: string, questions: string[], francais: boolean): { ok: boolean; question?: string; why?: string } {
+  const c = propreQuestion(q);
+  if (!c) return { ok: true, question: "" };
+  if (c.length > QUESTION_MAX) return { ok: false, why: "question trop longue pour un encart (" + c.length + " caractères, " + QUESTION_MAX + " au plus) : laissez l’encart sans question" };
+  if (!/\?$/.test(c)) return { ok: false, why: "la question doit finir par un point d’interrogation" };
+  if (questions.some((x) => norm(x) === norm(c))) return { ok: true, question: c };
+  if (!francais && questions.length) return { ok: true, question: c }; // traduction française d'une question envoyée en anglais
+  return { ok: false, why: "la question doit être l’une de celles envoyées à ce contact, telle quelle : choisissez-la dans la liste" };
+}
 export function fonctionDefaut(role: string, institution: string): string {
   const r = norm(role).split(/[.;(]/)[0].trim(), i = norm(institution).split(/[;(]/)[0].trim();
   const t = [r, i].filter(Boolean).join(", ");
