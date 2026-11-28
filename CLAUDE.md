@@ -121,8 +121,11 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 ## Interviews dans les actus premium (28/11/2026)
 
 - Dans une ACTU PREMIUM (tag `actu-premium`), les réponses de la personne interviewée ne se lisent qu'APRÈS le paywall, dans
-  « La stratégie Posthumain » : c'est ce que l'abonnement débloque. Avant le paywall : la mention du début d'article (mode `chapo`,
-  inchangée) et au plus UN rappel sans citation, de préférence peu avant le paywall. Jamais plus de deux évocations avant le paywall.
+  « La stratégie Posthumain » : c'est ce que l'abonnement débloque. Avant le paywall : la mention du début d'article (mode `chapo`)
+  et au plus UN rappel sans citation, de préférence peu avant le paywall. Jamais plus de deux évocations avant le paywall.
+- La section est mise en avant par son nom : la mention du début dit toujours que les réponses se lisent dans « La stratégie
+  Posthumain » ; le rappel la nomme dans 2 articles sur 3 (tirage stable par article, pour ne pas devenir mécanique). Elle n'est nommée
+  que si l'article a bien ce titre. But : que le lecteur associe cette section à ce qui a le plus de valeur.
 - Règle portée par le nœud n8n « Claude — actu premium » (workflow « Posthumain — Writinglab (la rédaction) », juste après
   « Claude — canal ») : source `n8n/writinglab-claude-actu-premium.js`, à recopier dans le nœud si elle change. Elle ajoute un principe
   à la consigne de l'Assistant (pas de filtre après coup) et ne bloque jamais : sans paywall ou sans paragraphe après lui, rien ne change.
