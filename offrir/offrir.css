@@ -1,6 +1,9 @@
 /* Posthumain — /offrir/ : landing « Offrir Posthumain » (abonnements cadeaux natifs de Ghost).
    Styles portés par #phg (aucune fuite vers le thème). Identité du site : Fira Mono, vert signal #00f170, angles droits.
    Sombre uniquement : la carte cadeau est l'objet de la page. */
+/* Le thème Ghost : titre et extrait de la page masqués, la landing commence en haut. */
+body.page-offrir .gh-article-header{display:none}
+body.page-offrir .gh-article{padding-top:0}
 #phg{--bg:#0f0f0f;--panel:#161616;--panel2:#1d1d1d;--line:#2a2a2a;--ink:#ebebeb;--mute:#a3a3a3;--neon:#00f170;--neon-d:#00be59;--red:#ff4d4d;
   background:var(--bg);color:var(--ink);font-family:"Fira Mono",ui-monospace,Menlo,Consolas,monospace;font-size:16px;line-height:1.55;
   margin:0 calc(50% - 50vw);padding:0 0 96px;overflow-x:clip}
