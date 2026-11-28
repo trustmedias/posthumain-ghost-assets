@@ -28,4 +28,6 @@ Deno.test("propositions nettoyées et passages recopiés à l'identique dans le 
   const m = mailRelecture({ nom: "X", titre: "T", en: false, passages: p.map(passage), echeance: new Date(c.echeance) });
   assertEquals(m.includes("X le confirme : « a »."), true);
   assertEquals(m.includes("« b »"), true);
+  assertEquals(m.includes("une photo de vous"), true); // mention nom / fonction / photo (28/11/2026)
+  assertEquals(mailRelecture({ nom: "X", titre: "T", en: true, passages: [], echeance: new Date(c.echeance) }).includes("a photo of you"), true);
 });

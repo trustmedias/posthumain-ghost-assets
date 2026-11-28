@@ -54,6 +54,15 @@ export function echeanceDe(depuis: Date) {
 
 // Mail de demande de relecture : texte fixe (les passages sont recopiés à l'identique, jamais reformulés par une IA).
 // deno-lint-ignore no-explicit-any
+// Nom, fonction et photo (28/11/2026, Jonathan) : le mail de relecture prévient le contact que son nom, sa fonction et, si une photo
+// de lui est disponible publiquement, cette photo pourront accompagner ses citations (encarts « interview » des articles et des mails).
+// Même principe que pour les passages : sans objection de sa part, c'est accepté ; il peut s'y opposer à tout moment, même après
+// publication (bouton « Retirer la photo » de sa fiche). Texte fixe, jamais réécrit par l'IA.
+export const MENTION_PHOTO_FR = "Votre nom, votre fonction et, lorsqu’une photo de vous est disponible publiquement (page de votre institution, profil professionnel), cette photo pourront accompagner vos citations sur Posthumain, par exemple dans un encart qui présente l’interview. " +
+  "Si vous préférez que nous n’utilisions pas de photo, ou une autre que celle que nous trouverions, dites-le-nous simplement en réponse à ce message : nous en tiendrons compte, y compris après la publication.";
+export const MENTION_PHOTO_EN = "Your name, your position and, where a photo of you is publicly available (your institution’s page, a professional profile), that photo may appear alongside your quotes on Posthumain, for instance in a box presenting the interview. " +
+  "If you would rather we did not use a photo, or used a different one, simply reply to this message: we will follow your wishes, including after publication.";
+
 export function mailRelecture(o: { nom: string; titre: string; en: boolean; passages: string[]; echeance: Date }) {
   const date = dateLongue(o.echeance, o.en);
   const liste = o.passages.map((p, i) => "Passage " + (i + 1) + (o.en ? ":" : " :") + "\n" + p).join("\n\n");
@@ -61,12 +70,12 @@ export function mailRelecture(o: { nom: string; titre: string; en: boolean; pass
     return "Dear " + (o.nom || "Sir or Madam") + ",\n\nThank you again for your answers. For your review, here are the passages we plan to publish in our article “" + o.titre +
       "”, exactly as they will appear (in French, translated from your answers):\n\n" + liste +
       "\n\nPlease let us know of any correction by " + date + ". If we do not hear from you by then, we will assume these passages are fine with you. " +
-      "Should you notice anything after publication, we will of course correct it.\n\nBest regards,";
+      "Should you notice anything after publication, we will of course correct it.\n\n" + MENTION_PHOTO_EN + "\n\nBest regards,";
   }
   return "Bonjour " + (o.nom || "Madame, Monsieur") + ",\n\nMerci encore pour vos réponses. Voici, pour relecture, les passages que nous prévoyons de publier dans notre article « " + o.titre +
     " », tels qu’ils apparaîtront :\n\n" + liste +
     "\n\nN’hésitez pas à nous signaler toute correction d’ici le " + date + ". Sans retour de votre part à cette date, nous considérerons que ces passages vous conviennent. " +
-    "Si vous remarquez quoi que ce soit après la publication, nous le corrigerons bien sûr volontiers.\n\nBien cordialement,";
+    "Si vous remarquez quoi que ce soit après la publication, nous le corrigerons bien sûr volontiers.\n\n" + MENTION_PHOTO_FR + "\n\nBien cordialement,";
 }
 
 // Date d'envoi réelle de la demande : celle fixée à la main (« déjà envoyée »), sinon la première « suite envoyée » de l'historique
