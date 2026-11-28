@@ -3732,7 +3732,7 @@
           occupe(b, false);
           if (!r || !r.ok) { dire('⚠️ ' + ((r && r.why) || 'enregistrement impossible'), true); return; }
           var e0 = ptEtat(fid) || {}; e0.portrait = r.portrait; S.ptS[fid] = { r: e0, at: 0, ld: false };
-          fermer(); toast(cit ? '✅ Encart enregistré.' : '✅ Photo enregistrée. Ajoutez une citation pour que l’encart s’affiche.'); ptCharger(fid, true); paintDoc();
+          fermer(); toast((cit ? '✅ Encart enregistré.' : '✅ Photo enregistrée. Ajoutez une citation pour que l’encart s’affiche.') + (r.pieces ? ' 🪙 +' + r.pieces + ' pièce' + (r.pieces > 1 ? 's' : '') + ' !' : '')); ptCharger(fid, true); paintDoc(); if (r.pieces) chargerPieces();
         });
       }
     });
@@ -5681,6 +5681,7 @@
       '<li>Le chercheur <b>répond à ce mail</b> : le Courrier le reconnaît grâce aux en-têtes techniques du fil, impossibles à imiter. Une réponse collée à la main ne compte pas.</li>' +
       '<li>Sa citation est <b>insérée dans l’article depuis le lab</b>, et Ghost l’accepte.</li></ol>' +
       '<p style="font-size:15px"><b>Barème :</b> ' + barLigne() + '</p>' +
+      '<p style="font-size:15px"><b>🖼️ Bonus photo :</b> 1 pièce quand vous choisissez et validez la photo d’un contact qui a répondu, pour son encart interview (une fois par fiche). Vérifiez bien que c’est la bonne personne : le rédacteur en chef est prévenu à chaque photo et peut annuler la pièce.</p>' +
       '<p class="muted" style="font-size:13.5px">Contrôles : une seule récompense par fiche ; une adresse de messagerie gratuite (gmail…), une adresse de l’équipe ou une réponse très courte passent en « à vérifier » par le rédacteur en chef.</p></details>';
     h += '<h2>Historique</h2>' + ((r.pieces || []).map(function (p) {
       var st = PST2[p.statut] || ['·', p.statut, ''];

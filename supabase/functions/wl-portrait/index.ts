@@ -11,6 +11,7 @@
 //    sont faits dans la page ; la fonction ne reçoit que l'image finale (JPEG 400 × 400) et la range dans le bucket public « portraits ».
 //  - Elle choisit la citation courte de l'encart : MOT POUR MOT dans ce qui a été publié ou répondu (vérifié ici, portrait.ts), et la
 //    fonction courte affichée sous le nom.
+//  - Pièces : la première photo validée d'une fiche rapporte 1 pièce à la personne qui l'a validée (wl-db, action piece_photo).
 //  - Accord du contact : le mail de relecture des citations (wl-citations) le prévient que son nom, sa fonction et une photo publique
 //    pourront accompagner ses citations ; s'il s'y oppose, même après publication, « Retirer la photo » supprime l'image et l'encart.
 //
@@ -279,7 +280,15 @@ Deno.serve(async (req) => {
       if (avant && avant.photo_chemin && avant.photo_chemin !== chemin) await db.storage.from(BUCKET).remove([avant.photo_chemin]).catch(() => null);
       await historique(f, "photo validée pour l’encart interview" + (src ? " (source : " + src.hostname + ")" : ""), me.id);
       encartsCache = null;
-      return out({ ok: true, portrait: data && data[0], peut });
+      // 🪙 Pièce de la photo (une fois par fiche, calculée par wl-db comme toutes les pièces) : jamais bloquante.
+      let pieces = 0;
+      try {
+        const r = await fetch(env("SUPABASE_URL") + "/functions/v1/wl-db", { method: "POST", signal: AbortSignal.timeout(12000), headers: { "Content-Type": "application/json", "x-tv-secret": env("TV_ADMIN_SECRET") },
+          body: JSON.stringify({ action: "piece_photo", fiche_id: f.fiche_id, membre: me.id }) });
+        const j = await r.json().catch(() => null);
+        pieces = Number((Array.isArray(j) ? j[0] : j)?.pieces || 0);
+      } catch (_) { /* la photo est enregistrée même si la pièce n'a pas pu être comptée */ }
+      return out({ ok: true, portrait: data && data[0], peut, pieces });
     }
     if (b.action === "texte") {
       const p = await lire(); if (!p || p.statut !== "validee") return out({ ok: false, why: "pas de photo validée pour cette fiche" });

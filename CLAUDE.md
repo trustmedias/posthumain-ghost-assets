@@ -113,5 +113,7 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   `portrait` du catalogue). Rien n'est publié sans la case « c'est bien la bonne personne ». La citation de l'encart est vérifiée mot
   pour mot par le serveur (`portrait.ts`). Le contact est prévenu dans le mail de relecture des citations (`wl-citations`,
   `MENTION_PHOTO_FR` / `MENTION_PHOTO_EN`) ; « Retirer la photo » supprime l'image et l'encart dès qu'il le demande.
+- Pièces : la première photo validée d'une fiche (contact qui a répondu) rapporte 1 pièce à la personne qui l'a validée ; calcul dans
+  `wl-db` (action `piece_photo`, clé `photo:<fiche_id>` dans `wl_pieces`), jamais dans la page. Le rédacteur en chef est prévenu.
 - `wl-portrait` : table `wl_portraits`, bucket public `portraits`. Déploiement : `index.ts`, `portrait.ts`, `equipe.ts`
   (copie identique). Tests hors ligne : `deno test supabase/functions/wl-portrait/portrait_test.ts`.

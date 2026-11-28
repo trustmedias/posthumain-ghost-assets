@@ -256,6 +256,29 @@ async function recompenser(data: any[] | null, meta: any = null) {
   }
 }
 
+// 🖼️ Photo validée pour l'encart interview (28/11/2026, Jonathan) : PIECE_PHOTO pièce pour la personne qui a choisi et validé la photo
+// d'un contact qui a répondu (fonction wl-portrait, après l'enregistrement). Une seule fois par fiche, même si la photo est remplacée
+// ou retirée puis remise (clé « photo:<fiche_id> » dans wl_pieces, dont fiche_id est unique). Mêmes règles que les autres pièces : le
+// rédacteur en chef n'en gagne pas hors mode test, et il est prévenu à chaque photo pour vérifier que c'est la bonne personne
+// (il peut annuler la pièce depuis le Comptable, comme toute autre).
+const PIECE_PHOTO = 1;
+async function piecePhoto(b: any) {
+  const fid = String(b.fiche_id || "").trim(), qui = String(b.membre || "").trim();
+  if (!fid || !qui || !EQUIPE.includes(qui)) return { ok: false, why: "fiche ou membre manquant" };
+  if (CHEFS.includes(qui) && !(await modeTest(qui))) return { ok: true, pieces: 0, why: "rédacteur en chef" };
+  const { data: f0 } = await db.from("wl_fiches").select("fiche_id,contact_nom,article_titre,reponse").eq("fiche_id", fid).limit(1);
+  const f = f0 && f0[0];
+  if (!f) return { ok: false, why: "fiche introuvable" };
+  if (!String(f.reponse || "").trim()) return { ok: true, pieces: 0, why: "fiche sans réponse" };
+  const { data: ins } = await db.from("wl_pieces").upsert({ membre: qui, fiche_id: "photo:" + fid, montant: PIECE_PHOTO, statut: "acquis", motif: "🖼️ photo validée pour l’encart interview",
+    article_titre: String(f.article_titre || "").slice(0, 300), contact: String(f.contact_nom || "").slice(0, 160) }, { onConflict: "fiche_id", ignoreDuplicates: true }).select();
+  if (!ins || !ins.length) return { ok: true, pieces: 0, why: "déjà récompensée" };
+  const nom = String(f.contact_nom || "votre contact");
+  await push([qui], "🪙 +" + PIECE_PHOTO + " pièce !", "Photo de " + nom + " validée pour son encart interview.", "pieces");
+  if (!CHEFS.includes(qui)) await push(CHEFS, "🪙 " + qui + " gagne " + PIECE_PHOTO + " pièce (photo)", "Photo de " + nom + " validée pour l’encart interview : vérifiez que c’est la bonne personne.", "pieces");
+  return { ok: true, pieces: PIECE_PHOTO };
+}
+
 // Nouvelle enquête premium déposée par l'Usine : la Secrétaire l'annonce dans l'Interphone (une seule fois par article) → push à l'équipe.
 async function annonce(b: any) {
   const id = String(b.post_id || "").trim(), titre = String(b.titre || "").slice(0, 300);
@@ -373,6 +396,7 @@ async function run(b: any): Promise<Record<string, unknown>[]> {
   if (b.action === "cout") return [await noterCout(b)];
   if (b.action === "couts") return [await couts()];
   if (b.action === "relance_prete") return [await relancePrete(b)];
+  if (b.action === "piece_photo") return [await piecePhoto(b)];
   if (b.action === "alerte") return [await alerte(b)];
   if (b.action === "snapshot") {
     const [c, p, o] = await Promise.all([
