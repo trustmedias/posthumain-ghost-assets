@@ -1,6 +1,6 @@
 /* Posthumain — /offrir/ : comportement de la landing cadeau.
    - Bloc d'offres 3 mois / 6 mois / 1 an (?pack=3|6|12 présélectionne, liens des encarts mail et web).
-   - Barre des cadeaux à débloquer, carte cadeau en direct, atelier « carte à imprimer » (window.print, CSS @media print).
+   - Ligne « inclus dans chaque cadeau », carte cadeau en direct, atelier « carte à imprimer » (window.print, CSS @media print).
    - Bouton d'achat : ouvre la page cadeau native de Ghost (#/portal/gift) et clique la durée choisie dans l'iframe Portal
      (même origine). Repose sur les libellés de Portal : « 3 mois », « 6 mois », « 1 an » (relevés le 28/11/2026).
      Si Portal change ses libellés, la page cadeau s'ouvre quand même, sans présélection.
@@ -18,7 +18,6 @@
   const setText=(sel,v)=>root.querySelectorAll(sel).forEach(e=>{e.textContent=v});
   function render(){
     root.querySelectorAll('.offer').forEach(o=>{const on=+o.dataset.m===pack;o.classList.toggle('on',on);o.querySelector('input').checked=on});
-    root.querySelectorAll('.gift').forEach(g=>{const ok=pack>=+g.dataset.min;g.classList.toggle('ok',ok);g.querySelector('.ico').textContent=ok?'✓':'🔒'});
     const p=P[pack];
     root.querySelector('[data-buy]').textContent='Offrir '+p.lab+' · '+p.price;
     setText('[data-c=sticky]',p.lab+' · '+p.price);
