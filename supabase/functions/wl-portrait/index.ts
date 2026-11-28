@@ -96,7 +96,7 @@ async function chercher(f: any, qui: string): Promise<{ candidats: Candidat[]; p
     "sa page personnelle, une page d'orateur de conférence, un communiqué de son institution ; à défaut un profil professionnel public.\n" +
     "Réponds UNIQUEMENT par un objet JSON : {\"pages\":[\"https://…\"],\"images\":[\"https://…\"]} — « pages » : jusqu'à 6 adresses de pages, les plus officielles d'abord ; " +
     "« images » : adresses directes d'images du portrait si tu en as vu dans les résultats (sinon tableau vide). N'invente aucune adresse.";
-  const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 1200, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4 }], messages: [{ role: "user", content: consigne }] }, qui, "portrait_recherche");
+  const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 6000, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4 }], messages: [{ role: "user", content: consigne }] }, qui, "portrait_recherche");
   const { pages, images } = pagesDepuisReponse(j.texte);
   const candidats: Candidat[] = images.map((img) => ({ img, page: "", indice: "image trouvée par la recherche" }));
   const lus = await Promise.all(pages.map(async (p) => {
@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
         "- la coupe tombe à un endroit naturel (après une virgule, deux-points, un verbe, « que », « car »…) et la partie gardée se lit seule ;\n" +
         "- ne fais jamais dire au chercheur autre chose que ce qu'il dit : ne coupe pas une négation ou une nuance dont l'absence changerait le sens ;\n" +
         "- entre 60 et 200 caractères ;\n- si un passage ne se prête pas à une coupe, ne le renvoie pas.";
-      const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 1500,
+      const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 8000, // ce modèle réfléchit avant de répondre : la réflexion compte dans max_tokens
         tools: [{ name: "coupes", description: "Renvoie les versions coupées des passages.", input_schema: { type: "object", required: ["coupes"], properties: { coupes: { type: "array", items: { type: "object", required: ["n", "texte"],
           properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […]" } } } } } } }],
         messages: [{ role: "user", content: consigne + "\nRéponds uniquement en appelant l'outil « coupes »." }] }, me.id, "portrait_coupes"); // outil proposé, pas imposé : ce modèle refuse un outil imposé
