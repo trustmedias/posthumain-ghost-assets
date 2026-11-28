@@ -291,7 +291,9 @@ Deno.serve(async (req) => {
         else if (!t) ecartees.push(String((c && c.texte) || "").slice(0, 240));
       }
       // proposees / ecartees : pour comprendre, côté équipe, pourquoi une coupe n'est pas montrée (infidèle, trop longue, sans […]).
-      return out({ ok: true, coupes, proposees: propositions.length, ecartees: ecartees.slice(0, 5) });
+      // deno-lint-ignore no-explicit-any
+      const forme = { arret: j.stop_reason, blocs: (j.content || []).map((c: any) => c.type).join(","), texte: String(j.texte || "").slice(0, 300), entree: outil ? JSON.stringify(outil.input).slice(0, 300) : "" };
+      return out({ ok: true, coupes, proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
     }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
