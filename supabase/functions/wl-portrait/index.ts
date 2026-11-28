@@ -21,12 +21,12 @@
 //
 // Appels de l'équipe : POST { token (jeton du membre Ghost), action, ... } ; lecture pour toute l'équipe, écriture pour la rédactrice de
 // la fiche ou un rédacteur en chef (comme wl-citations).
-//   lire { fiche_id } · chercher { fiche_id } · image { url | data } · enregistrer { fiche_id, image, source_url, source_page,
+//   lire { fiche_id } · chercher { fiche_id } · accroches { fiche_id } (coupes proposées, terminées par […]) · image { url | data } · enregistrer { fiche_id, image, source_url, source_page,
 //   citation_courte, fonction } · texte { fiche_id, citation_courte, fonction } · retirer { fiche_id, motif }
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, propre } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, propre } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -212,7 +212,7 @@ async function textesValides(f: any, citation: string, fonction: string): Promis
   const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
   // deno-lint-ignore no-explicit-any
   const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => [x.texte, x.intro, x.citation, x.encart_citation].filter(Boolean).join(" "));
-  if (c && !estMotPourMot(c, [String(f.citation || ""), String(f.reponse || ""), ...props])) return { ok: false, why: "la citation doit reprendre mot pour mot un passage publié ou de sa réponse (au moins 20 caractères) : choisissez-la dans la liste, puis raccourcissez-la sans changer les mots" };
+  if (c && !estMotPourMot(c, [String(f.citation || ""), String(f.reponse || ""), ...props])) return { ok: false, why: "la citation doit reprendre mot pour mot un passage publié ou de sa réponse : choisissez-la dans la liste, puis coupez-la sans changer les mots. Pour retirer un bout, mettez […] à sa place (chaque morceau gardé fait au moins 12 caractères)" };
   return { ok: true, citation: c, fonction: fo };
 }
 
@@ -255,6 +255,38 @@ Deno.serve(async (req) => {
     }
     if (!peut) return out({ ok: false, why: "seule la rédactrice de cette fiche (ou le rédacteur en chef) peut gérer sa photo" }, 403);
 
+    // ✂️ Coupes proposées (28/11/2026, Jonathan) : pour chaque passage, une version arrêtée juste avant l'information attendue, terminée
+    // par […], pour donner envie de lire la suite. Claude propose ; seules les coupes fidèles mot pour mot sont gardées (portrait.ts).
+    if (b.action === "accroches") {
+      const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
+      // deno-lint-ignore no-explicit-any
+      const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => String(x.texte || [x.intro, x.citation].filter(Boolean).join(" "))).join("\n");
+      const liste = extraits(String(f.citation || "") + "\n" + props).slice(0, 8);
+      if (!liste.length) return out({ ok: true, coupes: [] });
+      const consigne = "Tu prépares l'accroche d'un encart qui met en avant l'interview d'un chercheur, pour donner envie de lire l'enquête où elle se trouve.\n" +
+        "Chercheur : " + String(f.contact_nom || "") + "\nEnquête : " + String(f.article_titre || "") + "\n\nVoici des passages de ce qu'il a dit, numérotés :\n" +
+        liste.map((t, i) => (i + 1) + ". " + t).join("\n") + "\n\n" +
+        "Pour chaque passage, propose UNE version coupée : garde ce qui pose l'enjeu (le constat, la tension, la surprise) et coupe JUSTE AVANT l'information que le lecteur attend (la réponse, le chiffre, la conclusion). Termine par « […] ».\n" +
+        "Règles strictes :\n- les mots sont repris exactement, dans l'ordre, sans rien ajouter ni reformuler (même ponctuation, mêmes guillemets) ;\n" +
+        "- tu peux commencer au début d'une phrase située plus loin dans le passage ;\n" +
+        "- la coupe tombe à un endroit naturel (après une virgule, deux-points, un verbe, « que », « car »…) et la partie gardée se lit seule ;\n" +
+        "- ne fais jamais dire au chercheur autre chose que ce qu'il dit : ne coupe pas une négation ou une nuance dont l'absence changerait le sens ;\n" +
+        "- entre 60 et 200 caractères ;\n- si un passage ne se prête pas à une coupe, ne le renvoie pas.";
+      const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 1500,
+        tools: [{ name: "coupes", description: "Renvoie les versions coupées des passages.", input_schema: { type: "object", required: ["coupes"], properties: { coupes: { type: "array", items: { type: "object", required: ["n", "texte"],
+          properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […]" } } } } } } }],
+        tool_choice: { type: "tool", name: "coupes" }, messages: [{ role: "user", content: consigne }] }, me.id, "portrait_coupes");
+      // deno-lint-ignore no-explicit-any
+      const outil = (j.content || []).find((c: any) => c.type === "tool_use");
+      const coupes: { n: number; texte: string }[] = [];
+      // deno-lint-ignore no-explicit-any
+      for (const c of ((outil && outil.input && outil.input.coupes) || []) as any[]) {
+        const n = Number(c && c.n) - 1; if (!(n >= 0 && n < liste.length)) continue;
+        const t = coupeValable(String((c && c.texte) || ""), liste[n], CIT_MAX);
+        if (t && !coupes.some((x) => x.texte === t)) coupes.push({ n, texte: t });
+      }
+      return out({ ok: true, coupes });
+    }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
       const r = await chercher(f, me.id);

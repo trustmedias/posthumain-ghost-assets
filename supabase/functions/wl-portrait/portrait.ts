@@ -11,13 +11,32 @@ export function sansGuillemets(t: string): string {
 // Citation telle qu'elle sera affichée : typographie d'origine gardée (guillemets anglais, apostrophes), espaces ramenées à une seule,
 // guillemets français d'encadrement retirés (l'encart les remet lui-même).
 export function propre(t: string): string {
-  return String(t || "").replace(/[\u00a0\u202f\u2009\u2007\s]+/g, " ").replace(/^[«\s]+/, "").replace(/[»\s]+$/, "").trim();
+  return String(t || "").replace(/\[\s*(?:…|\.{3})\s*\]/g, "[…]").replace(/[\u00a0\u202f\u2009\u2007\s]+/g, " ").replace(/^[«\s]+/, "").replace(/[»\s]+$/, "").trim();
+}
+// Coupes (28/11/2026, Jonathan) : une citation peut être coupée, à condition de le signaler par […] — pour s'arrêter juste avant la
+// réponse et donner envie de lire la suite. Les morceaux entre les coupes restent mot pour mot, dans l'ordre du texte d'origine.
+export const COUPE = "[…]", SEGMENT_MIN = 12, COUPES_MAX = 3;
+export function morceaux(citation: string): string[] {
+  return propre(citation).split(COUPE).map((m) => sansGuillemets(m)).filter(Boolean);
 }
 // La citation de l'encart doit reprendre MOT POUR MOT ce qui a été publié ou répondu : jamais de phrase réécrite ou inventée.
+// Elle peut être coupée avec […] : chaque morceau (au moins SEGMENT_MIN caractères) doit alors se retrouver tel quel dans UNE MÊME
+// source, dans le même ordre. Le texte d'origine peut lui-même contenir des […] : ils sont traités de la même façon.
 export function estMotPourMot(citation: string, sources: string[]): boolean {
-  const c = sansGuillemets(citation);
-  if (c.length < 20) return false;
-  return sources.some((s) => norm(s).includes(c));
+  const ms = morceaux(citation);
+  if (!ms.length || ms.length > COUPES_MAX + 1 || ms.join(" ").length < 20 || ms.some((m) => m.length < SEGMENT_MIN)) return false;
+  return sources.some((src) => {
+    const t = norm(src); let i = 0;
+    for (const m of ms) { const k = t.indexOf(m, i); if (k < 0) return false; i = k + m.length; }
+    return true;
+  });
+}
+// Coupe proposée par l'IA pour un passage : acceptée seulement si elle est plus courte, finit par […] et reste mot pour mot.
+export function coupeValable(coupe: string, passage: string, max: number): string | null {
+  const c = propre(coupe);
+  if (!c.endsWith(COUPE) || c.length > max || c.length < 40) return null;
+  if (norm(c.replace(/\s*\[…\]$/, "")).length >= norm(passage).length - 15) return null; // rien n'a vraiment été retiré
+  return estMotPourMot(c, [passage]) ? c : null;
 }
 // Passages entre « » d'un texte publié : les citations parmi lesquelles la journaliste choisit.
 export function extraits(texte: string): string[] {

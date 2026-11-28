@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, propre, sansGuillemets } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, propre, sansGuillemets } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -35,4 +35,20 @@ Deno.test("réponses de Claude lues sans confiance aveugle", () => {
   assertEquals(cadreVisage('{"x":0.3,"y":0.1,"w":0.4,"h":0.5}'), { x: 0.3, y: 0.1, w: 0.4, h: 0.5 });
   assertEquals(cadreVisage('{"x":null}'), null);
   assertEquals(Math.round(cadreVisage('{"x":0.9,"y":0.1,"w":0.4,"h":0.5}')!.w * 100), 10); // borné à l'image
+});
+Deno.test("une citation peut être coupée avec […], les morceaux restent mot pour mot et dans l'ordre", () => {
+  const src = "Les données au repos ne sont en général pas menacées. C'est la cryptographie à clé publique, utilisée pour le partage de secrets, qui est concernée.";
+  assertEquals(estMotPourMot("Les données au repos ne sont en général pas menacées. C'est la cryptographie […]", [src]), true);
+  assertEquals(estMotPourMot("Les données au repos [...] qui est concernée.", [src]), true); // trois points simples acceptés
+  assertEquals(estMotPourMot("qui est concernée. […] Les données au repos ne sont", [src]), false); // ordre inversé : refusé
+  assertEquals(estMotPourMot("Les données au repos sont menacées […]", [src]), false); // mots changés : refusé
+  assertEquals(estMotPourMot("Les données […] pas […] concernée.", [src]), false); // morceaux trop courts : on ne recolle pas des mots épars
+  assertEquals(propre("« Les données au repos [ ... ] »"), "Les données au repos […]");
+});
+Deno.test("coupe proposée par l'IA : gardée seulement si elle retire vraiment quelque chose et reste fidèle", () => {
+  const passage = "Les données au repos ne sont en général pas menacées. C'est la cryptographie à clé publique, utilisée pour le partage de secrets, qui est concernée.";
+  assertEquals(coupeValable("Les données au repos ne sont en général pas menacées. C'est […]", passage, 300), "Les données au repos ne sont en général pas menacées. C'est […]");
+  assertEquals(coupeValable(passage + " […]", passage, 300), null); // rien retiré
+  assertEquals(coupeValable("Les données au repos ne sont pas du tout menacées, mais […]", passage, 300), null); // réécrite
+  assertEquals(coupeValable("Les données au repos ne sont en général pas menacées.", passage, 300), null); // pas de […]
 });
