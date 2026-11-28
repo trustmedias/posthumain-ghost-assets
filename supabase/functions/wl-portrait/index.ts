@@ -132,10 +132,18 @@ function depuisData(d: string): { type: string; octets: Uint8Array } {
 async function situerVisage(type: string, octets: Uint8Array, qui: string) {
   if (!/^image\/(jpeg|png|webp|gif)$/.test(type) || octets.length > 3_500_000) return null;
   try {
-    const j = await claude({ model: MODELE_VISAGE, max_tokens: 120, messages: [{ role: "user", content: [
-      { type: "image", source: { type: "base64", media_type: type, data: b64(octets) } },
-      { type: "text", text: "Situe le visage de la personne principale de cette image (du haut du front au menton, d'une oreille à l'autre). Réponds UNIQUEMENT par un objet JSON {\"x\":…,\"y\":…,\"w\":…,\"h\":…} : coin supérieur gauche, largeur et hauteur, en fractions (0 à 1) de la largeur et de la hauteur de l'image. S'il n'y a pas de visage, ou plusieurs personnes au même plan : {\"x\":null}." }] }] }, qui, "portrait_visage");
-    return cadreVisage(j.texte);
+    // Réponse imposée sous forme d'outil : un objet aux champs numériques, jamais une phrase à déchiffrer.
+    const j = await claude({ model: MODELE_VISAGE, max_tokens: 300,
+      tools: [{ name: "cadre_visage", description: "Indique où se trouve le visage de la personne principale dans l'image.", input_schema: { type: "object", required: ["visage"], properties: {
+        visage: { type: "boolean", description: "true s'il y a un visage principal bien identifiable, false sinon (aucun visage, ou plusieurs personnes au même plan)" },
+        x: { type: "number", description: "bord gauche du visage, en fraction (0 à 1) de la largeur de l'image" }, y: { type: "number", description: "haut du front, en fraction (0 à 1) de la hauteur de l'image" },
+        w: { type: "number", description: "largeur du visage, d'une oreille à l'autre, en fraction de la largeur de l'image" }, h: { type: "number", description: "hauteur du visage, du haut du front au menton, en fraction de la hauteur de l'image" } } } }],
+      tool_choice: { type: "tool", name: "cadre_visage" },
+      messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: type, data: b64(octets) } }, { type: "text", text: "Situe le visage de la personne principale de cette image." }] }] }, qui, "portrait_visage");
+    // deno-lint-ignore no-explicit-any
+    const outil = (j.content || []).find((c: any) => c.type === "tool_use");
+    if (!outil || !outil.input || outil.input.visage === false) return null;
+    return cadreVisage(JSON.stringify({ x: outil.input.x, y: outil.input.y, w: outil.input.w, h: outil.input.h }));
   } catch { return null; }
 }
 
