@@ -16,7 +16,8 @@
      - deux encarts ne se touchent jamais : au moins ECART paragraphes de texte entre eux ;
      - pas de place qui respecte tout ça → pas d'encart (jamais de placement forcé). Les encarts sont servis dans l'ordre ci-dessus :
        s'il n'y a pas d'interview à montrer, l'encart cadeau prend la première place.
-   Chaque encart est rendu dans un Shadow DOM (le mode clair du thème ne peut pas le casser), loin sous la ligne de flottaison (CLS intact).
+   Chaque encart est rendu dans un Shadow DOM (le mode clair du thème ne peut pas le casser), et JAMAIS là où le lecteur voit déjà le texte
+   (29/11/2026, Core Web Vitals) : un emplacement dans l'écran ou au-dessus est sauté au profit du suivant, plus bas → aucun décalage visible (CLS).
    Chargement : <script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@<COMMIT>/encarts/articles.js" defer></script> */
 (function () {
   'use strict';
@@ -102,10 +103,12 @@
       if (l[0]) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'haut' });
       if (htmlCadeau) suite.push({ id: 'ph-encart-cadeau', html: htmlCadeau });
       if (l[1] && places.total >= LONG) suite.push({ id: 'ph-encart-interview-2', e: l[1], ou: 'bas', min: Math.ceil(places.total * 2 / 3) });
-      var rang = -1e9, k = 0;
+      var rang = -1e9, k = 0, H = window.innerHeight || document.documentElement.clientHeight || 800;
+      // déjà sous les yeux du lecteur (ou au-dessus, s'il a fait défiler pendant le chargement) : pas d'insertion là
+      var vu = function (e) { return e.getBoundingClientRect().bottom < H + 200; };
       suite.forEach(function (x) {
         var min = Math.max(rang + ECART, x.min || 0);
-        while (k < places.length && places[k].rang < min) k++;
+        while (k < places.length && (places[k].rang < min || vu(places[k].apres))) k++;
         if (k >= places.length) return;
         var place = places[k]; rang = place.rang; k++;
         if (!x.e) { var Rc = poser(place.apres, x.id, x.html); if (Rc) suivre(Rc, 'utm_source=posthumain&utm_medium=encart_article&utm_campaign=offrir_noel'); return; }
