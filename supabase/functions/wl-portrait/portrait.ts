@@ -159,7 +159,7 @@ export function cadreVisage(texte: string): { x: number; y: number; w: number; h
 const escH = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 // Fondu vers le noir à la fin de sa réponse (29/11/2026, Jonathan) : ses derniers mots s'assombrissent peu à peu, discrètement, comme si
 // la suite disparaissait sous le paywall. Une couleur pleine par mot, pas de dégradé CSS : rendu identique dans tous les clients mail.
-export const FONDU_DE = 235, FONDU_A = 72; // gris #ebebeb du texte → #484848 sur le fond #0f0f0f de l'encart
+export const FONDU_DE = 235, FONDU_A = 24; // gris #ebebeb du texte → #181818, presque le fond #0f0f0f de l'encart (29/11 : #484848 ne finissait pas assez sombre)
 export function citationFondue(texte: string, guillemets: boolean): string {
   const mots = String(texte || "").trim().split(/\s+/).filter(Boolean);
   if (!mots.length) return "";
