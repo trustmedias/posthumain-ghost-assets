@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, citationFondue, fonctionDefaut, pagesDepuisReponse, phrases, propre, remplirEncart, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, citationFondue, fonctionDefaut, pagesDepuisReponse, phrases, propre, remplirEncart, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets, RAYONS, rayonsDeTags, rayonsDepuisTexte, scoreRayon } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -95,4 +95,20 @@ Deno.test("rendu mail : gabarit rempli, rien d'échappé deux fois, bloc questio
   assertEquals(sansQ.includes("Q:"), false);
   assertEquals(sansQ.includes("Vous avez peut-être manqué"), true);
   assertEquals(sansQ.includes("Lire l’interview"), true);
+});
+
+Deno.test("rayons : tags de l'article, score d'une interview, réponse de l'IA", () => {
+  assertEquals(rayonsDeTags(["intelligence-artificielle", "tech", "medecine-et-bio", "premium"]), ["ia", "sante"]);
+  assertEquals(rayonsDeTags(["biotechnologie"]), ["sante"]);
+  assertEquals(rayonsDeTags(["hash-sendpush", "inconnu"]), []);
+  const ryvlin = { rayon: "ia", rayon2: "sante" };
+  assertEquals(scoreRayon(ryvlin, ["sante"]), 1);
+  assertEquals(scoreRayon(ryvlin, ["ia", "societe"]), 2);
+  assertEquals(scoreRayon({ rayon: "societe", rayon2: "" }, ["sante"]), 0);
+  assertEquals(scoreRayon({}, ["ia"]), 0);
+  assertEquals(rayonsDepuisTexte('Voici : {"rayon": "sante", "rayon2": "ia"}'), { rayon: "sante", rayon2: "ia" });
+  assertEquals(rayonsDepuisTexte('{"rayon": "ia", "rayon2": "ia"}'), { rayon: "ia", rayon2: "" });
+  assertEquals(rayonsDepuisTexte('{"rayon": "cuisine"}'), null);
+  // chaque slug n'appartient qu'à un rayon
+  const vus = new Set<string>(); for (const r of RAYONS) for (const t of r.tags) { assertEquals(vus.has(t), false); vus.add(t); }
 });

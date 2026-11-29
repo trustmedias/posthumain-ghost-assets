@@ -65,12 +65,19 @@
     });
   }
   // Interviews à montrer dans cet article, dans l'ordre : jamais celle de la page en cours, jamais deux fois la même personne ;
-  // l'ordre tourne selon le jour et l'article (tirage stable : deux lecteurs voient la même chose le même jour).
-  function ordre(liste) {
+  // d'abord celles du rayon de l'article (29/11/2026 : rayons de ses tags, table envoyée par wl-portrait), par leur rayon principal puis
+  // secondaire, puis les autres à défaut ; à score égal, l'ordre tourne selon le jour et l'article (tirage stable pour tous les lecteurs).
+  function rayonsArticle(table) {
+    var out = [];
+    Array.prototype.forEach.call(document.body.classList, function (c) { var r = c.indexOf('tag-') === 0 && table[c.slice(4)]; if (r && out.indexOf(r) < 0) out.push(r); });
+    return out;
+  }
+  function score(e, rayons) { return e.rayon && rayons.indexOf(e.rayon) >= 0 ? 2 : e.rayon2 && rayons.indexOf(e.rayon2) >= 0 ? 1 : 0; }
+  function ordre(liste, rayons) {
     var ici = location.pathname.replace(/\/+$/, ''), jour = Math.floor(Date.now() / 864e5), vus = {};
     var cle = function (e) { var h = 0, s = ici + '|' + jour + '|' + (e.id || e.nom), i; for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
     return (liste || []).filter(function (e) { try { return e && e.photo && e.citation && e.nom && new URL(e.url).pathname.replace(/\/+$/, '') !== ici; } catch (er) { return false; } })
-      .map(function (e) { return { e: e, h: cle(e) }; }).sort(function (x, y) { return x.h - y.h; }).map(function (x) { return x.e; })
+      .map(function (e) { return { e: e, h: cle(e), s: score(e, rayons) }; }).sort(function (x, y) { return y.s - x.s || x.h - y.h; }).map(function (x) { return x.e; })
       .filter(function (e) { var n = e.nom.toLowerCase(); if (vus[n]) return false; vus[n] = 1; return true; });
   }
   var auPlus = function (p, ms) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, ms); })]); };
@@ -89,7 +96,7 @@
       auPlus(fetch('/members/api/member/', { credentials: 'same-origin' }).then(function (r) { return r.status === 200 ? r.json() : null; }).catch(function () { return null; }), ATTENTE)
     ]).then(function (v) {
       var gabarit = String(v[1] || ''), htmlCadeau = sansCommentaires(v[2]), payant = !!(v[3] && v[3].paid);
-      var l = gabarit.trim() ? ordre(v[0] && v[0].encarts) : [];
+      var l = gabarit.trim() ? ordre(v[0] && v[0].encarts, rayonsArticle((v[0] && v[0].rayons) || {})) : [];
       // Ce qu'on a à montrer, dans l'ordre ; chaque encart prend la première place libre à ECART paragraphes du précédent.
       var suite = [];
       if (l[0]) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'haut' });

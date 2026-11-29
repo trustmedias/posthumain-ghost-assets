@@ -190,3 +190,49 @@ export function remplirEncart(gabarit: string, e: Encart, paye: boolean, ref: st
 export function chemin(u: string): string {
   try { return new URL(u).pathname.replace(/\/+$/g, ""); } catch { return String(u || "").split("?")[0].replace(/\/+$/g, ""); }
 }
+
+// ---------- Rayons (29/11/2026, Jonathan) : une interview ne s'affiche que là où elle a du sens ----------
+// Cinq grands rayons, assez larges pour que plusieurs sujets partagent les mêmes interviews. Un article prend les rayons de ses tags
+// (slugs Ghost des 30 tags de l'Usine, plus les principaux tags anciens du site) ; une interview a un rayon principal et, au besoin, un
+// rayon secondaire, proposés par l'IA d'après ce dont le chercheur parle (le fond, pas le décor) et corrigés par la journaliste.
+// Choix : d'abord une interview du rayon principal de l'article, puis par son rayon secondaire, puis les autres (jamais rien : 29/11, choix b).
+export const RAYONS: { id: string; nom: string; aide: string; tags: string[] }[] = [
+  { id: "ia", nom: "IA & numérique", aide: "intelligence artificielle, logiciels, robots, ordinateurs quantiques, réseaux sociaux, technologies numériques",
+    tags: ["intelligence-artificielle", "informatique", "tech", "robotique", "quantique", "physique-quantique", "productivite", "reseaux-sociaux", "vehicules-autonomes", "realite-virtuelle"] },
+  { id: "sante", nom: "Santé & vivant", aide: "médecine, biologie, biotechnologies, génétique, longévité, cerveau, santé et bien-être",
+    tags: ["sante-bien-etre", "sante", "medecine-et-bio", "biotechnologie", "genetique", "edition-genetique", "longevite", "neurosciences", "cerveau"] },
+  { id: "societe", nom: "Travail, argent & société", aide: "emploi, métiers, éducation, entreprises, économie, finance, budget des ménages, comportements",
+    tags: ["travail", "emploi", "education-6807885b3084bf001a7315ce", "business", "economie", "finance", "crypto", "societe-et-comportement"] },
+  { id: "securite", nom: "Sécurité & pouvoir", aide: "cybersécurité, chiffrement, surveillance, vie privée, États, armées",
+    tags: ["cybersecurite", "surveillance", "gouvernement", "defense"] },
+  { id: "planete", nom: "Planète & sciences", aide: "énergie, climat, environnement, espace, physique, sciences fondamentales",
+    tags: ["science", "physique", "espace", "espace-et-astrophysique", "energie", "energie-renouvelable", "planete-environnement", "changement-climatique", "rechauffement-climatique", "animaux", "nature-68016d50eb9572001b06c1fd", "archeologie-paleontologie"] },
+];
+export const RAYON_IDS = RAYONS.map((r) => r.id);
+export function rayonValable(x: unknown): string { const v = String(x || "").trim(); return RAYON_IDS.includes(v) ? v : ""; }
+// slug de tag Ghost → rayon (envoyé tel quel au site avec la liste publique : une seule source pour la page et pour les mails)
+export function rayonsTags(): Record<string, string> {
+  const m: Record<string, string> = {};
+  for (const r of RAYONS) for (const t of r.tags) m[t] = r.id;
+  return m;
+}
+export function rayonsDeTags(slugs: string[]): string[] {
+  const m = rayonsTags(), out: string[] = [];
+  for (const s of slugs || []) { const r = m[String(s || "").trim()]; if (r && !out.includes(r)) out.push(r); }
+  return out;
+}
+// 2 : son rayon principal est un rayon de l'article ; 1 : par son rayon secondaire ; 0 : sans rapport (montrée seulement à défaut).
+export function scoreRayon(e: { rayon?: string | null; rayon2?: string | null }, rayons: string[]): number {
+  if (e.rayon && rayons.includes(e.rayon)) return 2;
+  if (e.rayon2 && rayons.includes(e.rayon2)) return 1;
+  return 0;
+}
+// Réponse de l'IA (JSON { "rayon": …, "rayon2": … }, éventuellement entouré de texte) → rayons valables, le secondaire distinct.
+export function rayonsDepuisTexte(t: string): { rayon: string; rayon2: string } | null {
+  const m = String(t || "").match(/\{[\s\S]*?\}/);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]), r = rayonValable(j.rayon), r2 = rayonValable(j.rayon2);
+    return r ? { rayon: r, rayon2: r2 && r2 !== r ? r2 : "" } : null;
+  } catch { return null; }
+}

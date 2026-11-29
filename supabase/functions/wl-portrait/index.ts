@@ -22,11 +22,13 @@
 // Appels de l'équipe : POST { token (jeton du membre Ghost), action, ... } ; lecture pour toute l'équipe, écriture pour la rédactrice de
 // la fiche ou un rédacteur en chef (comme wl-citations).
 //   lire { fiche_id } · chercher { fiche_id } · accroches { fiche_id } (coupes proposées, terminées par […]) · image { url | data } · enregistrer { fiche_id, image, source_url, source_page,
-//   citation_courte, fonction, question } · texte { fiche_id, citation_courte, fonction, question } · retirer { fiche_id, motif }
+//   citation_courte, fonction, question, rayon, rayon2 } · texte { fiche_id, citation_courte, fonction, question, rayon, rayon2 } · retirer { fiche_id, motif }
+// Rayons (29/11/2026) : chaque interview a un rayon principal (et au besoin un secondaire) parmi les cinq de portrait.ts ; un article
+// montre d'abord les interviews de ses rayons (déduits de ses tags), puis les autres. L'IA propose (proposerRayons), la journaliste corrige.
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, chemin, citationFondue, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, remplirEncart, questionsDeFiche, questionValable } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, chemin, citationFondue, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, remplirEncart, questionsDeFiche, questionValable, RAYONS, rayonValable, rayonsDeTags, rayonsDepuisTexte, rayonsTags, scoreRayon } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -85,6 +87,43 @@ async function claude(corps: any, qui: string, usage: string): Promise<any> {
   // deno-lint-ignore no-explicit-any
   return { ...j, texte: (j.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n") };
 }
+
+// ---------- Rayon d'une interview (29/11/2026) : l'IA le propose d'après ce dont le chercheur parle, la journaliste le corrige ----------
+const MODELE_RAYON = "claude-sonnet-5-5";
+// deno-lint-ignore no-explicit-any
+async function proposerRayons(f: any, extra: { question?: string; citation?: string }, qui: string): Promise<{ rayon: string; rayon2: string } | null> {
+  const consigne = "Posthumain est un média sur l'IA, la tech, la santé, la science et la société. Une de nos interviews de chercheur sera mise en avant dans des encarts, " +
+    "et seulement dans les articles du même rayon, pour que le lecteur y trouve un sujet proche de celui qu'il lit.\n\nLes rayons :\n" +
+    RAYONS.map((r) => "- " + r.id + " : " + r.nom + " (" + r.aide + ")").join("\n") + "\n\n" +
+    "Classe l'interview selon CE DONT LE CHERCHEUR PARLE VRAIMENT, ce que le lecteur apprendra en la lisant : le fond, pas le décor. " +
+    "Une histoire qui se passe dans un domaine mais dont le vrai sujet est une technologie relève du rayon de cette technologie, et inversement. " +
+    "Rayon principal obligatoire ; rayon secondaire seulement si l'interview apporte vraiment aussi quelque chose à ce second rayon, sinon \"\".\n\n" +
+    "Chercheur : " + String(f.contact_nom || "") + (f.contact_role ? " (" + String(f.contact_role) + ")" : "") + "\nArticle : " + String(f.article_titre || "") + "\n" +
+    (String(f.questions || "").trim() ? "Questions posées :\n" + String(f.questions).slice(0, 2500) + "\n" : "") +
+    (String(f.reponse || "").trim() ? "Ses réponses :\n" + String(f.reponse).slice(0, 5000) + "\n" : "") +
+    (extra.question ? "Question choisie pour l'encart : " + extra.question + "\n" : "") + (extra.citation ? "Début de sa réponse dans l'encart : " + extra.citation + "\n" : "") +
+    "\nRéponds uniquement par un objet JSON : {\"rayon\": \"<id>\", \"rayon2\": \"<id ou vide>\"}";
+  try {
+    const j = await claude({ model: MODELE_RAYON, max_tokens: 3000, messages: [{ role: "user", content: consigne }] }, qui, "portrait_rayon"); // ce modèle réfléchit : marge dans max_tokens
+    return rayonsDepuisTexte(String(j.texte || ""));
+  } catch (_) { return null; } // jamais bloquant : sans rayon, l'interview passe après celles du rayon de l'article
+}
+// Interviews validées avant les rayons (ou dont la proposition a échoué) : classées en tâche de fond, au plus une fois par heure chacune.
+const essaisRayon = new Map<string, number>();
+async function classerManquants(ids: string[]) {
+  const a_faire = ids.filter((id) => Date.now() - (essaisRayon.get(id) || 0) > 3600e3).slice(0, 6);
+  if (!a_faire.length) return;
+  a_faire.forEach((id) => essaisRayon.set(id, Date.now()));
+  const { data: fs } = await db.from("wl_fiches").select("fiche_id,contact_nom,contact_role,article_titre,questions,reponse").in("fiche_id", a_faire);
+  const { data: ps } = await db.from("wl_portraits").select("fiche_id,question,citation_courte,rayon").in("fiche_id", a_faire);
+  await Promise.all((fs || []).map(async (f) => {
+    const p = (ps || []).find((x) => x.fiche_id === f.fiche_id); if (!p || p.rayon) return;
+    const r = await proposerRayons(f, { question: p.question || "", citation: p.citation_courte || "" }, "");
+    if (r) { await db.from("wl_portraits").update({ rayon: r.rayon, rayon2: r.rayon2 || null, rayon_par: "ia" }).eq("fiche_id", f.fiche_id).is("rayon", null); encartsCache = null; }
+  }));
+}
+// deno-lint-ignore no-explicit-any
+const enFond = (p: Promise<unknown>) => { try { (globalThis as any).EdgeRuntime.waitUntil(p.catch(() => null)); } catch (_) { p.catch(() => null); } };
 
 // ---------- Recherche de photos ----------
 // deno-lint-ignore no-explicit-any
@@ -177,7 +216,7 @@ const estPremiumPublie = (p: any) => !!p && p.status === "published" && (p.visib
 let encartsCache: { at: number; liste: any[] } | null = null;
 async function encarts(frais = false) {
   if (!frais && encartsCache && Date.now() - encartsCache.at < 5 * 60e3) return encartsCache.liste;
-  const { data: ps } = await db.from("wl_portraits").select("fiche_id,photo_url,citation_courte,fonction,question,rapporte,validee_le").eq("statut", "validee").not("photo_url", "is", null).not("citation_courte", "is", null);
+  const { data: ps } = await db.from("wl_portraits").select("fiche_id,photo_url,citation_courte,fonction,question,rapporte,validee_le,rayon,rayon2").eq("statut", "validee").not("photo_url", "is", null).not("citation_courte", "is", null);
   const portraits = (ps || []).filter((p) => String(p.citation_courte || "").trim() && String(p.photo_url || "").trim());
   // deno-lint-ignore no-explicit-any
   let liste: any[] = [];
@@ -191,10 +230,12 @@ async function encarts(frais = false) {
       // deno-lint-ignore no-explicit-any
       const actu = (a.tags || []).some((t: any) => t && t.slug === "actu-premium");
       liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: p.photo_url,
-        question: String(p.question || "").trim(), rapporte: !!p.rapporte, citation_html: citationFondue(String(p.citation_courte).trim(), !p.rapporte), url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le });
+        question: String(p.question || "").trim(), rapporte: !!p.rapporte, citation_html: citationFondue(String(p.citation_courte).trim(), !p.rapporte), url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le, rayon: p.rayon || "", rayon2: p.rayon2 || "" });
     }
     liste.sort((x, y) => String(y.le || "").localeCompare(String(x.le || "")));
     liste = liste.slice(0, 12);
+    const sansRayon = liste.filter((e) => !e.rayon).map((e) => String(e.id));
+    if (sansRayon.length) enFond(classerManquants(sansRayon));
   }
   encartsCache = { at: Date.now(), liste };
   return liste;
@@ -214,9 +255,25 @@ async function encartMail(exclure: string[], ref: string) {
   const sauf = new Set(exclure.map(chemin).filter(Boolean));
   const liste = (await encarts()).filter((e) => !sauf.has(chemin(e.url)));
   if (!liste.length) return null;
-  const e = liste[Math.floor(Date.now() / 864e5) % liste.length], g = await gabarit();
+  // Rayons du mail = ceux des articles qu'il présente (leurs tags dans Ghost) : l'interview choisie en priorité dans ces rayons.
+  let rayons: string[] = [];
+  try { rayons = await rayonsDesPages([...sauf]); } catch (_) { rayons = []; }
+  const meilleur = Math.max(...liste.map((e) => scoreRayon(e, rayons)));
+  const tete = liste.filter((e) => scoreRayon(e, rayons) === meilleur);
+  const e = tete[Math.floor(Date.now() / 864e5) % tete.length], g = await gabarit();
   if (!g.includes("{{CITATION_HTML}}")) return null;
-  return { libre: remplirEncart(g, e, false, ref), paye: remplirEncart(g, e, true, ref + "-abonne"), nom: e.nom, titre: e.titre, question: e.question, interviews: liste.length };
+  return { libre: remplirEncart(g, e, false, ref), paye: remplirEncart(g, e, true, ref + "-abonne"), nom: e.nom, titre: e.titre, question: e.question, interviews: liste.length, rayons, rayon: e.rayon || "" };
+}
+// Rayons de pages du site (chemins « /slug ») d'après les tags de leurs articles dans Ghost.
+async function rayonsDesPages(chemins: string[]): Promise<string[]> {
+  const slugs = [...new Set(chemins.map((c) => String(c || "").split("/").filter(Boolean).pop() || "").filter((x) => /^[a-z0-9-]{1,190}$/.test(x)))].slice(0, 30);
+  if (!slugs.length) return [];
+  const base = (env("GHOST_ADMIN_API_URL") || "https://the-last-journal.ghost.io").replace(/\/+$/g, "");
+  const u = base + "/ghost/api/admin/posts/?fields=id,slug&include=tags&limit=50&filter=" + encodeURIComponent("slug:[" + slugs.join(",") + "]");
+  const r = await fetch(u, { headers: { Authorization: "Ghost " + await ghostJwt(), "Accept-Version": "v5.0" }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return [];
+  // deno-lint-ignore no-explicit-any
+  return rayonsDeTags(((await r.json()).posts || []).flatMap((p: any) => (p.tags || []).map((t: any) => String(t.slug || ""))));
 }
 
 // deno-lint-ignore no-explicit-any
@@ -255,12 +312,12 @@ Deno.serve(async (req) => {
         const ref = String(q.get("ref") || "brief-interview").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "brief-interview";
         return out({ ok: true, encart: await encartMail(String(q.get("exclure") || "").split("|").slice(0, 30), ref) });
       }
-      return out({ ok: true, encarts: await encarts() }, 200, "public, max-age=300");
+      return out({ ok: true, encarts: await encarts(), rayons: rayonsTags() }, 200, "public, max-age=300");
     }
     if (req.method !== "POST") return out({ ok: false, why: "method" }, 405);
     // deno-lint-ignore no-explicit-any
     let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
-    if (b.action === "encarts" && !b.token) return out({ ok: true, encarts: await encarts() });
+    if (b.action === "encarts" && !b.token) return out({ ok: true, encarts: await encarts(), rayons: rayonsTags() });
 
     const me = await membre(String(b.token || "")).catch(() => null);
     if (!me) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
@@ -277,6 +334,15 @@ Deno.serve(async (req) => {
     const f = f0 && f0[0];
     if (!f) return out({ ok: false, why: "fiche introuvable" }, 404);
     const peut = me.chef || f.redacteur === me.id;
+    // Rayons choisis par la journaliste ; à défaut, proposés par l'IA (jamais bloquant : sans rayon, classés plus tard en tâche de fond).
+    // deno-lint-ignore no-explicit-any
+    const rayonsChoisis = async (b: any, t: any, avant: any) => {
+      const r = rayonValable(b.rayon), r2 = rayonValable(b.rayon2);
+      if (!r && avant && avant.rayon) return {}; // rien de choisi : on garde le rayon déjà enregistré
+      if (r) return { rayon: r, rayon2: r2 && r2 !== r ? r2 : null, rayon_par: b.rayon_ia === r && (b.rayon2_ia || "") === (r2 || "") ? "ia" : me.id };
+      const p = await proposerRayons(f, { question: t.question || "", citation: t.citation || "" }, me.id);
+      return p ? { rayon: p.rayon, rayon2: p.rayon2 || null, rayon_par: "ia" } : {};
+    };
     const lire = async () => { const { data } = await db.from("wl_portraits").select("*").eq("fiche_id", f.fiche_id).limit(1); return (data && data[0]) || null; };
 
     if (b.action === "lire") {
@@ -288,7 +354,7 @@ Deno.serve(async (req) => {
       let article = null;
       try { const a = (await articlesGhost([String(f.article_id || "")])).get(String(f.article_id || "")); if (a) article = { publie: a.status === "published", premium: a.visibility === "paid" || a.visibility === "tiers", url: a.url || "", titre: a.title || "" }; } catch (_) { /* info facultative */ }
       return out({ ok: true, portrait: await lire(), peut, extraits: liste, rapportes, fonction_defaut: fonctionDefaut(String(f.contact_role || ""), String(f.contact_institution || "")), insere: f.statut === "inséré", article, cit_max: CIT_MAX, fonction_max: FONCTION_MAX,
-        questions: questionsDeFiche(String(f.questions || "")), francais: String(f.langue || "fr") === "fr", question_max: QUESTION_MAX });
+        questions: questionsDeFiche(String(f.questions || "")), francais: String(f.langue || "fr") === "fr", question_max: QUESTION_MAX, rayons: RAYONS.map((r) => ({ id: r.id, nom: r.nom })) });
     }
     if (!peut) return out({ ok: false, why: "seule la rédactrice de cette fiche (ou le rédacteur en chef) peut gérer sa photo" }, 403);
 
@@ -301,7 +367,7 @@ Deno.serve(async (req) => {
       const directes = extraits(String(f.citation || "") + "\n" + props);
       const rapporte = !directes.length; // entretien publié au style indirect : on coupe les phrases publiées, affichées sans guillemets
       const liste = (rapporte ? phrases(String(f.citation || "") + "\n" + props) : directes).slice(0, rapporte ? 12 : 8);
-      if (!liste.length) return out({ ok: true, coupes: [] });
+      if (!liste.length) return out({ ok: true, coupes: [], rayons: await proposerRayons(f, {}, me.id) });
       const questions = questionsDeFiche(String(f.questions || "")), francais = String(f.langue || "fr") === "fr";
       const consigne = "Tu prépares l'accroche d'un encart publicitaire qui met en avant l'interview d'un chercheur, pour donner envie de s'abonner et de lire l'enquête où elle se trouve.\n" +
         "L'encart montre une question que Posthumain lui a posée, puis le TOUT DÉBUT de sa réponse, coupé avant qu'elle ne livre la moindre information : le lecteur sait de quoi il va parler, pas encore ce qu'il dit.\n" +
@@ -321,6 +387,7 @@ Deno.serve(async (req) => {
         "- la coupe tombe à un endroit naturel (après une virgule, deux-points, un verbe, « que », « car »…) et la partie gardée se lit seule ;\n" +
         "- ne fais jamais dire au chercheur autre chose que ce qu'il dit : ne coupe pas une négation ou une nuance dont l'absence changerait le sens ;\n" +
         "- entre 45 et 150 caractères ;\n- si un passage ne se prête pas à une coupe, renvoie-le quand même avec « q », sans « texte ».";
+      const rayonsP = proposerRayons(f, {}, me.id); // en parallèle des coupes : le rayon proposé pré-coche le choix de la journaliste
       const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 8000, // ce modèle réfléchit avant de répondre : la réflexion compte dans max_tokens
         tools: [{ name: "coupes", description: "Renvoie, pour chaque passage, la question à laquelle il répond et sa version coupée, et pour chaque question sa version d'encart.", input_schema: { type: "object", required: ["coupes"], properties: {
           coupes: { type: "array", items: { type: "object", required: ["n"], properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […] (absent si le passage ne se prête pas à une coupe)" },
@@ -356,7 +423,7 @@ Deno.serve(async (req) => {
       // proposees / ecartees : pour comprendre, côté équipe, pourquoi une coupe n'est pas montrée (infidèle, trop longue, sans […]).
       // deno-lint-ignore no-explicit-any
       const forme = { arret: j.stop_reason, blocs: (j.content || []).map((c: any) => c.type).join(","), texte: String(j.texte || "").slice(0, 300), entree: outil ? JSON.stringify(outil.input).slice(0, 300) : "" };
-      return out({ ok: true, rapporte, questions_fr: traductions, questions_envoyees: questions, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
+      return out({ ok: true, rayons: await rayonsP, rapporte, questions_fr: traductions, questions_envoyees: questions, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
     }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
@@ -371,6 +438,7 @@ Deno.serve(async (req) => {
       const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""), String(b.question || ""));
       if (!t.ok) return out({ ok: false, why: t.why });
       const avant = await lire();
+      const ry = await rayonsChoisis(b, t, avant);
       const chemin = f.fiche_id.replace(/[^a-zA-Z0-9_-]/g, "") + "-" + Date.now().toString(36) + ".jpg";
       const up = await db.storage.from(BUCKET).upload(chemin, octets, { contentType: "image/jpeg", cacheControl: "3600", upsert: false });
       if (up.error) throw new Error("rangement de l’image : " + up.error.message);
@@ -378,7 +446,7 @@ Deno.serve(async (req) => {
       const src = adresseSure(String(b.source_url || "")), page = adresseSure(String(b.source_page || ""));
       const now = new Date().toISOString();
       const { data, error } = await db.from("wl_portraits").upsert({ fiche_id: f.fiche_id, statut: "validee", photo_url: url, photo_chemin: chemin, source_url: src ? src.toString().slice(0, 1000) : (b.source_url === "fichier" ? "fichier" : null),
-        source_page: page ? page.toString().slice(0, 1000) : null, citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, rapporte: !!t.rapporte, validee_par: me.id, validee_le: now, retiree_par: null, retiree_le: null, retrait_motif: null, updated_at: now }, { onConflict: "fiche_id" }).select("*");
+        source_page: page ? page.toString().slice(0, 1000) : null, citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, rapporte: !!t.rapporte, ...ry, validee_par: me.id, validee_le: now, retiree_par: null, retiree_le: null, retrait_motif: null, updated_at: now }, { onConflict: "fiche_id" }).select("*");
       if (error) throw error;
       if (avant && avant.photo_chemin && avant.photo_chemin !== chemin) await db.storage.from(BUCKET).remove([avant.photo_chemin]).catch(() => null);
       await historique(f, "photo validée pour l’encart interview" + (src ? " (source : " + src.hostname + ")" : ""), me.id);
@@ -397,7 +465,8 @@ Deno.serve(async (req) => {
       const p = await lire(); if (!p || p.statut !== "validee") return out({ ok: false, why: "pas de photo validée pour cette fiche" });
       const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""), String(b.question || ""));
       if (!t.ok) return out({ ok: false, why: t.why });
-      const { data, error } = await db.from("wl_portraits").update({ citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, rapporte: !!t.rapporte, updated_at: new Date().toISOString() }).eq("fiche_id", f.fiche_id).select("*");
+      const ry = await rayonsChoisis(b, t, p);
+      const { data, error } = await db.from("wl_portraits").update({ citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, rapporte: !!t.rapporte, ...ry, updated_at: new Date().toISOString() }).eq("fiche_id", f.fiche_id).select("*");
       if (error) throw error;
       encartsCache = null;
       return out({ ok: true, portrait: data && data[0], peut });

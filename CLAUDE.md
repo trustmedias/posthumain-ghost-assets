@@ -118,6 +118,13 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   (GET `?rendu=mail&exclure=…&ref=…`, `remplirEncart` dans portrait.ts, gabarit lu au commit déployé) : toute évolution se fait dans le
   dépôt + redéploiement de wl-portrait, sans toucher au nœud. Deux cartes : gratuits (marqueur `data-ph-brief-cta`, status:free) et abonnés
   (`data-ph-brief-itw-paye`, status:-free) ; secours sans ces cartes si le ciblage échoue ; jamais une enquête déjà mise en avant dans le brief.
+- **Rayons** (29/11/2026) : 5 grands rayons (`RAYONS` dans `wl-portrait/portrait.ts`, seule source : slugs des tags Ghost → rayon) — IA & numérique,
+  Santé & vivant, Travail, argent & société, Sécurité & pouvoir, Planète & sciences. Un article prend les rayons de ses tags (classes `tag-…` du
+  body côté site, tags Ghost des articles du brief côté mail) ; une interview a un rayon principal et un secondaire facultatif (`wl_portraits.rayon`,
+  `rayon2`, `rayon_par`), classée selon ce dont le chercheur parle (le fond, pas le décor) : l'IA propose (`proposerRayons`, aussi en tâche de fond
+  pour les interviews sans rayon), la journaliste corrige dans le studio photo (pastilles). Ordre : rayon principal de l'article, puis secondaire,
+  puis les autres À DÉFAUT (choix de Jonathan : jamais d'article sans encart pour cause de rayon). La liste publique envoie `rayons` (table tag →
+  rayon) ; ajouter un tag au vocabulaire de l'Usine = l'ajouter dans `RAYONS`.
 - Encart cadeau : `offrir/encart.html` (source unique mail + web), arrêt automatique à la date `CADEAU_JUSQUAU`.
 - Encart interview : gabarit `encarts/interview.html` (tables + styles en ligne, prévu aussi pour les mails), données de la fonction
   Supabase `wl-portrait` (GET public). Il ne renvoie QUE vers un article premium publié contenant l'interview, jamais vers un gratuit.
