@@ -206,44 +206,23 @@ try{
   }
 }catch(_ev){ /* le bloc vote ne doit jamais bloquer le brief */ }
 // ===== ENCART INTERVIEW (29/11/2026, Jonathan) : en bas du brief, juste avant la signature =====
-// Le même encart que dans les articles gratuits du site : gabarit encarts/interview.html du dépôt posthumain-ghost-assets (tables + styles
-// en ligne, prévu pour les mails), données de la fonction Supabase wl-portrait (interviews dont la photo est validée et l'article premium
-// publié). On y lit l'article premium d'où vient l'interview, le chercheur, la question posée (version courte) et le début de sa réponse.
+// Le même encart que dans les articles gratuits du site. Il est fabriqué par la fonction Supabase wl-portrait (GET ?rendu=mail) : gabarit
+// encarts/interview.html du dépôt posthumain-ghost-assets, interview du jour, réponse en fondu vers le noir. Toute évolution de l'encart se
+// fait donc dans le dépôt, sans toucher à ce nœud. On lui passe les articles déjà présents dans ce brief pour ne pas les montrer deux fois.
 // Deux cartes : gratuits « Ce que vous ratez… » (marqueur data-ph-brief-cta : même ciblage status:free que l'encart enquêtes) et abonnés
-// « Vous avez peut-être manqué… » (marqueur data-ph-brief-itw-paye : ciblage status:-free). Une interview par brief, qui tourne de jour en
-// jour, jamais celle d'une enquête déjà mise en avant dans ce brief. Au moindre problème, le brief part sans ce bloc.
-const ITW_GABARIT='https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@3c86e27d26eda174999ab87254578c0f375beda8/encarts/interview.html'; // 🎛️ commit du gabarit
+// « Vous avez peut-être manqué… » (marqueur data-ph-brief-itw-paye : ciblage status:-free). Au moindre problème, le brief part sans ce bloc.
 let itwHtml='', itwInfo=null;
 try{
-  const [_il,_ig]=await Promise.all([
-    http({method:'GET',url:'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/wl-portrait',json:true,timeout:10000}),
-    http({method:'GET',url:ITW_GABARIT,timeout:10000})
-  ]);
-  const gab=String(_ig||'');
-  const chemin=(u)=>{ try{ return new URL(/^https?:/i.test(u)?u:ghostUrl+u).pathname.replace(/\/+$/,''); }catch(_){ return String(u||''); } };
-  const deja=new Set(articles.map(a=>chemin(a.url)));
-  for(const m of String(promo||'').matchAll(/href="([^"]+)"/g)) deja.add(chemin(m[1].split('?')[0]));
-  if(_abPick&&_abPick.url) deja.add(chemin(_abPick.url));
-  const liste=((_il&&_il.encarts)||[]).filter(e=>e&&e.url&&e.photo&&e.citation&&e.nom&&!deja.has(chemin(e.url)));
-  if(gab.indexOf('{{CITATION}}')!==-1 && liste.length){
-    const e=liste[Math.floor(Date.now()/864e5)%liste.length];
-    const q=String(e.question||'').trim(), genre=e.genre==='article'?'article premium':'enquête';
-    const escA=(s)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    const carte=(paye)=>{
-      const ch={ BANDEAU: paye?'Vous avez peut-être manqué cette interview':'Ce que vous ratez sans l’abonnement premium',
-        URL: e.url+(e.url.indexOf('?')>=0?'&':'?')+'ref=brief-interview'+(paye?'-abonne':''),
-        GENRE: (genre==='enquête'?'enquête premium':genre).toUpperCase(), TITRE: e.titre||'', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction||'',
-        QUESTION: q, LIBELLE: q?'> SA RÉPONSE':'> EXTRAIT DE L’INTERVIEW', OUVRE: e.rapporte?'':'« ', FERME: e.rapporte?'':' »', CITATION: e.citation,
-        SUITE: paye?((q?'Sa réponse complète':'L’interview complète')+' est dans l’'+genre+', incluse dans votre abonnement.')
-                   :('🔒 La suite '+(q?'de sa réponse':'de l’interview')+' est réservée aux abonnés premium.'),
-        BOUTON: q?'Lire toute sa réponse →':'Lire l’interview →', PIED: 'Interview exclusive, réalisée pour Posthumain.' };
-      let g=q?gab:gab.replace(/<!--QUESTION-DEBUT-->[\s\S]*?<!--QUESTION-FIN-->/g,'');
-      g=g.replace(/<!--[\s\S]*?-->/g,'').trim().replace(/\{\{([A-Z]+)\}\}/g,(m,k)=>escA(ch[k]==null?'':ch[k]));
-      g=g.replace('<table ','<table '+(paye?'data-ph-brief-itw-paye="1" ':'data-ph-brief-cta="1" data-ph-brief-itw="1" '));
-      return '<!--kg-card-begin: html-->'+g+'<!--kg-card-end: html-->';
-    };
-    itwHtml=carte(false)+carte(true);
-    itwInfo={nom:e.nom, article:e.titre, question:q, interviews:liste.length};
+  const _deja=articles.map(a=>a.url);
+  for(const m of String(promo||'').matchAll(/href="([^"]+)"/g)) _deja.push(m[1].split('?')[0]);
+  if(_abPick&&_abPick.url) _deja.push(_abPick.url);
+  const _abs=_deja.filter(Boolean).map(u=>/^https?:/i.test(u)?u:ghostUrl+u);
+  const _ir=await http({method:'GET',url:'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/wl-portrait?rendu=mail&ref=brief-interview&exclure='+encodeURIComponent(_abs.join('|')),json:true,timeout:15000});
+  const _ie=_ir&&_ir.encart;
+  if(_ie&&typeof _ie.libre==='string'&&typeof _ie.paye==='string'&&_ie.libre.indexOf('<table ')===0&&_ie.paye.indexOf('<table ')===0){
+    const _carte=(h,marque)=>'<!--kg-card-begin: html-->'+h.replace('<table ','<table '+marque)+'<!--kg-card-end: html-->';
+    itwHtml=_carte(_ie.libre,'data-ph-brief-cta="1" data-ph-brief-itw="1" ')+_carte(_ie.paye,'data-ph-brief-itw-paye="1" ');
+    itwInfo={nom:_ie.nom, article:_ie.titre, question:_ie.question||'', interviews:_ie.interviews};
   }
 }catch(_ei){ itwHtml=''; /* l'encart interview ne doit jamais bloquer le brief */ }
 const buildHtml=(p,itw=true)=>introHtml+artBlocks.slice(0,_cut).join('')+p+artBlocks.slice(_cut).join('')+voteHtml+(itw?itwHtml:'')+sigHtml; // itw=false : version de secours sans encart ciblé

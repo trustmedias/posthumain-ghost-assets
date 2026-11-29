@@ -114,8 +114,9 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Avant toute modification du Code injection : sauvegarder l'ancienne version complète dans la table Supabase `site_sauvegardes`
   (`cle`, `sha256`, `contenu`) et vérifier que l'empreinte correspond à ce que Ghost renvoie ; puis écrire ancienne version + ajout.
 - Brief du soir (29/11/2026) : l'encart interview est aussi en bas du brief, juste avant la signature (nœud n8n « Publie les briefs » du
-  workflow « Posthumain — Radar + Usine articles »). Même gabarit, épinglé par commit (`ITW_GABARIT` dans le nœud : à changer après une
-  modification du gabarit), même liste `wl-portrait`. Deux cartes : gratuits (marqueur `data-ph-brief-cta`, status:free) et abonnés
+  workflow « Posthumain — Radar + Usine articles », source `n8n/usine-publie-briefs.js`). L'encart est FABRIQUÉ par `wl-portrait`
+  (GET `?rendu=mail&exclure=…&ref=…`, `remplirEncart` dans portrait.ts, gabarit lu au commit déployé) : toute évolution se fait dans le
+  dépôt + redéploiement de wl-portrait, sans toucher au nœud. Deux cartes : gratuits (marqueur `data-ph-brief-cta`, status:free) et abonnés
   (`data-ph-brief-itw-paye`, status:-free) ; secours sans ces cartes si le ciblage échoue ; jamais une enquête déjà mise en avant dans le brief.
 - Encart cadeau : `offrir/encart.html` (source unique mail + web), arrêt automatique à la date `CADEAU_JUSQUAU`.
 - Encart interview : gabarit `encarts/interview.html` (tables + styles en ligne, prévu aussi pour les mails), données de la fonction
@@ -129,6 +130,9 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   quelles étaient trop longues, pas vendeuses). Sa RÉPONSE n'est jamais reformulée, seulement coupée, et coupée TÔT : avant la première
   information (chiffre, mécanisme, conclusion, conseil). L'IA dit aussi à quelle question répond chaque passage. Sans question,
   le bloc QUESTION du gabarit est retiré et l'encart montre « > EXTRAIT DE L'INTERVIEW ».
+- Fondu (29/11/2026) : les derniers mots de sa réponse s'assombrissent vers le noir (`citationFondue`, portrait.ts : une couleur pleine par
+  mot, pas de dégradé CSS, pour les mails). Champ `{{CITATION_HTML}}` du gabarit, seul champ non échappé ; le site le reçoit tout fait
+  (`citation_html` de la liste publique).
 - Propos rapportés (29/11/2026) : un entretien publié au style indirect (souvent par téléphone, « Selon lui, … ») n'a pas de citation entre
   « » assez longue. L'outil photo propose alors les phrases publiées (`phrases`, portrait.ts) ; le serveur décide seul : entre guillemets
   seulement ses mots exacts (passage publié entre « », ou sa réponse écrite), sinon phrase publiée mot pour mot affichée SANS guillemets

@@ -105,13 +105,14 @@
         var e = x.e, q = String(e.question || '').trim(), genre = e.genre === 'article' ? 'article premium' : 'enquête'; // actu premium : « article premium », enquête premium : « enquête »
         var champs = { BANDEAU: payant ? 'Vous avez peut-être manqué cette interview' : 'Ce que vous ratez sans l’abonnement premium',
           URL: e.url, GENRE: (genre === 'enquête' ? 'enquête premium' : genre).toUpperCase(), TITRE: e.titre || '', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', QUESTION: q,
-          LIBELLE: q ? '> SA RÉPONSE' : '> EXTRAIT DE L’INTERVIEW', CITATION: e.citation,
-          OUVRE: e.rapporte ? '' : '«\u00a0', FERME: e.rapporte ? '' : '\u00a0»', // propos rapportés : jamais de guillemets
+          LIBELLE: q ? '> SA RÉPONSE' : '> EXTRAIT DE L’INTERVIEW',
+          // sa réponse en fondu vers le noir, fabriquée (et échappée) par wl-portrait ; repli : texte simple
+          CITATION_HTML: e.citation_html || esc((e.rapporte ? '' : '«\u00a0') + e.citation + (e.rapporte ? '' : '\u00a0»')),
           SUITE: payant ? (q ? 'Sa réponse complète' : 'L’interview complète') + ' est dans l’' + genre + ', incluse dans votre abonnement.'
             : '🔒 La suite ' + (q ? 'de sa réponse' : 'de l’interview') + ' est réservée aux abonnés premium.',
           BOUTON: q ? 'Lire toute sa réponse →' : 'Lire l’interview →', PIED: 'Interview exclusive, réalisée pour Posthumain.' };
         var g = sansCommentaires(q ? gabarit : gabarit.replace(/<!--QUESTION-DEBUT-->[\s\S]*?<!--QUESTION-FIN-->/g, ''));
-        var R = poser(place.apres, x.id, g.replace(/\{\{([A-Z]+)\}\}/g, function (m, c2) { return champs[c2] == null ? '' : esc(champs[c2]); }));
+        var R = poser(place.apres, x.id, g.replace(/\{\{([A-Z_]+)\}\}/g, function (m, c2) { return champs[c2] == null ? '' : c2 === 'CITATION_HTML' ? champs[c2] : esc(champs[c2]); }));
         if (R) suivre(R, 'utm_source=posthumain&utm_medium=encart_interview&utm_campaign=interviews&utm_content=' + x.ou);
       });
     });

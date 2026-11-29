@@ -154,3 +154,38 @@ export function cadreVisage(texte: string): { x: number; y: number; w: number; h
   const x = b(j.x), y = b(j.y), w = Math.min(b(j.w), 1 - x), h = Math.min(b(j.h), 1 - y);
   return w > 0.03 && h > 0.03 ? { x, y, w, h } : null;
 }
+
+// ---------- Rendu de l'encart ----------
+const escH = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+// Fondu vers le noir à la fin de sa réponse (29/11/2026, Jonathan) : ses derniers mots s'assombrissent peu à peu, discrètement, comme si
+// la suite disparaissait sous le paywall. Une couleur pleine par mot, pas de dégradé CSS : rendu identique dans tous les clients mail.
+export const FONDU_DE = 235, FONDU_A = 72; // gris #ebebeb du texte → #484848 sur le fond #0f0f0f de l'encart
+export function citationFondue(texte: string, guillemets: boolean): string {
+  const mots = String(texte || "").trim().split(/\s+/).filter(Boolean);
+  if (!mots.length) return "";
+  const k = Math.min(mots.length, Math.max(3, Math.min(9, Math.round(mots.length * 0.35))));
+  const debut = mots.length - k;
+  const gris = (i: number) => { const v = Math.round(FONDU_DE - (FONDU_DE - FONDU_A) * (i + 1) / k).toString(16).padStart(2, "0"); return "#" + v + v + v; };
+  const fin = mots.slice(debut).map((m, i) => '<span style="color:' + gris(i) + ";-webkit-text-fill-color:" + gris(i) + ';">' + escH(m) + (guillemets && i === k - 1 ? "&nbsp;»" : "") + "</span>");
+  return (guillemets ? "«&nbsp;" : "") + mots.slice(0, debut).map(escH).join(" ") + (debut ? " " : "") + fin.join(" ");
+}
+// Remplit le gabarit encarts/interview.html (version mail). paye : carte des abonnés. Les textes sont ceux du site (encarts/articles.js).
+export type Encart = { url: string; titre?: string; photo: string; nom: string; fonction?: string; citation: string; question?: string; rapporte?: boolean; genre?: string };
+export function remplirEncart(gabarit: string, e: Encart, paye: boolean, ref: string): string {
+  const q = String(e.question || "").trim(), genre = e.genre === "article" ? "article premium" : "enquête";
+  const champs: Record<string, string> = {
+    BANDEAU: paye ? "Vous avez peut-être manqué cette interview" : "Ce que vous ratez sans l’abonnement premium",
+    URL: e.url + (e.url.indexOf("?") >= 0 ? "&" : "?") + "ref=" + ref,
+    GENRE: (genre === "enquête" ? "enquête premium" : genre).toUpperCase(), TITRE: e.titre || "", PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || "",
+    QUESTION: q, LIBELLE: q ? "> SA RÉPONSE" : "> EXTRAIT DE L’INTERVIEW",
+    SUITE: paye ? (q ? "Sa réponse complète" : "L’interview complète") + " est dans l’" + genre + ", incluse dans votre abonnement."
+      : "🔒 La suite " + (q ? "de sa réponse" : "de l’interview") + " est réservée aux abonnés premium.",
+    BOUTON: q ? "Lire toute sa réponse →" : "Lire l’interview →", PIED: "Interview exclusive, réalisée pour Posthumain.",
+  };
+  let g = q ? gabarit : gabarit.replace(/<!--QUESTION-DEBUT-->[\s\S]*?<!--QUESTION-FIN-->/g, "");
+  g = g.replace(/<!--[\s\S]*?-->/g, "").trim();
+  return g.replace(/\{\{([A-Z_]+)\}\}/g, (_m, k: string) => k === "CITATION_HTML" ? citationFondue(e.citation, !e.rapporte) : escH(champs[k] ?? ""));
+}
+export function chemin(u: string): string {
+  try { return new URL(u).pathname.replace(/\/+$/g, ""); } catch { return String(u || "").split("?")[0].replace(/\/+$/g, ""); }
+}

@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, phrases, propre, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, citationFondue, fonctionDefaut, pagesDepuisReponse, phrases, propre, remplirEncart, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -70,4 +70,29 @@ Deno.test("propos rapportés : phrases du texte publié, proposées quand il n'y
   const ps = phrases(pub);
   assertEquals(ps.length, 3);
   assertEquals(ps[1], "Selon lui, dans presque tous les cas filmés, le décès a suivi une crise généralisée.");
+});
+
+Deno.test("fondu : les derniers mots s'assombrissent, le texte reste mot pour mot et échappé", () => {
+  const h = citationFondue("Les données au repos ne sont en général pas <menacées> par ces machines. […]", true);
+  assertEquals(h.startsWith("«&nbsp;Les données au repos"), true);
+  assertEquals(h.includes("&lt;menacées&gt;"), true); // échappé
+  assertEquals(h.includes("[…]&nbsp;»</span>"), true); // le guillemet fermant s'efface avec le dernier mot
+  assertEquals((h.match(/<span /g) || []).length, 5); // 35 % de 14 mots, arrondi
+  assertEquals(h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">"), "« Les données au repos ne sont en général pas <menacées> par ces machines. […] »");
+  assertEquals(citationFondue("Selon lui, le risque reste rare […]", false).startsWith("Selon lui,"), true); // propos rapportés : pas de guillemets
+  assertEquals(citationFondue("", true), "");
+});
+Deno.test("rendu mail : gabarit rempli, rien d'échappé deux fois, bloc question retiré sans question", () => {
+  const gab = "<!-- note --><table x><tr><td>{{BANDEAU}}|{{GENRE}}|<!--QUESTION-DEBUT-->Q:{{QUESTION}}<!--QUESTION-FIN-->|{{CITATION_HTML}}|{{URL}}|{{BOUTON}}</td></tr></table>";
+  const e = { url: "https://posthumain.com/x/", titre: "T", photo: "p.jpg", nom: "N", citation: "un deux trois quatre", question: "Pourquoi « ça » ?", genre: "enquête" };
+  const libre = remplirEncart(gab, e, false, "brief-interview");
+  assertEquals(libre.startsWith("<table x>"), true);
+  assertEquals(libre.includes("Ce que vous ratez"), true);
+  assertEquals(libre.includes("ENQUÊTE PREMIUM"), true);
+  assertEquals(libre.includes("https://posthumain.com/x/?ref=brief-interview"), true);
+  assertEquals(libre.includes("<span style="), true);
+  const sansQ = remplirEncart(gab, { ...e, question: "" }, true, "brief-interview-abonne");
+  assertEquals(sansQ.includes("Q:"), false);
+  assertEquals(sansQ.includes("Vous avez peut-être manqué"), true);
+  assertEquals(sansQ.includes("Lire l’interview"), true);
 });

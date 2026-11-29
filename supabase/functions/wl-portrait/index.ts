@@ -26,7 +26,7 @@
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, questionsDeFiche, questionValable } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, chemin, citationFondue, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, remplirEncart, questionsDeFiche, questionValable } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -191,13 +191,32 @@ async function encarts(frais = false) {
       // deno-lint-ignore no-explicit-any
       const actu = (a.tags || []).some((t: any) => t && t.slug === "actu-premium");
       liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: p.photo_url,
-        question: String(p.question || "").trim(), rapporte: !!p.rapporte, url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le });
+        question: String(p.question || "").trim(), rapporte: !!p.rapporte, citation_html: citationFondue(String(p.citation_courte).trim(), !p.rapporte), url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le });
     }
     liste.sort((x, y) => String(y.le || "").localeCompare(String(x.le || "")));
     liste = liste.slice(0, 12);
   }
   encartsCache = { at: Date.now(), liste };
   return liste;
+}
+
+// Gabarit de l'encart, lu dans le dépôt au même commit que ce code (le déploiement importe index.ts depuis GitHub).
+let gabaritCache = "";
+async function gabarit(): Promise<string> {
+  if (gabaritCache) return gabaritCache;
+  const r = await fetch(new URL("../../../encarts/interview.html", import.meta.url), { signal: AbortSignal.timeout(10000) });
+  const t = r.ok ? await r.text() : "";
+  if (t.includes("{{CITATION_HTML}}")) gabaritCache = t;
+  return t;
+}
+// Encart prêt pour un mail (brief du soir, 29/11/2026) : l'interview du jour, en dehors des articles déjà présents dans le mail.
+async function encartMail(exclure: string[], ref: string) {
+  const sauf = new Set(exclure.map(chemin).filter(Boolean));
+  const liste = (await encarts()).filter((e) => !sauf.has(chemin(e.url)));
+  if (!liste.length) return null;
+  const e = liste[Math.floor(Date.now() / 864e5) % liste.length], g = await gabarit();
+  if (!g.includes("{{CITATION_HTML}}")) return null;
+  return { libre: remplirEncart(g, e, false, ref), paye: remplirEncart(g, e, true, ref + "-abonne"), nom: e.nom, titre: e.titre, question: e.question, interviews: liste.length };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -230,7 +249,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: h });
   const out = (v: unknown, s = 200, cache = "") => new Response(JSON.stringify(v), { status: s, headers: cache ? { ...h, "Cache-Control": cache } : h });
   try {
-    if (req.method === "GET") return out({ ok: true, encarts: await encarts() }, 200, "public, max-age=300");
+    if (req.method === "GET") {
+      const q = new URL(req.url).searchParams;
+      if (q.get("rendu") === "mail") {
+        const ref = String(q.get("ref") || "brief-interview").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "brief-interview";
+        return out({ ok: true, encart: await encartMail(String(q.get("exclure") || "").split("|").slice(0, 30), ref) });
+      }
+      return out({ ok: true, encarts: await encarts() }, 200, "public, max-age=300");
+    }
     if (req.method !== "POST") return out({ ok: false, why: "method" }, 405);
     // deno-lint-ignore no-explicit-any
     let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
