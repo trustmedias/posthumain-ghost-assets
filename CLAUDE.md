@@ -130,7 +130,7 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   quelles étaient trop longues, pas vendeuses). Sa RÉPONSE n'est jamais reformulée, seulement coupée, et coupée TÔT : avant la première
   information (chiffre, mécanisme, conclusion, conseil). L'IA dit aussi à quelle question répond chaque passage. Sans question,
   le bloc QUESTION du gabarit est retiré et l'encart montre « > EXTRAIT DE L'INTERVIEW ».
-- Fondu (29/11/2026) : les derniers mots de sa réponse s'assombrissent vers le noir (`citationFondue`, portrait.ts : une couleur pleine par
+- Fondu (29/11/2026) : les ~60 % derniers mots de sa réponse (5 à 18) s'assombrissent jusqu'à presque noir (`citationFondue`, portrait.ts : une couleur pleine par
   mot, pas de dégradé CSS, pour les mails). Champ `{{CITATION_HTML}}` du gabarit, seul champ non échappé ; le site le reçoit tout fait
   (`citation_html` de la liste publique).
 - Propos rapportés (29/11/2026) : un entretien publié au style indirect (souvent par téléphone, « Selon lui, … ») n'a pas de citation entre

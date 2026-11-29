@@ -77,7 +77,7 @@ Deno.test("fondu : les derniers mots s'assombrissent, le texte reste mot pour mo
   assertEquals(h.startsWith("«&nbsp;Les données au repos"), true);
   assertEquals(h.includes("&lt;menacées&gt;"), true); // échappé
   assertEquals(h.includes("[…]&nbsp;»</span>"), true); // le guillemet fermant s'efface avec le dernier mot
-  assertEquals((h.match(/<span /g) || []).length, 5); // 35 % de 14 mots, arrondi
+  assertEquals((h.match(/<span /g) || []).length, 8); // 60 % de 14 mots, arrondi
   assertEquals(h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">"), "« Les données au repos ne sont en général pas <menacées> par ces machines. […] »");
   assertEquals(citationFondue("Selon lui, le risque reste rare […]", false).startsWith("Selon lui,"), true); // propos rapportés : pas de guillemets
   assertEquals(citationFondue("", true), "");

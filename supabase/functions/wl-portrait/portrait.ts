@@ -163,7 +163,8 @@ export const FONDU_DE = 235, FONDU_A = 24; // gris #ebebeb du texte → #181818,
 export function citationFondue(texte: string, guillemets: boolean): string {
   const mots = String(texte || "").trim().split(/\s+/).filter(Boolean);
   if (!mots.length) return "";
-  const k = Math.min(mots.length, Math.max(3, Math.min(9, Math.round(mots.length * 0.35))));
+  // le fondu commence tôt (29/11 : « doit commencer avant ») : environ les 60 % derniers mots, entre 5 et 18 mots
+  const k = Math.min(mots.length, Math.max(5, Math.min(18, Math.round(mots.length * 0.6))));
   const debut = mots.length - k;
   const gris = (i: number) => { const v = Math.round(FONDU_DE - (FONDU_DE - FONDU_A) * (i + 1) / k).toString(16).padStart(2, "0"); return "#" + v + v + v; };
   const fin = mots.slice(debut).map((m, i) => '<span style="color:' + gris(i) + ";-webkit-text-fill-color:" + gris(i) + ';">' + escH(m) + (guillemets && i === k - 1 ? "&nbsp;»" : "") + "</span>");
