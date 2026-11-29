@@ -72,9 +72,18 @@
             </table>
           </td>
         </tr>
+        <!-- « La suite de sa réponse… » (29/11/2026, Jonathan) : une carte claire qui vient se poser sur la fin de la réponse en fondu,
+             comme un volet qui la recouvre. Le chevauchement (marge négative + ombre) n'existe que là où il est pris en charge (web,
+             Apple Mail) ; ailleurs (Gmail, Outlook) la carte s'affiche juste en dessous, toujours bien visible. -->
         <tr>
-          <td style="padding:12px 20px 0 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:19px;color:#a3a3a3;">
-            {{SUITE}}
+          <td style="padding:0 20px 0 20px;border:0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border:0;margin-top:-12px;position:relative;">
+              <tr>
+                <td bgcolor="#1d3327" style="background-color:#1d3327;border:1px solid #00f170;border-radius:6px;padding:12px 14px;box-shadow:0 -14px 18px 4px #0f0f0f;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:14px;line-height:20px;font-weight:bold;color:#ffffff;">
+                  {{SUITE}}
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>
       </table>

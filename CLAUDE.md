@@ -124,7 +124,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Contenu de l'encart interview (28/11/2026) : le contexte d'abord. Bloc teinté de vert « > TIRÉ DE NOTRE ENQUÊTE PREMIUM » (ou ARTICLE
   PREMIUM) avec le titre en gros (29/11/2026 : trop discret avant), puis « Nous avons interrogé : », photo, nom,
   fonction, puis « > NOTRE QUESTION » (colonne `question` de `wl_portraits`) et le début de sa réponse, coupé avant ce que le lecteur veut
-  savoir, « 🔒 La suite de sa réponse est réservée aux abonnés premium » et le bouton « Lire toute sa réponse → ». La question est une
+  savoir, « 🔒 La suite de sa réponse est réservée aux abonnés premium » (carte vert foncé bordée de vert qui se pose sur la fin du fondu :
+  marge négative + ombre là où c'est pris en charge, simplement en dessous ailleurs) et le bouton « Lire toute sa réponse → ». La question est une
   version d'encart COURTE et percutante (≤ 120 caractères, `QUESTION_MAX`) de celle envoyée, en français, même sens et rien de plus :
   proposée par l'IA des coupes (`accroches`, liste `questions`), relue et modifiable par la journaliste (29/11/2026 : les questions telles
   quelles étaient trop longues, pas vendeuses). Sa RÉPONSE n'est jamais reformulée, seulement coupée, et coupée TÔT : avant la première
