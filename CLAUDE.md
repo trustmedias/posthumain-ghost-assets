@@ -113,6 +113,10 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   commit complet (`…@<COMMIT>/encarts/articles.js`). Une évolution du script ne se voit sur le site qu'après avoir changé ce commit.
 - Avant toute modification du Code injection : sauvegarder l'ancienne version complète dans la table Supabase `site_sauvegardes`
   (`cle`, `sha256`, `contenu`) et vérifier que l'empreinte correspond à ce que Ghost renvoie ; puis écrire ancienne version + ajout.
+- Brief du soir (29/11/2026) : l'encart interview est aussi en bas du brief, juste avant la signature (nœud n8n « Publie les briefs » du
+  workflow « Posthumain — Radar + Usine articles »). Même gabarit, épinglé par commit (`ITW_GABARIT` dans le nœud : à changer après une
+  modification du gabarit), même liste `wl-portrait`. Deux cartes : gratuits (marqueur `data-ph-brief-cta`, status:free) et abonnés
+  (`data-ph-brief-itw-paye`, status:-free) ; secours sans ces cartes si le ciblage échoue ; jamais une enquête déjà mise en avant dans le brief.
 - Encart cadeau : `offrir/encart.html` (source unique mail + web), arrêt automatique à la date `CADEAU_JUSQUAU`.
 - Encart interview : gabarit `encarts/interview.html` (tables + styles en ligne, prévu aussi pour les mails), données de la fonction
   Supabase `wl-portrait` (GET public). Il ne renvoie QUE vers un article premium publié contenant l'interview, jamais vers un gratuit.
