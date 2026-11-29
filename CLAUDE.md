@@ -106,6 +106,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - `encarts/articles.js` place les encarts dans les articles GRATUITS, comme un plugin de publicité : toujours entre deux paragraphes de
   texte, après le sommaire et au plus tôt après le 3e paragraphe, jamais près d'une image, d'un titre, d'un autre encart ou des sources,
   jamais sur un premium ni un actu premium ; au moins 5 paragraphes entre deux encarts ; pas de place = pas d'encart. Ne jamais forcer.
+  Core Web Vitals (29/11/2026) : jamais d'insertion dans l'écran du lecteur ni au-dessus (emplacement sauté au profit du suivant, `vu()`
+  dans articles.js) ; images à taille fixe ; script `defer` hors du chemin critique. Mesuré : CLS 0 à 375 px, y compris lecteur déjà descendu.
 - Ordre (28/11/2026) : 1. interview (première place, après le 3e paragraphe : elle ne doit pas arriver trop tard) ; 2. cadeau, 5 paragraphes
   plus loin ; 3. une 2e interview d'un AUTRE chercheur, seulement dans les articles longs (`LONG` = 16 paragraphes de texte), vers les deux
   tiers. Jamais plus de 2 interviews. Sans interview à montrer (ou liste muette après `ATTENTE`), le cadeau prend la première place.
