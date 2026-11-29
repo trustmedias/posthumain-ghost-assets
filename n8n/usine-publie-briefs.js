@@ -233,7 +233,7 @@ try{
       const ch={ BANDEAU: paye?'Vous avez peut-être manqué cette interview':'Ce que vous ratez sans l’abonnement premium',
         URL: e.url+(e.url.indexOf('?')>=0?'&':'?')+'ref=brief-interview'+(paye?'-abonne':''),
         GENRE: (genre==='enquête'?'enquête premium':genre).toUpperCase(), TITRE: e.titre||'', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction||'',
-        QUESTION: q, LIBELLE: q?'> SA RÉPONSE':'> EXTRAIT DE L’INTERVIEW', OUVRE: e.rapporte?'':'«\u00a0', FERME: e.rapporte?'':'\u00a0»', CITATION: e.citation,
+        QUESTION: q, LIBELLE: q?'> SA RÉPONSE':'> EXTRAIT DE L’INTERVIEW', OUVRE: e.rapporte?'':'« ', FERME: e.rapporte?'':' »', CITATION: e.citation,
         SUITE: paye?((q?'Sa réponse complète':'L’interview complète')+' est dans l’'+genre+', incluse dans votre abonnement.')
                    :('🔒 La suite '+(q?'de sa réponse':'de l’interview')+' est réservée aux abonnés premium.'),
         BOUTON: q?'Lire toute sa réponse →':'Lire l’interview →', PIED: 'Interview exclusive, réalisée pour Posthumain.' };
