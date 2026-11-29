@@ -2,7 +2,7 @@
      POSTHUMAIN — Encart « interview » (mail + web). Le contexte d'abord (28/11/2026, Jonathan) : l'enquête pour laquelle nous l'avons
      interrogé, qui il est, la question que nous lui avons posée, puis le début de sa réponse, coupé juste avant ce que le lecteur veut
      savoir, et un bouton vers l'article PREMIUM où se lit la suite. Tables + styles en ligne (Gmail, Apple Mail, Outlook, web).
-     Champs (valeurs échappées) : {{BANDEAU}} {{URL}} {{GENRE}} {{TITRE}} {{PHOTO}} {{NOM}} {{FONCTION}} {{QUESTION}} {{LIBELLE}}
+     Champs (valeurs échappées) : {{BANDEAU}} {{URL}} {{GENRE}} (en capitales : ENQUÊTE PREMIUM, ARTICLE PREMIUM) {{TITRE}} {{PHOTO}} {{NOM}} {{FONCTION}} {{QUESTION}} {{LIBELLE}}
      {{OUVRE}} {{CITATION}} {{FERME}} {{SUITE}} {{BOUTON}} {{PIED}}. OUVRE/FERME : guillemets pour ses mots exacts,
      vides pour des propos rapportés (entretien publié au style indirect, phrase publiée reprise mot pour mot). Sans question : le bloc entre QUESTION-DEBUT et QUESTION-FIN est retiré avant affichage.
      Rempli par encarts/articles.js (web). Données : fonction Supabase wl-portrait (photo validée par la journaliste dans le Writinglab).
@@ -17,9 +17,22 @@
             <a href="{{URL}}" style="color:#000000;text-decoration:none;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:18px;line-height:24px;font-weight:bold;">{{BANDEAU}}</a>
           </td>
         </tr>
+        <!-- L'article d'où vient l'interview, mis en évidence (29/11/2026, Jonathan) : bloc teinté de vert, titre en gros. -->
         <tr>
-          <td style="padding:16px 20px 0 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:19px;color:#a3a3a3;">
-            Pour notre {{GENRE}} <a href="{{URL}}" style="color:#ffffff;text-decoration:none;font-weight:bold;">«&nbsp;{{TITRE}}&nbsp;»</a>, nous avons interrogé&nbsp;:
+          <td style="padding:16px 20px 0 20px;border:0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
+              <tr>
+                <td bgcolor="#123522" style="background-color:#123522;border-left:4px solid #00f170;padding:12px 14px;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;">
+                  <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;letter-spacing:0.5px;">&gt; TIRÉ DE NOTRE {{GENRE}}</div>
+                  <a href="{{URL}}" style="display:block;padding-top:5px;font-size:17px;line-height:24px;color:#ffffff;text-decoration:none;font-weight:bold;">{{TITRE}}</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:14px 20px 0 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:19px;color:#a3a3a3;">
+            Nous avons interrogé&nbsp;:
           </td>
         </tr>
       </table>

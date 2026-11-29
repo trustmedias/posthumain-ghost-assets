@@ -116,7 +116,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Encart cadeau : `offrir/encart.html` (source unique mail + web), arrêt automatique à la date `CADEAU_JUSQUAU`.
 - Encart interview : gabarit `encarts/interview.html` (tables + styles en ligne, prévu aussi pour les mails), données de la fonction
   Supabase `wl-portrait` (GET public). Il ne renvoie QUE vers un article premium publié contenant l'interview, jamais vers un gratuit.
-- Contenu de l'encart interview (28/11/2026) : le contexte d'abord. « Pour notre enquête « titre », nous avons interrogé : », photo, nom,
+- Contenu de l'encart interview (28/11/2026) : le contexte d'abord. Bloc teinté de vert « > TIRÉ DE NOTRE ENQUÊTE PREMIUM » (ou ARTICLE
+  PREMIUM) avec le titre en gros (29/11/2026 : trop discret avant), puis « Nous avons interrogé : », photo, nom,
   fonction, puis « > NOTRE QUESTION » (colonne `question` de `wl_portraits`) et le début de sa réponse, coupé avant ce que le lecteur veut
   savoir, « 🔒 La suite de sa réponse est réservée aux abonnés premium » et le bouton « Lire toute sa réponse → ». La question n'est jamais
   inventée : l'une de celles envoyées au contact, telle quelle (fiche en français), ou sa traduction française relue (fiche en anglais),

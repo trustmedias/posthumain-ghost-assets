@@ -104,7 +104,7 @@
         if (!x.e) { var Rc = poser(place.apres, x.id, x.html); if (Rc) suivre(Rc, 'utm_source=posthumain&utm_medium=encart_article&utm_campaign=offrir_noel'); return; }
         var e = x.e, q = String(e.question || '').trim(), genre = e.genre === 'article' ? 'article premium' : 'enquête'; // actu premium : « article premium », enquête premium : « enquête »
         var champs = { BANDEAU: payant ? 'Vous avez peut-être manqué cette interview' : 'Ce que vous ratez sans l’abonnement premium',
-          URL: e.url, GENRE: genre, TITRE: e.titre || '', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', QUESTION: q,
+          URL: e.url, GENRE: (genre === 'enquête' ? 'enquête premium' : genre).toUpperCase(), TITRE: e.titre || '', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', QUESTION: q,
           LIBELLE: q ? '> SA RÉPONSE' : '> EXTRAIT DE L’INTERVIEW', CITATION: e.citation,
           OUVRE: e.rapporte ? '' : '«\u00a0', FERME: e.rapporte ? '' : '\u00a0»', // propos rapportés : jamais de guillemets
           SUITE: payant ? (q ? 'Sa réponse complète' : 'L’interview complète') + ' est dans l’' + genre + ', incluse dans votre abonnement.'
