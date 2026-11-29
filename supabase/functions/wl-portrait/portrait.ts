@@ -62,9 +62,10 @@ export function phrases(texte: string): string[] {
 }
 export const CIT_MAX = 300, FONCTION_MAX = 140;
 // « Notre question » (28/11/2026, Jonathan) : l'encart montre la question posée au chercheur, puis le début de sa réponse. Sans elle, le
-// lecteur tombe sur une citation sans savoir à quoi elle répond. La question n'est jamais inventée : en français, c'est l'une de celles
-// envoyées au contact, telle quelle ; pour un contact interrogé dans une autre langue, sa traduction française, relue par la journaliste.
-export const QUESTION_MAX = 240;
+// lecteur tombe sur une citation sans savoir à quoi elle répond. 29/11/2026 : les questions envoyées sont souvent longues et techniques ;
+// dans un encart qui donne envie de lire, on en montre une version COURTE et percutante, fidèle à ce qui a été demandé (même sujet, même
+// sens, rien de plus), proposée par l'Assistant et relue par la journaliste. Sa RÉPONSE, elle, n'est jamais reformulée.
+export const QUESTION_MAX = 120;
 export function propreQuestion(t: string): string {
   return String(t || "").replace(/[\u00a0\u202f\u2009\u2007\s]+/g, " ").replace(/^\s*(?:\d+\s*[.)-]|[-•*])\s*/, "").trim();
 }
@@ -77,14 +78,13 @@ export function questionsDeFiche(t: string): string[] {
   for (const x of brut) { const q = propreQuestion(String(x || "")); if (q.length >= 10 && !vus.has(norm(q))) { vus.add(norm(q)); out.push(q); } }
   return out;
 }
-export function questionValable(q: string, questions: string[], francais: boolean): { ok: boolean; question?: string; why?: string } {
+export function questionValable(q: string): { ok: boolean; question?: string; why?: string } {
   const c = propreQuestion(q);
   if (!c) return { ok: true, question: "" };
-  if (c.length > QUESTION_MAX) return { ok: false, why: "question trop longue pour un encart (" + c.length + " caractères, " + QUESTION_MAX + " au plus) : laissez l’encart sans question" };
+  if (c.length < 12) return { ok: false, why: "question trop courte" };
+  if (c.length > QUESTION_MAX) return { ok: false, why: "question trop longue pour un encart (" + c.length + " caractères, " + QUESTION_MAX + " au plus) : raccourcissez-la" };
   if (!/\?$/.test(c)) return { ok: false, why: "la question doit finir par un point d’interrogation" };
-  if (questions.some((x) => norm(x) === norm(c))) return { ok: true, question: c };
-  if (!francais && questions.length) return { ok: true, question: c }; // traduction française d'une question envoyée en anglais
-  return { ok: false, why: "la question doit être l’une de celles envoyées à ce contact, telle quelle : choisissez-la dans la liste" };
+  return { ok: true, question: c };
 }
 export function fonctionDefaut(role: string, institution: string): string {
   const r = norm(role).split(/[.;(]/)[0].trim(), i = norm(institution).split(/[;(]/)[0].trim();

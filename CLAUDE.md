@@ -119,9 +119,11 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Contenu de l'encart interview (28/11/2026) : le contexte d'abord. Bloc teinté de vert « > TIRÉ DE NOTRE ENQUÊTE PREMIUM » (ou ARTICLE
   PREMIUM) avec le titre en gros (29/11/2026 : trop discret avant), puis « Nous avons interrogé : », photo, nom,
   fonction, puis « > NOTRE QUESTION » (colonne `question` de `wl_portraits`) et le début de sa réponse, coupé avant ce que le lecteur veut
-  savoir, « 🔒 La suite de sa réponse est réservée aux abonnés premium » et le bouton « Lire toute sa réponse → ». La question n'est jamais
-  inventée : l'une de celles envoyées au contact, telle quelle (fiche en français), ou sa traduction française relue (fiche en anglais),
-  vérifié par `questionValable` (portrait.ts). L'IA des coupes (`accroches`) dit à quelle question répond chaque passage. Sans question,
+  savoir, « 🔒 La suite de sa réponse est réservée aux abonnés premium » et le bouton « Lire toute sa réponse → ». La question est une
+  version d'encart COURTE et percutante (≤ 120 caractères, `QUESTION_MAX`) de celle envoyée, en français, même sens et rien de plus :
+  proposée par l'IA des coupes (`accroches`, liste `questions`), relue et modifiable par la journaliste (29/11/2026 : les questions telles
+  quelles étaient trop longues, pas vendeuses). Sa RÉPONSE n'est jamais reformulée, seulement coupée, et coupée TÔT : avant la première
+  information (chiffre, mécanisme, conclusion, conseil). L'IA dit aussi à quelle question répond chaque passage. Sans question,
   le bloc QUESTION du gabarit est retiré et l'encart montre « > EXTRAIT DE L'INTERVIEW ».
 - Propos rapportés (29/11/2026) : un entretien publié au style indirect (souvent par téléphone, « Selon lui, … ») n'a pas de citation entre
   « » assez longue. L'outil photo propose alors les phrases publiées (`phrases`, portrait.ts) ; le serveur décide seul : entre guillemets

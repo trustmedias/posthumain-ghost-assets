@@ -209,7 +209,7 @@ async function historique(f: any, texte: string, par: string) {
 // deno-lint-ignore no-explicit-any
 async function textesValides(f: any, citation: string, fonction: string, question = ""): Promise<{ ok: boolean; why?: string; citation?: string; fonction?: string; question?: string; rapporte?: boolean }> {
   const c = propre(citation), fo = propre(fonction);
-  const q = questionValable(question, questionsDeFiche(String(f.questions || "")), String(f.langue || "fr") === "fr");
+  const q = questionValable(question);
   if (!q.ok) return { ok: false, why: q.why };
   if (c.length > CIT_MAX) return { ok: false, why: "citation trop longue pour un encart (" + c.length + " caractères, " + CIT_MAX + " au plus)" };
   if (fo.length > FONCTION_MAX) return { ok: false, why: "fonction trop longue (" + FONCTION_MAX + " caractères au plus)" };
@@ -277,24 +277,29 @@ Deno.serve(async (req) => {
       const liste = (rapporte ? phrases(String(f.citation || "") + "\n" + props) : directes).slice(0, rapporte ? 12 : 8);
       if (!liste.length) return out({ ok: true, coupes: [] });
       const questions = questionsDeFiche(String(f.questions || "")), francais = String(f.langue || "fr") === "fr";
-      const consigne = "Tu prépares l'accroche d'un encart qui met en avant l'interview d'un chercheur, pour donner envie de lire l'enquête où elle se trouve.\n" +
-        "L'encart montre la question que Posthumain lui a posée, puis le début de sa réponse, coupé juste avant ce que le lecteur veut savoir.\n" +
+      const consigne = "Tu prépares l'accroche d'un encart publicitaire qui met en avant l'interview d'un chercheur, pour donner envie de s'abonner et de lire l'enquête où elle se trouve.\n" +
+        "L'encart montre une question que Posthumain lui a posée, puis le TOUT DÉBUT de sa réponse, coupé avant qu'elle ne livre la moindre information : le lecteur sait de quoi il va parler, pas encore ce qu'il dit.\n" +
         "Chercheur : " + String(f.contact_nom || "") + "\nEnquête : " + String(f.article_titre || "") + "\n\n" +
         (rapporte ? "Cet entretien a été publié au style indirect (propos rapportés). Voici les phrases publiées, numérotées ; certaines ne rapportent pas ses propos (présentation, contexte) : ignore-les.\n" : "Voici des passages de ce qu'il a dit, numérotés :\n") +
         liste.map((t, i) => (i + 1) + ". " + t).join("\n") + "\n\n" +
         (questions.length ? "Questions que Posthumain lui a envoyées, numérotées :\n" + questions.map((t, i) => "Q" + (i + 1) + ". " + t).join("\n") + "\n\n" +
-          "Pour CHAQUE passage, indique dans « q » le numéro de la question à laquelle il répond (0 si aucune ne correspond clairement : ne devine pas)." +
-          (francais ? "" : " Les questions ont été envoyées en anglais : donne aussi dans « question_fr » la traduction française fidèle de cette question, naturelle et courte, sans rien ajouter.") + "\n\n" : "") +
-        "Pour chaque passage, propose UNE version coupée : garde ce qui pose l'enjeu (le constat, la tension, la surprise) et coupe JUSTE AVANT l'information que le lecteur attend (la réponse, le chiffre, la conclusion). Termine par « […] ».\n" +
+          "Pour CHAQUE passage, indique dans « q » le numéro de la question à laquelle il répond (0 si aucune ne correspond clairement : ne devine pas).\n\n" +
+          "Pour CHAQUE question, écris aussi (outil, liste « questions ») sa version d'encart, EN FRANÇAIS : celle que le lecteur lira en gros au-dessus de la réponse." +
+          (francais ? "" : " Les questions ont été envoyées en anglais.") + " Une question qui donne envie de connaître la réponse :\n" +
+          "- courte : 90 caractères au plus, idéalement moins de 70 ; une seule question, terminée par « ? » ;\n" +
+          "- concrète et tournée vers le lecteur (sa facture, ses données, sa santé, son travail) quand le sujet s'y prête, sans jargon ni sigle obscur ;\n" +
+          "- FIDÈLE à ce qui a été demandé : même sujet, même sens ; n'ajoute aucune affirmation, aucun chiffre ni aucun présupposé absent de la question posée, et n'annonce pas la réponse.\n\n" : "") +
+        "Pour chaque passage, propose UNE version coupée. Coupe TÔT : garde seulement ce qui pose le sujet (le début de la phrase, le constat de départ) et arrête-toi AVANT la première information utile : avant tout chiffre, toute explication du mécanisme, toute conclusion, tout conseil. Une coupe qui a déjà commencé à répondre est ratée : coupe plus tôt. Le plus souvent, le début de la première phrase suffit. Termine par « […] ».\n" +
         "Règles strictes :\n- les mots sont repris exactement, dans l'ordre, sans rien ajouter ni reformuler (même ponctuation, mêmes guillemets) ;\n" +
         "- tu peux commencer au début d'une phrase située plus loin dans le passage ;\n" +
         "- la coupe tombe à un endroit naturel (après une virgule, deux-points, un verbe, « que », « car »…) et la partie gardée se lit seule ;\n" +
         "- ne fais jamais dire au chercheur autre chose que ce qu'il dit : ne coupe pas une négation ou une nuance dont l'absence changerait le sens ;\n" +
-        "- entre 60 et 200 caractères ;\n- si un passage ne se prête pas à une coupe, renvoie-le quand même avec « q », sans « texte ».";
+        "- entre 45 et 150 caractères ;\n- si un passage ne se prête pas à une coupe, renvoie-le quand même avec « q », sans « texte ».";
       const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 8000, // ce modèle réfléchit avant de répondre : la réflexion compte dans max_tokens
-        tools: [{ name: "coupes", description: "Renvoie, pour chaque passage, la question à laquelle il répond et sa version coupée.", input_schema: { type: "object", required: ["coupes"], properties: { coupes: { type: "array", items: { type: "object", required: ["n"],
-          properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […] (absent si le passage ne se prête pas à une coupe)" },
-            q: { type: "integer", description: "numéro de la question à laquelle le passage répond, 0 si aucune" }, question_fr: { type: "string", description: "traduction française de cette question (contact interrogé en anglais seulement)" } } } } } } }],
+        tools: [{ name: "coupes", description: "Renvoie, pour chaque passage, la question à laquelle il répond et sa version coupée, et pour chaque question sa version d'encart.", input_schema: { type: "object", required: ["coupes"], properties: {
+          coupes: { type: "array", items: { type: "object", required: ["n"], properties: { n: { type: "integer", description: "numéro du passage" }, texte: { type: "string", description: "le passage coupé, terminé par […] (absent si le passage ne se prête pas à une coupe)" },
+            q: { type: "integer", description: "numéro de la question à laquelle le passage répond, 0 si aucune" } } } },
+          questions: { type: "array", items: { type: "object", required: ["q", "encart"], properties: { q: { type: "integer", description: "numéro de la question" }, encart: { type: "string", description: "version d'encart en français : courte, percutante, fidèle, terminée par ?" } } } } } } }],
         messages: [{ role: "user", content: consigne + "\nRéponds uniquement en appelant l'outil « coupes »." }] }, me.id, "portrait_coupes"); // outil proposé, pas imposé : ce modèle refuse un outil imposé
       // deno-lint-ignore no-explicit-any
       const outil = (j.content || []).find((c: any) => c.type === "tool_use");
@@ -304,13 +309,14 @@ Deno.serve(async (req) => {
       const coupes: { n: number; texte: string; question: string }[] = [];
       const ecartees: string[] = [];
       const questionsPassages: string[] = liste.map(() => ""); // question (validée) à laquelle répond chaque passage complet
-      // Une seule traduction par question (la première valide) : les passages qui répondent à la même question se rangent ensemble.
-      const traductions: string[] = questions.map((q) => francais ? q : "");
+      // Version d'encart de chaque question (courte, en français) ; à défaut la question envoyée, que la journaliste raccourcira.
+      // Les passages qui répondent à la même question se rangent ensemble sous cette version.
       // deno-lint-ignore no-explicit-any
-      for (const c of propositions as any[]) {
-        const k = Number(c && c.q) - 1;
-        if (!francais && k >= 0 && k < questions.length && !traductions[k]) { const v = questionValable(String((c && c.question_fr) || ""), questions, false); if (v.ok && v.question) traductions[k] = v.question; }
-      }
+      const proposees: any[] = (outil && outil.input && Array.isArray(outil.input.questions)) ? outil.input.questions : [];
+      const traductions: string[] = questions.map((qo, k) => {
+        const p = proposees.find((x) => Number(x && x.q) === k + 1), v = p ? questionValable(String(p.encart || "")) : { ok: false };
+        return v.ok && v.question ? String(v.question) : qo;
+      });
       // deno-lint-ignore no-explicit-any
       for (const c of propositions as any[]) {
         const n = Number(c && c.n) - 1; if (!(n >= 0 && n < liste.length)) continue;
@@ -324,7 +330,7 @@ Deno.serve(async (req) => {
       // proposees / ecartees : pour comprendre, côté équipe, pourquoi une coupe n'est pas montrée (infidèle, trop longue, sans […]).
       // deno-lint-ignore no-explicit-any
       const forme = { arret: j.stop_reason, blocs: (j.content || []).map((c: any) => c.type).join(","), texte: String(j.texte || "").slice(0, 300), entree: outil ? JSON.stringify(outil.input).slice(0, 300) : "" };
-      return out({ ok: true, rapporte, questions_fr: traductions, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
+      return out({ ok: true, rapporte, questions_fr: traductions, questions_envoyees: questions, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
     }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });

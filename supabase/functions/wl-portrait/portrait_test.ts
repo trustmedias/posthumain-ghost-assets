@@ -53,16 +53,15 @@ Deno.test("coupe proposée par l'IA : gardée seulement si elle retire vraiment 
   assertEquals(coupeValable("Les données au repos ne sont en général pas menacées.", passage, 300), null); // pas de […]
 });
 
-Deno.test("« Notre question » : l'une des questions envoyées, jamais une question inventée", () => {
+Deno.test("« Notre question » : version courte pour l'encart, relue, toujours une vraie question", () => {
   const qs = questionsDeFiche(JSON.stringify(["Quelle hypothèse vous paraît la plus difficile ?", "Pour un particulier, quelles données mériteraient d'être protégées dès aujourd'hui face à cette menace ?", "  "]));
   assertEquals(qs.length, 2);
   assertEquals(questionsDeFiche("1. Première question assez longue ?\n2) Deuxième question assez longue ?"), ["Première question assez longue ?", "Deuxième question assez longue ?"]);
-  assertEquals(questionValable("Pour un particulier, quelles données mériteraient d’être protégées dès aujourd’hui face à cette menace ?", qs, true).ok, true); // apostrophes unifiées
-  assertEquals(questionValable("Quelles données faut-il protéger ?", qs, true).ok, false); // reformulée en français : refusée
-  assertEquals(questionValable("Which data should people protect today?", qs, false).ok, true); // contact anglophone : traduction relue
-  assertEquals(questionValable("Une affirmation sans point d'interrogation", qs, false).ok, false);
-  assertEquals(questionValable("x".repeat(QUESTION_MAX) + " ?", qs, false).ok, false);
-  assertEquals(questionValable("", qs, true), { ok: true, question: "" }); // sans question : permis
+  assertEquals(questionValable("Comment les data centers atterrissent-ils sur votre facture ?").ok, true); // version courte, reformulée
+  assertEquals(questionValable("Une affirmation sans point d'interrogation").ok, false);
+  assertEquals(questionValable("Pourquoi ?").ok, false);
+  assertEquals(questionValable("x".repeat(QUESTION_MAX) + " ?").ok, false); // trop longue pour un encart : à raccourcir
+  assertEquals(questionValable(""), { ok: true, question: "" }); // sans question : permis
 });
 
 Deno.test("propos rapportés : phrases du texte publié, proposées quand il n'y a pas de citation entre « »", () => {
