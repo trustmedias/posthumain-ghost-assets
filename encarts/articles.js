@@ -106,6 +106,7 @@
         var champs = { BANDEAU: payant ? 'Vous avez peut-être manqué cette interview' : 'Ce que vous ratez sans l’abonnement premium',
           URL: e.url, GENRE: genre, TITRE: e.titre || '', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', QUESTION: q,
           LIBELLE: q ? '> SA RÉPONSE' : '> EXTRAIT DE L’INTERVIEW', CITATION: e.citation,
+          OUVRE: e.rapporte ? '' : '«\u00a0', FERME: e.rapporte ? '' : '\u00a0»', // propos rapportés : jamais de guillemets
           SUITE: payant ? (q ? 'Sa réponse complète' : 'L’interview complète') + ' est dans l’' + genre + ', incluse dans votre abonnement.'
             : '🔒 La suite ' + (q ? 'de sa réponse' : 'de l’interview') + ' est réservée aux abonnés premium.',
           BOUTON: q ? 'Lire toute sa réponse →' : 'Lire l’interview →', PIED: 'Interview exclusive, réalisée pour Posthumain.' };

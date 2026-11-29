@@ -122,6 +122,10 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   inventée : l'une de celles envoyées au contact, telle quelle (fiche en français), ou sa traduction française relue (fiche en anglais),
   vérifié par `questionValable` (portrait.ts). L'IA des coupes (`accroches`) dit à quelle question répond chaque passage. Sans question,
   le bloc QUESTION du gabarit est retiré et l'encart montre « > EXTRAIT DE L'INTERVIEW ».
+- Propos rapportés (29/11/2026) : un entretien publié au style indirect (souvent par téléphone, « Selon lui, … ») n'a pas de citation entre
+  « » assez longue. L'outil photo propose alors les phrases publiées (`phrases`, portrait.ts) ; le serveur décide seul : entre guillemets
+  seulement ses mots exacts (passage publié entre « », ou sa réponse écrite), sinon phrase publiée mot pour mot affichée SANS guillemets
+  (colonne `rapporte` de `wl_portraits`, champs OUVRE/FERME du gabarit vides).
 - Photo du chercheur : choisie et validée par la journaliste dans la fiche du Writinglab (« Encart interview » → outil photo, capacité
   `portrait` du catalogue). Rien n'est publié sans la case « c'est bien la bonne personne ». La citation de l'encart est vérifiée mot
   pour mot par le serveur (`portrait.ts`). Le contact est prévenu dans le mail de relecture des citations (`wl-citations`,

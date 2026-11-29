@@ -3596,9 +3596,9 @@
     if (!r.article.premium) return 'ℹ️ Cet article est gratuit : les encarts ne renvoient que vers des enquêtes premium, celui-ci ne s’affichera pas.';
     return '✅ En ligne : cet encart tourne dans les articles gratuits et renvoie vers l’enquête premium.';
   }
-  function ptCarte(nom, fonction, citation, photo, question) {
+  function ptCarte(nom, fonction, citation, photo, question, rapporte) {
     return '<div class="pt-carte">' + (photo ? '<img src="' + esc(photo) + '" alt="">' : '<span class="pt-vide"></span>') + '<div><i>&gt; INTERVIEW POSTHUMAIN</i><b>' + esc(nom) + '</b>' + (fonction ? '<span>' + esc(fonction) + '</span>' : '') +
-      (question ? '<em>' + esc(question) + '</em>' : '') + (citation ? '<q>« ' + esc(citation) + ' »</q>' : '<q class="pt-manque">Citation à choisir</q>') + '</div></div>';
+      (question ? '<em>' + esc(question) + '</em>' : '') + (citation ? '<q>' + (rapporte ? esc(citation) : '« ' + esc(citation) + ' »') + '</q>' : '<q class="pt-manque">Citation à choisir</q>') + '</div></div>';
   }
   function portraitBlock(f, rw) {
     ptCharger(f.fiche_id);
@@ -3606,7 +3606,7 @@
     if (!r) return h + '<p class="lead">Chargement…</p>';
     var p = r.portrait;
     if (p && p.statut === 'validee') {
-      h += ptCarte(f.contact.nom, p.fonction, p.citation_courte, p.photo_url, p.question) + '<p class="lead">' + esc(ptOuJenSuis(r)) + '<br>Photo validée par ' + esc(membre(p.validee_par).nom) + ' le ' + esc(day(p.validee_le)) + '.</p>';
+      h += ptCarte(f.contact.nom, p.fonction, p.citation_courte, p.photo_url, p.question, p.rapporte) + '<p class="lead">' + esc(ptOuJenSuis(r)) + '<br>Photo validée par ' + esc(membre(p.validee_par).nom) + ' le ' + esc(day(p.validee_le)) + '.</p>';
       if (rw) h += '<div class="acts"><button data-act="pt-ouvrir" data-id="' + id + '">✏️ Modifier</button><button data-act="pt-retirer" data-id="' + id + '">🚫 Retirer la photo</button></div>';
       return h;
     }
@@ -3635,7 +3635,7 @@
   function ptOuvrir(fid) {
     var f = fiche(fid); if (!f || !peut(f)) return;
     var r0 = ptEtat(fid) || {}, p0 = r0.portrait && r0.portrait.statut === 'validee' ? r0.portrait : null, N = 400;
-    var T = { src: null, srcUrl: '', srcPage: '', face: null, cx: 0, cy: 0, size: 0, deja: p0 };
+    var T = { src: null, srcUrl: '', srcPage: '', face: null, cx: 0, cy: 0, size: 0, deja: p0, rapporte: !!(p0 && p0.rapporte) };
     var bg = document.createElement('div'); bg.className = 'pt-bg';
     var nom = esc(f.contact.nom), citMax = r0.cit_max || 300, foMax = r0.fonction_max || 140, qMax = r0.question_max || 240, francais = r0.francais !== false, questions = r0.questions || [];
     bg.innerHTML = '<div class="pt" role="dialog" aria-modal="true" aria-label="Photo et encart interview">' +
@@ -3670,7 +3670,7 @@
     var kd = function (e) { if (e.key === 'Escape' && !S.root.querySelector('.cfm-bg')) { e.preventDefault(); e.stopPropagation(); fermer(); } };
     var apercu = function () {
       var c = elCit.value.replace(/^[\s«"“]+|[\s»"”]+$/g, ''), img = T.src ? cv.toDataURL('image/jpeg', 0.8) : (p0 ? p0.photo_url : '');
-      q('[data-pt-prev]').innerHTML = ptCarte(f.contact.nom, elFo.value.trim(), c, img, elQ.value.trim());
+      q('[data-pt-prev]').innerHTML = ptCarte(f.contact.nom, elFo.value.trim(), c, img, elQ.value.trim(), T.rapporte);
       var n = q('[data-pt-n]'); n.textContent = c.length + ' / ' + citMax; n.className = 'pt-n' + (c.length > citMax ? ' bad' : '');
     };
     var borner = function () { var W = T.src.naturalWidth, H = T.src.naturalHeight, h2 = T.size / 2; T.size = Math.max(Math.min(64, Math.min(W, H)), Math.min(T.size, Math.min(W, H))); h2 = T.size / 2; T.cx = Math.max(h2, Math.min(W - h2, T.cx)); T.cy = Math.max(h2, Math.min(H - h2, T.cy)); };
@@ -3718,7 +3718,7 @@
       var c = e.target.closest('[data-pt-c]'), x = e.target.closest('[data-pt-x]'), b = e.target.closest('[data-pt]'), qx = e.target.closest('[data-pt-qx]');
       if (c) { var k = T.cands[Number(c.getAttribute('data-pt-c'))]; if (k && !c.disabled) depuisAdresse(k.img, k.page, null); return; }
       if (qx) { elQ.value = qx.getAttribute('data-pt-qx'); choixQ(); apercu(); if (!francais) elQ.focus(); return; }
-      if (x) { elCit.value = x.getAttribute('data-pt-x'); var xq = x.getAttribute('data-pt-xq'); if (xq) { elQ.value = xq; choixQ(); } apercu(); elCit.focus(); return; }
+      if (x) { elCit.value = x.getAttribute('data-pt-x'); T.rapporte = x.hasAttribute('data-pt-rap'); var xq = x.getAttribute('data-pt-xq'); if (xq) { elQ.value = xq; choixQ(); } apercu(); elCit.focus(); return; }
       if (!b || b.disabled) return;
       var a = b.getAttribute('data-pt');
       if (a === 'fermer') fermer();
@@ -3779,10 +3779,14 @@
         }; im.src = String(lire.result);
       }; lire.readAsDataURL(fl);
     });
-    var ex = (r0.extraits || []).slice(0, 8);
+    var ex = (r0.extraits || []).slice(0, 8), rap = ex.length ? [] : (r0.rapportes || []);
+    // Entretien publié au style indirect (souvent par téléphone) : pas de citation entre « » assez longue. On propose alors les phrases
+    // publiées de ses propos rapportés ; l'encart les affiche SANS guillemets, puisque ce ne sont pas ses mots exacts.
     q('.pt-ex').innerHTML = ex.length ? ex.map(function (t) { return '<button type="button" class="pt-x" data-pt-x="' + esc(t) + '">« ' + esc(t.length > 150 ? t.slice(0, 150) + ' …' : t) + ' »</button>'; }).join('')
+      : rap.length ? '<p class="pt-l">Ses propos ont été publiés au style indirect (« Selon lui… ») : aucune citation entre guillemets assez longue. Choisissez une phrase publiée : l’encart l’affichera <b>sans guillemets</b>, puisque ce ne sont pas ses mots exacts.</p>' +
+        rap.map(function (t) { return '<button type="button" class="pt-x" data-pt-rap data-pt-x="' + esc(t) + '">' + esc(t.length > 170 ? t.slice(0, 170) + ' …' : t) + '</button>'; }).join('')
       : '<p class="pt-l">Aucun passage entre « » trouvé dans ce qui est inséré : collez ici une phrase de sa réponse, mot pour mot.</p>';
-    if (ex.length) { // ✂️ coupes proposées par l'Assistant : chargées à l'ouverture, placées avant les passages complets
+    if (ex.length || rap.length) { // ✂️ coupes proposées par l'Assistant : chargées à l'ouverture, placées avant les passages complets
       var zx = q('.pt-ex'), attente = document.createElement('p'); attente.className = 'pt-l pt-att'; attente.textContent = '✂️ L’Assistant cherche où couper pour donner envie de lire la suite…'; zx.insertBefore(attente, zx.firstChild);
       ptApi({ action: 'accroches', fiche_id: fid }).then(function (r) {
         if (attente.parentNode) attente.parentNode.removeChild(attente);
@@ -3794,7 +3798,7 @@
         if (!elQ.value.trim()) { var cc = elCit.value.trim(); [].concat(l, ps).forEach(function (pp) { if (!elQ.value && pp.question && cc && (pp.texte === cc || cc.indexOf(String(pp.texte).replace(/\s*\[…\]$/, '').slice(0, 60)) === 0 || String(pp.texte).indexOf(cc.replace(/\s*\[…\]$/, '').slice(0, 60)) === 0)) elQ.value = pp.question; }); choixQ(); apercu(); }
         if (!l.length) return;
         var g = document.createElement('div'); g.className = 'pt-cp';
-        g.innerHTML = '<span class="pt-tt">✂️ Coupes proposées</span>' + l.map(function (c) { return '<button type="button" class="pt-x pt-xc" data-pt-x="' + esc(c.texte) + '"' + (c.question ? ' data-pt-xq="' + esc(c.question) + '"' : '') + '>' + (c.question ? '<small class="pt-xq">' + esc(c.question) + '</small>' : '') + '« ' + esc(c.texte) + ' »</button>'; }).join('') + '<span class="pt-tt">Passages complets</span>';
+        g.innerHTML = '<span class="pt-tt">✂️ Coupes proposées</span>' + l.map(function (c) { return '<button type="button" class="pt-x pt-xc"' + (r.rapporte ? ' data-pt-rap' : '') + ' data-pt-x="' + esc(c.texte) + '"' + (c.question ? ' data-pt-xq="' + esc(c.question) + '"' : '') + '>' + (c.question ? '<small class="pt-xq">' + esc(c.question) + '</small>' : '') + (r.rapporte ? esc(c.texte) : '« ' + esc(c.texte) + ' »') + '</button>'; }).join('') + '<span class="pt-tt">' + (r.rapporte ? 'Phrases publiées' : 'Passages complets') + '</span>';
         zx.insertBefore(g, zx.firstChild);
       });
     }

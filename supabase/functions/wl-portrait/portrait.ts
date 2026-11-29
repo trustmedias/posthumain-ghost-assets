@@ -47,6 +47,19 @@ export function extraits(texte: string): string[] {
   }
   return out;
 }
+// Propos rapportés (29/11/2026) : un entretien par téléphone est souvent publié au style indirect (« Selon lui, … »), avec seulement
+// quelques mots entre « ». L'encart peut alors reprendre une phrase PUBLIÉE de ces propos rapportés, mot pour mot, mais SANS guillemets :
+// des guillemets la présenteraient comme ses mots exacts, ce qu'elle n'est pas. Phrases proposées : celles du texte publié.
+export function phrases(texte: string): string[] {
+  const vus = new Set<string>(), out: string[] = [];
+  for (const bloc of String(texte || "").split(/\n+/)) {
+    for (const ph of bloc.replace(/[\u00a0\u202f\u2009\u2007\s]+/g, " ").split(/(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Ý«"“])/)) {
+      const c = ph.trim();
+      if (c.length >= 40 && c.length <= 420 && !vus.has(c)) { vus.add(c); out.push(c); }
+    }
+  }
+  return out;
+}
 export const CIT_MAX = 300, FONCTION_MAX = 140;
 // « Notre question » (28/11/2026, Jonathan) : l'encart montre la question posée au chercheur, puis le début de sa réponse. Sans elle, le
 // lecteur tombe sur une citation sans savoir à quoi elle répond. La question n'est jamais inventée : en français, c'est l'une de celles

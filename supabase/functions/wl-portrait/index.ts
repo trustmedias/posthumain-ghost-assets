@@ -26,7 +26,7 @@
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, propre, QUESTION_MAX, questionsDeFiche, questionValable } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, questionsDeFiche, questionValable } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -177,7 +177,7 @@ const estPremiumPublie = (p: any) => !!p && p.status === "published" && (p.visib
 let encartsCache: { at: number; liste: any[] } | null = null;
 async function encarts(frais = false) {
   if (!frais && encartsCache && Date.now() - encartsCache.at < 5 * 60e3) return encartsCache.liste;
-  const { data: ps } = await db.from("wl_portraits").select("fiche_id,photo_url,citation_courte,fonction,question,validee_le").eq("statut", "validee").not("photo_url", "is", null).not("citation_courte", "is", null);
+  const { data: ps } = await db.from("wl_portraits").select("fiche_id,photo_url,citation_courte,fonction,question,rapporte,validee_le").eq("statut", "validee").not("photo_url", "is", null).not("citation_courte", "is", null);
   const portraits = (ps || []).filter((p) => String(p.citation_courte || "").trim() && String(p.photo_url || "").trim());
   // deno-lint-ignore no-explicit-any
   let liste: any[] = [];
@@ -191,7 +191,7 @@ async function encarts(frais = false) {
       // deno-lint-ignore no-explicit-any
       const actu = (a.tags || []).some((t: any) => t && t.slug === "actu-premium");
       liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: p.photo_url,
-        question: String(p.question || "").trim(), url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le });
+        question: String(p.question || "").trim(), rapporte: !!p.rapporte, url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le });
     }
     liste.sort((x, y) => String(y.le || "").localeCompare(String(x.le || "")));
     liste = liste.slice(0, 12);
@@ -207,7 +207,7 @@ async function historique(f: any, texte: string, par: string) {
 }
 // Textes de l'encart : citation mot pour mot (publié, répondu ou passages proposés), fonction courte.
 // deno-lint-ignore no-explicit-any
-async function textesValides(f: any, citation: string, fonction: string, question = ""): Promise<{ ok: boolean; why?: string; citation?: string; fonction?: string; question?: string }> {
+async function textesValides(f: any, citation: string, fonction: string, question = ""): Promise<{ ok: boolean; why?: string; citation?: string; fonction?: string; question?: string; rapporte?: boolean }> {
   const c = propre(citation), fo = propre(fonction);
   const q = questionValable(question, questionsDeFiche(String(f.questions || "")), String(f.langue || "fr") === "fr");
   if (!q.ok) return { ok: false, why: q.why };
@@ -216,8 +216,13 @@ async function textesValides(f: any, citation: string, fonction: string, questio
   const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
   // deno-lint-ignore no-explicit-any
   const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => [x.texte, x.intro, x.citation, x.encart_citation].filter(Boolean).join(" "));
-  if (c && !estMotPourMot(c, [String(f.citation || ""), String(f.reponse || ""), ...props])) return { ok: false, why: "la citation doit reprendre mot pour mot un passage publié ou de sa réponse : choisissez-la dans la liste, puis coupez-la sans changer les mots. Pour retirer un bout, mettez […] à sa place (chaque morceau gardé fait au moins 12 caractères)" };
-  return { ok: true, citation: c, fonction: fo, question: q.question || "" };
+  const publie = [String(f.citation || ""), ...props];
+  // Entre guillemets seulement ses mots exacts : un passage publié entre « », ou sa réponse écrite. Une phrase publiée au style
+  // indirect (« Selon lui, … ») reste possible, mot pour mot, mais l'encart l'affiche sans guillemets (propos rapportés).
+  if (!c) return { ok: true, citation: c, fonction: fo, question: q.question || "", rapporte: false };
+  if (estMotPourMot(c, [...extraits(publie.join("\n")), String(f.reponse || "")])) return { ok: true, citation: c, fonction: fo, question: q.question || "", rapporte: false };
+  if (estMotPourMot(c, publie)) return { ok: true, citation: c, fonction: fo, question: q.question || "", rapporte: true };
+  return { ok: false, why: "la citation doit reprendre mot pour mot un passage publié ou de sa réponse : choisissez-la dans la liste, puis coupez-la sans changer les mots. Pour retirer un bout, mettez […] à sa place (chaque morceau gardé fait au moins 12 caractères)" };
 }
 
 Deno.serve(async (req) => {
@@ -253,9 +258,10 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => String(x.texte || [x.intro, x.citation].filter(Boolean).join(" "))).join("\n");
       const liste = extraits(String(f.citation || "") + "\n" + props);
+      const rapportes = liste.length ? [] : phrases(String(f.citation || "") + "\n" + props).slice(0, 12);
       let article = null;
       try { const a = (await articlesGhost([String(f.article_id || "")])).get(String(f.article_id || "")); if (a) article = { publie: a.status === "published", premium: a.visibility === "paid" || a.visibility === "tiers", url: a.url || "", titre: a.title || "" }; } catch (_) { /* info facultative */ }
-      return out({ ok: true, portrait: await lire(), peut, extraits: liste, fonction_defaut: fonctionDefaut(String(f.contact_role || ""), String(f.contact_institution || "")), insere: f.statut === "inséré", article, cit_max: CIT_MAX, fonction_max: FONCTION_MAX,
+      return out({ ok: true, portrait: await lire(), peut, extraits: liste, rapportes, fonction_defaut: fonctionDefaut(String(f.contact_role || ""), String(f.contact_institution || "")), insere: f.statut === "inséré", article, cit_max: CIT_MAX, fonction_max: FONCTION_MAX,
         questions: questionsDeFiche(String(f.questions || "")), francais: String(f.langue || "fr") === "fr", question_max: QUESTION_MAX });
     }
     if (!peut) return out({ ok: false, why: "seule la rédactrice de cette fiche (ou le rédacteur en chef) peut gérer sa photo" }, 403);
@@ -266,12 +272,15 @@ Deno.serve(async (req) => {
       const { data: c0 } = await db.from("wl_citations").select("props").eq("fiche_id", f.fiche_id).limit(1);
       // deno-lint-ignore no-explicit-any
       const props = ((c0 && c0[0] && c0[0].props) || []).map((x: any) => String(x.texte || [x.intro, x.citation].filter(Boolean).join(" "))).join("\n");
-      const liste = extraits(String(f.citation || "") + "\n" + props).slice(0, 8);
+      const directes = extraits(String(f.citation || "") + "\n" + props);
+      const rapporte = !directes.length; // entretien publié au style indirect : on coupe les phrases publiées, affichées sans guillemets
+      const liste = (rapporte ? phrases(String(f.citation || "") + "\n" + props) : directes).slice(0, rapporte ? 12 : 8);
       if (!liste.length) return out({ ok: true, coupes: [] });
       const questions = questionsDeFiche(String(f.questions || "")), francais = String(f.langue || "fr") === "fr";
       const consigne = "Tu prépares l'accroche d'un encart qui met en avant l'interview d'un chercheur, pour donner envie de lire l'enquête où elle se trouve.\n" +
         "L'encart montre la question que Posthumain lui a posée, puis le début de sa réponse, coupé juste avant ce que le lecteur veut savoir.\n" +
-        "Chercheur : " + String(f.contact_nom || "") + "\nEnquête : " + String(f.article_titre || "") + "\n\nVoici des passages de ce qu'il a dit, numérotés :\n" +
+        "Chercheur : " + String(f.contact_nom || "") + "\nEnquête : " + String(f.article_titre || "") + "\n\n" +
+        (rapporte ? "Cet entretien a été publié au style indirect (propos rapportés). Voici les phrases publiées, numérotées ; certaines ne rapportent pas ses propos (présentation, contexte) : ignore-les.\n" : "Voici des passages de ce qu'il a dit, numérotés :\n") +
         liste.map((t, i) => (i + 1) + ". " + t).join("\n") + "\n\n" +
         (questions.length ? "Questions que Posthumain lui a envoyées, numérotées :\n" + questions.map((t, i) => "Q" + (i + 1) + ". " + t).join("\n") + "\n\n" +
           "Pour CHAQUE passage, indique dans « q » le numéro de la question à laquelle il répond (0 si aucune ne correspond clairement : ne devine pas)." +
@@ -310,7 +319,7 @@ Deno.serve(async (req) => {
       // proposees / ecartees : pour comprendre, côté équipe, pourquoi une coupe n'est pas montrée (infidèle, trop longue, sans […]).
       // deno-lint-ignore no-explicit-any
       const forme = { arret: j.stop_reason, blocs: (j.content || []).map((c: any) => c.type).join(","), texte: String(j.texte || "").slice(0, 300), entree: outil ? JSON.stringify(outil.input).slice(0, 300) : "" };
-      return out({ ok: true, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
+      return out({ ok: true, rapporte, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
     }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
@@ -332,7 +341,7 @@ Deno.serve(async (req) => {
       const src = adresseSure(String(b.source_url || "")), page = adresseSure(String(b.source_page || ""));
       const now = new Date().toISOString();
       const { data, error } = await db.from("wl_portraits").upsert({ fiche_id: f.fiche_id, statut: "validee", photo_url: url, photo_chemin: chemin, source_url: src ? src.toString().slice(0, 1000) : (b.source_url === "fichier" ? "fichier" : null),
-        source_page: page ? page.toString().slice(0, 1000) : null, citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, validee_par: me.id, validee_le: now, retiree_par: null, retiree_le: null, retrait_motif: null, updated_at: now }, { onConflict: "fiche_id" }).select("*");
+        source_page: page ? page.toString().slice(0, 1000) : null, citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, rapporte: !!t.rapporte, validee_par: me.id, validee_le: now, retiree_par: null, retiree_le: null, retrait_motif: null, updated_at: now }, { onConflict: "fiche_id" }).select("*");
       if (error) throw error;
       if (avant && avant.photo_chemin && avant.photo_chemin !== chemin) await db.storage.from(BUCKET).remove([avant.photo_chemin]).catch(() => null);
       await historique(f, "photo validée pour l’encart interview" + (src ? " (source : " + src.hostname + ")" : ""), me.id);
@@ -351,7 +360,7 @@ Deno.serve(async (req) => {
       const p = await lire(); if (!p || p.statut !== "validee") return out({ ok: false, why: "pas de photo validée pour cette fiche" });
       const t = await textesValides(f, String(b.citation_courte || ""), String(b.fonction || ""), String(b.question || ""));
       if (!t.ok) return out({ ok: false, why: t.why });
-      const { data, error } = await db.from("wl_portraits").update({ citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, updated_at: new Date().toISOString() }).eq("fiche_id", f.fiche_id).select("*");
+      const { data, error } = await db.from("wl_portraits").update({ citation_courte: t.citation || null, fonction: t.fonction || null, question: t.question || null, rapporte: !!t.rapporte, updated_at: new Date().toISOString() }).eq("fiche_id", f.fiche_id).select("*");
       if (error) throw error;
       encartsCache = null;
       return out({ ok: true, portrait: data && data[0], peut });

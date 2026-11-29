@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, propre, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, fonctionDefaut, pagesDepuisReponse, phrases, propre, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -63,4 +63,12 @@ Deno.test("« Notre question » : l'une des questions envoyées, jamais une ques
   assertEquals(questionValable("Une affirmation sans point d'interrogation", qs, false).ok, false);
   assertEquals(questionValable("x".repeat(QUESTION_MAX) + " ?", qs, false).ok, false);
   assertEquals(questionValable("", qs, true), { ok: true, question: "" }); // sans question : permis
+});
+
+Deno.test("propos rapportés : phrases du texte publié, proposées quand il n'y a pas de citation entre « »", () => {
+  const pub = "Joint par téléphone, X décrit un lien « très fort » entre l'arrêt du traitement et la SUDEP. Selon lui, dans presque tous les cas filmés, le décès a suivi une crise généralisée.\n\nCourt. X juge les risques « importants » : le corps médical ne recommande « jamais » une baisse aussi rapide.";
+  assertEquals(extraits(pub).length, 0); // les mots entre « » sont trop courts pour un encart
+  const ps = phrases(pub);
+  assertEquals(ps.length, 3);
+  assertEquals(ps[1], "Selon lui, dans presque tous les cas filmés, le décès a suivi une crise généralisée.");
 });
