@@ -370,7 +370,7 @@ Deno.serve(async (req) => {
       if (!liste.length) return out({ ok: true, coupes: [], rayons: await proposerRayons(f, {}, me.id) });
       const questions = questionsDeFiche(String(f.questions || "")), francais = String(f.langue || "fr") === "fr";
       const consigne = "Tu prépares l'accroche d'un encart publicitaire qui met en avant l'interview d'un chercheur, pour donner envie de s'abonner et de lire l'enquête où elle se trouve.\n" +
-        "L'encart montre une question que Posthumain lui a posée, puis le TOUT DÉBUT de sa réponse, coupé avant qu'elle ne livre la moindre information : le lecteur sait de quoi il va parler, pas encore ce qu'il dit.\n" +
+        "L'encart montre une question que Posthumain lui a posée, puis le début de sa réponse, coupé au moment où le lecteur a le plus envie de lire la suite.\n" +
         "Chercheur : " + String(f.contact_nom || "") + "\nEnquête : " + String(f.article_titre || "") + "\n\n" +
         (rapporte ? "Cet entretien a été publié au style indirect (propos rapportés). Voici les phrases publiées, numérotées ; certaines ne rapportent pas ses propos (présentation, contexte) : ignore-les.\n" : "Voici des passages de ce qu'il a dit, numérotés :\n") +
         liste.map((t, i) => (i + 1) + ". " + t).join("\n") + "\n\n" +
@@ -381,12 +381,13 @@ Deno.serve(async (req) => {
           "- courte : 90 caractères au plus, idéalement moins de 70 ; une seule question, terminée par « ? » ;\n" +
           "- concrète et tournée vers le lecteur (sa facture, ses données, sa santé, son travail) quand le sujet s'y prête, sans jargon ni sigle obscur ;\n" +
           "- FIDÈLE à ce qui a été demandé : même sujet, même sens ; n'ajoute aucune affirmation, aucun chiffre ni aucun présupposé absent de la question posée, et n'annonce pas la réponse.\n\n" : "") +
-        "Pour chaque passage, propose UNE version coupée. Coupe TÔT : garde seulement ce qui pose le sujet (le début de la phrase, le constat de départ) et arrête-toi AVANT la première information utile : avant tout chiffre, toute explication du mécanisme, toute conclusion, tout conseil. Une coupe qui a déjà commencé à répondre est ratée : coupe plus tôt. Le plus souvent, le début de la première phrase suffit. Termine par « […] ».\n" +
+        "Pour chaque passage, propose UNE version coupée, AU BORD DE LA RÉVÉLATION : laisse le chercheur entrer dans sa réponse (poser le cadre, écarter une fausse piste, donner un premier élément) puis arrête-toi juste avant l'élément le plus fort ou le plus surprenant — le chiffre clé, le mot qui tranche, la conclusion, le conseil décisif. Le lecteur doit sentir que la réponse arrive et vouloir savoir laquelle. " +
+        "Deux échecs à éviter : couper trop tôt (une phrase d'introduction vide, qui n'annonce rien : le lecteur ne voit pas ce qu'il rate) et couper trop tard (l'essentiel est déjà livré : plus besoin de s'abonner). Le meilleur endroit est souvent au milieu d'une phrase qui annonce sa chute, juste avant cette chute. Termine par « […] ».\n" +
         "Règles strictes :\n- les mots sont repris exactement, dans l'ordre, sans rien ajouter ni reformuler (même ponctuation, mêmes guillemets) ;\n" +
         "- tu peux commencer au début d'une phrase située plus loin dans le passage ;\n" +
         "- la coupe tombe à un endroit naturel (après une virgule, deux-points, un verbe, « que », « car »…) et la partie gardée se lit seule ;\n" +
         "- ne fais jamais dire au chercheur autre chose que ce qu'il dit : ne coupe pas une négation ou une nuance dont l'absence changerait le sens ;\n" +
-        "- entre 45 et 150 caractères ;\n- si un passage ne se prête pas à une coupe, renvoie-le quand même avec « q », sans « texte ».";
+        "- entre 60 et 220 caractères ;\n- si un passage ne se prête pas à une coupe, renvoie-le quand même avec « q », sans « texte ».";
       const rayonsP = proposerRayons(f, {}, me.id); // en parallèle des coupes : le rayon proposé pré-coche le choix de la journaliste
       const j = await claude({ model: MODELE_RECHERCHE, max_tokens: 8000, // ce modèle réfléchit avant de répondre : la réflexion compte dans max_tokens
         tools: [{ name: "coupes", description: "Renvoie, pour chaque passage, la question à laquelle il répond et sa version coupée, et pour chaque question sa version d'encart.", input_schema: { type: "object", required: ["coupes"], properties: {

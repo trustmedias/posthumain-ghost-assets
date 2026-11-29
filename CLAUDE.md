@@ -137,8 +137,9 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   marge négative + ombre là où c'est pris en charge, simplement en dessous ailleurs) et le bouton « Lire toute sa réponse → ». La question est une
   version d'encart COURTE et percutante (≤ 120 caractères, `QUESTION_MAX`) de celle envoyée, en français, même sens et rien de plus :
   proposée par l'IA des coupes (`accroches`, liste `questions`), relue et modifiable par la journaliste (29/11/2026 : les questions telles
-  quelles étaient trop longues, pas vendeuses). Sa RÉPONSE n'est jamais reformulée, seulement coupée, et coupée TÔT : avant la première
-  information (chiffre, mécanisme, conclusion, conseil). L'IA dit aussi à quelle question répond chaque passage. Sans question,
+  quelles étaient trop longues, pas vendeuses). Sa RÉPONSE n'est jamais reformulée, seulement coupée, AU BORD DE LA RÉVÉLATION (29/11/2026, Jonathan :
+  « trop tard » puis « trop tôt ») : le chercheur entre dans sa réponse, coupe juste avant l'élément le plus fort (chiffre clé, mot qui tranche,
+  conclusion, conseil décisif), souvent au milieu de la phrase qui annonce sa chute. L'IA dit aussi à quelle question répond chaque passage. Sans question,
   le bloc QUESTION du gabarit est retiré et l'encart montre « > EXTRAIT DE L'INTERVIEW ».
 - Fondu (29/11/2026) : les ~60 % derniers mots de sa réponse (5 à 18) s'assombrissent jusqu'à presque noir (`citationFondue`, portrait.ts : une couleur pleine par
   mot, pas de dégradé CSS, pour les mails). Champ `{{CITATION_HTML}}` du gabarit, seul champ non échappé ; le site le reçoit tout fait
