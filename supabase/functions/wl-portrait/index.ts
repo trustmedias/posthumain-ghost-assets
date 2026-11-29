@@ -304,12 +304,17 @@ Deno.serve(async (req) => {
       const coupes: { n: number; texte: string; question: string }[] = [];
       const ecartees: string[] = [];
       const questionsPassages: string[] = liste.map(() => ""); // question (validée) à laquelle répond chaque passage complet
+      // Une seule traduction par question (la première valide) : les passages qui répondent à la même question se rangent ensemble.
+      const traductions: string[] = questions.map((q) => francais ? q : "");
+      // deno-lint-ignore no-explicit-any
+      for (const c of propositions as any[]) {
+        const k = Number(c && c.q) - 1;
+        if (!francais && k >= 0 && k < questions.length && !traductions[k]) { const v = questionValable(String((c && c.question_fr) || ""), questions, false); if (v.ok && v.question) traductions[k] = v.question; }
+      }
       // deno-lint-ignore no-explicit-any
       for (const c of propositions as any[]) {
         const n = Number(c && c.n) - 1; if (!(n >= 0 && n < liste.length)) continue;
-        const k = Number(c && c.q) - 1, brute = k >= 0 && k < questions.length ? (francais ? questions[k] : String((c && c.question_fr) || "")) : "";
-        const qv = brute ? questionValable(brute, questions, francais) : { ok: false };
-        const question = qv.ok ? String(qv.question || "") : "";
+        const k = Number(c && c.q) - 1, question = k >= 0 && k < questions.length ? traductions[k] : "";
         if (question && !questionsPassages[n]) questionsPassages[n] = question;
         if (!c || !c.texte) continue;
         const t = coupeValable(String(c.texte || ""), liste[n], CIT_MAX);
@@ -319,7 +324,7 @@ Deno.serve(async (req) => {
       // proposees / ecartees : pour comprendre, côté équipe, pourquoi une coupe n'est pas montrée (infidèle, trop longue, sans […]).
       // deno-lint-ignore no-explicit-any
       const forme = { arret: j.stop_reason, blocs: (j.content || []).map((c: any) => c.type).join(","), texte: String(j.texte || "").slice(0, 300), entree: outil ? JSON.stringify(outil.input).slice(0, 300) : "" };
-      return out({ ok: true, rapporte, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
+      return out({ ok: true, rapporte, questions_fr: traductions, coupes, passages: liste.map((texte, n) => ({ texte, question: questionsPassages[n] })), proposees: propositions.length, ecartees: ecartees.slice(0, 5), ...(propositions.length ? {} : { forme }) });
     }
     if (b.action === "chercher") {
       if (!String(f.contact_nom || "").trim()) return out({ ok: false, why: "la fiche n’a pas de nom de contact" });
