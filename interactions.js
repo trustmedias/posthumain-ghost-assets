@@ -455,6 +455,20 @@
     v.html = null;
     v.box.classList.remove("is-verrou");
   }
+  // Débloquer = abonnement PAYANT : on cache l'offre gratuite du Portal avec la classe de paywall-flow.js (« posthumain-paid-paywall »,
+  // la même que sur les articles payants), le temps que le Portal est ouvert. Inscrit gratuit déjà connecté : page des offres de son compte.
+  var membreConnecte = false, classePosee = false;
+  function versAbonnement(e) {
+    var a = e.target.closest && e.target.closest("a.ph-verrou-btn, a.ph-srcm-btn--primary");
+    if (!a || !(a.closest(".ph-verrou") || a.closest(".ph-srcm-card[data-ph-prompt-fenetre]"))) return;
+    var html = document.documentElement;
+    if (!html.classList.contains("posthumain-paid-paywall")) { html.classList.add("posthumain-paid-paywall"); classePosee = true; }
+    if (membreConnecte) a.setAttribute("href", "#/portal/account/plans");
+  }
+  document.addEventListener("click", versAbonnement, true);
+  window.addEventListener("hashchange", function () {
+    if (classePosee && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove("posthumain-paid-paywall"); classePosee = false; }
+  });
   function statutMembre() {
     if (!VERROUS.length || paye !== null) return;
     fetch("/members/api/member/", { credentials: "same-origin" })
@@ -462,6 +476,7 @@
       .catch(function () { return null; })
       .then(function (m) {
         paye = !!(m && m.paid);
+        membreConnecte = !!m;
         memo(paye);
         VERROUS.forEach(paye ? deverrouiller : verrouiller);
       });
@@ -510,7 +525,7 @@
       fenetre.setAttribute("role", "dialog");
       fenetre.setAttribute("aria-modal", "true");
       fenetre.setAttribute("aria-label", "Prompt réservé aux abonnés");
-      fenetre.innerHTML = '<div class="ph-srcm-card">'
+      fenetre.innerHTML = '<div class="ph-srcm-card" data-ph-prompt-fenetre>'
         + '<button class="ph-srcm-close" aria-label="Fermer">&times;</button>'
         + '<span class="ph-srcm-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Prompt verrouillé</span>'
         + '<h2 class="ph-srcm-title">Ce prompt est réservé aux abonnés</h2>'
