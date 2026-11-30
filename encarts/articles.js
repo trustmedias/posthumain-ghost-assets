@@ -50,7 +50,11 @@
     out.total = vus;   // paragraphes de texte de l'article (hors sommaire et sources)
     return out;
   }
+  // Les gabarits sont écrits pour les mails : police sans guillemets (Ghost casse les noms de police entre guillemets dans les mails).
+  // Sur le site, on remet la police du thème, Fira Mono, en tête.
+  var policeSite = function (h) { return String(h || '').replace(/font-family:Menlo,Consolas,monospace/g, "font-family:'Fira Mono',Menlo,Consolas,monospace"); };
   function poser(apres, id, html) {
+    html = policeSite(html);
     if (!html || !apres || !apres.parentNode || document.getElementById(id)) return null;
     var host = document.createElement('div');
     host.id = id; host.setAttribute('data-ph-encart', id.replace(/^ph-encart-/, ''));

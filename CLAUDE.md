@@ -127,6 +127,9 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   pour les interviews sans rayon), la journaliste corrige dans le studio photo (pastilles). Ordre : rayon principal de l'article, puis secondaire,
   puis les autres À DÉFAUT (choix de Jonathan : jamais d'article sans encart pour cause de rayon). La liste publique envoie `rayons` (table tag →
   rayon) ; ajouter un tag au vocabulaire de l'Usine = l'ajouter dans `RAYONS`.
+- **Gabarits des mails : jamais de nom de police entre guillemets** (30/11/2026) : Ghost transforme `font-family:'Fira Mono'` en CSS invalide
+  dans le mail, et Gmail / Outlook (nouveau) jettent alors TOUT le style de l'élément (bouton bleu souligné, marges perdues). Écrire
+  `font-family:Menlo,Consolas,monospace` ; le site remet Fira Mono (`policeSite` dans articles.js).
 - Encart cadeau : `offrir/encart.html` (source unique mail + web), arrêt automatique à la date `CADEAU_JUSQUAU`.
 - Encart interview : gabarit `encarts/interview.html` (tables + styles en ligne, prévu aussi pour les mails), données de la fonction
   Supabase `wl-portrait` (GET public). Il ne renvoie QUE vers un article premium publié contenant l'interview, jamais vers un gratuit.

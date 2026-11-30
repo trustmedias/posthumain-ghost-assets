@@ -6,6 +6,8 @@
      {{CITATION_HTML}} {{SUITE}} {{BOUTON}} {{PIED}}. CITATION_HTML (seul champ NON échappé, fabriqué par
      citationFondue de wl-portrait/portrait.ts) : sa réponse mot pour mot, guillemets pour ses mots exacts (rien pour des propos rapportés),
      derniers mots en fondu vers le noir. Sans question : le bloc entre QUESTION-DEBUT et QUESTION-FIN est retiré avant affichage.
+     Polices SANS guillemets (30/11/2026) : Ghost, en préparant le mail, transforme font-family:'Fira Mono' en CSS invalide et Gmail /
+     Outlook (nouveau) jettent alors TOUT le style de l'élément (couleurs, marges, bouton). Le site remet Fira Mono (encarts/articles.js).
      Rempli par encarts/articles.js (web) et par wl-portrait (mails : GET ?rendu=mail). Données : fonction Supabase wl-portrait (photo validée par la journaliste dans le Writinglab).
      ============================================================ -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:28px auto;border-collapse:collapse;border:0;">
@@ -15,7 +17,7 @@
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
         <tr>
           <td bgcolor="#00f170" style="background-color:#00f170;padding:12px 20px;border:0;">
-            <a href="{{URL}}" style="color:#000000;text-decoration:none;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:18px;line-height:24px;font-weight:bold;">{{BANDEAU}}</a>
+            <a href="{{URL}}" style="color:#000000;text-decoration:none;font-family:Menlo,Consolas,monospace;font-size:18px;line-height:24px;font-weight:bold;">{{BANDEAU}}</a>
           </td>
         </tr>
         <!-- L'article d'où vient l'interview, mis en évidence (29/11/2026, Jonathan) : bloc teinté de vert, titre en gros. -->
@@ -23,7 +25,7 @@
           <td style="padding:16px 20px 0 20px;border:0;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
               <tr>
-                <td bgcolor="#123522" style="background-color:#123522;border-left:4px solid #00f170;padding:12px 14px;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;">
+                <td bgcolor="#123522" style="background-color:#123522;border-left:4px solid #00f170;padding:12px 14px;font-family:Menlo,Consolas,monospace;">
                   <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;letter-spacing:0.5px;">&gt; TIRÉ DE NOTRE {{GENRE}}</div>
                   <a href="{{URL}}" style="display:block;padding-top:5px;font-size:17px;line-height:24px;color:#ffffff;text-decoration:none;font-weight:bold;">{{TITRE}}</a>
                 </td>
@@ -32,7 +34,7 @@
           </td>
         </tr>
         <tr>
-          <td style="padding:14px 20px 0 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:13px;line-height:19px;color:#a3a3a3;">
+          <td style="padding:14px 20px 0 20px;border:0;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:19px;color:#a3a3a3;">
             Nous avons interrogé&nbsp;:
           </td>
         </tr>
@@ -43,7 +45,7 @@
           <td width="72" valign="top" style="width:72px;padding:14px 0 0 20px;border:0;font-size:0;line-height:0;">
             <a href="{{URL}}" style="text-decoration:none;"><img src="{{PHOTO}}" width="72" height="72" alt="Portrait de {{NOM}}" style="display:block;width:72px;height:72px;border:0;outline:none;"></a>
           </td>
-          <td valign="middle" style="padding:14px 20px 0 14px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;">
+          <td valign="middle" style="padding:14px 20px 0 14px;border:0;font-family:Menlo,Consolas,monospace;">
             <div style="font-size:16px;line-height:21px;color:#ffffff;font-weight:bold;word-break:break-word;overflow-wrap:anywhere;">{{NOM}}</div>
             <div style="font-size:13px;line-height:19px;color:#a3a3a3;padding-top:3px;">{{FONCTION}}</div>
           </td>
@@ -53,7 +55,7 @@
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
         <!--QUESTION-DEBUT-->
         <tr>
-          <td style="padding:18px 20px 0 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;">
+          <td style="padding:18px 20px 0 20px;border:0;font-family:Menlo,Consolas,monospace;">
             <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;">&gt; NOTRE QUESTION</div>
             <div style="font-size:16px;line-height:23px;color:#ffffff;font-weight:bold;padding-top:4px;">{{QUESTION}}</div>
           </td>
@@ -64,7 +66,7 @@
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
               <tr>
                 <td width="3" bgcolor="#00f170" style="width:3px;background-color:#00f170;font-size:0;line-height:0;border:0;">&nbsp;</td>
-                <td style="padding:2px 0 2px 14px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;">
+                <td style="padding:2px 0 2px 14px;border:0;font-family:Menlo,Consolas,monospace;">
                   <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;">{{LIBELLE}}</div>
                   <div style="font-size:15px;line-height:23px;color:#ebebeb;padding-top:4px;">{{CITATION_HTML}}</div>
                 </td>
@@ -79,7 +81,7 @@
           <td style="padding:0 20px 0 20px;border:0;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;border:0;margin-top:-5px;position:relative;">
               <tr>
-                <td bgcolor="#1d3327" style="background-color:#1d3327;border:1px solid #00f170;border-radius:6px;padding:12px 14px;box-shadow:0 -4px 8px 0 rgba(15,15,15,0.8);font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:14px;line-height:20px;font-weight:bold;color:#ffffff;">
+                <td bgcolor="#1d3327" style="background-color:#1d3327;border:1px solid #00f170;border-radius:6px;padding:12px 14px;box-shadow:0 -4px 8px 0 rgba(15,15,15,0.8);font-family:Menlo,Consolas,monospace;font-size:14px;line-height:20px;font-weight:bold;color:#ffffff;">
                   {{SUITE}}
                 </td>
               </tr>
@@ -97,14 +99,14 @@
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border:0;width:auto;">
               <tr>
                 <td align="center" bgcolor="#00f170" style="background:#00f170;background-color:#00f170;border:0;padding:0;mso-padding-alt:14px 16px;">
-                  <a href="{{URL}}" style="display:block;padding:14px 16px;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:15px;line-height:20px;font-weight:bold;color:#000000;text-decoration:none;text-align:center;"><span style="color:#000000;text-decoration:none;">{{BOUTON}}</span></a>
+                  <a href="{{URL}}" style="display:block;padding:14px 16px;font-family:Menlo,Consolas,monospace;font-size:15px;line-height:20px;font-weight:bold;color:#000000;text-decoration:none;text-align:center;"><span style="color:#000000;text-decoration:none;">{{BOUTON}}</span></a>
                 </td>
               </tr>
             </table>
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:0 20px 18px 20px;border:0;font-family:'Fira Mono',Menlo,Consolas,'Courier New',monospace;font-size:12px;line-height:18px;color:#a3a3a3;">
+          <td align="center" style="padding:0 20px 18px 20px;border:0;font-family:Menlo,Consolas,monospace;font-size:12px;line-height:18px;color:#a3a3a3;">
             {{PIED}}
           </td>
         </tr>
