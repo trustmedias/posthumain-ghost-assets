@@ -172,6 +172,12 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   faire clignoter le prompt des abonnés. Les briefs ne contiennent pas les articles : rien à verrouiller dans les mails.
 - Vrai verrou (nouveaux articles, Usine) : chaque prompt en deux cartes Ghost, l'amorce pour non-abonnés et le prompt entier pour
   `status:-free` ; Ghost n'envoie la carte payante qu'aux abonnés (vérifié le 30/11/2026 sur la carte vote).
+- Mode clair du site (`html.white-mode`, qui force « body * { fond blanc ; texte noir !important } ») : toujours prévoir la version claire
+  (règles `html.white-mode body …` plus spécifiques) ; le fondu des mots est en style en ligne !important, vers le blanc en mode clair,
+  recalculé quand le lecteur change de mode.
+- « Débloquer le prompt » ne montre jamais l'offre gratuite : lien direct vers le tier premium `#/portal/signup/<tier>/monthly` (même cible
+  que `MONTHLY_PREMIUM_PORTAL` de paywall-flow.js) ; inscrit gratuit connecté : `#/portal/account/plans`. Le Portal est un cadre à part : une
+  règle CSS de la page (classe `posthumain-paid-paywall`) n'y cache rien ; sur un article premium, c'est Ghost qui n'y propose que le payant.
 - `interactions.js` est épinglé par commit complet dans le footer depuis le 30/11/2026 (comme articles.js) : changer le commit après
   chaque évolution, avec la sauvegarde du Code injection d'abord.
 
