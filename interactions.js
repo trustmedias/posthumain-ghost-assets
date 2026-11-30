@@ -395,9 +395,10 @@
   try { injectVideoCardWidth(); } catch (e) {}
 
   /* --- 6. Verrou des prompts pour les non-abonnés premium ------------------- */
-  // Débloquer = abonnement PAYANT, jamais l'offre gratuite : lien direct vers le tier premium (même cible que MONTHLY_PREMIUM_PORTAL
-  // de paywall-flow.js). Le Portal est un cadre à part : une règle CSS de la page ne peut pas y cacher l'offre gratuite.
-  var SIGNUP_URL = "#/portal/signup/680bfa5fc5301300089d6179/monthly", SIGNIN_URL = "#/portal/signin", PLANS_URL = "#/portal/account/plans";
+  // Débloquer = page des offres (mensuel / annuel) SANS l'offre gratuite, comme « Débloquer les sources » des articles premium :
+  // la classe « posthumain-paid-paywall » sur <html> fait injecter par le footer du site (injectHideFreePlanIntoPortal) une règle
+  // qui cache la carte gratuite DANS la fenêtre du Portal. Posée au clic, retirée quand le Portal se ferme.
+  var SIGNUP_URL = "#/portal/signup", SIGNIN_URL = "#/portal/signin", PLANS_URL = "#/portal/account/plans";
   var VERROUS = [];
   var paye = null; // null : pas encore su ; true / false ensuite
   var memo = function (v) { try { if (v === undefined) return localStorage.getItem("ph-paye"); localStorage.setItem("ph-paye", v ? "1" : "0"); } catch (e) { return null; } };
@@ -458,13 +459,18 @@
     v.box.classList.remove("is-verrou");
   }
   // Inscrit gratuit déjà connecté : la page des offres payantes de son compte (le lien d'inscription ne s'ouvre pas pour lui).
-  var membreConnecte = false;
+  var membreConnecte = false, classePosee = false;
   function versAbonnement(e) {
     var a = e.target.closest && e.target.closest("a.ph-verrou-btn, a.ph-srcm-btn--primary");
     if (!a || !(a.closest(".ph-verrou") || a.closest(".ph-srcm-card[data-ph-prompt-fenetre]"))) return;
+    var html = document.documentElement;
+    if (!html.classList.contains("posthumain-paid-paywall")) { html.classList.add("posthumain-paid-paywall"); classePosee = true; }
     a.setAttribute("href", membreConnecte ? PLANS_URL : SIGNUP_URL);
   }
   document.addEventListener("click", versAbonnement, true);
+  window.addEventListener("hashchange", function () { // Portal refermé : l'offre gratuite redevient visible ailleurs sur l'article
+    if (classePosee && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove("posthumain-paid-paywall"); classePosee = false; }
+  });
   function statutMembre() {
     if (!VERROUS.length || paye !== null) return;
     fetch("/members/api/member/", { credentials: "same-origin" })
