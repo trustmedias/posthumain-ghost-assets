@@ -101,6 +101,13 @@
     ".ph-verrou-co{display:block;margin-top:10px;font-size:13px;color:#b4b4b4}",
     ".ph-verrou-co a{color:#e6efe9!important;text-decoration:underline}",
     "@media(max-width:600px){.ph-verrou{margin:14px -14px 0;padding:14px}}",
+    // Mode clair du site (html.white-mode : « body * { fond blanc ; texte noir !important } ») : versions claires, plus spécifiques.
+    "html.white-mode body .ph-verrou{background:#fff!important;border-top:1px solid rgba(0,112,60,.35)!important}",
+    "html.white-mode body .ph-verrou-txt{background:transparent!important;color:#060606!important;-webkit-text-fill-color:#060606!important}",
+    "html.white-mode body .ph-verrou-co{background:transparent!important;color:#4a4a4a!important;-webkit-text-fill-color:#4a4a4a!important}",
+    "html.white-mode body .ph-verrou-co a{background:transparent!important;color:var(--white-accent,#00703c)!important;-webkit-text-fill-color:var(--white-accent,#00703c)!important}",
+    "html.white-mode body a.ph-verrou-btn{background:var(--white-accent,#00703c)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}",
+    "html.white-mode body a.ph-verrou-btn:hover{background:#004f27!important}",
     "@media print{.ph-term{box-shadow:none;background:#fff;color:#000;border-color:#999}.ph-term-head{display:none}.ph-term-body,.ph-term pre{color:#000!important}}"
   ].join("");
 
@@ -409,14 +416,14 @@
     var k = Math.max(6, Math.min(16, Math.round(mots.length * 0.35)));
     if (k >= mots.length) k = Math.max(3, Math.floor(mots.length / 2));
     var debut = mots.slice(0, k), f = Math.max(3, Math.round(k * 0.7)), d = k - f;
-    var gris = function (i) { var t = (i + 1) / f, c = Math.round(230 - (230 - 30) * t); return "rgb(" + c + "," + Math.min(255, c + 6) + "," + Math.min(255, c + 2) + ")"; };
+    var pas = function (i) { return (i + 1) / f; };
     var p = document.createElement("p");
     p.className = "ph-verrou-debut";
     debut.forEach(function (m, i) {
       if (i) p.appendChild(document.createTextNode(" "));
       var sp = document.createElement("span");
       sp.textContent = m;
-      if (i >= d) { sp.style.color = gris(i - d); sp.style.webkitTextFillColor = gris(i - d); }
+      if (i >= d) { sp.setAttribute("data-ph-fondu", pas(i - d).toFixed(3)); teinter(sp); }
       p.appendChild(sp);
     });
     var pan = document.createElement("div");
@@ -429,6 +436,19 @@
     v.body.appendChild(pan);
     v.box.classList.add("is-verrou");
   }
+  // Fondu vers le fond : vers le noir en mode sombre, vers le blanc en mode clair (html.white-mode). En style en ligne !important,
+  // sinon la règle du mode clair (« body * { color … !important } ») l'écrase ; recalculé quand le lecteur change de mode.
+  var clair = function () { return document.documentElement.classList.contains("white-mode"); };
+  function teinter(sp) {
+    var t = +sp.getAttribute("data-ph-fondu") || 0, c = clair() ? Math.round(6 + (238 - 6) * t) : Math.round(230 - (230 - 30) * t);
+    var v = "rgb(" + c + "," + Math.min(255, c + 4) + "," + Math.min(255, c + 2) + ")";
+    sp.style.setProperty("color", v, "important");
+    sp.style.setProperty("-webkit-text-fill-color", v, "important");
+  }
+  try {
+    new MutationObserver(function () { Array.prototype.forEach.call(document.querySelectorAll("[data-ph-fondu]"), teinter); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  } catch (e) {}
   function deverrouiller(v) {
     if (v.html === null) return;
     v.body.innerHTML = v.html;
@@ -467,7 +487,17 @@
     ".ph-srcm-btn--ghost{background:transparent;color:#cfcfcf;border-color:rgba(255,255,255,.16)}",
     ".ph-srcm-btn--ghost:hover{color:#fff;border-color:rgba(255,255,255,.32)}",
     ".ph-srcm-btn--ghost b{color:#fff}",
-    "@media(max-width:480px){.ph-srcm-card{padding:34px 22px 26px}.ph-srcm-title{font-size:20px}}"
+    "@media(max-width:480px){.ph-srcm-card{padding:34px 22px 26px}.ph-srcm-title{font-size:20px}}",
+    "html.white-mode body .ph-srcm-overlay{background:rgba(20,20,20,.55)!important}",
+    "html.white-mode body .ph-srcm-card{background:#fff!important;border-color:rgba(0,112,60,.35)!important}",
+    "html.white-mode body .ph-srcm-badge{background:rgba(0,112,60,.08)!important;color:var(--white-accent,#00703c)!important;border-color:rgba(0,112,60,.35)!important}",
+    "html.white-mode body .ph-srcm-badge svg{background:transparent!important}",
+    "html.white-mode body .ph-srcm-title,html.white-mode body .ph-srcm-text b{background:transparent!important;color:#060606!important}",
+    "html.white-mode body .ph-srcm-text{background:transparent!important;color:#4a4a4a!important}",
+    "html.white-mode body .ph-srcm-close{background:transparent!important;color:#777!important}",
+    "html.white-mode body a.ph-srcm-btn--primary{background:var(--white-accent,#00703c)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}",
+    "html.white-mode body a.ph-srcm-btn--ghost{background:#fff!important;color:#333!important;border-color:rgba(0,0,0,.2)!important}",
+    "html.white-mode body a.ph-srcm-btn--ghost b{background:transparent!important;color:#060606!important}"
   ].join("");
   var fenetre = null;
   function fermerVerrou() { if (fenetre) fenetre.classList.remove("is-open"); document.removeEventListener("keydown", echap); }
