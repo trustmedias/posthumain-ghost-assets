@@ -162,6 +162,17 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Photo des encarts (30/11/2026) : jamais la photo 400 px du bucket (~45 Ko) mais sa vignette 144 × 144 JPEG (~5 Ko, `vignette()` de portrait.ts,
   transformation d’images de Supabase Storage, `format=origin` pour rester en JPEG : pas de WebP, illisible dans Outlook classique).
 
+## Prompts réservés aux abonnés premium (30/11/2026)
+
+- Pour qui n'est pas abonné premium (anonyme ou inscrit gratuit), tout prompt d'article ne montre que son début (~35 % des mots, 6 à 16),
+  en fondu vers le noir, puis « 🔒 La suite de ce prompt est réservée aux abonnés premium » + « Débloquer le prompt ». Le bouton Copier
+  reste en haut à droite et ouvre la fenêtre d'abonnement (même composant que les sources verrouillées, classes `ph-srcm-*`).
+- Verrou VISUEL dans `interactions.js` (section 6, `inscrire` / `verrouiller` / `statutMembre`) : vaut pour tous les articles existants,
+  mais le texte reste dans le code HTML. Statut lu sur `/members/api/member/` (`paid`), mémorisé (`localStorage` « ph-paye ») pour ne pas
+  faire clignoter le prompt des abonnés. Les briefs ne contiennent pas les articles : rien à verrouiller dans les mails.
+- Vrai verrou (nouveaux articles, Usine) : chaque prompt en deux cartes Ghost, l'amorce pour non-abonnés et le prompt entier pour
+  `status:-free` ; Ghost n'envoie la carte payante qu'aux abonnés (vérifié le 30/11/2026 sur la carte vote).
+
 ## Interviews dans les actus premium (28/11/2026)
 
 - Dans une ACTU PREMIUM (tag `actu-premium`), les réponses de la personne interviewée ne se lisent qu'APRÈS le paywall, dans

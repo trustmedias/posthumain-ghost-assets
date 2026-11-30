@@ -36,6 +36,15 @@
  *    pour un article. Pur CSS (pseudo-élément en position absolue) : aucun
  *    décalage de mise en page, marche aussi pour les cartes chargées ensuite.
  *
+ * 6. VERROU DES PROMPTS (30/11/2026, Jonathan)  —  pour qui n'est pas abonné premium, chaque prompt d'article
+ *    ne montre que son début, qui s'assombrit vers le noir, puis « 🔒 La suite de ce prompt est réservée aux
+ *    abonnés premium ». Le reste n'est plus dans la page affichée (rien à sélectionner) ; le bouton Copier reste
+ *    en haut à droite mais ouvre la fenêtre d'abonnement (même composant que les sources verrouillées). Abonné
+ *    premium : prompt entier et copie normale. Statut lu sur /members/api/member/ (mémorisé dans le navigateur
+ *    pour ne pas faire clignoter le prompt des abonnés). Verrou VISUEL : le texte reste dans le code HTML de la
+ *    page ; le vrai verrou (prompt envoyé aux seuls abonnés par Ghost) est posé par l'Usine sur les nouveaux
+ *    articles : la carte data-ph-prompt-amorce (début, pour les non-abonnés) remplace alors ce verrou.
+ *
  * Copie : API Clipboard, sinon repli textarea + execCommand (iOS ancien,
  * navigateurs intégrés Facebook / Instagram), sinon le texte est sélectionné
  * et le bouton invite à copier à la main. Un évènement « ph:copy » est émis
@@ -81,6 +90,15 @@
     ".ph-term-live{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}",
     "@media(max-width:600px){.ph-term{margin:1.6em 0;border-radius:4px}.ph-term-body{padding:14px 14px 16px;font-size:14px}.ph-term pre{padding:14px!important;font-size:13px!important}.ph-term-copy{min-height:40px}.ph-term-label{font-size:11px}}",
     "@media(prefers-reduced-motion:reduce){.ph-term-copy{transition:none}}",
+    ".ph-term.is-verrou .ph-term-body{padding-bottom:0}",
+    ".ph-verrou-debut{margin:0!important;user-select:none;-webkit-user-select:none}",
+    ".ph-verrou{margin:14px -18px 0;padding:16px 18px 18px;border-top:1px solid rgba(0,255,119,.28);background:linear-gradient(180deg,rgba(11,15,13,0),#0b0f0d 30%);text-align:center;font-family:inherit}",
+    ".ph-verrou-txt{display:block;margin:0 0 12px;color:#fff;font-weight:700;font-size:14.5px;line-height:1.45}",
+    ".ph-verrou-btn{display:inline-block;padding:12px 18px;background:#00ff77!important;color:#060606!important;-webkit-text-fill-color:#060606!important;font-weight:700;font-size:15px;line-height:1.2;text-decoration:none!important;border:0;border-radius:4px}",
+    ".ph-verrou-btn:hover{background:#46ff9a!important}",
+    ".ph-verrou-co{display:block;margin-top:10px;font-size:13px;color:#b4b4b4}",
+    ".ph-verrou-co a{color:#e6efe9!important;text-decoration:underline}",
+    "@media(max-width:600px){.ph-verrou{margin:14px -14px 0;padding:14px}}",
     "@media print{.ph-term{box-shadow:none;background:#fff;color:#000;border-color:#999}.ph-term-head{display:none}.ph-term-body,.ph-term pre{color:#000!important}}"
   ].join("");
 
@@ -216,7 +234,8 @@
       btn.classList.remove("is-copied", "is-manual");
       txt.textContent = "Copier";
     }
-    btn.addEventListener("click", function () {
+    btn.addEventListener("click", function (e) {
+      if (btn.closest(".is-verrou")) { e.preventDefault(); ouvrirVerrou(); return; } // prompt verrouillé : proposer l'abonnement
       var text = textOf(target);
       copyText(text).then(function (ok) {
         clearTimeout(timer);
@@ -257,6 +276,7 @@
     shell.box.appendChild(body);
     wireCopy(shell.btn, body, "prompt");
     el.parentNode.replaceChild(shell.box, el);
+    inscrire(shell.box, body);
   }
 
   /* 2. Cartes code Ghost ---------------------------------------------------- */
@@ -280,6 +300,7 @@
       host.parentNode.removeChild(host);
     }
     wireCopy(shell.btn, code, "code");
+    if (label === "Prompt à copier") inscrire(shell.box, code); // carte code d'un prompt : même verrou
   }
 
   /* 3. Ancien format « <strong>Demande à copier</strong> : <em>« … »</em> » -- */
@@ -317,6 +338,7 @@
     highlightPlaceholders(body);
     shell.box.appendChild(body);
     wireCopy(shell.btn, body, "prompt");
+    inscrire(shell.box, body);
 
     p.parentNode.insertBefore(shell.box, p);
     if (after) {
@@ -363,6 +385,118 @@
   }
   try { injectVideoCardWidth(); } catch (e) {}
 
+  /* --- 6. Verrou des prompts pour les non-abonnés premium ------------------- */
+  var SIGNUP_URL = "#/portal/signup", SIGNIN_URL = "#/portal/signin";
+  var VERROUS = [];
+  var paye = null; // null : pas encore su ; true / false ensuite
+  var memo = function (v) { try { if (v === undefined) return localStorage.getItem("ph-paye"); localStorage.setItem("ph-paye", v ? "1" : "0"); } catch (e) { return null; } };
+  var surArticle = function () { var b = document.body; return !!(b && (b.classList.contains("post-template") || b.classList.contains("post"))); };
+  function inscrire(box, body) {
+    if (!surArticle()) return;
+    var v = { box: box, body: body, html: null };
+    VERROUS.push(v);
+    if (paye === true || (paye === null && memo() === "1")) return; // abonné (ou mémorisé comme tel) : prompt entier
+    verrouiller(v);
+  }
+  // Début du prompt : ~35 % des mots (6 à 16), qui s'assombrissent vers le noir ; le reste n'est plus dans la page affichée.
+  function verrouiller(v) {
+    if (v.html !== null) return;
+    var mots = textOf(v.body).split(/\s+/).filter(Boolean);
+    if (mots.length < 4) return;
+    v.html = v.body.innerHTML;
+    var k = Math.max(6, Math.min(16, Math.round(mots.length * 0.35)));
+    if (k >= mots.length) k = Math.max(3, Math.floor(mots.length / 2));
+    var debut = mots.slice(0, k), f = Math.max(3, Math.round(k * 0.7)), d = k - f;
+    var gris = function (i) { var t = (i + 1) / f, c = Math.round(230 - (230 - 30) * t); return "rgb(" + c + "," + Math.min(255, c + 6) + "," + Math.min(255, c + 2) + ")"; };
+    var p = document.createElement("p");
+    p.className = "ph-verrou-debut";
+    debut.forEach(function (m, i) {
+      if (i) p.appendChild(document.createTextNode(" "));
+      var sp = document.createElement("span");
+      sp.textContent = m;
+      if (i >= d) { sp.style.color = gris(i - d); sp.style.webkitTextFillColor = gris(i - d); }
+      p.appendChild(sp);
+    });
+    var pan = document.createElement("div");
+    pan.className = "ph-verrou";
+    pan.innerHTML = '<span class="ph-verrou-txt">🔒 La suite de ce prompt est réservée aux abonnés premium.</span>'
+      + '<a class="ph-verrou-btn" href="' + SIGNUP_URL + '">Débloquer le prompt</a>'
+      + '<span class="ph-verrou-co">Déjà abonné ? <a href="' + SIGNIN_URL + '">Se connecter</a></span>';
+    v.body.innerHTML = "";
+    v.body.appendChild(p);
+    v.body.appendChild(pan);
+    v.box.classList.add("is-verrou");
+  }
+  function deverrouiller(v) {
+    if (v.html === null) return;
+    v.body.innerHTML = v.html;
+    v.html = null;
+    v.box.classList.remove("is-verrou");
+  }
+  function statutMembre() {
+    if (!VERROUS.length || paye !== null) return;
+    fetch("/members/api/member/", { credentials: "same-origin" })
+      .then(function (r) { return r.status === 200 ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (m) {
+        paye = !!(m && m.paid);
+        memo(paye);
+        VERROUS.forEach(paye ? deverrouiller : verrouiller);
+      });
+  }
+  // Fenêtre d'abonnement : même composant visuel que les sources verrouillées (paywall-sources.js, classes ph-srcm-*).
+  var SRCM_CSS = [
+    ".ph-srcm-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,5,5,.78);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease}",
+    ".ph-srcm-overlay.is-open{opacity:1;visibility:visible}",
+    ".ph-srcm-card{position:relative;width:100%;max-width:440px;background:#0f0f0f;border:1px solid rgba(0,255,119,.28);border-radius:0;padding:38px 32px 32px;box-shadow:0 24px 70px rgba(0,0,0,.6),0 0 0 1px rgba(0,255,119,.06) inset;text-align:center;transform:translateY(14px) scale(.98);transition:transform .22s ease;font-family:inherit}",
+    ".ph-srcm-overlay.is-open .ph-srcm-card{transform:translateY(0) scale(1)}",
+    ".ph-srcm-close{position:absolute;top:12px;right:14px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0;line-height:1;background:none;border:none;cursor:pointer;color:#888;font-size:24px;border-radius:0;transition:color .15s,background .15s}",
+    ".ph-srcm-close:hover{color:#fff;background:rgba(255,255,255,.06)}",
+    ".ph-srcm-badge{display:inline-flex;align-items:center;gap:7px;margin-bottom:18px;padding:6px 13px;background:rgba(0,255,119,.10);border:1px solid rgba(0,255,119,.35);border-radius:0;color:#00ff77;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}",
+    ".ph-srcm-badge svg{width:13px;height:13px}",
+    ".ph-srcm-title{margin:0 0 10px;color:#fff;font-size:22px;line-height:1.25;font-weight:800}",
+    ".ph-srcm-text{margin:0 0 26px;color:#b4b4b4;font-size:15px;line-height:1.55}",
+    ".ph-srcm-text b{color:#e8e8e8}",
+    ".ph-srcm-card,.ph-srcm-card *{box-sizing:border-box}",
+    ".ph-srcm-btn{display:block;width:100%;padding:14px 20px;margin-top:10px;border-radius:0;cursor:pointer;font-size:15px;font-weight:700;font-family:inherit;text-decoration:none;border:1px solid transparent;transition:transform .12s ease,background .15s ease,border-color .15s ease}",
+    ".ph-srcm-btn:active{transform:translateY(1px)}",
+    ".ph-srcm-btn--primary{background:#00ff77;color:#060606!important}",
+    ".ph-srcm-btn--primary:hover{background:#46ff9a}",
+    ".ph-srcm-btn--ghost{background:transparent;color:#cfcfcf;border-color:rgba(255,255,255,.16)}",
+    ".ph-srcm-btn--ghost:hover{color:#fff;border-color:rgba(255,255,255,.32)}",
+    ".ph-srcm-btn--ghost b{color:#fff}",
+    "@media(max-width:480px){.ph-srcm-card{padding:34px 22px 26px}.ph-srcm-title{font-size:20px}}"
+  ].join("");
+  var fenetre = null;
+  function fermerVerrou() { if (fenetre) fenetre.classList.remove("is-open"); document.removeEventListener("keydown", echap); }
+  function echap(e) { if (e.key === "Escape") fermerVerrou(); }
+  function ouvrirVerrou() {
+    if (!fenetre) {
+      if (!document.getElementById("ph-srcm-style")) { var st = document.createElement("style"); st.id = "ph-srcm-style"; st.textContent = SRCM_CSS; document.head.appendChild(st); }
+      fenetre = document.createElement("div");
+      fenetre.className = "ph-srcm-overlay";
+      fenetre.setAttribute("role", "dialog");
+      fenetre.setAttribute("aria-modal", "true");
+      fenetre.setAttribute("aria-label", "Prompt réservé aux abonnés");
+      fenetre.innerHTML = '<div class="ph-srcm-card">'
+        + '<button class="ph-srcm-close" aria-label="Fermer">&times;</button>'
+        + '<span class="ph-srcm-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Prompt verrouillé</span>'
+        + '<h2 class="ph-srcm-title">Ce prompt est réservé aux abonnés</h2>'
+        + '<p class="ph-srcm-text">Les prompts <b>prêts à copier</b> de nos articles font partie de l’abonnement premium Posthumain.</p>'
+        + '<a class="ph-srcm-btn ph-srcm-btn--primary" href="' + SIGNUP_URL + '">Débloquer le prompt &mdash; S’abonner</a>'
+        + '<a class="ph-srcm-btn ph-srcm-btn--ghost" href="' + SIGNIN_URL + '">Déjà abonné&nbsp;? <b>Se connecter</b></a>'
+        + '</div>';
+      document.body.appendChild(fenetre);
+      fenetre.addEventListener("click", function (e) {
+        if (e.target === fenetre || e.target.classList.contains("ph-srcm-close") || e.target.closest(".ph-srcm-btn")) fermerVerrou();
+      });
+    }
+    fenetre.offsetHeight;
+    fenetre.classList.add("is-open");
+    document.addEventListener("keydown", echap);
+    try { document.dispatchEvent(new CustomEvent("ph:verrou", { detail: { quoi: "prompt" } })); } catch (e) {}
+  }
+
   /* --- Lancement ------------------------------------------------------------ */
   function run() {
     var roots = document.querySelectorAll(ROOT_SELECTOR);
@@ -379,6 +513,7 @@
       Array.prototype.forEach.call(pres, function (el) { try { enhanceCode(el); } catch (e) {} });
       Array.prototype.forEach.call(paras, function (s) { try { enhanceLegacy(s.parentNode); } catch (e) {} });
     });
+    try { statutMembre(); } catch (e) {}
   }
 
   window.PHInteractions = { refresh: run };
