@@ -236,3 +236,14 @@ export function rayonsDepuisTexte(t: string): { rayon: string; rayon2: string } 
     return r ? { rayon: r, rayon2: r2 && r2 !== r ? r2 : "" } : null;
   } catch { return null; }
 }
+
+// ---------- Vignette des encarts (30/11/2026, Jonathan : photos trop lourdes dans les mails) ----------
+// La photo validée est gardée en 400 × 400 (~45 Ko) ; l'encart l'affiche en 72 × 72. On sert une vignette 144 × 144 (deux fois la taille
+// affichée, nette sur les écrans haute densité), JPEG qualité 80 (~5 Ko), par la transformation d'images de Supabase Storage.
+// format=origin : toujours du JPEG, jamais du WebP (Outlook classique ne l'affiche pas). Une adresse qui n'est pas du bucket reste telle quelle.
+export const VIGNETTE = 144;
+export function vignette(url: string): string {
+  const u = String(url || "");
+  const m = u.match(/^(https:\/\/[^/]+)\/storage\/v1\/object\/public\/([^?#]+)$/);
+  return m ? m[1] + "/storage/v1/render/image/public/" + m[2] + "?width=" + VIGNETTE + "&height=" + VIGNETTE + "&resize=cover&quality=80&format=origin" : u;
+}

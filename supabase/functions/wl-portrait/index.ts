@@ -28,7 +28,7 @@
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, chemin, citationFondue, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, remplirEncart, questionsDeFiche, questionValable, RAYONS, rayonValable, rayonsDeTags, rayonsDepuisTexte, rayonsTags, scoreRayon } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, chemin, citationFondue, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, remplirEncart, questionsDeFiche, questionValable, RAYONS, rayonValable, rayonsDeTags, rayonsDepuisTexte, rayonsTags, scoreRayon, vignette } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -229,7 +229,7 @@ async function encarts(frais = false) {
       const a = articles.get(String(f.article_id || "")); if (!estPremiumPublie(a)) continue;
       // deno-lint-ignore no-explicit-any
       const actu = (a.tags || []).some((t: any) => t && t.slug === "actu-premium");
-      liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: p.photo_url,
+      liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: vignette(p.photo_url), // vignette 144 px (~5 Ko) : encarts du site et des mails
         question: String(p.question || "").trim(), rapporte: !!p.rapporte, citation_html: citationFondue(String(p.citation_courte).trim(), !p.rapporte), url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le, rayon: p.rayon || "", rayon2: p.rayon2 || "" });
     }
     liste.sort((x, y) => String(y.le || "").localeCompare(String(x.le || "")));

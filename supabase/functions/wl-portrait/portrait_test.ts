@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, citationFondue, fonctionDefaut, pagesDepuisReponse, phrases, propre, remplirEncart, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets, RAYONS, rayonsDeTags, rayonsDepuisTexte, scoreRayon } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, citationFondue, fonctionDefaut, pagesDepuisReponse, phrases, propre, remplirEncart, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets, RAYONS, rayonsDeTags, rayonsDepuisTexte, scoreRayon, vignette } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -111,4 +111,11 @@ Deno.test("rayons : tags de l'article, score d'une interview, réponse de l'IA",
   assertEquals(rayonsDepuisTexte('{"rayon": "cuisine"}'), null);
   // chaque slug n'appartient qu'à un rayon
   const vus = new Set<string>(); for (const r of RAYONS) for (const t of r.tags) { assertEquals(vus.has(t), false); vus.add(t); }
+});
+
+Deno.test("vignette : photo du bucket servie en 144 px JPEG, autre adresse inchangée", () => {
+  assertEquals(vignette("https://abc.supabase.co/storage/v1/object/public/portraits/x-1.jpg"),
+    "https://abc.supabase.co/storage/v1/render/image/public/portraits/x-1.jpg?width=144&height=144&resize=cover&quality=80&format=origin");
+  assertEquals(vignette("https://exemple.org/photo.jpg"), "https://exemple.org/photo.jpg");
+  assertEquals(vignette(""), "");
 });

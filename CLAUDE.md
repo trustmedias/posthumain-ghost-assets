@@ -156,6 +156,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   `wl-db` (action `piece_photo`, clé `photo:<fiche_id>` dans `wl_pieces`), jamais dans la page. Le rédacteur en chef est prévenu.
 - `wl-portrait` : table `wl_portraits`, bucket public `portraits`. Déploiement : `index.ts`, `portrait.ts`, `equipe.ts`
   (copie identique). Tests hors ligne : `deno test supabase/functions/wl-portrait/portrait_test.ts`.
+- Photo des encarts (30/11/2026) : jamais la photo 400 px du bucket (~45 Ko) mais sa vignette 144 × 144 JPEG (~5 Ko, `vignette()` de portrait.ts,
+  transformation d’images de Supabase Storage, `format=origin` pour rester en JPEG : pas de WebP, illisible dans Outlook classique).
 
 ## Interviews dans les actus premium (28/11/2026)
 
