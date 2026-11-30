@@ -172,6 +172,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   faire clignoter le prompt des abonnés. Les briefs ne contiennent pas les articles : rien à verrouiller dans les mails.
 - Vrai verrou (nouveaux articles, Usine) : chaque prompt en deux cartes Ghost, l'amorce pour non-abonnés et le prompt entier pour
   `status:-free` ; Ghost n'envoie la carte payante qu'aux abonnés (vérifié le 30/11/2026 sur la carte vote).
+- `interactions.js` est épinglé par commit complet dans le footer depuis le 30/11/2026 (comme articles.js) : changer le commit après
+  chaque évolution, avec la sauvegarde du Code injection d'abord.
 
 ## Interviews dans les actus premium (28/11/2026)
 

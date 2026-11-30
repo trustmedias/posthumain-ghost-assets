@@ -3,7 +3,9 @@
  * Fonctions interactives des articles (web uniquement, l'email reste en texte).
  * -----------------------------------------------------------------------------
  * Chargé en UNE ligne dans Ghost Admin → Settings → Code injection → Site Footer :
- *   <script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@main/interactions.js" defer></script>
+ *   <script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@<COMMIT>/interactions.js" defer></script>
+ *   Épinglé par commit complet depuis le 30/11/2026 (avant : @main, que les navigateurs gardaient en cache 7 jours).
+ *   Une évolution ne se voit qu'après avoir changé ce commit (sauvegarde du Code injection d'abord, cf. CLAUDE.md).
  *
  * Autonome : injecte son propre CSS, aucune dépendance.
  *
