@@ -14,6 +14,7 @@ function blocLecteurs(tour) {
   const F = 'font-family:Menlo,Consolas,monospace;';
   const S = 'div[data-ph-lecteurs]';
   const css =
+    'body ' + S + ' table{margin:0!important}' + // le thème met 48 px au-dessus des tableaux du texte
     'body ' + S + ' .phl-cadre,body ' + S + ' .phl-cadre div,body ' + S + ' .phl-lien{font-family:Fira Mono,Menlo,Consolas,monospace!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-cadre{background:#020806!important;background-color:#020806!important;border:1px solid #00f170!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-label{color:#00f170!important;-webkit-text-fill-color:#00f170!important}' +
@@ -31,11 +32,11 @@ function blocLecteurs(tour) {
     'html.white-mode body ' + S + ' .phl-btn{background:#00c95d!important;background-color:#00c95d!important}';
   return '<!--kg-card-begin: html-->\n' +
     '<div data-ph-lecteurs="1" style="margin:0 0 28px 0;"><style>' + css + '</style>' +
-    '<table class="phl-boite" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;border:0;"><tr>' +
+    '<table class="phl-boite" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:0;border-collapse:collapse;border:0;"><tr>' +
     '<td class="phl-cadre" bgcolor="#020806" style="background-color:#020806;border:1px solid #00f170;padding:16px 18px 18px 18px;">' +
     '<div class="phl-label" style="margin:0 0 6px 0;' + F + 'font-size:13px;line-height:18px;color:#00f170;">&gt; vote_des_lecteurs' + mois + '</div>' +
     '<div class="phl-titre" style="margin:0 0 14px 0;' + F + 'font-size:17px;line-height:24px;font-weight:bold;color:#ffffff;">Ce sujet, nos lecteurs l’ont choisi<span class="phl-cur" style="color:#00f170;font-weight:normal;">&#9608;</span></div>' +
-    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border:0;width:auto;"><tr>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0;border-collapse:separate;border:0;width:auto;"><tr>' +
     '<td class="phl-btn" align="center" bgcolor="#00f170" style="background:#00f170;background-color:#00f170;border:0;padding:0;mso-padding-alt:10px 16px;">' +
     '<a class="phl-lien" href="https://posthumain.com/vote/?ref=article-lecteurs" style="display:block;padding:10px 16px;' + F + 'font-size:14px;line-height:18px;font-weight:bold;color:#04120a;text-decoration:none;"><span style="color:#04120a;text-decoration:none;">Proposez le vôtre →</span></a>' +
     '</td></tr></table></td></tr></table></div>\n' +
