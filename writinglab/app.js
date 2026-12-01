@@ -259,12 +259,18 @@
 #wl .led{width:9px;height:9px;border-radius:50%;background:#3a4440;flex:none;display:inline-block}\
 #wl .led.on{background:#00ff77;box-shadow:0 0 10px #00ff77;animation:wlpulse 1.4s ease-in-out infinite}#wl .led.slot{background:#ffb020;box-shadow:0 0 8px rgba(255,176,32,.8)}#wl .led.err{background:#ff3d5a;box-shadow:0 0 10px #ff3d5a}\
 @keyframes wlpulse{50%{opacity:.45}}\
-#wl .tabs{display:flex;gap:4px;padding:10px 18px 0;overflow-x:auto;scrollbar-width:none}#wl .tabs::-webkit-scrollbar{display:none}\
-#wl .tab{cursor:pointer;padding:9px 14px;border-radius:10px 10px 0 0;color:rgba(243,236,224,.6);font-weight:600;font-size:14px;white-space:nowrap;border:1px solid transparent;border-bottom:none}\
-#wl .tab.sel{color:#f3ece0;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09)}\
-#wl .tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#00ff77;color:#05170d;font-size:11px;font-weight:800;text-align:center}\
+#wl .top{transition:transform .22s ease}\
+#wl .tabs{position:sticky;top:var(--wl-toph,0px);z-index:4;padding:12px 18px 10px;border-bottom:1px solid transparent;transition:top .22s ease,background-color .2s,border-color .2s,box-shadow .2s}\
+#wl.wl-colle .tabs{background:rgba(11,10,8,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom-color:rgba(255,190,90,.16);box-shadow:0 10px 24px rgba(0,0,0,.35)}\
+#wl .tabs-in{display:inline-flex;gap:4px;max-width:100%;padding:5px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,190,90,.16);overflow-x:auto;scrollbar-width:none}#wl .tabs-in::-webkit-scrollbar{display:none}\
+#wl .tab{cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;color:rgba(243,236,224,.62);font-weight:600;font-size:14px;white-space:nowrap;border:1px solid transparent;transition:background-color .15s,color .15s,border-color .15s;-webkit-tap-highlight-color:transparent}\
+#wl .tab:hover{color:#f3ece0;background:rgba(255,255,255,.05)}\
+#wl .tab .ti{font-size:16px;line-height:1}#wl .tab .tl{position:relative}\
+#wl .tab.sel{color:#c9ffe0;background:rgba(0,255,119,.12);border-color:rgba(0,255,119,.42)}\
+#wl .tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:2px;border-radius:9px;background:#00ff77;color:#05170d;font-size:11px;font-weight:800;text-align:center;line-height:18px}\
 #wl .wrap{padding:0 18px 60px}\
-#wl .floor{position:relative;border:1px solid rgba(255,255,255,.09);border-radius:0 14px 14px 14px;background:rgba(255,255,255,.02);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}\
+#wl .cfm-nbq{display:flex;flex-direction:column;gap:6px;margin:14px 0 6px;text-align:left;font-size:13px;font-weight:600;color:rgba(243,236,224,.75)}#wl .cfm-nbq select{width:100%;font-size:16px;cursor:pointer}\
+#wl .floor{position:relative;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.02);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}\
 #wl .floor svg{display:block;width:100%;min-width:1180px;height:auto}#wl .case,#wl .tableau{cursor:pointer}#wl .case:hover rect:first-child{fill:rgba(255,190,90,.12)}" + (PHL_CSS.tip || "") + "\
 #wl .hint{font-size:12.5px;color:rgba(243,236,224,.5);margin:8px 2px 0}\
 #wl .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:14px}\
@@ -443,7 +449,7 @@
 #wl .btn.amber{background:rgba(255,176,32,.12)!important;color:#ffe0a3!important;-webkit-text-fill-color:#ffe0a3!important;border-color:rgba(255,176,32,.5)!important}\
 #wl .btn.red{background:rgba(255,61,90,.1)!important;color:#ffb3c0!important;-webkit-text-fill-color:#ffb3c0!important;border-color:rgba(255,61,90,.45)!important}\
 #wl .btn.small{padding:5px 9px!important;font-size:12.5px!important;border-radius:8px!important}\
-@media (max-width:720px){#wl{font-size:14.5px}#wl .top{flex-wrap:wrap;gap:8px;padding:10px 12px}#wl .chips{order:3;justify-content:flex-start;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#wl .chips::-webkit-scrollbar{display:none}#wl .clock{order:2;font-size:17px;margin-left:auto}#wl .wrap{padding:0 10px 60px}#wl .tabs{padding:8px 10px 0}#wl .panel{width:100vw;top:6vh;border-radius:18px 18px 0 0;border-left:none;border-top:1px solid rgba(255,190,90,.3);transform:translateY(105%)}#wl .panel.open{transform:none}#wl .floor svg{min-width:1100px}#wl .paper{margin:10px 8px 60px;padding:22px 16px 28px;font-size:16.5px}#wl .paper h1{font-size:22px}#wl .two{grid-template-columns:1fr}#wl .kan{grid-template-columns:repeat(4,82vw)}#wl button.clsr-h{top:auto;bottom:150px;padding:10px 6px}#wl .clsr-h .lb{display:none}#wl .clsr{width:100vw;top:8vh;border-left:none;border-top:1px solid rgba(255,190,90,.3);border-radius:18px 18px 0 0;transform:translateY(105%)}#wl .clsr.open{transform:none}}\
+@media (max-width:720px){#wl{font-size:14.5px}#wl .top{flex-wrap:wrap;gap:8px;padding:10px 12px}#wl .chips{order:3;justify-content:flex-start;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#wl .chips::-webkit-scrollbar{display:none}#wl .clock{order:2;font-size:17px;margin-left:auto}#wl .wrap{padding:0 10px 60px}#wl .tabs{padding:8px 10px}#wl .tabs-in{display:flex;width:100%;gap:2px;padding:4px}#wl .tab{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:7px 4px 6px;font-size:11.5px}#wl .tab .ti{font-size:19px}#wl .tab{position:relative}#wl .tab .tl{position:static}#wl .tab .n{position:absolute;top:2px;left:calc(50% + 7px);margin:0;font-size:10px;min-width:16px;line-height:16px;padding:0 4px}#wl.wl-cache .top{transform:translateY(-100%)}#wl.wl-cache .tabs{top:0}#wl .panel{width:100vw;top:6vh;border-radius:18px 18px 0 0;border-left:none;border-top:1px solid rgba(255,190,90,.3);transform:translateY(105%)}#wl .panel.open{transform:none}#wl .floor svg{min-width:1100px}#wl .paper{margin:10px 8px 60px;padding:22px 16px 28px;font-size:16.5px}#wl .paper h1{font-size:22px}#wl .two{grid-template-columns:1fr}#wl .kan{grid-template-columns:repeat(4,82vw)}#wl button.clsr-h{top:auto;bottom:150px;padding:10px 6px}#wl .clsr-h .lb{display:none}#wl .clsr{width:100vw;top:8vh;border-left:none;border-top:1px solid rgba(255,190,90,.3);border-radius:18px 18px 0 0;transform:translateY(105%)}#wl .clsr.open{transform:none}}\
 #wl .panel,#wl .doc,#wl .clsr,#wl .cs-bg,#wl .wrap,#wl .tel{overflow-wrap:anywhere;word-break:break-word}#wl .panel,#wl .doc,#wl .clsr,#wl .cs-bg{overflow-x:hidden;max-width:100%}#wl .panel pre,#wl .doc pre,#wl .clsr pre{white-space:pre-wrap}#wl .dtop>div,#wl .ph2>div,#wl .tl li,#wl .feed .it>span,#wl .dcard,#wl .pp-ct-h>*{min-width:0}#wl a.src-l.h-l{white-space:nowrap}\
 ";
   CSS += "#wl .kb-tabs{display:flex;gap:6px;margin:12px 0 10px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:2px}#wl button.kb-tab{flex:0 0 auto;padding:8px 14px!important;border-radius:10px!important;border:1px solid rgba(255,255,255,.14)!important;background:transparent!important;color:rgba(243,236,224,.75)!important;-webkit-text-fill-color:currentColor!important;font:600 13.5px Inter,system-ui,sans-serif!important;cursor:pointer;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;margin:0!important;width:auto!important;height:auto!important}#wl button.kb-tab.on{background:rgba(0,255,119,.14)!important;color:#9fffc8!important;border-color:rgba(0,255,119,.45)!important}#wl .kb-aide{margin:0 0 10px}#wl .kb-ps{display:block;margin-top:2px}#wl .kb-budget{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:rgba(243,236,224,.75);margin:0 0 6px}#wl .kb-budget i{font-style:normal;color:rgba(243,236,224,.5)}#wl .kb-jauge{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:2px 0 10px}#wl .kb-jauge i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#18b45f,#00ff77)}#wl .kb-jauge.plein i{background:linear-gradient(90deg,#ffb020,#ff8a3d)}#wl .kb-bloc{margin:12px 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)}#wl .kb-t{font-weight:700;font-size:14.5px;color:#f3ece0}#wl textarea.kb-ta{display:block;width:100%;box-sizing:border-box;min-height:200px;height:340px;max-height:85vh;resize:vertical;margin:8px 0 0;padding:12px 13px;background:#16120d;color:#f3ece0;-webkit-text-fill-color:#f3ece0;border:1px solid #3a3020;border-radius:10px;font:14px/1.55 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;tab-size:2}#wl textarea.kb-ta:focus{outline:none;border-color:#00ff77;box-shadow:0 0 0 3px rgba(0,255,119,.15)}#wl textarea.kb-ta.wl-mef{opacity:.55}#wl .kb-ar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}#wl .kb-mod{color:#ffd27a}#wl button.kb-tg{display:flex;align-items:center;gap:8px;width:100%!important;text-align:left;background:transparent!important;border:0!important;padding:2px 0!important;margin:0!important;color:#f3ece0!important;-webkit-text-fill-color:currentColor!important;font:700 14.5px Inter,system-ui,sans-serif!important;cursor:pointer;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;flex-wrap:wrap;height:auto!important}#wl button.kb-tg .set-s{font-weight:400;margin:0}#wl .kb-ch{display:inline-block;width:14px;color:rgba(243,236,224,.6)}#wl .kb-src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}#wl .kb-src .kb-n{min-width:0}#wl .kb-src .kb-n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;color:#f3ece0}#wl .kb-src .kb-n .set-s{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}#wl .kb-src .kb-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}#wl .kb-src .kb-e{grid-column:1/-1}#wl .kb-src .tag{white-space:normal}#wl .kb-file{position:relative;overflow:hidden;cursor:pointer;display:inline-block}#wl .kb-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;font-size:0}#wl .kb-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px}#wl .kb-row .in{flex:1 1 220px;min-width:0;width:auto!important}#wl .kb-glob{margin-top:4px}#wl .kb-prog{margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(0,255,119,.07);border:1px solid rgba(0,255,119,.25);font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#f3ece0}#wl .kb-envois{margin:6px 0}#wl .kb-mem{margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.08)}#wl .kb-mh{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}#wl .kb-mh b{color:#f3ece0;font-size:13.5px}#wl .kb-sec{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1)}#wl .kb-sec b{font-size:13.5px;color:#f3ece0}#wl .kb-sec .in{margin:4px 0!important}#wl .kb-sc{font-size:13px;line-height:1.5;color:rgba(243,236,224,.82);white-space:pre-wrap;margin:4px 0 6px;word-break:break-word}#wl .kb-pre{white-space:pre-wrap;font:12.5px/1.5 'JetBrains Mono',ui-monospace,monospace;max-height:340px;overflow:auto;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:rgba(243,236,224,.88);margin:8px 0 0;word-break:break-word}#wl .kb-pre:empty{display:none}#wl .kb-pages{margin:4px 0 0 18px;padding:0;font-size:12px;color:rgba(243,236,224,.6)}#wl .kb-pages li{margin:2px 0;word-break:break-word}@media (max-width:640px){#wl textarea.kb-ta{height:260px;font-size:13.5px}#wl .kb-src{grid-template-columns:1fr}#wl .kb-src .kb-b{justify-content:flex-start}#wl .kb-bloc{padding:10px 11px}}"; // 📚 base de connaissances (Paramètres), bloc kb- : voir kbMonterRacine
@@ -923,8 +929,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   }
   function tabs() {
     var u = unread();
-    return [['bureau', '🏢 Rédaction'], ['articles', '📰 Articles'], ['suivi', '✉️ Suivi'], ['interphone', '📞 Interphone' + (u ? '<span class="n">' + u + '</span>' : '')]]
-      .map(function (t) { return '<div class="tab' + (S.tab === t[0] ? ' sel' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</div>'; }).join('');
+    // 01/12/2026 : vraie barre de menu (icône + libellé), collée sous l'en-tête quand on descend (menuColle).
+    return '<nav class="tabs-in" aria-label="Menu du lab">' + [['bureau', '🏢', 'Rédaction'], ['articles', '📰', 'Articles'], ['suivi', '✉️', 'Suivi'], ['interphone', '📞', 'Interphone', u]]
+      .map(function (t) { return '<div class="tab' + (S.tab === t[0] ? ' sel' : '') + '" data-tab="' + t[0] + '" role="link"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '><span class="ti" aria-hidden="true">' + t[1] + '</span><span class="tl">' + t[2] + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</span></div>'; }).join('') + '</nav>';
   }
 
   // ---------- onglets ----------
@@ -1137,8 +1144,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     };
     if (c.questions && c.questions.length) return etape(c.questions);
     c.etat = 'questions'; c.why = ''; prepMaj();
-    return api('questions', { article_id: id, contact: contact, nb: 5 }).then(function (r) {
-      var q = (r.questions || []).map(function (x) { return String((x && x.q) || x || '').trim(); }).filter(Boolean).slice(0, 5);
+    var nbq = p.nb === 3 ? 3 : 5; // 01/12/2026 : 3 ou 5 questions, choisi à « ⚡ Préparer les interviews » (anciennes préparations : 5)
+    return api('questions', { article_id: id, contact: contact, nb: nbq }).then(function (r) {
+      var q = (r.questions || []).map(function (x) { return String((x && x.q) || x || '').trim(); }).filter(Boolean).slice(0, nbq);
       if (!q.length) throw new Error('aucune question proposée');
       c.questions = q; return etape(q);
     }, function (e) { c.etat = 'ko'; c.koA = 'q'; c.why = e.message; prepMaj(); });
@@ -1158,9 +1166,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var ok = (p.contacts || []).filter(function (c) { return c.etat === 'ok'; }).length, ko = (p.contacts || []).filter(function (c) { return c.etat === 'ko'; }).length;
     if (!(S.doc && S.doc.kind === 'prep' && S.doc.id === id)) toast('⚡ ' + ok + ' mail' + pl(ok) + ' prêt' + pl(ok) + (ko ? ', ' + ko + ' à reprendre' : '') + ' : touchez « 📬 Voir les mails ».', !!ko && !ok);
   }
-  function lancerPrep(id, publie) {
+  function lancerPrep(id, publie, nb) {
     prepRelire();
-    var p = S.preps[id] = { t0: Date.now(), publie: publie !== false, etat: 'contacts', contacts: [] }; S.prepVif = (S.prepVif || 0) + 1;
+    var p = S.preps[id] = { t0: Date.now(), publie: publie !== false, nb: nb === 5 ? 5 : 3, etat: 'contacts', contacts: [] }; S.prepVif = (S.prepVif || 0) + 1;
     S.art = id; LS.set('wl-article', id); pubOubli('x:' + id);
     prepMaj(); voirMails(id); prepTicker();
     api('contacts', { article_id: id }).then(function (r) {
@@ -5805,10 +5813,13 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       var parts = String(msg).split('\n\n'), titre = parts.shift(), detail = parts.join('\n\n');
       masquerTip(); var bg = document.createElement('div'); bg.className = 'cfm-bg';
       bg.innerHTML = '<div class="cfm" role="dialog" aria-modal="true"><div class="cfm-ic">✅</div><div class="cfm-t">' + esc(titre) + '</div>' + (detail ? '<div class="cfm-d">' + esc(detail).replace(/\n/g, '<br>') + '</div>' : '') +
+        // 01/12/2026 (Jonathan) : 5 questions à chaque fois, c'était trop et ça effraie les chercheurs. La journaliste choisit :
+        // 3 par défaut (actus, quand ça presse), 5 pour les sujets de fond qu'on a le temps de mener (enquêtes proposées par les lecteurs).
+        '<label class="cfm-nbq" data-stop="1"><span>Questions par chercheur</span><select class="in nbq-cfm"><option value="3" selected>3 questions · rapide (actus)</option><option value="5">5 questions · sujet de fond (enquêtes des lecteurs)</option></select></label>' +
         '<label class="pubchk cfm-pub" data-stop="1" data-tip="' + esc(PUB_TIP) + '" data-tip-act="Survolez, puis cochez ou décochez"><input type="checkbox" class="pub-cfm"' + (def ? ' checked' : '') + '><span>Article publié</span></label>' +
         '<div class="cfm-a"><button type="button" class="btn" data-cfm="0">Annuler</button><button type="button" class="btn go" data-cfm="1">Préparer</button></div></div>';
-      var fin = function (v) { document.removeEventListener('keydown', kd, true); var c = bg.querySelector('.pub-cfm'), pub = c ? !!c.checked : !!def; bg.classList.remove('on'); setTimeout(function () { if (bg.parentNode) bg.parentNode.removeChild(bg); }, 180); resolve({ ok: v, publie: pub }); };
-      var kd = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fin(true); } };
+      var fin = function (v) { document.removeEventListener('keydown', kd, true); var c = bg.querySelector('.pub-cfm'), pub = c ? !!c.checked : !!def, sq = bg.querySelector('.nbq-cfm'), nb = sq && sq.value === '5' ? 5 : 3; bg.classList.remove('on'); setTimeout(function () { if (bg.parentNode) bg.parentNode.removeChild(bg); }, 180); resolve({ ok: v, publie: pub, nb: nb }); };
+      var kd = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); } else if (e.key === 'Enter' && !(e.target && e.target.tagName === 'SELECT')) { e.preventDefault(); e.stopPropagation(); fin(true); } };
       bg.addEventListener('click', function (e) { var b = e.target.closest('[data-cfm]'); if (b) { e.stopPropagation(); fin(b.getAttribute('data-cfm') === '1'); } else if (e.target === bg) fin(false); });
       document.addEventListener('keydown', kd, true);
       S.root.appendChild(bg); requestAnimationFrame(function () { bg.classList.add('on'); var b = bg.querySelector('[data-cfm="1"]'); if (b) b.focus(); });
@@ -6426,8 +6437,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         var ax = art(id); if (!ax) { toast('Enquête introuvable dans Ghost.', true); break; }
         var ck7 = S.clicking, pub7 = true; // case « Article publié » : dans la confirmation uniquement (23/10/2026)
         var pe7 = prepEtat(id); if (enCours(pe7)) { voirMails(id); break; } // déjà en route : on suit la préparation
-        confirmerPub('Préparer les interviews pour « ' + ax.titre + ' » ?\n\nL’Assistant cherche 2 ou 3 chercheurs (adresses publiées uniquement), écrit les questions, et la Secrétaire prépare les mails. Rien ne part sans votre validation. Compter 1 à 2 minutes.', pub7).then(function (rc) { if (!rc.ok) return; S.clicking = ck7; setTimeout(function () { S.clicking = null; }, 0);
-          lancerPrep(id, rc.publie); // fenêtre de préparation : étapes en direct, puis les cartes des mails
+        confirmerPub('Préparer les interviews pour « ' + ax.titre + ' » ?\n\nL’Assistant cherche 2 ou 3 chercheurs (adresses publiées uniquement), écrit les questions (3 ou 5, au choix ci-dessous), et la Secrétaire prépare les mails. Rien ne part sans votre validation. Compter 1 à 2 minutes.', pub7).then(function (rc) { if (!rc.ok) return; S.clicking = ck7; setTimeout(function () { S.clicking = null; }, 0);
+          lancerPrep(id, rc.publie, rc.nb); // fenêtre de préparation : étapes en direct, puis les cartes des mails
         });
         break;
       case 'push': reglerPush(true); break;
@@ -6641,6 +6652,34 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   var TIP = PHL.infobulle ? PHL.infobulle({ root: function () { return S.root; }, defaut: 'Cliquer pour ouvrir le dossier' }) : { suivre: function () {}, masquer: function () {} };
   function masquerTip() { TIP.masquer(); if (PHL.masquerInfobulles) PHL.masquerInfobulles(); }
   function suivreTip(e) { TIP.suivre(e); }
+  // Menu collant (01/12/2026, demande de Jonathan : en bas de l'interphone, il fallait tout remonter pour changer d'onglet).
+  // La barre d'onglets se colle sous l'en-tête dès qu'elle atteint le haut (position sticky, hauteur de l'en-tête mesurée en
+  // continu dans --wl-toph) et prend alors un fond de barre de menu (classe wl-colle). Sur téléphone (≤ 720 px), une fois le
+  // menu collé, l'en-tête (logo, heure, pastilles) s'efface quand on descend et revient dès qu'on remonte un peu (wl-cache).
+  // Changer d'onglet depuis le menu collé ramène au début du nouvel onglet, juste sous le menu.
+  function menuColle(r) {
+    var top = r.querySelector('.top'), s = r.querySelector('.tabs-s'), tb = r.querySelector('.tabs');
+    if (!top || !s || !tb) return;
+    var avant = 0, monte = 0, mq = window.matchMedia ? window.matchMedia('(max-width:720px)') : { matches: false };
+    function hauteur() { r.style.setProperty('--wl-toph', top.offsetHeight + 'px'); }
+    function colle() { return r.scrollTop > 0 && r.scrollTop + top.offsetHeight >= s.offsetTop - 1; }
+    function maj() {
+      var y = r.scrollTop, c = colle(), d = y - avant; avant = y;
+      r.classList.toggle('wl-colle', c);
+      if (!c || !mq.matches) { monte = 0; r.classList.remove('wl-cache'); return; }
+      if (d > 0) { monte = 0; if (y > s.offsetTop + 60) r.classList.add('wl-cache'); }
+      else if (d < 0) { monte -= d; if (monte > 40) r.classList.remove('wl-cache'); }
+    }
+    hauteur();
+    if (window.ResizeObserver) new ResizeObserver(function () { hauteur(); maj(); }).observe(top);
+    else window.addEventListener('resize', hauteur);
+    var att = false;
+    r.addEventListener('scroll', function () { if (att) return; att = true; requestAnimationFrame(function () { att = false; maj(); }); }, { passive: true });
+    tb.addEventListener('click', function (e) {
+      if (!e.target.closest || !e.target.closest('.tab') || !r.classList.contains('wl-colle')) return;
+      setTimeout(function () { r.classList.remove('wl-cache'); r.scrollTop = Math.max(0, s.offsetTop - top.offsetHeight); avant = r.scrollTop; monte = 0; maj(); }, 0);
+    });
+  }
   window.WRITINGLAB_START = function (o) {
     S.call = o.call;
     var host = o.root;
@@ -6651,11 +6690,12 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     try { if (window.PHTheme && PHTheme.deriverClair) { var stc = document.createElement('style'); stc.id = 'wl-clair-css'; stc.textContent = PHTheme.deriverClair(CSS, '#wl', '#wl.wl-clair') + '\n' + CSS_CLAIR_MAIN; document.head.appendChild(stc); } } catch (e) { /* pas de mode clair : le lab reste sombre */ }
     var r = document.createElement('div'); r.id = 'wl';
-    r.innerHTML = '<div class="top"></div><div class="tabs"></div><div class="wrap"></div><div class="panelbg"></div><div class="panel"></div><div class="doc"></div><div class="tel" role="dialog" aria-label="Téléphone du bureau"></div><div class="toast"></div>';
+    r.innerHTML = '<div class="top"></div><div class="tabs-s" aria-hidden="true"></div><div class="tabs"></div><div class="wrap"></div><div class="panelbg"></div><div class="panel"></div><div class="doc"></div><div class="tel" role="dialog" aria-label="Téléphone du bureau"></div><div class="toast"></div>';
     document.body.appendChild(r);
     document.documentElement.style.overflow = 'hidden';
     S.root = r;
     THEME.brancher();
+    menuColle(r);
     setTimeout(apReprise, 3000); // appel interrompu (page fermée pendant l'enregistrement) : morceaux renvoyés, appel fermé avec une note
     if (S.art) loadDraft();
     r.addEventListener('click', function (e) {
