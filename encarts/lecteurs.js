@@ -1,0 +1,52 @@
+// POSTHUMAIN — Bloc « Ce sujet, nos lecteurs l'ont choisi » (01/12/2026, Jonathan ; option C, style terminal).
+// Carte HTML insérée par l'Usine AVANT le premier paragraphe des articles issus du vote posthumain.com/vote (étiquette interne
+// #propose-par-lecteurs). Dans le texte de l'article : réservée dans la mise en page dès le chargement (aucun décalage, CLS 0),
+// visible sur le site ET dans les mails. Source unique : ce fichier ; le nœud n8n « Tags — premium en dernier » en contient une
+// COPIE (à recopier si ce fichier change ; le test node encarts/lecteurs_test.mjs vérifie les deux).
+// Mails (Gmail, Outlook classique et nouveau, Apple Mail) : tableaux + styles en ligne, polices SANS guillemets (Ghost rend invalide
+// font-family:'Fira Mono' et Gmail / Outlook jettent alors tout le style de l'élément), bouton = case colorée + lien en bloc
+// (mso-padding-alt pour Outlook classique), curseur = caractère █. Site : le <style> ajoute Fira Mono, le mode clair
+// (html.white-mode force « body * { fond blanc ; texte noir } ») et le clignotement du curseur ; ignoré sans dommage par les mails.
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function blocLecteurs(tour) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(tour || ''));
+  const mois = m && MOIS[Number(m[2]) - 1] ? ' · ' + MOIS[Number(m[2]) - 1] + ' ' + m[1] : '';
+  const F = 'font-family:Menlo,Consolas,monospace;';
+  const S = 'div[data-ph-lecteurs]';
+  const css =
+    'body ' + S + ' .phl-cadre,body ' + S + ' .phl-cadre div,body ' + S + ' .phl-lien{font-family:Fira Mono,Menlo,Consolas,monospace!important}' +
+    'html:not(.white-mode) body ' + S + ' .phl-cadre{background:#020806!important;background-color:#020806!important;border:1px solid #00f170!important}' +
+    'html:not(.white-mode) body ' + S + ' .phl-label{color:#00f170!important;-webkit-text-fill-color:#00f170!important}' +
+    'html:not(.white-mode) body ' + S + ' .phl-titre{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}' +
+    'body ' + S + ' .phl-cur{color:#00f170!important;-webkit-text-fill-color:#00f170!important;animation:phlCur 1s steps(1) infinite}' +
+    '@keyframes phlCur{50%{opacity:0}}@media (prefers-reduced-motion:reduce){body ' + S + ' .phl-cur{animation:none}}' +
+    'body ' + S + ' .phl-cadre,body ' + S + ' .phl-btn{border-radius:4px}' +
+    'body ' + S + ' .phl-btn{background:#00f170!important;background-color:#00f170!important}' +
+    'body ' + S + ' .phl-lien,body ' + S + ' .phl-lien *{background:transparent!important;color:#04120a!important;-webkit-text-fill-color:#04120a!important;text-decoration:none!important;border:0!important}' +
+    'html.white-mode body ' + S + ',html.white-mode body ' + S + ' table,html.white-mode body ' + S + ' tbody,html.white-mode body ' + S + ' tr{background:transparent!important;background-color:transparent!important}' +
+    'html.white-mode body ' + S + ' .phl-cadre{background:#f4f6f3!important;background-color:#f4f6f3!important;border:1px solid #00813e!important}' +
+    'html.white-mode body ' + S + ' .phl-label{background:transparent!important;color:#00813e!important;-webkit-text-fill-color:#00813e!important}' +
+    'html.white-mode body ' + S + ' .phl-titre{background:transparent!important;color:#070908!important;-webkit-text-fill-color:#070908!important}' +
+    'html.white-mode body ' + S + ' .phl-cur{background:transparent!important;color:#00813e!important;-webkit-text-fill-color:#00813e!important}' +
+    'html.white-mode body ' + S + ' .phl-btn{background:#00c95d!important;background-color:#00c95d!important}';
+  return '<!--kg-card-begin: html-->\n' +
+    '<div data-ph-lecteurs="1" style="margin:0 0 28px 0;"><style>' + css + '</style>' +
+    '<table class="phl-boite" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;border:0;"><tr>' +
+    '<td class="phl-cadre" bgcolor="#020806" style="background-color:#020806;border:1px solid #00f170;padding:16px 18px 18px 18px;">' +
+    '<div class="phl-label" style="margin:0 0 6px 0;' + F + 'font-size:13px;line-height:18px;color:#00f170;">&gt; vote_des_lecteurs' + mois + '</div>' +
+    '<div class="phl-titre" style="margin:0 0 14px 0;' + F + 'font-size:17px;line-height:24px;font-weight:bold;color:#ffffff;">Ce sujet, nos lecteurs l’ont choisi<span class="phl-cur" style="color:#00f170;font-weight:normal;">&#9608;</span></div>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border:0;width:auto;"><tr>' +
+    '<td class="phl-btn" align="center" bgcolor="#00f170" style="background:#00f170;background-color:#00f170;border:0;padding:0;mso-padding-alt:10px 16px;">' +
+    '<a class="phl-lien" href="https://posthumain.com/vote/?ref=article-lecteurs" style="display:block;padding:10px 16px;' + F + 'font-size:14px;line-height:18px;font-weight:bold;color:#04120a;text-decoration:none;"><span style="color:#04120a;text-decoration:none;">Proposez le vôtre →</span></a>' +
+    '</td></tr></table></td></tr></table></div>\n' +
+    '<!--kg-card-end: html-->';
+}
+// Pose le bloc avant le premier paragraphe (ou en tête si l'article n'en a pas). Jamais deux fois.
+function insererLecteurs(html, tour) {
+  html = String(html || '');
+  if (html.indexOf('data-ph-lecteurs') >= 0) return html;
+  const bloc = blocLecteurs(tour);
+  const i = html.search(/<p[\s>]/i);
+  return i >= 0 ? html.slice(0, i) + bloc + '\n' + html.slice(i) : bloc + '\n' + html;
+}
+if (typeof module !== 'undefined') module.exports = { blocLecteurs, insererLecteurs };
