@@ -45,6 +45,7 @@
     b.innerHTML = m === 'light' ? LUNE : SOLEIL;
     b.setAttribute('aria-label', m === 'light' ? 'Passer en mode sombre' : 'Passer en mode clair');
     b.title = b.getAttribute('aria-label');
+    if (typeof dessinerFlous === 'function' && root) { Array.prototype.forEach.call(root.querySelectorAll('.phv-flou[data-flou]'), function (el) { el.textContent = ''; }); setTimeout(dessinerFlous, 0); }
   }
   majMode(MODE);
   if (window.PHTheme) window.PHTheme.onChange(majMode);
@@ -243,6 +244,7 @@
     if (d.equipe) h += redaction();
     h += '</main></div>';
     root.innerHTML = h;
+    dessinerFlous();
     majCompte();
     lierEvenements();
     if (S.premier) { S.premier = false; quandVisible(function () { if (!REDUIT) decoder(); requestAnimationFrame(function () { remplirBarres(); }); }); } else remplirBarres(true);
@@ -295,12 +297,15 @@
     }
     function sujetDe(pid) { var p = props.find(function (x) { return x.id === pid; }); return p ? p.sujet_id : null; }
     function ligne(type, x, total, titre, desc, meta, extra) {
+      // visiteur : le vrai titre (et la description d'un sujet), dessinés flous par dessinerFlous() après le rendu
+      if (voile && x.flou) { titre = ''; desc = ''; }
       var mien = monVote && ((monVote.type === type && monVote.id === x.id) || (type === 'sujet' && monVote.type === 'proposition' && sujetDe(monVote.id) === x.id));
       var pct = total ? Math.round(100 * x.votes / total) : 0;
       return '<div class="phv-ligne' + (mien ? ' mien' : '') + (voile ? ' voile' : '') + (x.statut === 'non_retenue' ? ' non-retenue' : '') + '">' +
         '<div class="phv-barre" data-w="' + pct + '"></div>' +
-        '<div class="phv-ligne-texte"><div class="phv-ligne-titre">' + (titre ? esc(titre) : 'Proposition réservée aux membres connectés') + '</div>' +
-        (desc ? '<div class="phv-ligne-desc">' + esc(desc) + '</div>' : '') + '<div class="phv-ligne-meta">' + meta + '</div>' + (extra || '') + '</div>' +
+        '<div class="phv-ligne-texte">' + (voile && x.flou
+          ? '<div class="phv-ligne-titre phv-flou" aria-hidden="true" data-flou="' + esc(x.flou) + '"></div>' + (x.flou_desc ? '<div class="phv-ligne-desc phv-flou" aria-hidden="true" data-flou="' + esc(x.flou_desc) + '"></div>' : '') + '<span class="phv-cache">Sujet visible pour les abonnés</span>'
+          : '<div class="phv-ligne-titre">' + (titre ? esc(titre) : 'Proposition réservée aux membres connectés') + '</div>' + (desc ? '<div class="phv-ligne-desc">' + esc(desc) + '</div>' : '')) + '<div class="phv-ligne-meta">' + meta + '</div>' + (extra || '') + '</div>' +
         '<div class="phv-ligne-droite"><div class="phv-votes" aria-label="' + pl(x.votes, 'vote') + '">' + x.votes + '<small>' + (x.votes > 1 ? 'votes' : 'vote') + ' · ' + pct + ' %</small></div>' + (x.statut === 'non_retenue' ? '' : boutonVote(type, x.id)) + '</div></div>';
     }
     var themeTxt = function (k) { return esc((d.themes || {})[k] || k || ''); };
@@ -517,6 +522,38 @@
       })(performance.now());
     });
   }
+  // 01/12/2026 : sujets floutés du visiteur. Le texte est dessiné à ~1/6 de sa taille dans un canevas affiché en grand (puis
+  // flouté) : la forme des vrais mots reste visible, pas leur contenu. Dessiné dans la même tâche que le rendu : pas de décalage.
+  var CLE_FLOU = 'posthumain-vote-flou';
+  function deBrouiller(b64) {
+    try {
+      var bin = atob(b64), o = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i) ^ CLE_FLOU.charCodeAt(i % CLE_FLOU.length);
+      return new TextDecoder().decode(o);
+    } catch (e) { return ''; }
+  }
+  function dessinerFlous() {
+    var els = root.querySelectorAll('.phv-flou[data-flou]');
+    Array.prototype.forEach.call(els, function (el) {
+      var txt = deBrouiller(el.getAttribute('data-flou')); if (!txt) return;
+      var cs = getComputedStyle(el), w = el.clientWidth; if (!w) return;
+      var taille = parseFloat(cs.fontSize) || 16, lh = parseFloat(cs.lineHeight) || taille * 1.35;
+      var police = cs.fontWeight + ' ' + taille + 'px ' + cs.fontFamily;
+      var mes = document.createElement('canvas').getContext('2d'); mes.font = police;
+      var lignes = [], cur = '';
+      txt.split(/\s+/).forEach(function (m) { var t = cur ? cur + ' ' + m : m; if (cur && mes.measureText(t).width > w) { lignes.push(cur); cur = m; } else cur = t; });
+      if (cur) lignes.push(cur);
+      lignes = lignes.slice(0, 4);
+      var k = 0.17, c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(lignes.length * lh * k));
+      c.style.cssText = 'display:block;width:' + w + 'px;height:' + Math.round(lignes.length * lh) + 'px;filter:blur(3px);pointer-events:none';
+      var ctx = c.getContext('2d'); ctx.scale(k, k); ctx.font = police; ctx.fillStyle = cs.color; ctx.textBaseline = 'middle';
+      lignes.forEach(function (l, i) { ctx.fillText(l, 0, i * lh + lh / 2); });
+      el.textContent = ''; el.appendChild(c);
+    });
+  }
+  var flouT = null;
+  window.addEventListener('resize', function () { clearTimeout(flouT); flouT = setTimeout(function () { if (S.d && S.d.role === 'visiteur') rendre(); }, 250); });
   function remplirBarres(direct) {
     var bs = root.querySelectorAll('.phv-barre');
     Array.prototype.forEach.call(bs, function (b) { b.style.width = (b.getAttribute('data-w') || 0) + '%'; if (direct) b.style.transition = 'none'; });

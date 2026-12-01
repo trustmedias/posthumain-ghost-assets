@@ -266,6 +266,18 @@ function phase(t: Tour) {
   return "vote";
 }
 
+// 01/12/2026 (Jonathan) : le visiteur voit les VRAIS sujets, floutés (avant : la même phrase répétée, « on dirait du pipeau »).
+// Le titre lui est envoyé brouillé (XOR + base64, pas en clair dans la réponse) ; la page le dessine en très basse résolution dans
+// une image, puis floutée : illisible même en retirant le flou. Protection volontairement légère (choix de Jonathan : voir les
+// sujets en trafiquant la page n'apporte pas grand-chose).
+const CLE_FLOU = new TextEncoder().encode("posthumain-vote-flou");
+function brouiller(txt: string | null | undefined): string | null {
+  if (!txt) return null;
+  const b = new TextEncoder().encode(String(txt));
+  let bin = "";
+  for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i] ^ CLE_FLOU[i % CLE_FLOU.length]);
+  return btoa(bin);
+}
 // deno-lint-ignore no-explicit-any
 async function lireTour(t: Tour, me: string | null, voirTout: boolean, equipe: boolean): Promise<any> {
   const [{ data: props }, { data: sujets }, { data: sc }, { data: vmoi }] = await Promise.all([
@@ -287,11 +299,11 @@ async function lireTour(t: Tour, me: string | null, voirTout: boolean, equipe: b
     // deno-lint-ignore no-explicit-any
     propositions: visibles.map((p: any) => ({
       id: p.id, thematique: p.thematique, statut: p.statut, sujet_id: p.sujet_id, votes: score("proposition", p.id), created_at: p.created_at, mienne: !!me && p.membre === me,
-      titre: voirTout ? p.titre : null, detail: voirTout ? p.detail : null,
+      titre: voirTout ? p.titre : null, detail: voirTout ? p.detail : null, flou: voirTout ? undefined : brouiller(p.titre),
       ...(equipe ? { membre: p.membre, membre_nom: p.membre_nom, membre_statut: p.membre_statut, motif: p.motif } : {}),
     })),
     // deno-lint-ignore no-explicit-any
-    sujets: sv.map((s: any) => ({ id: s.id, titre: voirTout ? s.titre : null, description: voirTout ? s.description : null, thematique: s.thematique, statut: s.statut, motif: equipe ? s.motif : undefined, votes: score("sujet", s.id), sources: (props || []).filter((p: { sujet_id: number }) => p.sujet_id === s.id).map((p: { id: number }) => p.id) })),
+    sujets: sv.map((s: any) => ({ id: s.id, titre: voirTout ? s.titre : null, description: voirTout ? s.description : null, flou: voirTout ? undefined : brouiller(s.titre), flou_desc: voirTout ? undefined : brouiller(s.description), thematique: s.thematique, statut: s.statut, motif: equipe ? s.motif : undefined, votes: score("sujet", s.id), sources: (props || []).filter((p: { sujet_id: number }) => p.sujet_id === s.id).map((p: { id: number }) => p.id) })),
     me: me ? { proposition_id: monProp ? monProp.id : null, vote: vmoi && vmoi[0] ? { type: vmoi[0].cible_type, id: vmoi[0].cible_id } : null } : null,
   };
 }
