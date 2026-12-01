@@ -3769,7 +3769,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   }
   function docEncarts() {
     var e = S.encB || {}, r = e.r, nb = function (n) { return Number(n || 0).toLocaleString('fr-FR'); };
-    var pc = function (a, b) { return b ? String(Math.round(1000 * a / b) / 10).replace('.', ',') + ' %' : '—'; };
+    var pc = function (a, b) { return b ? String(Math.round(1000 * a / b) / 10).replace('.', ',') + '\u00a0%' : '—'; };
     var h = '<div class="dtop"><span class="em">📈</span><div><div class="nm">Encarts interview</div><div class="st">ce qui fait s’abonner · mesures relevées toutes les 3 h</div></div><span class="x" data-act="close-doc">✕</span></div><div class="paper">';
     h += '<div class="row" style="margin:0 0 12px"><button class="btn small" data-act="enc-bilan"' + (e.ld ? ' disabled aria-busy="true"' : '') + '>' + (e.ld ? '⏳ Chargement…' : '↻ Actualiser') + '</button></div>';
     if (e.err) h += '<div class="box warn" style="margin-bottom:12px">' + esc(e.err) + '</div>';
@@ -3786,7 +3786,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         '<div class="enc-s">Chances d’être choisie en ce moment : <b>' + String(i.chance).replace('.', ',') + ' %</b></div></div></div>';
     }).join('') || '<p class="muted">Aucune interview affichable pour l’instant.</p>';
     var ab = r.abonnements || [];
-    if (ab.length) h += '<div class="kick" style="margin-top:18px">Derniers abonnements venus d’un encart</div>' + ab.map(function (a) { return '<div class="enc-ab">💳 <b>' + esc(a.nom) + '</b> · ' + (a.canal === 'brief' ? 'brief du soir' : 'article du site') + (a.mrr ? ' · ' + String((a.mrr / 100).toFixed(2)).replace('.', ',') + ' €/mois' : '') + '<br><span>' + esc(when(a.le)) + '</span></div>'; }).join('');
+    if (ab.length) h += '<div class="kick" style="margin-top:18px">Derniers abonnements venus d’un encart</div>' + ab.map(function (a) { return '<div class="enc-ab">💳 <b>' + esc(a.nom) + '</b> · ' + (a.canal === 'brief' ? 'brief du soir' : 'article du site') + (a.mrr ? ' · ' + String((a.mrr / 100).toFixed(2)).replace('.', ',') + '\u00a0€/mois' : '') + '<br><span>' + esc(when(a.le)) + '</span></div>'; }).join('');
     h += '<details style="margin-top:18px"><summary>Comment le système choisit</summary><div style="font-size:15px">' +
       '<p>À chaque article affiché, le site choisit l’interview à montrer. Il prend d’abord celles du <b>rayon</b> de l’article, puis, entre elles, celle qui a le plus de chances de faire s’abonner, d’après ses mesures : affichages vus, clics, abonnements.</p>' +
       '<p>C’est un test qui apprend tout seul : les interviews qui convertissent sortent de plus en plus souvent, une nouvelle a sa chance au début, une faible s’efface. Tant que les abonnements sont rares, ce sont surtout les clics qui départagent. Les mesures récentes comptent plus que les anciennes.</p>' +
