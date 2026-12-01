@@ -8,7 +8,7 @@
         Abonné payant : le titre devient « Vous avez peut-être manqué cette interview » (il ne rate rien, mais ne l'a peut-être pas vue).
         Elle passe EN PREMIER (28/11/2026) : c'est elle qui vend l'abonnement toute l'année, elle ne doit pas arriver trop tard.
      2. « Offrez Posthumain » (offrir/encart.html), jusqu'à Noël (CADEAU_JUSQUAU).
-     3. Une 2e interview, d'un AUTRE chercheur, seulement dans les articles longs (LONG paragraphes de texte au moins), vers les deux tiers.
+     3. Une 2e interview, d'un AUTRE chercheur (et si possible d'un autre article), seulement dans les articles longs (LONG paragraphes), vers les deux tiers.
    Règles de placement (Jonathan, 28/11/2026) :
      - articles gratuits seulement : jamais sur un premium ni un actu premium, jamais sur une page ;
      - après le sommaire (« Dans cet article : » + sa liste), au plus tôt après le 3e paragraphe qui le suit (MIN_PARAGRAPHES) ;
@@ -106,7 +106,10 @@
       var suite = [];
       if (l[0]) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'haut' });
       if (htmlCadeau) suite.push({ id: 'ph-encart-cadeau', html: htmlCadeau });
-      if (l[1] && places.total >= LONG) suite.push({ id: 'ph-encart-interview-2', e: l[1], ou: 'bas', min: Math.ceil(places.total * 2 / 3) });
+      // 2e interview : un autre chercheur, et de préférence d'un autre article premium (01/12/2026 : un article peut avoir plusieurs
+      // interviews, une fiche par chercheur ; deux encarts vers le même article seraient redondants). À défaut, le même article.
+      var url0 = l[0] && l[0].url, deux = l.slice(1).filter(function (e) { return e.url !== url0; })[0] || l[1];
+      if (deux && places.total >= LONG) suite.push({ id: 'ph-encart-interview-2', e: deux, ou: 'bas', min: Math.ceil(places.total * 2 / 3) });
       var rang = -1e9, k = 0, H = window.innerHeight || document.documentElement.clientHeight || 800;
       // déjà sous les yeux du lecteur (ou au-dessus, s'il a fait défiler pendant le chargement) : pas d'insertion là
       var vu = function (e) { return e.getBoundingClientRect().bottom < H + 200; };
