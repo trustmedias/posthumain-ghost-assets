@@ -250,6 +250,16 @@
     demarrerHorloge();
   }
 
+  // 01/12/2026 (Jonathan) : « Proposer ce sujet » reste éteint (vert foncé, non cliquable) tant que la thématique n'est pas choisie
+  // ou que le sujet fait moins de 8 caractères ; il s'allume dès que c'est bon, sans redessiner la page.
+  function sujetPret() { return !!S.theme && S.titre.trim().length >= 8; }
+  function majBoutonProposer() {
+    var b = root.querySelector('[data-act="proposer"]'); if (!b) return;
+    var ok = sujetPret();
+    b.classList.toggle('eteint', !ok);
+    b.disabled = S.occupe || !ok;
+    b.title = ok ? '' : 'Écrivez votre sujet en une phrase (8 caractères au moins)';
+  }
   function zoneParticipation(d) {
     var t = d.tour, role = d.role, me = d.me || {}, h = '<section class="phv-zone" id="participer">';
     if (t.phase === 'propositions') {
@@ -264,7 +274,7 @@
           '<label class="phv-cache" for="phv-titre">Votre sujet</label><textarea id="phv-titre" class="phv-champ" rows="2" maxlength="140" placeholder="Ex. : Les implants cérébraux vont-ils un jour lire nos pensées ?">' + esc(S.titre) + '</textarea>' +
           '<div class="phv-compte" id="phv-compte">' + S.titre.length + ' / 140</div>' +
           '<label class="phv-cache" for="phv-detail">Précisions</label><textarea id="phv-detail" class="phv-champ" rows="3" maxlength="600" placeholder="Facultatif : ce que vous aimeriez savoir, un lien, une piste…">' + esc(S.detail) + '</textarea>' +
-          '<div class="phv-actions"><button type="button" class="phv-btn" data-act="proposer"' + (S.occupe ? ' disabled' : '') + '>' + (S.occupe ? 'Envoi…' : 'Proposer ce sujet') + '</button>' +
+          '<div class="phv-actions"><button type="button" class="phv-btn' + (sujetPret() ? '' : ' eteint') + '" data-act="proposer"' + (S.occupe || !sujetPret() ? ' disabled' : '') + ' title="' + (sujetPret() ? '' : 'Écrivez votre sujet en une phrase (8 caractères au moins)') + '">' + (S.occupe ? 'Envoi…' : 'Proposer ce sujet') + '</button>' +
           '<span class="phv-note">' + (role === 'premium' ? 'Une par mois.' : 'Réservé aux abonnés premium.') + '</span></div></div>';
       }
     }
@@ -410,7 +420,7 @@
   // ---------------------------------------------------------------- actions
   function lierEvenements() {
     var ti = root.querySelector('#phv-titre'), de = root.querySelector('#phv-detail');
-    if (ti) ti.addEventListener('input', function () { S.titre = ti.value; garderBrouillon(); var c = root.querySelector('#phv-compte'); if (c) c.textContent = ti.value.length + ' / 140'; });
+    if (ti) ti.addEventListener('input', function () { S.titre = ti.value; garderBrouillon(); majBoutonProposer(); var c = root.querySelector('#phv-compte'); if (c) c.textContent = ti.value.length + ' / 140'; });
     if (de) de.addEventListener('input', function () { S.detail = de.value; garderBrouillon(); });
   }
   root.addEventListener('click', function (e) {

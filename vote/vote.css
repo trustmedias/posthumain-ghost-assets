@@ -116,6 +116,8 @@
 .phv .phv-btn:hover { filter: brightness(1.08); }
 .phv .phv-btn:active { transform: translateY(1px); }
 .phv .phv-btn[disabled] { opacity: .5; cursor: default; filter: none; }
+/* 01/12/2026 : bouton éteint tant que le sujet n'est pas prêt : vert foncé, texte atténué, pas d'effet au survol */
+.phv .phv-btn.eteint, .phv .phv-btn.eteint:hover { opacity: 1; background: rgba(var(--signal-rgb), .12) !important; border-color: rgba(var(--signal-rgb), .25) !important; color: rgba(var(--signal-rgb), .55) !important; cursor: not-allowed; filter: none; transform: none; }
 .phv .phv-btn.secondaire { background: transparent; color: var(--signal); }
 .phv .phv-btn.petit { font-size: 13px; padding: 7px 11px; }
 .phv .phv-btn.danger { border-color: var(--rouge); color: var(--rouge); background: transparent; }
