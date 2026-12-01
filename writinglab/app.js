@@ -269,6 +269,17 @@
 #wl .tab.sel{color:#c9ffe0;background:rgba(0,255,119,.12);border-color:rgba(0,255,119,.42)}\
 #wl .tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:2px;border-radius:9px;background:#00ff77;color:#05170d;font-size:11px;font-weight:800;text-align:center;line-height:18px}\
 #wl .wrap{padding:0 18px 60px}\
+#wl .fonds{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:95;display:flex;flex-direction:column;align-items:center;gap:8px;width:min(520px,calc(100vw - 20px));pointer-events:none}\
+#wl .fond{pointer-events:auto;display:flex;align-items:center;gap:11px;max-width:100%;padding:10px 10px 10px 14px;border-radius:14px;background:rgba(16,13,9,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(61,255,160,.35);box-shadow:0 14px 40px rgba(0,0,0,.45);color:#f3ece0;font-size:14px;line-height:1.35;animation:wlfdin .25s ease;transition:opacity .3s,transform .3s}\
+#wl .fond.ok{border-color:rgba(0,255,119,.65)}#wl .fond.ko{border-color:rgba(255,61,90,.6)}#wl .fond.out{opacity:0;transform:translateY(8px)}\
+#wl .fond .fd-ic{flex:none;width:20px;height:20px;display:grid;place-items:center;font-size:16px}#wl .fond .fd-rd{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(0,255,119,.22);border-top-color:#00ff77;animation:wlfdrot .8s linear infinite}\
+#wl .fond .fd-t{flex:1;min-width:0}#wl .fond .fd-s{display:block;font-size:12px;color:rgba(243,236,224,.6)}\
+#wl .fond .fd-b{flex:none;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#f3ece0;border-radius:8px;padding:5px 9px;font:inherit;font-size:12.5px;line-height:1.2}#wl .fond .fd-b.x{border:none;background:none;opacity:.6;padding:5px 6px}\
+@keyframes wlfdrot{to{transform:rotate(360deg)}}@keyframes wlfdin{from{opacity:0;transform:translateY(10px)}}\
+#wl .fnav{position:sticky;top:var(--dtoph,56px);z-index:2;padding:8px 10px;background:rgba(11,10,8,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,190,90,.14)}\
+#wl .fnav-in{display:flex;gap:6px;max-width:820px;margin:0 auto;overflow-x:auto;scrollbar-width:none}#wl .fnav-in::-webkit-scrollbar{display:none}\
+#wl .fnav-b{flex:none;cursor:pointer;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:rgba(243,236,224,.72);font:600 13px Inter,system-ui,sans-serif;white-space:nowrap}\
+#wl .fnav-b:hover{color:#f3ece0;background:rgba(255,255,255,.08)}#wl .fnav-b.on{color:#c9ffe0;background:rgba(0,255,119,.12);border-color:rgba(0,255,119,.42)}\
 #wl .cfm-nbq{display:flex;flex-direction:column;gap:6px;margin:14px 0 6px;text-align:left;font-size:13px;font-weight:600;color:rgba(243,236,224,.75)}#wl .cfm-nbq select{width:100%;font-size:16px;cursor:pointer}\
 #wl .floor{position:relative;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.02);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}\
 #wl .floor svg{display:block;width:100%;min-width:1180px;height:auto}#wl .case,#wl .tableau{cursor:pointer}#wl .case:hover rect:first-child{fill:rgba(255,190,90,.12)}" + (PHL_CSS.tip || "") + "\
@@ -2233,7 +2244,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var f = fiche(S.doc.id);
     if (!f) { el.innerHTML = '<div class="dtop"><span class="nm">Fiche introuvable</span><span class="x" data-act="close-doc">✕</span></div>'; return; }
     el.innerHTML = S.doc.kind === 'valid' && f.statut === 'brouillon' ? docValidation(f) : docFiche(f);
+    docNav(el);
     el.scrollTop = keep;
+    if (el._fsecs) fnavActif(el);
   }
   function docAide() {
     var row = function (a, b) { return '<tr><td style="padding:4px 12px 4px 0;opacity:.7">' + a + '</td><td style="padding:4px 0"><b>' + b + '</b></td></tr>'; };
@@ -2462,13 +2475,17 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (testBloque()) return;
     var su = val('wl-su-sujet').trim(), co = val('wl-su-corps').trim();
     if (!su || !co) { toast('Objet ou message vide.', true); return; }
-    var ck = S.clicking; confirmer('Envoyer la réponse à ' + (x.a ? ccQui(f, x.a) : f.contact.nom) + ' (' + (x.a || f.contact.email) + ')' + (x.cc && x.cc.length ? ', avec ' + x.cc.map(function (e) { return ccQui(f, e); }).join(', ') + ' en copie' : '') + ' ?\nElle part dans le même fil que vos échanges.').then(function (ok) {
-      if (!ok) return; S.clicking = ck; setTimeout(function () { S.clicking = null; }, 0);
-      S.suiteBusy = fid; paintDoc();
-      work(c.executeur.bureau || 'secretaire', 'envoie la réponse', telApi({ action: c.executeur.envoi, fiche_id: fid, sujet: su, corps: co, valide: true }).then(function (r) { if (!r || !r.ok) throw new Error((r && r.why) || 'envoi impossible'); return r; })).then(function (r) {
-        S.suiteBusy = null; if (S.suEdit) delete S.suEdit[fid]; S.suites = null; if (S.suDest) delete S.suDest[fid]; if (S.citS[fid]) citCharger(fid, true); toast('📨 Réponse envoyée à ' + (r.a ? ccQui(f, r.a) : f.contact.nom) + (r.cc && r.cc.length ? ' (copie : ' + r.cc.map(function (e) { return ccQui(f, e); }).join(', ') + ')' : '') + ', dans le fil.');
-        return refresh(true).then(function () { paintDoc(); });
-      }).catch(function () { S.suiteBusy = null; paintDoc(); });
+    confirmer('Envoyer la réponse à ' + (x.a ? ccQui(f, x.a) : f.contact.nom) + ' (' + (x.a || f.contact.email) + ')' + (x.cc && x.cc.length ? ', avec ' + x.cc.map(function (e) { return ccQui(f, e); }).join(', ') + ' en copie' : '') + ' ?\nElle part dans le même fil que vos échanges.').then(function (ok) {
+      if (!ok) return;
+      S.suEdit = S.suEdit || {}; S.suEdit[fid] = { sujet: su, corps: co }; S.suiteBusy = fid; var aS = x.a ? ccQui(f, x.a) : f.contact.nom; fermerDoc();
+      fond({ qui: c.executeur.bureau || 'secretaire', bulle: 'envoie la réponse', texte: '📨 Envoi de la réponse à ' + aS + '…', echec: '⚠️ Réponse pas envoyée à ' + aS,
+        rouvrir: function () { openDoc('fiche', fid); },
+        p: function () { return telApi({ action: c.executeur.envoi, fiche_id: fid, sujet: su, corps: co, valide: true }).then(function (r) { if (!r || !r.ok) throw new Error((r && r.why) || 'envoi impossible'); return r; }); },
+        fait: function (r) {
+          S.suiteBusy = null; if (S.suEdit) delete S.suEdit[fid]; S.suites = null; if (S.suDest) delete S.suDest[fid]; if (S.citS[fid]) citCharger(fid, true);
+          refresh(true).then(function () { if (S.doc && S.doc.id === fid) paintDoc(); });
+          return 'Réponse envoyée à ' + (r.a ? ccQui(f, r.a) : f.contact.nom) + (r.cc && r.cc.length ? ' (copie : ' + r.cc.map(function (e) { return ccQui(f, e); }).join(', ') + ')' : '') + ', dans le fil.';
+        } }).catch(function () { S.suiteBusy = null; if (S.doc && S.doc.id === fid) paintDoc(); });
     });
   }
   function sigApercu(f) {
@@ -2612,6 +2629,82 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
 
   // ---------- actions ----------
   function toast(t, bad) { PHL.toast(S.root, t, bad); }
+  // ---------- Travaux en arrière-plan (01/12/2026, demande de Jonathan) ----------
+  // On ne savait jamais si on pouvait fermer une fenêtre pendant un envoi. Pour les actions dont on attend seulement la confirmation
+  // (envoyer un mail, une relance, une réponse dans le fil, pousser une relecture dans Ghost, archiver…), la fenêtre se ferme tout de suite
+  // et une pastille translucide suit le travail : roue qui tourne, puis ✓, ou ⚠️ avec « Rouvrir » (rien n'est perdu : les textes corrigés
+  // restent en mémoire tant que l'envoi n'a pas réussi). Tant qu'un travail tourne, quitter la page demande confirmation.
+  // Pas pour ce qu'on veut regarder se faire (préparation des interviews, propositions de l'IA) : là, on reste dans la fenêtre.
+  // fond({ texte, fait(r) → texte, echec, qui?, bulle?, rouvrir?: function, p: function (t) → promesse })
+  S.fonds = [];
+  function fond(o) {
+    var t = { id: uid(), txt: o.texte, etat: 'cours', rouvrir: o.rouvrir || null };
+    t.maj = function (x) { t.txt = x; fondPeindre(); };
+    S.fonds.push(t); if (o.qui) { S.busy[o.qui] = o.bulle || o.texte; paintFloor(); }
+    fondPeindre();
+    var fin = function () { if (o.qui) { delete S.busy[o.qui]; paintFloor(); paintPanel(); if (S.doc) paintDoc(); } };
+    return Promise.resolve().then(function () { return o.p(t); }).then(function (r) {
+      if (r && r.ok === false) throw new Error(r.why || 'le Writinglab ne répond pas');
+      fin(); t.etat = 'ok'; t.txt = o.fait(r); fondPeindre(); setTimeout(function () { fondRetirer(t.id); }, 5000); return r;
+    }, function (e) {
+      fin(); t.etat = 'ko'; t.txt = String(o.echec || 'Échec').replace(/^⚠️\s*/, '') + ' : ' + ((e && e.message) || 'connexion perdue'); fondPeindre(); throw e;
+    });
+  }
+  function fondsEnCours() { return S.fonds.some(function (t) { return t.etat === 'cours'; }); }
+  function fondPeindre() {
+    var c = S.root && S.root.querySelector('.fonds'); if (!c) return;
+    c.innerHTML = S.fonds.map(function (t) {
+      return '<div class="fond ' + t.etat + '" data-fd="' + t.id + '" role="status"><span class="fd-ic">' + (t.etat === 'cours' ? '<span class="fd-rd"></span>' : t.etat === 'ok' ? '✅' : '⚠️') + '</span>' +
+        '<span class="fd-t">' + esc(t.txt) + (t.etat === 'cours' ? '<span class="fd-s">Vous pouvez continuer : gardez juste le lab ouvert.</span>' : '') + '</span>' +
+        (t.etat === 'ko' && t.rouvrir ? '<button type="button" class="fd-b" data-act="fond-rouvrir" data-id="' + t.id + '">Rouvrir</button>' : '') +
+        (t.etat !== 'cours' ? '<button type="button" class="fd-b x" data-act="fond-x" data-id="' + t.id + '" aria-label="Fermer">✕</button>' : '') + '</div>';
+    }).join('');
+  }
+  function fondRetirer(id) {
+    var e = S.root && S.root.querySelector('.fond[data-fd="' + id + '"]'); if (e) e.classList.add('out');
+    setTimeout(function () { S.fonds = S.fonds.filter(function (t) { return t.id !== id; }); fondPeindre(); }, e ? 300 : 0);
+  }
+  function rien() { /* l'échec est affiché dans la pastille */ }
+  window.addEventListener('beforeunload', function (e) {
+    if (fondsEnCours() || S.prepVif > 0) { e.preventDefault(); e.returnValue = 'Un envoi ou une préparation est encore en cours dans le lab.'; return e.returnValue; }
+  });
+  // ---------- Menu des sections d'une fiche (01/12/2026, demande de Jonathan) ----------
+  // Une fiche contient beaucoup de choses (réponse, citations, encart, fil, questions, historique) : un menu collé sous l'en-tête de la
+  // fenêtre amène à chaque section d'un clic (défilement doux) et montre où l'on est. Construit depuis les titres présents : une section
+  // qui n'apparaît pas encore dans la fiche n'a pas de bouton. Sans au moins 3 sections, pas de menu.
+  var FNAV = [[/^(sa )?réponse(\s|$|·)/i, '💬 Réponse'], [/^dans l.article/i, '✅ Citations'], [/^encart interview/i, '🖼️ Encart'], [/relance prête/i, '⏰ Relance'],
+    [/dans le fil/i, '✉️ Fil'], [/^questions/i, '❓ Questions'], [/^historique/i, '🕓 Historique']];
+  function docNav(el) {
+    var top = el.querySelector('.dtop'), p = el.querySelector('.paper'); if (!top || !p) return;
+    var secs = [{ el: p, lib: '📇 Contact' }], vus = { '📇 Contact': 1 };
+    Array.prototype.forEach.call(p.querySelectorAll('h2, #wl-appel'), function (h) {
+      var txt = (h.textContent || '').trim(), lib = h.id === 'wl-appel' ? '📞 Appel' : '';
+      if (!lib) FNAV.some(function (x) { if (x[0].test(txt)) { lib = x[1]; return true; } return false; });
+      if (!lib) lib = txt.length > 20 ? txt.slice(0, 19) + '…' : txt;
+      if (!lib || vus[lib]) return; vus[lib] = 1; secs.push({ el: h, lib: lib });
+    });
+    el._fsecs = null;
+    if (secs.length < 3) return;
+    top.insertAdjacentHTML('afterend', '<nav class="fnav" aria-label="Sections de la fiche"><div class="fnav-in">' + secs.map(function (x, k) { return '<button type="button" class="fnav-b" data-act="fsec" data-id="' + k + '">' + esc(x.lib) + '</button>'; }).join('') + '</div></nav>');
+    el.style.setProperty('--dtoph', top.offsetHeight + 'px');
+    el._fsecs = secs; fnavActif(el);
+    if (!el._fnavEc) { el._fnavEc = true; el.addEventListener('scroll', function () { if (el._fnavRaf) return; el._fnavRaf = requestAnimationFrame(function () { el._fnavRaf = 0; fnavActif(el); }); }, { passive: true }); }
+  }
+  function fnavDecalage(el) { var t = el.querySelector('.dtop'), n = el.querySelector('.fnav'); return (t ? t.offsetHeight : 0) + (n ? n.offsetHeight : 0) + 12; }
+  function fnavActif(el) {
+    var secs = el._fsecs, n = el.querySelector('.fnav'); if (!secs || !n) return;
+    var base = el.getBoundingClientRect().top + fnavDecalage(el) + 4, k = 0;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) k = secs.length - 1; // tout en bas : la dernière section
+    else secs.forEach(function (x, i) { if (i && x.el.isConnected && x.el.getBoundingClientRect().top <= base) k = i; });
+    Array.prototype.forEach.call(n.querySelectorAll('.fnav-b'), function (b, i) {
+      var on = i === k; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); if (on && b.scrollIntoView) { var r = b.parentNode; r.scrollLeft = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; } }
+    });
+  }
+  function fnavAller(k) {
+    var el = S.root.querySelector('.doc'), x = el && el._fsecs && el._fsecs[k]; if (!x || !x.el.isConnected) return;
+    var y = k ? x.el.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - fnavDecalage(el) : 0;
+    try { el.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) { el.scrollTop = Math.max(0, y); }
+  }
   function pickArt(id) {
     S.art = id; LS.set('wl-article', id); loadDraft();
     var a = art(id); toast('📰 Article en cours : ' + (a ? a.titre : ''));
@@ -3556,27 +3649,37 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   }
   function rlValider() {
     var D0 = S.rlD; if (!D0 || !D0.data) return;
-    var b = rlCorpsValider(D0.data, D0.choix), ck = S.clicking;
+    var b = rlCorpsValider(D0.data, D0.choix);
     var conv = D0.data.meta && D0.data.meta.mode === 'actu_premium';
     confirmer(conv ? 'Convertir en actu premium ?\n\n« ' + (D0.data.meta.titre || D0.data.titre) + ' »\n\nDans Ghost : les réécritures cochées, les cartes d’amorce et la coupure, la visibilité « abonnés payants » et le tag actu-premium. L’article garde son statut (brouillon ou programmé).' : 'Pousser ces corrections dans Ghost ?\n\n« ' + (D0.data.meta && D0.data.meta.titre || D0.data.titre) + ' »\n\n' + (D0.data.meta && D0.data.meta.statut === 'published' ? 'Article publié : les corrections seront en ligne aussitôt (la newsletter déjà envoyée ne change pas).' : 'Le brouillon reste un brouillon.') + ' Un passage modifié entre-temps dans Ghost n’est pas écrasé.').then(function (ok) {
-      if (!ok) return; S.clicking = ck;
-      rlApi(b).then(function (r) {
-        if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'enregistrement impossible'), true); return; }
-        var a = r.appliquees || {}, n = (a.corrections || []).length + (a.insertions || []).length, cf = (a.conflits || []).length;
-        if (a.premium) { toast('💎 Actu premium en place dans Ghost : ' + n + ' réécriture' + pl(n) + ', coupure posée' + (cf ? ' · ⚠️ ' + cf + ' passage(s) modifié(s) entre-temps, non écrasé(s)' : '') + (a.airtable && a.airtable !== 'ok' ? ' · Radar non mis à jour (' + a.airtable + ')' : '') + '.', !!cf); rlFermer(); chargerRelectures(); chargerMarbre(); return; }
-        toast('✅ Poussé dans Ghost : ' + n + ' correction' + pl(n) + (a.titre ? ', titre' : '') + ((a.graphiques || []).length ? ', ' + a.graphiques.length + ' graphique(s)' : '') + (cf ? ' · ⚠️ ' + cf + ' passage(s) modifié(s) entre-temps, non écrasé(s)' : '') + '.', !!cf);
-        rlFermer(); chargerRelectures(); chargerMarbre();
-      });
+      if (!ok) return;
+      // 01/12/2026 : la fenêtre se ferme tout de suite, la pastille suit l'écriture dans Ghost ; en cas d'échec, « Rouvrir » rend les choix cochés
+      var idR = D0.id, choixR = D0.choix, titreR = (D0.data.meta && D0.data.meta.titre) || D0.data.titre || 'l’article', cf = 0; rlFermer();
+      fond({ qui: 'correcteur', bulle: conv ? 'convertit en actu premium' : 'pousse les corrections', texte: (conv ? '💎 Conversion en actu premium de « ' : '🖍️ Envoi des corrections dans Ghost : « ') + titreR + ' »…',
+        echec: conv ? '⚠️ Conversion pas faite' : '⚠️ Corrections pas envoyées dans Ghost',
+        rouvrir: function () { rlOuvrir(idR); if (S.rlD) S.rlD.choix = choixR; },
+        p: function () { return rlApi(b).then(function (r) { if (!r || !r.ok) throw new Error((r && r.why) || 'enregistrement impossible'); return r; }); },
+        fait: function (r) {
+          var a = r.appliquees || {}, n = (a.corrections || []).length + (a.insertions || []).length; cf = (a.conflits || []).length;
+          chargerRelectures(); chargerMarbre(); if (cf) setTimeout(function () { toast('⚠️ ' + cf + ' passage(s) modifié(s) dans Ghost entre-temps : non écrasé(s).', true); }, 400);
+          if (a.premium) return 'Actu premium en place dans Ghost : ' + n + ' réécriture' + pl(n) + ', coupure posée' + (a.airtable && a.airtable !== 'ok' ? ' · Radar non mis à jour (' + a.airtable + ')' : '') + '.';
+          return 'Poussé dans Ghost : ' + n + ' correction' + pl(n) + (a.titre ? ', titre' : '') + ((a.graphiques || []).length ? ', ' + a.graphiques.length + ' graphique(s)' : '') + '.';
+        } }).catch(rien);
     });
   }
   function rlToutValider() {
-    var L = ((S.rl && S.rl.relectures) || []).filter(function (x) { return x.statut === 'prete'; }), ck = S.clicking;
+    var L = ((S.rl && S.rl.relectures) || []).filter(function (x) { return x.statut === 'prete'; });
     if (!L.length) return;
     confirmer('Valider et pousser les ' + L.length + ' relectures ?\n\n' + L.map(function (x) { return '• ' + x.titre + ' (' + rlNb(x) + ')'; }).join('\n') + '\n\nToutes leurs corrections partent dans Ghost, titres proposés compris. Les brouillons restent des brouillons.').then(function (ok) {
-      if (!ok) return; S.clicking = ck;
-      var faits = 0, ko = 0, p = Promise.resolve();
-      L.forEach(function (x) { p = p.then(function () { return rlApi({ action: 'valider', id: x.id, tout: true }).then(function (r) { if (r && r.ok) faits++; else ko++; }); }); });
-      p.then(function () { toast('✅ ' + faits + ' relecture' + pl(faits) + ' poussée' + pl(faits) + ' dans Ghost' + (ko ? ' · ⚠️ ' + ko + ' en échec (ouvrez-la pour voir pourquoi)' : '') + '.', !!ko); chargerRelectures(); chargerMarbre(); });
+      if (!ok) return;
+      var faits = 0, ko = 0;
+      fond({ qui: 'correcteur', bulle: 'pousse les corrections', texte: '🖍️ Envoi des relectures dans Ghost (0/' + L.length + ')…', echec: '⚠️ Relectures pas toutes envoyées',
+        p: function (t) {
+          var p = Promise.resolve();
+          L.forEach(function (x, k) { p = p.then(function () { t.maj('🖍️ Envoi des relectures dans Ghost (' + (k + 1) + '/' + L.length + ') : « ' + x.titre + ' »…'); return rlApi({ action: 'valider', id: x.id, tout: true }).then(function (r) { if (r && r.ok) faits++; else ko++; }); }); });
+          return p.then(function () { chargerRelectures(); chargerMarbre(); if (!faits) throw new Error(ko + ' en échec (ouvrez-les pour voir pourquoi)'); return { ok: true }; });
+        },
+        fait: function () { return faits + ' relecture' + pl(faits) + ' poussée' + pl(faits) + ' dans Ghost' + (ko ? ' · ' + ko + ' en échec (ouvrez-la pour voir pourquoi)' : '') + '.'; } }).catch(rien);
     });
   }
   // fonctions de page que les capacités peuvent déclencher (exécuteur « page »)
@@ -6091,8 +6194,12 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'p-envoyer':
         var px1 = prospect(id), pe = val('wl-p-email').trim(), ps1 = val('wl-p-sujet').trim(), pc = val('wl-p-corps').trim();
         if (!px1 || !pe || !ps1 || !pc) { toast('Adresse, objet ou message vide.', true); break; }
-        var ck0 = S.clicking; confirmer('Envoyer ce mail à ' + pe + ' (' + px1.entreprise + ') depuis redaction@posthumain.com ?').then(function (ok) { if (!ok) return; S.clicking = ck0; setTimeout(function () { S.clicking = null; }, 0);
-          work('mk', 'envoie le mail', api('prospect', { op: 'envoyer', prospect_id: id, valide: '1', email: pe, sujet: ps1, corps: pc })).then(function () { if (S.pEdit) delete S.pEdit[id]; toast('📨 Mail envoyé.'); return refresh(true); }).then(function () { paintDoc(); });
+        confirmer('Envoyer ce mail à ' + pe + ' (' + px1.entreprise + ') depuis redaction@posthumain.com ?').then(function (ok) { if (!ok) return;
+          S.pEdit = S.pEdit || {}; S.pEdit[id] = { sujet: ps1, corps: pc, email: pe }; closeDoc();
+          fond({ qui: 'mk', bulle: 'envoie le mail', texte: '📨 Envoi du mail à ' + px1.entreprise + '…', echec: '⚠️ Mail pas envoyé à ' + px1.entreprise,
+            rouvrir: function () { openDoc('prospect', id); },
+            p: function () { return api('prospect', { op: 'envoyer', prospect_id: id, valide: '1', email: pe, sujet: ps1, corps: pc }); },
+            fait: function () { if (S.pEdit) delete S.pEdit[id]; refresh(true); return 'Mail envoyé à ' + px1.entreprise + ' (' + pe + ').'; } }).catch(rien);
         });
         break;
       case 'p-statut':
@@ -6114,16 +6221,22 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         api('classer', { mail_id: id, categorie: 'demande' }).then(function () { toast('📩 Classé en demande.'); return refresh(true); }, function (e) { toast('⚠️ ' + e.message, true); });
         break;
       case 'm-archive':
-        var ck2 = S.clicking; confirmer('Archiver ce mail ? Il disparaîtra du bureau de Julien.').then(function (ok) { if (!ok) return; S.clicking = ck2; setTimeout(function () { S.clicking = null; }, 0);
-          api('classer', { mail_id: id, statut: 'archivé' }).then(function () { closeDoc(); toast('🗄️ Archivé.'); return refresh(true); }, function (e) { toast('⚠️ ' + e.message, true); });
+        confirmer('Archiver ce mail ? Il disparaîtra du bureau de Julien.').then(function (ok) { if (!ok) return;
+          closeDoc();
+          fond({ texte: '🗄️ Archivage du mail…', echec: '⚠️ Mail pas archivé', rouvrir: function () { openDoc('mail', id); },
+            p: function () { return api('classer', { mail_id: id, statut: 'archivé' }); }, fait: function () { refresh(true); return 'Mail archivé.'; } }).catch(rien);
         });
         break;
       case 'm-send':
         var ms1 = mail(id), su = val('wl-m-sujet').trim(), co = val('wl-m-corps').trim();
         if (!ms1 || !su || !co) { toast('Objet ou réponse vide.', true); break; }
-        var ck3 = S.clicking; var mA = (S.mDest && S.mDest[id]) || '';
-        confirmer('Envoyer cette réponse à ' + (mA ? mA + ', avec ' + ms1.de_email + ' en copie' : ms1.de_email) + ' ?').then(function (ok) { if (!ok) return; S.clicking = ck3; setTimeout(function () { S.clicking = null; }, 0);
-          work(bureauDe(ms1.boite) || 'mk', 'envoie la réponse', api('repondre', { mail_id: id, valide: '1', sujet: su, corps: co, a: mA, pieces: pjsData('m:' + id) })).then(function () { if (S.mEdit) delete S.mEdit[id]; if (S.mDest) delete S.mDest[id]; if (S.pjs) delete S.pjs['m:' + id]; closeDoc(); toast('📨 Réponse envoyée.'); return refresh(true); });
+        var mA = (S.mDest && S.mDest[id]) || '';
+        confirmer('Envoyer cette réponse à ' + (mA ? mA + ', avec ' + ms1.de_email + ' en copie' : ms1.de_email) + ' ?').then(function (ok) { if (!ok) return;
+          S.mEdit = S.mEdit || {}; S.mEdit[id] = { sujet: su, corps: co }; var pjM = pjsData('m:' + id), aQui = mA || ms1.de_email; closeDoc();
+          fond({ qui: bureauDe(ms1.boite) || 'mk', bulle: 'envoie la réponse', texte: '📨 Envoi de la réponse à ' + aQui + '…', echec: '⚠️ Réponse pas envoyée à ' + aQui,
+            rouvrir: function () { openDoc('mail', id); },
+            p: function () { return api('repondre', { mail_id: id, valide: '1', sujet: su, corps: co, a: mA, pieces: pjM }); },
+            fait: function () { if (S.mEdit) delete S.mEdit[id]; if (S.mDest) delete S.mDest[id]; if (S.pjs) delete S.pjs['m:' + id]; refresh(true); return 'Réponse envoyée à ' + aQui + '.'; } }).catch(rien);
         });
         break;
       // l'Assistant
@@ -6183,11 +6296,13 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         if (testBloque()) break;
         var f1 = fiche(id), sujet = val('wl-v-sujet').trim(), corps = val('wl-v-corps').trim();
         if (!sujet || !corps) { toast('Objet ou message vide.', true); break; }
-        var ck4 = S.clicking; confirmer('Envoyer ce mail à ' + f1.contact.nom + ' (' + f1.contact.email + ') ?').then(function (ok) { if (!ok) return; S.clicking = ck4; setTimeout(function () { S.clicking = null; }, 0);
-          work('secretaire', 'envoie le mail', api('envoyer', { fiche_id: id, valide: '1', sujet: sujet, corps: corps, pieces: pjsData('v:' + id) })).then(function (r) {
-            forget(id); if (S.pjs) delete S.pjs['v:' + id]; fermerDoc();
-            toast(r && r.file ? '⏳ Mail en file : il partira tout seul vers ' + heureTxt(r.prevu_le) + ' (envois espacés pour ne pas être pris pour du spam).' : '📨 Mail envoyé à ' + f1.contact.nom + '.'); return refresh(true);
-          });
+        confirmer('Envoyer ce mail à ' + f1.contact.nom + ' (' + f1.contact.email + ') ?').then(function (ok) { if (!ok) return;
+          // 01/12/2026 : la fenêtre se ferme tout de suite, la pastille suit l'envoi (corrections gardées en mémoire jusqu'au succès)
+          S.vEdit = S.vEdit || {}; S.vEdit[id] = { sujet: sujet, corps: corps }; var pj1 = pjsData('v:' + id); fermerDoc();
+          fond({ qui: 'secretaire', bulle: 'envoie le mail', texte: '📨 Envoi du mail à ' + f1.contact.nom + '…', echec: '⚠️ Mail pas envoyé à ' + f1.contact.nom,
+            rouvrir: function () { openDoc('valid', id); },
+            p: function () { return api('envoyer', { fiche_id: id, valide: '1', sujet: sujet, corps: corps, pieces: pj1 }); },
+            fait: function (r) { forget(id); if (S.pjs) delete S.pjs['v:' + id]; refresh(true); return r && r.file ? 'Mail validé, en file d’envoi : il part tout seul vers ' + heureTxt(r.prevu_le) + ' (envois espacés contre le spam).' : 'Mail envoyé à ' + f1.contact.nom + '.'; } }).catch(rien);
         });
         break;
       case 'file-annuler':
@@ -6196,8 +6311,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         });
         break;
       case 'archive':
-        var ck5 = S.clicking; confirmer('Archiver cette fiche ? Elle disparaîtra du lab.').then(function (ok) { if (!ok) return; S.clicking = ck5; setTimeout(function () { S.clicking = null; }, 0);
-          api('maj', { fiche_id: id, statut: 'archivé' }).then(function () { fermerDoc(); toast('🗄️ Fiche archivée.'); return refresh(true); }, function (e) { toast('⚠️ ' + e.message, true); });
+        confirmer('Archiver cette fiche ? Elle disparaîtra du lab.').then(function (ok) { if (!ok) return;
+          var fA = fiche(id), nA = fA ? fA.contact.nom : 'la fiche'; fermerDoc();
+          fond({ texte: '🗄️ Archivage de la fiche de ' + nA + '…', echec: '⚠️ Fiche pas archivée', rouvrir: function () { openDoc('fiche', id); },
+            p: function () { return api('maj', { fiche_id: id, statut: 'archivé' }); }, fait: function () { refresh(true); return 'Fiche de ' + nA + ' archivée.'; } }).catch(rien);
         });
         break;
       // le Courrier
@@ -6212,10 +6329,12 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         var fr = fiche(id), rs = val('wl-r-sujet').trim(), rc = val('wl-r-corps').trim();
         if (!fr) break;
         if (!rs || !rc) { toast('Objet ou message vide.', true); break; }
-        var ckr = S.clicking; confirmer('Envoyer la relance à ' + fr.contact.nom + ' (' + fr.contact.email + ') ?\nElle part dans le même fil que le premier mail.').then(function (ok) { if (!ok) return; S.clicking = ckr; setTimeout(function () { S.clicking = null; }, 0);
-          work('secretaire', 'envoie la relance', api('relance_envoyer', { fiche_id: id, sujet: rs, corps: rc })).then(function () {
-            if (S.rEdit) delete S.rEdit[id]; toast('📨 Relance envoyée à ' + fr.contact.nom + '.'); return refresh(true);
-          }).catch(function () {});
+        confirmer('Envoyer la relance à ' + fr.contact.nom + ' (' + fr.contact.email + ') ?\nElle part dans le même fil que le premier mail.').then(function (ok) { if (!ok) return;
+          S.rEdit = S.rEdit || {}; S.rEdit[id] = { sujet: rs, corps: rc }; fermerDoc();
+          fond({ qui: 'secretaire', bulle: 'envoie la relance', texte: '📨 Envoi de la relance à ' + fr.contact.nom + '…', echec: '⚠️ Relance pas envoyée à ' + fr.contact.nom,
+            rouvrir: function () { openDoc('fiche', id); },
+            p: function () { return api('relance_envoyer', { fiche_id: id, sujet: rs, corps: rc }); },
+            fait: function () { if (S.rEdit) delete S.rEdit[id]; refresh(true); return 'Relance envoyée à ' + fr.contact.nom + '.'; } }).catch(rien);
         });
         break;
       case 'su-ouvrir': S.suOuvert = id; paintDoc(); setTimeout(function () { var t = S.root.querySelector('#wl-su-consigne'); if (t) t.focus(); }, 30); break;
@@ -6328,6 +6447,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'parametres': closeDoc(); openPanel('parametres'); break;
       case 'set-tab': S.setTab = id; LS.set('wl-set-tab', id); paintPanel(); var pb0 = S.root && S.root.querySelector('.panel'); if (pb0) pb0.scrollTop = 0; break;
       case 'theme': basculerTheme(); break;
+      case 'fsec': fnavAller(Number(id) || 0); break;
+      case 'fond-x': fondRetirer(id); break;
+      case 'fond-rouvrir': var tR = S.fonds.filter(function (x) { return x.id === id; })[0]; fondRetirer(id); if (tR && tR.rouvrir) tR.rouvrir(); break;
       case 'voir-facture': masquerTip(); closeDoc(); S.ctab = 'factures'; openPanel('compta'); chargerFactures(); break;
       case 'fa-tarifs':
         factApi({ action: 'tarifs', premium: val('wl-tp'), standard: val('wl-ts') }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'tarifs invalides'), true); return; } toast('🧾 Tarifs enregistrés : ' + eurTxt(r.tarif_premium) + ' / ' + eurTxt(r.tarif_standard)); chargerFactures(); });
@@ -6690,7 +6812,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     try { if (window.PHTheme && PHTheme.deriverClair) { var stc = document.createElement('style'); stc.id = 'wl-clair-css'; stc.textContent = PHTheme.deriverClair(CSS, '#wl', '#wl.wl-clair') + '\n' + CSS_CLAIR_MAIN; document.head.appendChild(stc); } } catch (e) { /* pas de mode clair : le lab reste sombre */ }
     var r = document.createElement('div'); r.id = 'wl';
-    r.innerHTML = '<div class="top"></div><div class="tabs-s" aria-hidden="true"></div><div class="tabs"></div><div class="wrap"></div><div class="panelbg"></div><div class="panel"></div><div class="doc"></div><div class="tel" role="dialog" aria-label="Téléphone du bureau"></div><div class="toast"></div>';
+    r.innerHTML = '<div class="top"></div><div class="tabs-s" aria-hidden="true"></div><div class="tabs"></div><div class="wrap"></div><div class="panelbg"></div><div class="panel"></div><div class="doc"></div><div class="tel" role="dialog" aria-label="Téléphone du bureau"></div><div class="fonds" aria-live="polite"></div><div class="toast"></div>';
     document.body.appendChild(r);
     document.documentElement.style.overflow = 'hidden';
     S.root = r;
