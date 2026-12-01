@@ -48,7 +48,7 @@
  *    articles : la carte data-ph-prompt-amorce (début, pour les non-abonnés) remplace alors ce verrou.
  *
  * 7. PASTILLE « SUJET PROPOSÉ PAR LES LECTEURS » (01/12/2026, Jonathan)  —  tout article portant l'étiquette
- *    interne #proposé-par-les-lecteurs (posée par l'Usine sur les sujets gagnants du vote posthumain.com/vote) reçoit,
+ *    interne #propose-par-lecteurs (posée par l'Usine sur les sujets gagnants du vote posthumain.com/vote) reçoit,
  *    en bas à gauche de sa couverture, une pastille « 🗳️ Sujet proposé par les lecteurs en novembre » suivie de
  *    « Proposez le sujet d'une prochaine enquête → », qui mène à /vote. Posée PAR-DESSUS l'image (position absolue
  *    dans <picture>, déjà un bloc) : aucun décalage de mise en page. Le mois vient de la fonction Supabase « vote »
@@ -406,7 +406,7 @@
   // proposer un (renvoi vers /vote : vote réservé aux abonnés premium, la page /vote propose l'abonnement aux autres).
   // S'ajoute à la carte de vote de fin d'article. « une prochaine enquête », jamais « la prochaine » : le vote choisit une
   // des prochaines enquêtes, pas toutes. Mode clair du site prévu (html.white-mode force fond blanc / texte noir).
-  var LECTEURS_CLASSE = "tag-hash-propose-par-les-lecteurs";
+  var LECTEURS_CLASSE = "tag-hash-propose-par-lecteurs";
   var LECTEURS_FN = "https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/vote";
   var LECTEURS_URL = "https://posthumain.com/vote/?ref=article-lecteurs";
   var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
