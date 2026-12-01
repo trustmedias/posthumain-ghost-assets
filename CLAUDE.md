@@ -172,6 +172,9 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   (pg_cron « writinglab-encarts-releve », secret `encarts_cron_secret`) : clics des liens des briefs (API links : jeton de personnel
   `GHOST_STAFF_API_KEY`, la clé d'intégration reçoit 403) et événements d'abonnement. Tables `wl_encart_stats` (jour, fiche, canal,
   vus, clics), `wl_encart_conversions` ; bilan : vue `wl_encart_bilan`. Pas de n8n.
+- Suivi dans le Writinglab : bureau du rédacteur en chef → « 📈 Encarts interview » (`docEncarts` dans app.js, action `bilan` de wl-portrait,
+  rédacteur en chef vérifié côté serveur) : totaux, par interview vus / clics / clics du brief / abonnements, et « chances d'être choisie »
+  (part des tirages de Thompson gagnés, tous rayons confondus).
 
 ## Prompts réservés aux abonnés premium (30/11/2026)
 

@@ -21,7 +21,7 @@
 //
 // Appels de l'équipe : POST { token (jeton du membre Ghost), action, ... } ; lecture pour toute l'équipe, écriture pour la rédactrice de
 // la fiche ou un rédacteur en chef (comme wl-citations).
-//   lire { fiche_id } · chercher { fiche_id } · accroches { fiche_id } (coupes proposées, terminées par […]) · image { url | data } · enregistrer { fiche_id, image, source_url, source_page,
+//   bilan (rédacteur en chef : mesures des encarts) · lire { fiche_id } · chercher { fiche_id } · accroches { fiche_id } (coupes proposées, terminées par […]) · image { url | data } · enregistrer { fiche_id, image, source_url, source_page,
 //   citation_courte, fonction, question, rayon, rayon2 } · texte { fiche_id, citation_courte, fonction, question, rayon, rayon2 } · retirer { fiche_id, motif }
 // Rayons (29/11/2026) : chaque interview a un rayon principal (et au besoin un secondaire) parmi les cinq de portrait.ts ; un article
 // montre d'abord les interviews de ses rayons (déduits de ses tags), puis les autres. L'IA propose (proposerRayons), la journaliste corrige.
@@ -334,6 +334,31 @@ async function releverStats(jours: number) {
   if (lignes.length || abos.length) encartsCache = null;
   return { briefs: ps.length, lignes: lignes.length, abonnements: abos.length };
 }
+// Bilan pour le Writinglab : totaux bruts (sans pondération par l'âge) par interview affichable, et « chances d'être choisie » = part
+// des tirages de Thompson qu'elle gagne face à toutes les autres, tous rayons confondus (indicateur de ce que le système préfère).
+async function bilan() {
+  const liste = await encarts(true), ids = liste.map((e) => String(e.id));
+  if (!ids.length) return { interviews: [], abonnements: [], totaux: { vus: 0, clics: 0, clics_brief: 0, abos: 0 }, maj: null };
+  const [{ data: st }, { data: cv }] = await Promise.all([
+    db.from("wl_encart_stats").select("jour,fiche_id,canal,vus,clics,maj").in("fiche_id", ids),
+    db.from("wl_encart_conversions").select("fiche_id,canal,le,mrr").in("fiche_id", ids).order("le", { ascending: false }),
+  ]);
+  const gains = new Map<string, number>(), N = 4000;
+  for (let i = 0; i < N; i++) { let g = "", t = -1; for (const e of liste) { const v = tirage(e.b); if (v > t) { t = v; g = e.id; } } gains.set(g, (gains.get(g) || 0) + 1); }
+  const semaine = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const somme = (id: string, canal: string, k: "vus" | "clics", depuis = "") => (st || []).filter((l) => l.fiche_id === id && l.canal === canal && (!depuis || l.jour >= depuis)).reduce((a, l) => a + (+l[k] || 0), 0);
+  const interviews = liste.map((e) => {
+    const abos = (cv || []).filter((c) => c.fiche_id === e.id);
+    return { id: e.id, nom: e.nom, photo: e.photo, titre: e.titre, url: e.url, rayon: e.rayon || "", le: e.le,
+      vus: somme(e.id, "site", "vus"), clics: somme(e.id, "site", "clics"), vus_7j: somme(e.id, "site", "vus", semaine),
+      vus_brief: somme(e.id, "brief", "vus"), clics_brief: somme(e.id, "brief", "clics"), abos: abos.length, mrr: abos.reduce((a, c) => a + (+c.mrr || 0), 0),
+      chance: Math.round(1000 * (gains.get(e.id) || 0) / N) / 10 };
+  }).sort((x, y) => y.chance - x.chance);
+  const noms = new Map(liste.map((e) => [e.id, e.nom]));
+  const totaux = interviews.reduce((a, i) => ({ vus: a.vus + i.vus, clics: a.clics + i.clics, clics_brief: a.clics_brief + i.clics_brief, abos: a.abos + i.abos }), { vus: 0, clics: 0, clics_brief: 0, abos: 0 });
+  const maj = (st || []).reduce((m, l) => (String(l.maj) > m ? String(l.maj) : m), "");
+  return { interviews, totaux, maj: maj || null, abonnements: (cv || []).slice(0, 15).map((c) => ({ nom: noms.get(c.fiche_id) || "", canal: c.canal, le: c.le, mrr: c.mrr })) };
+}
 // Rayons de pages du site (chemins « /slug ») d'après les tags de leurs articles dans Ghost.
 async function rayonsDesPages(chemins: string[]): Promise<string[]> {
   const slugs = [...new Set(chemins.map((c) => String(c || "").split("/").filter(Boolean).pop() || "").filter((x) => /^[a-z0-9-]{1,190}$/.test(x)))].slice(0, 30);
@@ -407,6 +432,11 @@ Deno.serve(async (req) => {
     const me = await membre(String(b.token || "")).catch(() => null);
     if (!me) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
     if (b.action === "encarts") return out({ ok: true, encarts: await encarts(true) });
+    // Bilan des encarts (01/12/2026, bureau du rédacteur en chef) : affichages, clics, abonnements et chances d'être choisie.
+    if (b.action === "bilan") {
+      if (!me.chef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
+      return out({ ok: true, ...(await bilan()) });
+    }
 
     // image : indépendante d'une fiche (aperçu avant validation)
     if (b.action === "image") {
