@@ -76,7 +76,7 @@
     if (d.equipe) h += '<button type="button" class="phv-app-lien" data-act="aller-redaction">Rédaction</button>';
     if (role === 'premium') h += '<a class="phv-app-statut" href="#/portal/account" data-portal="account" title="Mon compte">Premium</a>';
     else if (role === 'gratuit') h += '<button type="button" class="phv-app-btn" data-act="passer-premium">Passer premium</button><a class="phv-app-lien" href="#/portal/account" data-portal="account">Mon compte</a>';
-    else if (role === 'visiteur') h += '<a class="phv-app-btn" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="phv-app-lien" href="#/portal/signin" data-portal="signin">Se connecter</a>';
+    else if (role === 'visiteur') h += '<a class="phv-app-btn" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="phv-app-lien phv-large" href="#/portal/signin" data-portal="signin">Se connecter</a>';
     z.innerHTML = h;
   }
 

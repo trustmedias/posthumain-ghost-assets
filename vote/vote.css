@@ -32,6 +32,9 @@
 .phv-mode { width: 36px; padding: 0; background: transparent; border: 1px solid var(--trait); color: var(--texte); }
 .phv-mode:hover { border-color: var(--gris); }
 @media (max-width: 520px) { .phv-app-lien { padding: 0 6px; font-size: 13px; } .phv-app-btn { padding: 0 10px; font-size: 13px; } .phv-marque { font-size: 15px; } }
+/* 01/12/2026 : visiteur sur téléphone, « S'abonner » seul dans la barre (la connexion reste sous « Proposez un sujet », dans la fenêtre et dans le Portal) */
+@media (max-width: 420px) { .phv-app-lien.phv-large { display: none; } }
+@media (max-width: 340px) { .phv-marque-chemin { display: none; } }
 
 /* ---------- page : rail (le tour et son horloge) + colonne principale (participer, sujets) */
 .phv-page { max-width: 1240px; margin: 0 auto; padding: 28px 20px 72px; }
