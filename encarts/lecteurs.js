@@ -16,7 +16,7 @@ function blocLecteurs(tour) {
   const F = 'font-family:Menlo,Consolas,monospace;';
   const S = 'div[data-ph-lecteurs]';
   const css =
-    'body ' + S + '{margin:0!important}body .gh-content>' + S + ':first-child{margin-top:-16px!important}' +
+    'body .gh-content>' + S + '{margin:0!important}body .gh-content>' + S + ':first-child{margin-top:-16px!important}' +
     'body ' + S + ' table{margin:0!important}' +
     'body ' + S + ' .phl-rang{display:flex!important;align-items:center;justify-content:space-between;gap:16px}' +
     'body ' + S + ' .phl-txt{max-width:none!important;width:auto!important;flex:1 1 auto;min-width:0}body ' + S + ' .phl-act{padding:0!important;flex:0 0 auto}' +
