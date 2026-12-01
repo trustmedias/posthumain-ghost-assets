@@ -49,8 +49,9 @@
  *
  * 7. PASTILLE « SUJET PROPOSÉ PAR LES LECTEURS » (01/12/2026, Jonathan)  —  tout article portant l'étiquette
  *    interne #propose-par-lecteurs (posée par l'Usine sur les sujets gagnants du vote posthumain.com/vote) reçoit,
- *    en bas à gauche de sa couverture, une pastille « 🗳️ Sujet proposé par les lecteurs en novembre » suivie de
- *    « Proposez le sujet d'une prochaine enquête → », qui mène à /vote. Posée PAR-DESSUS l'image (position absolue
+ *    en bas à gauche de sa couverture, un petit bloc « terminal » (option C choisie par Jonathan) :
+ *    « > vote_des_lecteurs · novembre 2026 », « Ce sujet, nos lecteurs l'ont choisi▌ » et un bouton « Proposez le vôtre → »
+ *    qui mène à /vote. Posée PAR-DESSUS l'image (position absolue
  *    dans <picture>, déjà un bloc) : aucun décalage de mise en page. Le mois vient de la fonction Supabase « vote »
  *    (action « lecteurs ») ; tant qu'il n'est pas connu, ou si elle ne répond pas, la pastille s'affiche sans mois.
  *
@@ -410,26 +411,36 @@
   var LECTEURS_FN = "https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/vote";
   var LECTEURS_URL = "https://posthumain.com/vote/?ref=article-lecteurs";
   var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  // 01/12/2026 (Jonathan) : option C choisie, petit bloc « terminal » dans le style des cartes de vote (monospace, vert sur noir).
   var LECTEURS_CSS = [
     ".ph-lect-hote{position:relative!important;display:block}",
-    ".ph-lect-hote a.ph-lect{position:absolute;left:14px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:3px;max-width:calc(100% - 28px);box-sizing:border-box;padding:9px 13px 9px 12px;border-radius:10px;background:rgba(2,8,6,.8)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(0,241,112,.6)!important;box-shadow:0 6px 22px rgba(0,0,0,.35);text-decoration:none!important;line-height:1.3;font-family:inherit;text-align:left}",
-    ".ph-lect-hote a.ph-lect .ph-lect-m{background:transparent!important;color:inherit!important;-webkit-text-fill-color:inherit!important}",
-    ".ph-lect-hote a.ph-lect .ph-lect-t{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;background:transparent!important;font-size:14px;font-weight:700;letter-spacing:.01em}",
-    ".ph-lect-hote a.ph-lect .ph-lect-c{color:#00f170!important;-webkit-text-fill-color:#00f170!important;background:transparent!important;font-size:13px;font-weight:600}",
-    ".ph-lect-hote a.ph-lect:hover .ph-lect-c,.ph-lect-hote a.ph-lect:focus-visible .ph-lect-c{text-decoration:underline!important}",
+    ".ph-lect-hote a.ph-lect{position:absolute;left:16px;bottom:16px;z-index:3;display:block;max-width:calc(100% - 32px);box-sizing:border-box;padding:10px 14px 11px;border-radius:4px;background:#020806!important;border:1px solid #00f170!important;box-shadow:0 0 18px rgba(0,241,112,.18);text-decoration:none!important;text-align:left;font-family:'Fira Mono',Menlo,Consolas,monospace!important}",
+    ".ph-lect-hote a.ph-lect span{background:transparent!important;font-family:inherit!important}",
+    ".ph-lect-hote a.ph-lect .ph-lect-a{display:block;color:#00f170!important;-webkit-text-fill-color:#00f170!important;font-size:12.5px;line-height:1.35}",
+    ".ph-lect-hote a.ph-lect .ph-lect-t{display:block;margin-top:2px;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;font-size:15px;font-weight:700;line-height:1.35}",
+    ".ph-lect-hote a.ph-lect .ph-lect-cur{display:inline-block;width:.55em;height:1em;margin-left:3px;vertical-align:-2px;background:#00f170!important;animation:phLectCur 1s steps(1) infinite}",
+    ".ph-lect-hote a.ph-lect .ph-lect-b{display:inline-block;margin-top:8px;padding:5px 10px;border-radius:4px;background:#00f170!important;color:#04120a!important;-webkit-text-fill-color:#04120a!important;font-size:12.5px;font-weight:700;line-height:1.3}",
+    ".ph-lect-hote a.ph-lect:hover .ph-lect-b,.ph-lect-hote a.ph-lect:focus-visible .ph-lect-b{background:#3dffa0!important}",
     ".ph-lect-hote a.ph-lect:focus-visible{outline:2px solid #00f170;outline-offset:2px}",
-    ".ph-lect-hote a.ph-lect .ph-lect-l,.ph-lect-hote a.ph-lect .ph-lect-s{background:transparent!important;color:inherit!important;-webkit-text-fill-color:inherit!important}.ph-lect-hote a.ph-lect .ph-lect-s{display:none}",
-    "@media(max-width:600px){.ph-lect-hote a.ph-lect{left:8px;bottom:8px;max-width:calc(100% - 16px);padding:5px 8px;border-radius:7px;gap:1px}.ph-lect-hote a.ph-lect .ph-lect-t{font-size:11px}.ph-lect-hote a.ph-lect .ph-lect-c{font-size:10.5px}.ph-lect-hote a.ph-lect .ph-lect-l{display:none}.ph-lect-hote a.ph-lect .ph-lect-s{display:inline}}",
-    // mode clair du site : verre clair, texte sombre, vert foncé (règles plus spécifiques que « body * »)
-    "html.white-mode body .ph-lect-hote a.ph-lect{background:rgba(255,255,255,.9)!important;border-color:#00813e!important;box-shadow:0 6px 22px rgba(0,0,0,.18)}",
-    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-t,html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-m{color:#070908!important;-webkit-text-fill-color:#070908!important;background:transparent!important}",
-    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-c{color:#00813e!important;-webkit-text-fill-color:#00813e!important;background:transparent!important}",
+    ".ph-lect-hote a.ph-lect .ph-lect-lm{display:none}",
+    "@keyframes phLectCur{50%{opacity:0}}",
+    "@media(prefers-reduced-motion:reduce){.ph-lect-hote a.ph-lect .ph-lect-cur{animation:none}}",
+    // petit téléphone : bloc resserré (la phrase disparaît, l'étiquette dit « choisi_par_les_lecteurs ») pour ne pas cacher l'image
+    "@media(max-width:360px){.ph-lect-hote a.ph-lect .ph-lect-a{font-size:9.5px!important;white-space:nowrap}}",
+    "@media(max-width:480px){.ph-lect-hote a.ph-lect .ph-lect-t{display:none}.ph-lect-hote a.ph-lect .ph-lect-ld{display:none}.ph-lect-hote a.ph-lect .ph-lect-lm{display:inline}}",
+    "@media(max-width:600px){.ph-lect-hote a.ph-lect{left:8px;bottom:8px;max-width:calc(100% - 16px);padding:7px 10px 8px}.ph-lect-hote a.ph-lect .ph-lect-a{font-size:10.5px}.ph-lect-hote a.ph-lect .ph-lect-t{font-size:12.5px;margin-top:1px}.ph-lect-hote a.ph-lect .ph-lect-b{margin-top:6px;padding:4px 8px;font-size:11px}}",
+    // mode clair du site (palette claire des cartes de vote ; règles plus spécifiques que « body * »)
+    "html.white-mode body .ph-lect-hote a.ph-lect{background:#f4f6f3!important;border-color:#00813e!important;box-shadow:0 4px 16px rgba(0,0,0,.18)}",
+    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-a{color:#00813e!important;-webkit-text-fill-color:#00813e!important;background:transparent!important}",
+    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-t{color:#070908!important;-webkit-text-fill-color:#070908!important;background:transparent!important}",
+    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-cur{background:#00813e!important}",
+    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-b{background:#00c95d!important;color:#04120a!important;-webkit-text-fill-color:#04120a!important}",
     "@media print{.ph-lect-hote a.ph-lect{display:none}}"
   ].join("");
   function moisLecteurs(mois) {
     var m = /^(\d{4})-(\d{2})$/.exec(String(mois || "")); if (!m) return "";
     var nom = MOIS[Number(m[2]) - 1]; if (!nom) return "";
-    return nom + (Number(m[1]) === new Date().getFullYear() ? "" : " " + m[1]);
+    return nom + " " + m[1];
   }
   function pastilleLecteurs() {
     var B = document.body;
@@ -444,16 +455,17 @@
     hote.classList.add("ph-lect-hote");
     var a = document.createElement("a");
     a.className = "ph-lect"; a.href = LECTEURS_URL;
-    // textes courts sur téléphone (ph-lect-s), pour ne pas couvrir l'image
-    a.innerHTML = '<span class="ph-lect-t">🗳️ <span class="ph-lect-l">Sujet proposé</span><span class="ph-lect-s">Proposé</span> par les lecteurs<span class="ph-lect-m"></span></span>' +
-      '<span class="ph-lect-c"><span class="ph-lect-l">Proposez le sujet d’une prochaine enquête</span><span class="ph-lect-s">Proposez un sujet d’enquête</span> →</span>';
+    a.setAttribute("aria-label", "Sujet choisi par nos lecteurs : proposez le vôtre sur la page de vote");
+    a.innerHTML = '<span class="ph-lect-a">&gt; <span class="ph-lect-ld">vote_des_lecteurs</span><span class="ph-lect-lm">choisi_par_les_lecteurs</span><span class="ph-lect-m"></span></span>' +
+      '<span class="ph-lect-t">Ce sujet, nos lecteurs l’ont choisi<span class="ph-lect-cur" aria-hidden="true"></span></span>' +
+      '<span class="ph-lect-b">Proposez le vôtre →</span>';
     hote.appendChild(a);
     // le mois du vote (mémorisé pour la session : une seule demande par visite)
     var poser = function (liste) {
       try {
         var chemin = location.pathname.replace(/\/?$/, "/"), pid = (document.querySelector("[data-post-id]") || {}).getAttribute && document.querySelector("[data-post-id]").getAttribute("data-post-id");
         var x = (liste || []).filter(function (t) { return (t.chemin && String(t.chemin).replace(/\/?$/, "/") === chemin) || (pid && t.post_id === pid); })[0];
-        var txt = x && moisLecteurs(x.mois); if (txt) a.querySelector(".ph-lect-m").textContent = " en " + txt;
+        var txt = x && moisLecteurs(x.mois); if (txt) a.querySelector(".ph-lect-m").textContent = " · " + txt;
       } catch (e) {}
     };
     var cle = "ph-lecteurs-v1", memo = null;
