@@ -49,9 +49,19 @@
   majMode(MODE);
   if (window.PHTheme) window.PHTheme.onChange(majMode);
   // liens Portal (connexion, inscription, abonnement) : Portal écoute l'ancre #/portal/… de l'adresse
+  // 01/12/2026 (Jonathan) : proposer et voter sont réservés aux abonnés premium. Les liens marqués data-payant ouvrent le Portal
+  // SANS l'offre gratuite (même mécanisme que « Débloquer les sources » et les prompts) : la classe « posthumain-paid-paywall » sur
+  // <html> fait injecter par le footer du site (injectHideFreePlanIntoPortal) la règle qui cache la carte gratuite dans le Portal.
+  // Posée au clic, retirée quand le Portal se ferme. Avant, un visiteur créait un compte gratuit… qui ne permet ni de proposer ni de voter.
+  var payantPose = false;
   sh.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[data-portal]'); if (!a) return;
-    e.preventDefault(); fermerFenetre(); location.hash = '#/portal/' + a.getAttribute('data-portal');
+    e.preventDefault(); fermerFenetre();
+    if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } }
+    location.hash = '#/portal/' + a.getAttribute('data-portal');
+  });
+  window.addEventListener('hashchange', function () {
+    if (payantPose && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; }
   });
   coque.querySelector('.phv-app-barre').addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b) return;
@@ -66,7 +76,7 @@
     if (d.equipe) h += '<button type="button" class="phv-app-lien" data-act="aller-redaction">Rédaction</button>';
     if (role === 'premium') h += '<a class="phv-app-statut" href="#/portal/account" data-portal="account" title="Mon compte">Premium</a>';
     else if (role === 'gratuit') h += '<button type="button" class="phv-app-btn" data-act="passer-premium">Passer premium</button><a class="phv-app-lien" href="#/portal/account" data-portal="account">Mon compte</a>';
-    else if (role === 'visiteur') h += '<a class="phv-app-btn" href="#/portal/signin" data-portal="signin">Se connecter</a>';
+    else if (role === 'visiteur') h += '<a class="phv-app-btn" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="phv-app-lien phv-large" href="#/portal/signin" data-portal="signin">Se connecter</a>';
     z.innerHTML = h;
   }
 
@@ -76,6 +86,21 @@
     d: null, red: null, theme: '', filtre: '', occupe: false, alerte: null, premier: true, decalage: 0,
     titre: '', detail: '', tourId: /^\d+$/.test(q.get('tour') || '') ? Number(q.get('tour')) : null, minuterie: null, sondage: null
   };
+
+  // 01/12/2026 : le sujet en cours d'écriture est gardé dans ce navigateur (7 jours) : un visiteur qui s'abonne pour le proposer
+  // le retrouve à son retour de la page de paiement. Effacé dès que la proposition est envoyée.
+  var BROUILLON = 'phv-brouillon';
+  function garderBrouillon() {
+    try {
+      if (S.titre.trim() || S.detail.trim()) localStorage.setItem(BROUILLON, JSON.stringify({ theme: S.theme, titre: S.titre, detail: S.detail, t: Date.now() }));
+      else localStorage.removeItem(BROUILLON);
+    } catch (e) {}
+  }
+  try {
+    var br = JSON.parse(localStorage.getItem(BROUILLON) || 'null');
+    if (br && Date.now() - (br.t || 0) < 7 * 864e5) { S.theme = String(br.theme || ''); S.titre = String(br.titre || '').slice(0, 140); S.detail = String(br.detail || '').slice(0, 600); }
+    else if (br) localStorage.removeItem(BROUILLON);
+  } catch (e) {}
 
   // ---------------------------------------------------------------- outils
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -128,6 +153,7 @@
     S.d = Object.assign({}, garde, r);
     // Aperçu réservé à la rédaction : ?apercu=gratuit ou ?apercu=visiteur montre la page comme ces lecteurs la voient
     // (affichage seulement : le serveur continue de décider qui peut proposer ou voter).
+    if (S.theme && S.d.themes && !S.d.themes[S.theme]) S.theme = '';
     var ap = q.get('apercu');
     if (S.d.equipe && (ap === 'gratuit' || ap === 'visiteur')) S.d.role = ap;
   }
@@ -224,6 +250,16 @@
     demarrerHorloge();
   }
 
+  // 01/12/2026 (Jonathan) : « Proposer ce sujet » reste éteint (vert foncé, non cliquable) tant que la thématique n'est pas choisie
+  // ou que le sujet fait moins de 8 caractères ; il s'allume dès que c'est bon, sans redessiner la page.
+  function sujetPret() { return !!S.theme && S.titre.trim().length >= 8; }
+  function majBoutonProposer() {
+    var b = root.querySelector('[data-act="proposer"]'); if (!b) return;
+    var ok = sujetPret();
+    b.classList.toggle('eteint', !ok);
+    b.disabled = S.occupe || !ok;
+    b.title = ok ? '' : 'Écrivez votre sujet en une phrase (8 caractères au moins)';
+  }
   function zoneParticipation(d) {
     var t = d.tour, role = d.role, me = d.me || {}, h = '<section class="phv-zone" id="participer">';
     if (t.phase === 'propositions') {
@@ -238,12 +274,12 @@
           '<label class="phv-cache" for="phv-titre">Votre sujet</label><textarea id="phv-titre" class="phv-champ" rows="2" maxlength="140" placeholder="Ex. : Les implants cérébraux vont-ils un jour lire nos pensées ?">' + esc(S.titre) + '</textarea>' +
           '<div class="phv-compte" id="phv-compte">' + S.titre.length + ' / 140</div>' +
           '<label class="phv-cache" for="phv-detail">Précisions</label><textarea id="phv-detail" class="phv-champ" rows="3" maxlength="600" placeholder="Facultatif : ce que vous aimeriez savoir, un lien, une piste…">' + esc(S.detail) + '</textarea>' +
-          '<div class="phv-actions"><button type="button" class="phv-btn" data-act="proposer"' + (S.occupe ? ' disabled' : '') + '>' + (S.occupe ? 'Envoi…' : 'Proposer ce sujet') + '</button>' +
-          '<span class="phv-note">Une par mois.</span></div></div>';
+          '<div class="phv-actions"><button type="button" class="phv-btn' + (sujetPret() ? '' : ' eteint') + '" data-act="proposer"' + (S.occupe || !sujetPret() ? ' disabled' : '') + ' title="' + (sujetPret() ? '' : 'Écrivez votre sujet en une phrase (8 caractères au moins)') + '">' + (S.occupe ? 'Envoi…' : 'Proposer ce sujet') + '</button>' +
+          '<span class="phv-note">' + (role === 'premium' ? 'Une par mois.' : 'Réservé aux abonnés premium.') + '</span></div></div>';
       }
     }
     if (t.ia_etat === 'en_cours') h += '<div class="phv-fusion"><i></i>L’IA regroupe les propositions en 3 sujets…</div>';
-    if (role === 'visiteur') h += '<div class="phv-alerte"><a href="#/portal/signin" data-portal="signin">Connectez-vous</a> pour lire les propositions.</div>';
+    if (role === 'visiteur') h += '<div class="phv-alerte"><a href="#/portal/signup" data-portal="signup" data-payant>Abonnez-vous</a> pour lire les propositions, proposer et voter. Déjà abonné ? <a href="#/portal/signin" data-portal="signin">Connectez-vous</a>.</div>';
     return h + '</section>';
   }
 
@@ -346,7 +382,7 @@
   }
 
   // ---------------------------------------------------------------- fenêtre « passer premium » / « connexion »
-  function fenetre(role) {
+  function fenetre(role, quoi) {
     fermerFenetre();
     var d = S.d || {}, offre = (d.offre && d.offre[0]) || null;
     var av = (offre && offre.avantages && offre.avantages.length) ? offre.avantages.slice(0, 6) : ['Toutes les enquêtes premium en entier'];
@@ -356,15 +392,23 @@
     av.push('Une voix dans le choix de nos prochaines enquêtes : proposer un sujet et voter');
     var prix = offre && offre.mensuel ? 'Dès ' + (offre.mensuel / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' ' + (offre.devise === 'EUR' ? '€' : offre.devise) + ' par mois' + (offre.annuel ? ', ou ' + (offre.annuel / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' ' + (offre.devise === 'EUR' ? '€' : offre.devise) + ' par an' : '') + '. Sans engagement.' : 'Sans engagement.';
     var visiteur = role === 'visiteur';
+    // 01/12/2026 : un seul chemin, l'abonnement premium. Visiteur : « S'abonner » ouvre le Portal sans l'offre gratuite ;
+    // inscrit gratuit : « Passer premium » ouvre les offres de son compte, sans l'offre gratuite non plus.
+    var titre = visiteur
+      ? (quoi === 'proposer' ? 'Abonnez-vous pour proposer votre sujet' : quoi === 'voter' ? 'Abonnez-vous pour voter' : 'Votez pour une de nos prochaines enquêtes premium')
+      : (quoi === 'proposer' ? 'Votre compte gratuit ne permet pas de proposer un sujet' : quoi === 'voter' ? 'Votre compte gratuit ne permet pas de voter' : 'Le vote est réservé aux abonnés premium');
+    var sous = visiteur
+      ? 'Proposer un sujet et voter est réservé aux abonnés premium.' + (quoi === 'proposer' && S.titre.trim() ? ' Votre sujet reste ici : vous le retrouverez après votre abonnement.' : '')
+      : 'Proposer et voter est réservé aux abonnés premium. Passez premium pour faire entendre votre voix.' + (quoi === 'proposer' && S.titre.trim() ? ' Votre sujet reste ici.' : '');
     var f = document.createElement('div');
     f.className = 'phv phv-fond'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-labelledby', 'phv-f-titre');
     f.innerHTML = '<div class="phv-fenetre"><button type="button" class="phv-fermer" aria-label="Fermer">✕</button>' +
-      '<h2 id="phv-f-titre">' + (visiteur ? 'Votez pour une de nos prochaines enquêtes premium' : 'Le vote est réservé aux abonnés premium') + '</h2>' +
-      '<div class="phv-h2-sous">' + (visiteur ? 'Proposer et voter est réservé aux abonnés premium. Créez votre compte, puis passez premium pour faire entendre votre voix.' : 'Débloquez le vote et tout ce que la rédaction réserve à ses abonnés.') + '</div>' +
+      '<h2 id="phv-f-titre">' + esc(titre) + '</h2>' +
+      '<div class="phv-h2-sous">' + esc(sous) + '</div>' +
       '<ul class="phv-avantages">' + av.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' +
       '<div class="phv-prix">' + esc(prix) + '</div>' +
-      (visiteur ? '<a class="phv-btn" href="#/portal/signup" data-portal="signup">Créer mon compte</a><a class="phv-lien" href="#/portal/signin" data-portal="signin">J’ai déjà un compte : me connecter</a>'
-        : '<a class="phv-btn" href="#/portal/account/plans" data-portal="account/plans">Passer premium</a>') + '</div>';
+      (visiteur ? '<a class="phv-btn" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="phv-lien" href="#/portal/signin" data-portal="signin">Déjà un compte, gratuit ou premium ? Me connecter</a>'
+        : '<a class="phv-btn" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>') + '</div>';
     coque.appendChild(f);
     var prec = sh.activeElement;
     f.addEventListener('click', function (e) { if (e.target === f || e.target.closest('.phv-fermer')) { fermerFenetre(); if (prec && prec.focus) prec.focus(); } else if (e.target.closest('[data-portal]')) fermerFenetre(); });
@@ -376,38 +420,38 @@
   // ---------------------------------------------------------------- actions
   function lierEvenements() {
     var ti = root.querySelector('#phv-titre'), de = root.querySelector('#phv-detail');
-    if (ti) ti.addEventListener('input', function () { S.titre = ti.value; var c = root.querySelector('#phv-compte'); if (c) c.textContent = ti.value.length + ' / 140'; });
-    if (de) de.addEventListener('input', function () { S.detail = de.value; });
+    if (ti) ti.addEventListener('input', function () { S.titre = ti.value; garderBrouillon(); majBoutonProposer(); var c = root.querySelector('#phv-compte'); if (c) c.textContent = ti.value.length + ' / 140'; });
+    if (de) de.addEventListener('input', function () { S.detail = de.value; garderBrouillon(); });
   }
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b || !root.contains(b)) return;
     var act = b.getAttribute('data-act'), d = S.d || {};
-    if (act === 'theme') { S.theme = b.getAttribute('data-k'); rendre(); var x = root.querySelector('#phv-titre'); if (x) x.focus(); return; }
+    if (act === 'theme') { S.theme = b.getAttribute('data-k'); garderBrouillon(); rendre(); var x = root.querySelector('#phv-titre'); if (x) x.focus(); return; }
     if (act === 'filtre') { S.filtre = b.getAttribute('data-k'); rendre(); return; }
     if (act === 'red-charger') { chargerRedaction(); return; }
     if (S.occupe) return;
     if (act === 'proposer') {
-      if (d.role !== 'premium') { fenetre(d.role); return; }
+      if (d.role !== 'premium') { fenetre(d.role, 'proposer'); return; }
       if (!S.theme) { S.alerte = { ko: true, t: 'Choisissez d’abord une thématique.' }; rendre(); return; }
       if (S.titre.trim().length < 8) { S.alerte = { ko: true, t: 'Décrivez votre sujet en une phrase (8 caractères au moins).' }; rendre(); return; }
       S.occupe = true; S.alerte = null; rendre();
       api('proposer', { thematique: S.theme, titre: S.titre, detail: S.detail }).then(function (r) {
         S.occupe = false;
-        if (r && r.ok) { S.titre = ''; S.detail = ''; S.theme = ''; fusionner(r); S.alerte = { t: r.ia ? 'Merci ! C’était la 6e proposition : l’IA forme maintenant les 3 sujets du vote.' : 'Merci ! Votre proposition est en ligne, et votre vote lui est attribué.' }; }
-        else if (r && (r.why === 'premium' || r.why === 'connexion')) { fenetre(r.why === 'connexion' ? 'visiteur' : 'gratuit'); }
+        if (r && r.ok) { S.titre = ''; S.detail = ''; S.theme = ''; garderBrouillon(); fusionner(r); S.alerte = { t: r.ia ? 'Merci ! C’était la 6e proposition : l’IA forme maintenant les 3 sujets du vote.' : 'Merci ! Votre proposition est en ligne, et votre vote lui est attribué.' }; }
+        else if (r && (r.why === 'premium' || r.why === 'connexion')) { fenetre(r.why === 'connexion' ? 'visiteur' : 'gratuit', 'proposer'); }
         else S.alerte = { ko: true, t: (r && r.why) || 'Envoi impossible.' };
         rendre(); sonder(); // 6e proposition : l'IA forme les 3 sujets, quelques vérifications espacées
       });
       return;
     }
     if (act === 'voter') {
-      if (d.role !== 'premium') { fenetre(d.role); return; }
+      if (d.role !== 'premium') { fenetre(d.role, 'voter'); return; }
       if (b.getAttribute('aria-pressed') === 'true') return;
       S.occupe = true; b.textContent = '…';
       api('voter', { type: b.getAttribute('data-type'), id: Number(b.getAttribute('data-id')) }).then(function (r) {
         S.occupe = false;
         if (r && r.ok) { fusionner(r); S.alerte = { t: 'Vote enregistré. Vous pouvez le changer jusqu’à la clôture.' }; }
-        else if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre(r.why === 'connexion' ? 'visiteur' : 'gratuit');
+        else if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre(r.why === 'connexion' ? 'visiteur' : 'gratuit', 'voter');
         else S.alerte = { ko: true, t: (r && r.why) || 'Vote impossible.' };
         rendre();
       });
