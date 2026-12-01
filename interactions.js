@@ -47,6 +47,13 @@
  *    page ; le vrai verrou (prompt envoyé aux seuls abonnés par Ghost) est posé par l'Usine sur les nouveaux
  *    articles : la carte data-ph-prompt-amorce (début, pour les non-abonnés) remplace alors ce verrou.
  *
+ * 7. PASTILLE « SUJET PROPOSÉ PAR LES LECTEURS » (01/12/2026, Jonathan)  —  tout article portant l'étiquette
+ *    interne #proposé-par-les-lecteurs (posée par l'Usine sur les sujets gagnants du vote posthumain.com/vote) reçoit,
+ *    en bas à gauche de sa couverture, une pastille « 🗳️ Sujet proposé par les lecteurs en novembre » suivie de
+ *    « Proposez le sujet d'une prochaine enquête → », qui mène à /vote. Posée PAR-DESSUS l'image (position absolue
+ *    dans <picture>, déjà un bloc) : aucun décalage de mise en page. Le mois vient de la fonction Supabase « vote »
+ *    (action « lecteurs ») ; tant qu'il n'est pas connu, ou si elle ne répond pas, la pastille s'affiche sans mois.
+ *
  * Copie : API Clipboard, sinon repli textarea + execCommand (iOS ancien,
  * navigateurs intégrés Facebook / Instagram), sinon le texte est sélectionné
  * et le bouton invite à copier à la main. Un évènement « ph:copy » est émis
@@ -393,6 +400,70 @@
     (document.head || document.documentElement).appendChild(s);
   }
   try { injectVideoCardWidth(); } catch (e) {}
+
+  /* --- 7. Pastille « Sujet proposé par les lecteurs » sur la couverture --- */
+  // 01/12/2026 (Jonathan) : montre dès l'ouverture de l'article que le sujet a été choisi par les lecteurs, et invite à en
+  // proposer un (renvoi vers /vote : vote réservé aux abonnés premium, la page /vote propose l'abonnement aux autres).
+  // S'ajoute à la carte de vote de fin d'article. « une prochaine enquête », jamais « la prochaine » : le vote choisit une
+  // des prochaines enquêtes, pas toutes. Mode clair du site prévu (html.white-mode force fond blanc / texte noir).
+  var LECTEURS_CLASSE = "tag-hash-propose-par-les-lecteurs";
+  var LECTEURS_FN = "https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/vote";
+  var LECTEURS_URL = "https://posthumain.com/vote/?ref=article-lecteurs";
+  var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  var LECTEURS_CSS = [
+    ".ph-lect-hote{position:relative!important;display:block}",
+    ".ph-lect-hote a.ph-lect{position:absolute;left:14px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:3px;max-width:calc(100% - 28px);box-sizing:border-box;padding:9px 13px 9px 12px;border-radius:10px;background:rgba(2,8,6,.8)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(0,241,112,.6)!important;box-shadow:0 6px 22px rgba(0,0,0,.35);text-decoration:none!important;line-height:1.3;font-family:inherit;text-align:left}",
+    ".ph-lect-hote a.ph-lect .ph-lect-t{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;background:transparent!important;font-size:14px;font-weight:700;letter-spacing:.01em}",
+    ".ph-lect-hote a.ph-lect .ph-lect-c{color:#00f170!important;-webkit-text-fill-color:#00f170!important;background:transparent!important;font-size:13px;font-weight:600}",
+    ".ph-lect-hote a.ph-lect:hover .ph-lect-c,.ph-lect-hote a.ph-lect:focus-visible .ph-lect-c{text-decoration:underline!important}",
+    ".ph-lect-hote a.ph-lect:focus-visible{outline:2px solid #00f170;outline-offset:2px}",
+    "@media(max-width:600px){.ph-lect-hote a.ph-lect{left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 9px;border-radius:8px;gap:1px}.ph-lect-hote a.ph-lect .ph-lect-t{font-size:12px}.ph-lect-hote a.ph-lect .ph-lect-c{font-size:11.5px}}",
+    // mode clair du site : verre clair, texte sombre, vert foncé (règles plus spécifiques que « body * »)
+    "html.white-mode body .ph-lect-hote a.ph-lect{background:rgba(255,255,255,.9)!important;border-color:#00813e!important;box-shadow:0 6px 22px rgba(0,0,0,.18)}",
+    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-t{color:#070908!important;-webkit-text-fill-color:#070908!important;background:transparent!important}",
+    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-c{color:#00813e!important;-webkit-text-fill-color:#00813e!important;background:transparent!important}",
+    "@media print{.ph-lect-hote a.ph-lect{display:none}}"
+  ].join("");
+  function moisLecteurs(mois) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(mois || "")); if (!m) return "";
+    var nom = MOIS[Number(m[2]) - 1]; if (!nom) return "";
+    return nom + (Number(m[1]) === new Date().getFullYear() ? "" : " " + m[1]);
+  }
+  function pastilleLecteurs() {
+    var B = document.body;
+    if (!B || !B.classList.contains("post-template") || !B.classList.contains(LECTEURS_CLASSE)) return;
+    var fig = document.querySelector(".gh-article-image");
+    var hote = fig && (fig.querySelector("picture") || fig.querySelector("img") && fig.querySelector("img").parentNode);
+    if (!hote || hote.querySelector(".ph-lect")) return;
+    if (!document.getElementById("ph-lect-style")) {
+      var st = document.createElement("style"); st.id = "ph-lect-style"; st.textContent = LECTEURS_CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    hote.classList.add("ph-lect-hote");
+    var a = document.createElement("a");
+    a.className = "ph-lect"; a.href = LECTEURS_URL;
+    a.innerHTML = '<span class="ph-lect-t">🗳️ Sujet proposé par les lecteurs<span class="ph-lect-m"></span></span><span class="ph-lect-c">Proposez le sujet d’une prochaine enquête →</span>';
+    hote.appendChild(a);
+    // le mois du vote (mémorisé pour la session : une seule demande par visite)
+    var poser = function (liste) {
+      try {
+        var chemin = location.pathname.replace(/\/?$/, "/"), pid = (document.querySelector("[data-post-id]") || {}).getAttribute && document.querySelector("[data-post-id]").getAttribute("data-post-id");
+        var x = (liste || []).filter(function (t) { return (t.chemin && String(t.chemin).replace(/\/?$/, "/") === chemin) || (pid && t.post_id === pid); })[0];
+        var txt = x && moisLecteurs(x.mois); if (txt) a.querySelector(".ph-lect-m").textContent = " en " + txt;
+      } catch (e) {}
+    };
+    var cle = "ph-lecteurs-v1", memo = null;
+    try { memo = JSON.parse(sessionStorage.getItem(cle) || "null"); } catch (e) {}
+    if (memo && Date.now() - memo.t < 3600000) { poser(memo.l); return; }
+    try {
+      fetch(LECTEURS_FN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "lecteurs" }) })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { if (!d || !d.ok) return; try { sessionStorage.setItem(cle, JSON.stringify({ t: Date.now(), l: d.articles || [] })); } catch (e) {} poser(d.articles); })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  try { pastilleLecteurs(); } catch (e) {}
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { try { pastilleLecteurs(); } catch (e) {} });
 
   /* --- 6. Verrou des prompts pour les non-abonnés premium ------------------- */
   // Débloquer = page des offres (mensuel / annuel) SANS l'offre gratuite, comme « Débloquer les sources » des articles premium :

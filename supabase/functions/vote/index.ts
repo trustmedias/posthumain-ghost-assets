@@ -454,6 +454,18 @@ Deno.serve(async (req) => {
   // Usine (brief du soir, serveur à serveur, lecture seule d'informations publiques) : bloc « Le sujet choisi par nos abonnés ».
   if (action === "brief_du_jour") { try { return json(await briefDuJour(), 200, h); } catch (e) { return json({ ok: false, why: String((e as Error)?.message || e).slice(0, 200) }, 500, h); } }
   if (!ORIGINES.includes(origin)) return json({ ok: false, why: "origin_not_allowed" }, 403, h);
+  // Pastille « Sujet proposé par les lecteurs » sur la couverture des articles (interactions.js, 01/12/2026) : mois du vote de
+  // chaque enquête gagnante publiée. Informations publiques (titre, adresse, mois), sans jeton ni appel à Ghost.
+  if (action === "lecteurs") {
+    try {
+      const { data } = await db.from("vote_tours").select("mois,ghost_post_id,article").eq("test", false).eq("statut", "clos").not("article", "is", null).order("fin_vote", { ascending: false }).limit(60);
+      const articles = (data || []).map((t: { mois: string; ghost_post_id: string | null; article: { url?: string } | null }) => {
+        let chemin = ""; try { chemin = new URL(String(t.article?.url || "")).pathname; } catch { chemin = ""; }
+        return { mois: t.mois, mois_txt: moisTxt(t.mois), post_id: t.ghost_post_id || "", chemin };
+      });
+      return json({ ok: true, articles }, 200, h);
+    } catch (e) { return json({ ok: false, why: String((e as Error)?.message || e).slice(0, 200) }, 500, h); }
+  }
 
   const email = await emailDuJeton(req);
   let m: Membre | null = null;
