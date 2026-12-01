@@ -181,6 +181,15 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - `interactions.js` est épinglé par commit complet dans le footer depuis le 30/11/2026 (comme articles.js) : changer le commit après
   chaque évolution, avec la sauvegarde du Code injection d'abord.
 
+## Crédit « © Posthumain » des couvertures (01/12/2026)
+
+- La légende de couverture de Ghost (`feature_image_caption`) n'est plus remplie : dans les mails, Ghost met 32 px de vide sous la
+  légende. Le nœud n8n « Construit le post Ghost » ne l'envoie plus ; ne pas la remettre (ni dans un autre chemin de création).
+- Le crédit est posé SUR l'image par `interactions.js` (section 5 bis, `CREDIT_CSS`) : collé au coin bas gauche comme un onglet,
+  fond vert foncé semi-transparent, sans bordure, articles du site seulement (pas les mails). Pseudo-élément absolu : pas de CLS.
+- Les 292 anciennes légendes « © Posthumain » ont été vidées dans Ghost (liste dans `site_sauvegardes`, clé
+  `ghost_feature_image_caption`, pour revenir en arrière). Les légendes écrites à la main (crédit d'agence, phrase) restent.
+
 ## Interviews dans les actus premium (28/11/2026)
 
 - Dans une ACTU PREMIUM (tag `actu-premium`), les réponses de la personne interviewée ne se lisent qu'APRÈS le paywall, dans
