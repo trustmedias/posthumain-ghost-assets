@@ -161,6 +161,17 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   (copie identique). Tests hors ligne : `deno test supabase/functions/wl-portrait/portrait_test.ts`.
 - Photo des encarts (30/11/2026) : jamais la photo 400 px du bucket (~45 Ko) mais sa vignette 144 × 144 JPEG (~5 Ko, `vignette()` de portrait.ts,
   transformation d’images de Supabase Storage, `format=origin` pour rester en JPEG : pas de WebP, illisible dans Outlook classique).
+- **Quel encart montrer : test qui apprend tout seul** (01/12/2026, Jonathan : « que ce soient petit à petit ceux qui convertissent qui
+  soient montrés le plus souvent »). Tirage de Thompson (bandit, `portrait.ts` : `cumuler`, `forces`, `tirage`) sur « abonnements par
+  affichage » = clics/affichage × abonnements/clic, demi-vie 30 jours. Le RAYON reste prioritaire : le tirage ne départage que les interviews
+  de même rang. Clics/affichage : SITE seulement (vu = encart à moitié visible 1 s, lecteurs non abonnés, `mesurer` dans articles.js,
+  sendBeacon texte brut → wl-portrait `stat`) ; les ouvertures d'un brief ne disent pas qui a vu l'encart. Abonnements/clic : tous les clics.
+  Liste publique : chaque interview porte `b` (paramètres du tirage), le site tire à chaque page vue ; le brief tire côté serveur.
+- Attribution : les liens portent `?ref=site-interview-<fiche>` (site) et `?ref=brief-interview-<fiche>` (carte non-abonnés du brief) ; Ghost
+  garde ce `ref` comme source de l'abonnement (seul champ d'attribution exposé par l'API : pas les utm). Relevé `stats_maj` toutes les 3 h
+  (pg_cron « writinglab-encarts-releve », secret `encarts_cron_secret`) : clics des liens des briefs (API links : jeton de personnel
+  `GHOST_STAFF_API_KEY`, la clé d'intégration reçoit 403) et événements d'abonnement. Tables `wl_encart_stats` (jour, fiche, canal,
+  vus, clics), `wl_encart_conversions` ; bilan : vue `wl_encart_bilan`. Pas de n8n.
 
 ## Prompts réservés aux abonnés premium (30/11/2026)
 
