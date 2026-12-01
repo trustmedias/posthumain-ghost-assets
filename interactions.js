@@ -396,17 +396,17 @@
 
   /* --- 5 bis. Crédit « © Posthumain » posé sur l'image de couverture ---------- */
   // 01/12/2026 (Jonathan) : la légende de couverture de Ghost (feature_image_caption) n'est plus remplie : dans les mails,
-  // Ghost l'affiche avec 32 px de vide dessous. Le crédit est posé SUR l'image, en bas à gauche, sur le site seulement
+  // Ghost l'affiche avec 32 px de vide dessous. Le crédit est posé SUR l'image, collé au coin bas gauche comme un onglet (sans bordure), sur le site seulement
   // (articles uniquement). Pseudo-élément en position absolue : rien ne bouge quand il apparaît (pas de CLS), même si
   // ce script arrive tard. Les vieilles légendes « © Posthumain » ont été vidées dans Ghost ; une légende écrite à la
   // main (crédit d'agence, phrase) reste affichée sous l'image comme avant.
   var CREDIT_CSS = [
     ".post-template .gh-article-image>picture{position:relative}",
-    ".post-template .gh-article-image>picture::after{content:\"\\00A9\\00A0Posthumain\";position:absolute;left:12px;bottom:12px;z-index:2;"
-      + "padding:4px 8px 3px;background:rgba(3,32,17,.55);border:1px solid rgba(0,241,112,.35);color:#d9f7e6;"
+    ".post-template .gh-article-image>picture::after{content:\"\\00A9\\00A0Posthumain\";position:absolute;left:0;bottom:0;z-index:2;"
+      + "padding:5px 10px 4px;border-radius:0 4px 0 0;background:rgba(3,32,17,.6);color:#d9f7e6;"
       + "font:500 11px/1.3 \"Fira Mono\",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;"
       + "-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);pointer-events:none;white-space:nowrap}",
-    "@media(max-width:600px){.post-template .gh-article-image>picture::after{left:8px;bottom:8px;padding:3px 6px 2px;font-size:10px}}",
+    "@media(max-width:600px){.post-template .gh-article-image>picture::after{padding:4px 8px 3px;font-size:10px}}",
     "@media print{.post-template .gh-article-image>picture::after{display:none}}"
   ].join("");
   function injectCredit() {
