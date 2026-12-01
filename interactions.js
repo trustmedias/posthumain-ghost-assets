@@ -413,6 +413,7 @@
   var LECTEURS_CSS = [
     ".ph-lect-hote{position:relative!important;display:block}",
     ".ph-lect-hote a.ph-lect{position:absolute;left:14px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:3px;max-width:calc(100% - 28px);box-sizing:border-box;padding:9px 13px 9px 12px;border-radius:10px;background:rgba(2,8,6,.8)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(0,241,112,.6)!important;box-shadow:0 6px 22px rgba(0,0,0,.35);text-decoration:none!important;line-height:1.3;font-family:inherit;text-align:left}",
+    ".ph-lect-hote a.ph-lect .ph-lect-m{background:transparent!important;color:inherit!important;-webkit-text-fill-color:inherit!important}",
     ".ph-lect-hote a.ph-lect .ph-lect-t{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;background:transparent!important;font-size:14px;font-weight:700;letter-spacing:.01em}",
     ".ph-lect-hote a.ph-lect .ph-lect-c{color:#00f170!important;-webkit-text-fill-color:#00f170!important;background:transparent!important;font-size:13px;font-weight:600}",
     ".ph-lect-hote a.ph-lect:hover .ph-lect-c,.ph-lect-hote a.ph-lect:focus-visible .ph-lect-c{text-decoration:underline!important}",
@@ -420,7 +421,7 @@
     "@media(max-width:600px){.ph-lect-hote a.ph-lect{left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 9px;border-radius:8px;gap:1px}.ph-lect-hote a.ph-lect .ph-lect-t{font-size:12px}.ph-lect-hote a.ph-lect .ph-lect-c{font-size:11.5px}}",
     // mode clair du site : verre clair, texte sombre, vert foncé (règles plus spécifiques que « body * »)
     "html.white-mode body .ph-lect-hote a.ph-lect{background:rgba(255,255,255,.9)!important;border-color:#00813e!important;box-shadow:0 6px 22px rgba(0,0,0,.18)}",
-    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-t{color:#070908!important;-webkit-text-fill-color:#070908!important;background:transparent!important}",
+    "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-t,html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-m{color:#070908!important;-webkit-text-fill-color:#070908!important;background:transparent!important}",
     "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-c{color:#00813e!important;-webkit-text-fill-color:#00813e!important;background:transparent!important}",
     "@media print{.ph-lect-hote a.ph-lect{display:none}}"
   ].join("");
