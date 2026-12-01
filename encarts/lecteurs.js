@@ -16,7 +16,12 @@ function blocLecteurs(tour) {
   const F = 'font-family:Menlo,Consolas,monospace;';
   const S = 'div[data-ph-lecteurs]';
   const css =
+    'body ' + S + '{margin:0!important}body .gh-content>' + S + ':first-child{margin-top:-16px!important}' +
     'body ' + S + ' table{margin:0!important}' +
+    'body ' + S + ' .phl-rang{display:flex!important;align-items:center;justify-content:space-between;gap:16px}' +
+    'body ' + S + ' .phl-txt{max-width:none!important;width:auto!important;flex:1 1 auto;min-width:0}body ' + S + ' .phl-act{padding:0!important;flex:0 0 auto}' +
+    '@media (max-width:560px){body ' + S + ' .phl-rang{flex-direction:column;align-items:flex-start;gap:8px}body ' + S + ' .phl-cadre{padding:10px 12px!important}' +
+    'body ' + S + ' .phl-titre{font-size:14px!important;line-height:19px!important}body ' + S + ' .phl-label{font-size:11px!important}body ' + S + ' .phl-lien{padding:6px 11px!important;font-size:12px!important}}' +
     'body ' + S + ' .phl-cadre,body ' + S + ' .phl-cadre div,body ' + S + ' .phl-lien{font-family:Fira Mono,Menlo,Consolas,monospace!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-cadre{background:#020806!important;background-color:#020806!important;border:1px solid #00f170!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-label{color:#00f170!important;-webkit-text-fill-color:#00f170!important}' +
@@ -25,23 +30,33 @@ function blocLecteurs(tour) {
     '@keyframes phlCur{50%{opacity:0}}@media (prefers-reduced-motion:reduce){body ' + S + ' .phl-cur{animation:none}}' +
     'body ' + S + ' .phl-cadre,body ' + S + ' .phl-btn{border-radius:4px}' +
     'body ' + S + ' .phl-btn{background:#00f170!important;background-color:#00f170!important}' +
-    'body ' + S + ' .phl-lien,body ' + S + ' .phl-lien *{background:transparent!important;color:#04120a!important;-webkit-text-fill-color:#04120a!important;text-decoration:none!important;border:0!important}' +
-    'html.white-mode body ' + S + ',html.white-mode body ' + S + ' table,html.white-mode body ' + S + ' tbody,html.white-mode body ' + S + ' tr{background:transparent!important;background-color:transparent!important}' +
+    'body ' + S + ' .phl-lien,body ' + S + ' .phl-lien *{background:transparent!important;color:#04120a!important;-webkit-text-fill-color:#04120a!important;text-decoration:none!important;border:0!important;white-space:nowrap}' +
+    'html.white-mode body ' + S + ',html.white-mode body ' + S + ' table,html.white-mode body ' + S + ' tbody,html.white-mode body ' + S + ' tr,html.white-mode body ' + S + ' .phl-rang,html.white-mode body ' + S + ' .phl-txt,html.white-mode body ' + S + ' .phl-act{background:transparent!important;background-color:transparent!important}' +
     'html.white-mode body ' + S + ' .phl-cadre{background:#f4f6f3!important;background-color:#f4f6f3!important;border:1px solid #00813e!important}' +
     'html.white-mode body ' + S + ' .phl-label{background:transparent!important;color:#00813e!important;-webkit-text-fill-color:#00813e!important}' +
     'html.white-mode body ' + S + ' .phl-titre{background:transparent!important;color:#070908!important;-webkit-text-fill-color:#070908!important}' +
     'html.white-mode body ' + S + ' .phl-cur{background:transparent!important;color:#00813e!important;-webkit-text-fill-color:#00813e!important}' +
     'html.white-mode body ' + S + ' .phl-btn{background:#00c95d!important;background-color:#00c95d!important}';
+  // Mails : deux colonnes « fluides » (inline-block) côte à côte sur grand écran, l'une sous l'autre sur téléphone ; Outlook classique
+  // (Word) ignore inline-block : un tableau en commentaires conditionnels [if mso] les tient côte à côte. Site : le <style> passe en flex.
   return '<!--kg-card-begin: html-->\n' +
-    '<div data-ph-lecteurs="1" style="margin:0 0 28px 0;"><style>' + css + '</style>' +
+    '<div data-ph-lecteurs="1" style="margin:0 0 18px 0;"><style>' + css + '</style>' +
     '<table class="phl-boite" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:0;border-collapse:collapse;border:0;"><tr>' +
-    '<td class="phl-cadre" bgcolor="#020806" style="background-color:#020806;border:1px solid #00f170;padding:16px 18px 18px 18px;">' +
-    '<div class="phl-label" style="margin:0 0 6px 0;' + F + 'font-size:13px;line-height:18px;color:#00f170;">&gt; vote_des_lecteurs' + mois + '</div>' +
-    '<div class="phl-titre" style="margin:0 0 14px 0;' + F + 'font-size:17px;line-height:24px;font-weight:bold;color:#ffffff;">Ce sujet, nos lecteurs l’ont choisi<span class="phl-cur" style="color:#00f170;font-weight:normal;">&#9608;</span></div>' +
+    '<td class="phl-cadre" bgcolor="#020806" style="background-color:#020806;border:1px solid #00f170;padding:12px 16px;">' +
+    '<div class="phl-rang" style="font-size:0;line-height:0;">' +
+    '<!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding:0;"><![endif]-->' +
+    '<div class="phl-txt" style="display:inline-block;width:100%;max-width:350px;vertical-align:middle;">' +
+    '<div class="phl-label" style="margin:0 0 2px 0;' + F + 'font-size:12px;line-height:16px;color:#00f170;">&gt; vote_des_lecteurs' + mois + '</div>' +
+    '<div class="phl-titre" style="margin:0;' + F + 'font-size:15px;line-height:21px;font-weight:bold;color:#ffffff;">Ce sujet, nos lecteurs l’ont choisi<span class="phl-cur" style="color:#00f170;font-weight:normal;">&#9608;</span></div>' +
+    '</div>' +
+    '<!--[if mso]></td><td valign="middle" align="right" style="padding:0 0 0 12px;"><![endif]-->' +
+    '<div class="phl-act" style="display:inline-block;vertical-align:middle;padding:8px 0 0 0;">' +
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0;border-collapse:separate;border:0;width:auto;"><tr>' +
-    '<td class="phl-btn" align="center" bgcolor="#00f170" style="background:#00f170;background-color:#00f170;border:0;padding:0;mso-padding-alt:10px 16px;">' +
-    '<a class="phl-lien" href="https://posthumain.com/vote/?ref=article-lecteurs" style="display:block;padding:10px 16px;' + F + 'font-size:14px;line-height:18px;font-weight:bold;color:#04120a;text-decoration:none;"><span style="color:#04120a;text-decoration:none;">Proposez le vôtre →</span></a>' +
-    '</td></tr></table></td></tr></table></div>\n' +
+    '<td class="phl-btn" align="center" bgcolor="#00f170" style="background:#00f170;background-color:#00f170;border:0;padding:0;mso-padding-alt:8px 14px;">' +
+    '<a class="phl-lien" href="https://posthumain.com/vote/?ref=article-lecteurs" style="display:block;padding:8px 14px;' + F + 'font-size:13px;line-height:17px;font-weight:bold;color:#04120a;text-decoration:none;"><span style="color:#04120a;text-decoration:none;">Proposez le vôtre →</span></a>' +
+    '</td></tr></table></div>' +
+    '<!--[if mso]></td></tr></table><![endif]-->' +
+    '</div></td></tr></table></div>\n' +
     '<!--kg-card-end: html-->';
 }
 function insererLecteurs(html, tour) {
