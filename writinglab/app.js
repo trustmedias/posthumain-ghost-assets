@@ -269,6 +269,7 @@
 #wl .tab.sel{color:#c9ffe0;background:rgba(0,255,119,.12);border-color:rgba(0,255,119,.42)}\
 #wl .tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:2px;border-radius:9px;background:#00ff77;color:#05170d;font-size:11px;font-weight:800;text-align:center;line-height:18px}\
 #wl .wrap{padding:0 18px 60px}\
+#wl .cfm-nbq{display:flex;flex-direction:column;gap:6px;margin:14px 0 6px;text-align:left;font-size:13px;font-weight:600;color:rgba(243,236,224,.75)}#wl .cfm-nbq select{width:100%;font-size:16px;cursor:pointer}\
 #wl .floor{position:relative;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.02);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}\
 #wl .floor svg{display:block;width:100%;min-width:1180px;height:auto}#wl .case,#wl .tableau{cursor:pointer}#wl .case:hover rect:first-child{fill:rgba(255,190,90,.12)}" + (PHL_CSS.tip || "") + "\
 #wl .hint{font-size:12.5px;color:rgba(243,236,224,.5);margin:8px 2px 0}\
@@ -1143,8 +1144,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     };
     if (c.questions && c.questions.length) return etape(c.questions);
     c.etat = 'questions'; c.why = ''; prepMaj();
-    return api('questions', { article_id: id, contact: contact, nb: 5 }).then(function (r) {
-      var q = (r.questions || []).map(function (x) { return String((x && x.q) || x || '').trim(); }).filter(Boolean).slice(0, 5);
+    var nbq = p.nb === 3 ? 3 : 5; // 01/12/2026 : 3 ou 5 questions, choisi à « ⚡ Préparer les interviews » (anciennes préparations : 5)
+    return api('questions', { article_id: id, contact: contact, nb: nbq }).then(function (r) {
+      var q = (r.questions || []).map(function (x) { return String((x && x.q) || x || '').trim(); }).filter(Boolean).slice(0, nbq);
       if (!q.length) throw new Error('aucune question proposée');
       c.questions = q; return etape(q);
     }, function (e) { c.etat = 'ko'; c.koA = 'q'; c.why = e.message; prepMaj(); });
@@ -1164,9 +1166,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var ok = (p.contacts || []).filter(function (c) { return c.etat === 'ok'; }).length, ko = (p.contacts || []).filter(function (c) { return c.etat === 'ko'; }).length;
     if (!(S.doc && S.doc.kind === 'prep' && S.doc.id === id)) toast('⚡ ' + ok + ' mail' + pl(ok) + ' prêt' + pl(ok) + (ko ? ', ' + ko + ' à reprendre' : '') + ' : touchez « 📬 Voir les mails ».', !!ko && !ok);
   }
-  function lancerPrep(id, publie) {
+  function lancerPrep(id, publie, nb) {
     prepRelire();
-    var p = S.preps[id] = { t0: Date.now(), publie: publie !== false, etat: 'contacts', contacts: [] }; S.prepVif = (S.prepVif || 0) + 1;
+    var p = S.preps[id] = { t0: Date.now(), publie: publie !== false, nb: nb === 5 ? 5 : 3, etat: 'contacts', contacts: [] }; S.prepVif = (S.prepVif || 0) + 1;
     S.art = id; LS.set('wl-article', id); pubOubli('x:' + id);
     prepMaj(); voirMails(id); prepTicker();
     api('contacts', { article_id: id }).then(function (r) {
@@ -5811,10 +5813,13 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       var parts = String(msg).split('\n\n'), titre = parts.shift(), detail = parts.join('\n\n');
       masquerTip(); var bg = document.createElement('div'); bg.className = 'cfm-bg';
       bg.innerHTML = '<div class="cfm" role="dialog" aria-modal="true"><div class="cfm-ic">✅</div><div class="cfm-t">' + esc(titre) + '</div>' + (detail ? '<div class="cfm-d">' + esc(detail).replace(/\n/g, '<br>') + '</div>' : '') +
+        // 01/12/2026 (Jonathan) : 5 questions à chaque fois, c'était trop et ça effraie les chercheurs. La journaliste choisit :
+        // 3 par défaut (actus, quand ça presse), 5 pour les sujets de fond qu'on a le temps de mener (enquêtes proposées par les lecteurs).
+        '<label class="cfm-nbq" data-stop="1"><span>Questions par chercheur</span><select class="in nbq-cfm"><option value="3" selected>3 questions · rapide (actus)</option><option value="5">5 questions · sujet de fond (enquêtes des lecteurs)</option></select></label>' +
         '<label class="pubchk cfm-pub" data-stop="1" data-tip="' + esc(PUB_TIP) + '" data-tip-act="Survolez, puis cochez ou décochez"><input type="checkbox" class="pub-cfm"' + (def ? ' checked' : '') + '><span>Article publié</span></label>' +
         '<div class="cfm-a"><button type="button" class="btn" data-cfm="0">Annuler</button><button type="button" class="btn go" data-cfm="1">Préparer</button></div></div>';
-      var fin = function (v) { document.removeEventListener('keydown', kd, true); var c = bg.querySelector('.pub-cfm'), pub = c ? !!c.checked : !!def; bg.classList.remove('on'); setTimeout(function () { if (bg.parentNode) bg.parentNode.removeChild(bg); }, 180); resolve({ ok: v, publie: pub }); };
-      var kd = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fin(true); } };
+      var fin = function (v) { document.removeEventListener('keydown', kd, true); var c = bg.querySelector('.pub-cfm'), pub = c ? !!c.checked : !!def, sq = bg.querySelector('.nbq-cfm'), nb = sq && sq.value === '5' ? 5 : 3; bg.classList.remove('on'); setTimeout(function () { if (bg.parentNode) bg.parentNode.removeChild(bg); }, 180); resolve({ ok: v, publie: pub, nb: nb }); };
+      var kd = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); } else if (e.key === 'Enter' && !(e.target && e.target.tagName === 'SELECT')) { e.preventDefault(); e.stopPropagation(); fin(true); } };
       bg.addEventListener('click', function (e) { var b = e.target.closest('[data-cfm]'); if (b) { e.stopPropagation(); fin(b.getAttribute('data-cfm') === '1'); } else if (e.target === bg) fin(false); });
       document.addEventListener('keydown', kd, true);
       S.root.appendChild(bg); requestAnimationFrame(function () { bg.classList.add('on'); var b = bg.querySelector('[data-cfm="1"]'); if (b) b.focus(); });
@@ -6432,8 +6437,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         var ax = art(id); if (!ax) { toast('Enquête introuvable dans Ghost.', true); break; }
         var ck7 = S.clicking, pub7 = true; // case « Article publié » : dans la confirmation uniquement (23/10/2026)
         var pe7 = prepEtat(id); if (enCours(pe7)) { voirMails(id); break; } // déjà en route : on suit la préparation
-        confirmerPub('Préparer les interviews pour « ' + ax.titre + ' » ?\n\nL’Assistant cherche 2 ou 3 chercheurs (adresses publiées uniquement), écrit les questions, et la Secrétaire prépare les mails. Rien ne part sans votre validation. Compter 1 à 2 minutes.', pub7).then(function (rc) { if (!rc.ok) return; S.clicking = ck7; setTimeout(function () { S.clicking = null; }, 0);
-          lancerPrep(id, rc.publie); // fenêtre de préparation : étapes en direct, puis les cartes des mails
+        confirmerPub('Préparer les interviews pour « ' + ax.titre + ' » ?\n\nL’Assistant cherche 2 ou 3 chercheurs (adresses publiées uniquement), écrit les questions (3 ou 5, au choix ci-dessous), et la Secrétaire prépare les mails. Rien ne part sans votre validation. Compter 1 à 2 minutes.', pub7).then(function (rc) { if (!rc.ok) return; S.clicking = ck7; setTimeout(function () { S.clicking = null; }, 0);
+          lancerPrep(id, rc.publie, rc.nb); // fenêtre de préparation : étapes en direct, puis les cartes des mails
         });
         break;
       case 'push': reglerPush(true); break;
