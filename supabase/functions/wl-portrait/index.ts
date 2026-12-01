@@ -25,10 +25,15 @@
 //   citation_courte, fonction, question, rayon, rayon2 } · texte { fiche_id, citation_courte, fonction, question, rayon, rayon2 } · retirer { fiche_id, motif }
 // Rayons (29/11/2026) : chaque interview a un rayon principal (et au besoin un secondaire) parmi les cinq de portrait.ts ; un article
 // montre d'abord les interviews de ses rayons (déduits de ses tags), puis les autres. L'IA propose (proposerRayons), la journaliste corrige.
+// Mesure et choix (01/12/2026) : le site envoie { action: "stat", t: "vu" | "clic", id } (lecteurs non abonnés) ; le relevé stats_maj
+// (pg_cron, secret) lit dans Ghost les clics et ouvertures des briefs et les abonnements dont la source est brief-interview-<fiche> ou
+// site-interview-<fiche>. Chaque interview de la liste publique porte « b », les paramètres du tirage de Thompson (portrait.ts) : à rang
+// de rayon égal, celles qui font s'abonner sortent le plus souvent (site et brief). Tables wl_encart_stats, wl_encart_conversions ;
+// bilan lisible : vue wl_encart_bilan.
 // Déploiement : index.ts, portrait.ts, equipe.ts (copie identique à celle des autres fonctions). Tests hors ligne : portrait_test.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
-import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, chemin, citationFondue, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, remplirEncart, questionsDeFiche, questionValable, RAYONS, rayonValable, rayonsDeTags, rayonsDepuisTexte, rayonsTags, scoreRayon, vignette } from "./portrait.ts";
+import { adresseSure, cadreVisage, type Candidat, candidatsDepuisPage, CIT_MAX, coupeValable, estMotPourMot, extraits, FONCTION_MAX, chemin, citationFondue, fonctionDefaut, norm, pagesDepuisReponse, phrases, propre, QUESTION_MAX, remplirEncart, questionsDeFiche, questionValable, RAYONS, rayonValable, rayonsDeTags, rayonsDepuisTexte, rayonsTags, scoreRayon, vignette, cumuler, forces, moyenne, tirage, refInterview, ficheDeRef } from "./portrait.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -232,8 +237,18 @@ async function encarts(frais = false) {
       liste.push({ id: p.fiche_id, nom: String(f.contact_nom || "").trim(), fonction: String(p.fonction || "").trim(), citation: String(p.citation_courte).trim(), photo: vignette(p.photo_url), // vignette 144 px (~5 Ko) : encarts du site et des mails
         question: String(p.question || "").trim(), rapporte: !!p.rapporte, citation_html: citationFondue(String(p.citation_courte).trim(), !p.rapporte), url: a.url, titre: String(a.title || "").trim(), genre: actu ? "article" : "enquête", le: p.validee_le, rayon: p.rayon || "", rayon2: p.rayon2 || "" });
     }
+    // Mesures de chaque interview (01/12/2026) : « b » = paramètres du tirage de Thompson (portrait.ts), le site tire lui-même.
+    const ids = liste.map((e) => String(e.id)), depuis = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+    const [{ data: st }, { data: cv }] = await Promise.all([
+      db.from("wl_encart_stats").select("jour,fiche_id,vus,clics").in("fiche_id", ids).gte("jour", depuis),
+      db.from("wl_encart_conversions").select("fiche_id,le").in("fiche_id", ids),
+    ]);
+    for (const e of liste) e.b = forces(cumuler((st || []).filter((l) => l.fiche_id === e.id), (cv || []).filter((c) => c.fiche_id === e.id)));
+    // Liste publique : les plus prometteuses (espérance d'abonnements par affichage) et toutes les récentes (moins de 14 jours, à essayer).
+    const recent = Date.now() - 14 * 864e5;
+    liste.sort((x, y) => moyenne(y.b) - moyenne(x.b));
+    liste = liste.filter((e, i) => i < 24 || Date.parse(String(e.le || "")) > recent).slice(0, 36);
     liste.sort((x, y) => String(y.le || "").localeCompare(String(x.le || "")));
-    liste = liste.slice(0, 12);
     const sansRayon = liste.filter((e) => !e.rayon).map((e) => String(e.id));
     if (sansRayon.length) enFond(classerManquants(sansRayon));
   }
@@ -260,9 +275,63 @@ async function encartMail(exclure: string[], ref: string) {
   try { rayons = await rayonsDesPages([...sauf]); } catch (_) { rayons = []; }
   const meilleur = Math.max(...liste.map((e) => scoreRayon(e, rayons)));
   const tete = liste.filter((e) => scoreRayon(e, rayons) === meilleur);
-  const e = tete[Math.floor(Date.now() / 864e5) % tete.length], g = await gabarit();
+  // Parmi les mieux placées par le rayon, tirage de Thompson (portrait.ts) : les interviews qui font s'abonner sortent le plus souvent.
+  let e = tete[0], t = -1;
+  for (const x of tete) { const v = tirage(x.b || forces({ vus: 0, clics: 0, abos: 0 })); if (v > t) { t = v; e = x; } }
+  const g = await gabarit();
   if (!g.includes("{{CITATION_HTML}}")) return null;
-  return { libre: remplirEncart(g, e, false, ref), paye: remplirEncart(g, e, true, ref + "-abonne"), nom: e.nom, titre: e.titre, question: e.question, interviews: liste.length, rayons, rayon: e.rayon || "" };
+  // Carte des non-abonnés : la source Ghost porte l'interview (brief-interview-<fiche>) pour compter ses abonnements.
+  const refLibre = ref === "brief-interview" ? refInterview("brief", e.id) : ref;
+  return { libre: remplirEncart(g, e, false, refLibre), paye: remplirEncart(g, e, true, ref + "-abonne"), nom: e.nom, titre: e.titre, question: e.question, interviews: liste.length, rayons, rayon: e.rayon || "" };
+}
+// ---------- Relevé des mesures (01/12/2026) ----------
+// Brief : chaque brief envoyé (tag #daily-brief) compte ses clics par lien dans Ghost ; ceux de la carte des non-abonnés portent
+// ?ref=brief-interview-<fiche>. « Vus » = ouvertures des briefs du jour qui contenaient l'interview (mesure approchée, mais la même pour
+// toutes les interviews : la comparaison reste juste). Valeurs REMPLACÉES à chaque relevé (Ghost donne des totaux).
+// Abonnements : événements d'abonnement créé dont la source Ghost est brief-interview-<fiche> ou site-interview-<fiche>.
+async function ghostGet(chemin: string) {
+  const base = (env("GHOST_ADMIN_API_URL") || "https://the-last-journal.ghost.io").replace(/\/+$/g, "");
+  const r = await fetch(base + "/ghost/api/admin/" + chemin, { headers: { Authorization: "Ghost " + await ghostJwt(), "Accept-Version": "v6.0" }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("Ghost " + r.status + " " + chemin.split("?")[0]);
+  return await r.json();
+}
+const jourZurich = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+async function releverStats(jours: number) {
+  const depuis = new Date(Date.now() - jours * 864e5).toISOString().replace("T", " ").slice(0, 19);
+  const valables = new Set((await db.from("wl_portraits").select("fiche_id")).data?.map((p) => p.fiche_id) || []);
+  // Briefs
+  // deno-lint-ignore no-explicit-any
+  const ps: any[] = (await ghostGet("posts/?limit=50&fields=id,published_at&include=email&filter=" + encodeURIComponent("tag:hash-daily-brief+status:sent+published_at:>'" + depuis + "'"))).posts || [];
+  const parJour = new Map<string, { vus: number; clics: number }>();
+  for (const p of ps) {
+    const ouverts = (p.email && +p.email.opened_count) || 0, jour = jourZurich(p.published_at), ici = new Map<string, number>();
+    // deno-lint-ignore no-explicit-any
+    for (const l of (await ghostGet("links/?limit=all&filter=" + encodeURIComponent("post_id:'" + p.id + "'"))).links || [] as any[]) {
+      let ref = ""; try { ref = new URL(l.link.to).searchParams.get("ref") || ""; } catch (_) { continue; }
+      const r = ficheDeRef(ref);
+      if (r && r.canal === "brief" && valables.has(r.fiche)) ici.set(r.fiche, (ici.get(r.fiche) || 0) + ((l.count && +l.count.clicks) || 0));
+    }
+    for (const [fiche, clics] of ici) { const k = jour + "|" + fiche, v = parJour.get(k) || { vus: 0, clics: 0 }; v.vus += ouverts; v.clics += clics; parJour.set(k, v); }
+  }
+  const lignes = [...parJour].map(([k, v]) => ({ jour: k.split("|")[0], fiche_id: k.split("|")[1], canal: "brief", vus: v.vus, clics: v.clics, maj: new Date().toISOString() }));
+  if (lignes.length) { const { error } = await db.from("wl_encart_stats").upsert(lignes, { onConflict: "jour,fiche_id,canal" }); if (error) throw new Error(error.message); }
+  // Abonnements
+  // deno-lint-ignore no-explicit-any
+  const abos: any[] = [];
+  let page = 1;
+  for (; page <= 10; page++) {
+    const j = await ghostGet("members/events/?limit=100&page=" + page + "&filter=" + encodeURIComponent("type:subscription_event+data.created_at:>'" + depuis + "'"));
+    // deno-lint-ignore no-explicit-any
+    for (const ev of (j.events || []) as any[]) {
+      const d = ev.data || {}, r = ficheDeRef(d.attribution && d.attribution.referrer_source);
+      if (d.type !== "created" || !r || !valables.has(r.fiche) || !d.subscription_id) continue;
+      abos.push({ subscription_id: String(d.subscription_id), fiche_id: r.fiche, canal: r.canal, member_id: d.member_id || null, le: d.created_at, mrr: +d.mrr_delta || null, source: d.attribution.referrer_source, article_url: d.attribution.url || null });
+    }
+    if (!j.meta || !j.meta.pagination || !j.meta.pagination.next) break;
+  }
+  if (abos.length) { const { error } = await db.from("wl_encart_conversions").upsert(abos, { onConflict: "subscription_id", ignoreDuplicates: true }); if (error) throw new Error(error.message); }
+  if (lignes.length || abos.length) encartsCache = null;
+  return { briefs: ps.length, lignes: lignes.length, abonnements: abos.length };
 }
 // Rayons de pages du site (chemins « /slug ») d'après les tags de leurs articles dans Ghost.
 async function rayonsDesPages(chemins: string[]): Promise<string[]> {
@@ -318,6 +387,21 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
     if (b.action === "encarts" && !b.token) return out({ ok: true, encarts: await encarts(), rayons: rayonsTags() });
+    // Signal du site (01/12/2026), envoyé en arrière-plan par encarts/articles.js, lecteurs non abonnés seulement :
+    // { action: "stat", t: "vu" (encart vu à moitié pendant 1 s) | "clic", id: fiche }. Seulement une interview de la liste publique.
+    if (b.action === "stat") {
+      const id = String(b.id || ""), t = String(b.t || "");
+      if (!/^(vu|clic)$/.test(t) || !(await encarts()).some((e) => e.id === id)) return out({ ok: false, why: "stat" }, 400);
+      const { error } = await db.rpc("wl_encart_compter", { p_fiche: id, p_canal: "site", p_vus: t === "vu" ? 1 : 0, p_clics: t === "clic" ? 1 : 0 });
+      return out({ ok: !error });
+    }
+    // Relevé (pg_cron « writinglab-encarts-releve », secret wl_reglages encarts_cron_secret) : clics et ouvertures des briefs, abonnements.
+    if (b.action === "stats_maj") {
+      const { data: sc } = await db.from("wl_reglages").select("valeur").eq("cle", "encarts_cron_secret").limit(1);
+      const attendu = String((sc && sc[0] && sc[0].valeur) || "");
+      if (!attendu || String(b.secret || "") !== attendu) return out({ ok: false, why: "secret" }, 401);
+      return out({ ok: true, ...(await releverStats(Math.min(Math.max(+b.jours || 5, 1), 60))) });
+    }
 
     const me = await membre(String(b.token || "")).catch(() => null);
     if (!me) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);

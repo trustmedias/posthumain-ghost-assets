@@ -9,6 +9,7 @@
         Elle passe EN PREMIER (28/11/2026) : c'est elle qui vend l'abonnement toute l'année, elle ne doit pas arriver trop tard.
      2. « Offrez Posthumain » (offrir/encart.html), jusqu'à Noël (CADEAU_JUSQUAU).
      3. Une 2e interview, d'un AUTRE chercheur (et si possible d'un autre article), seulement dans les articles longs (LONG paragraphes), vers les deux tiers.
+   Quelle interview (01/12/2026) : rayon de l'article d'abord, puis tirage de Thompson sur les mesures (vus, clics, abonnements) de wl-portrait.
    Règles de placement (Jonathan, 28/11/2026) :
      - articles gratuits seulement : jamais sur un premium ni un actu premium, jamais sur une page ;
      - après le sommaire (« Dans cet article : » + sa liste), au plus tôt après le 3e paragraphe qui le suit (MIN_PARAGRAPHES) ;
@@ -66,12 +67,42 @@
   }
   function suivre(R, utm) {
     Array.prototype.forEach.call(R.querySelectorAll('a[href^="https://posthumain.com/"],a[href^="https://www.posthumain.com/"]'), function (a) {
-      if (a.href.indexOf('utm_') < 0) a.href = a.href + (a.href.indexOf('?') < 0 ? '?' : '&') + utm;
+      if (a.href.indexOf('utm_') < 0 && a.href.indexOf('ref=') < 0) a.href = a.href + (a.href.indexOf('?') < 0 ? '?' : '&') + utm;
     });
   }
+  // Mesure (01/12/2026, lecteurs non abonnés) : encart vu (moitié visible pendant 1 s) et clic, envoyés en arrière-plan à wl-portrait
+  // (sendBeacon, texte brut : pas de requête préalable, rien qui bloque la page). Les abonnements, eux, sont lus dans Ghost : le lien
+  // porte ?ref=site-interview-<fiche>, la source que Ghost note sur l'abonnement.
+  var signal = function (t, id) {
+    try { var c = JSON.stringify({ action: 'stat', t: t, id: id }); if (!(navigator.sendBeacon && navigator.sendBeacon(INTERVIEWS, new Blob([c], { type: 'text/plain' })))) fetch(INTERVIEWS, { method: 'POST', body: c, keepalive: true }).catch(function () {}); } catch (er) {}
+  };
+  function mesurer(host, R, id) {
+    var clique = false;
+    R.addEventListener('click', function (ev) { var a = ev.target && ev.target.closest && ev.target.closest('a'); if (a && !clique) { clique = true; signal('clic', id); } });
+    if (!('IntersectionObserver' in window)) return;
+    var minuteur = 0, io = new IntersectionObserver(function (es) {
+      var visible = es[es.length - 1].intersectionRatio >= 0.5;
+      if (visible && !minuteur) minuteur = setTimeout(function () { io.disconnect(); signal('vu', id); }, 1000);
+      if (!visible && minuteur) { clearTimeout(minuteur); minuteur = 0; }
+    }, { threshold: [0, 0.5] });
+    io.observe(host);
+  }
+  // Tirage de Thompson (même méthode que wl-portrait/portrait.ts) : e.b = [a_clic, b_clic, a_abo, b_abo] calculés par le serveur
+  // d'après les affichages, clics et abonnements de chaque interview. Un tirage par page vue : les plus convaincantes sortent le plus souvent.
+  function gamma(k) {
+    if (k < 1) return gamma(k + 1) * Math.pow(Math.random() || 1e-12, 1 / k);
+    var d = k - 1 / 3, c = 1 / Math.sqrt(9 * d), x, v, u;
+    for (;;) {
+      do { u = 0; while (u === 0) u = Math.random(); x = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); v = 1 + c * x; } while (v <= 0);
+      v = v * v * v; u = Math.random();
+      if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+    }
+  }
+  var beta = function (a, b) { var x = gamma(a), y = gamma(b); return x / (x + y); };
+  var tirage = function (b) { b = b && b.length === 4 && b.every(function (n) { return n > 0; }) ? b : [1, 80, 1, 30]; return beta(b[0], b[1]) * beta(b[2], b[3]); };
   // Interviews à montrer dans cet article, dans l'ordre : jamais celle de la page en cours, jamais deux fois la même personne ;
   // d'abord celles du rayon de l'article (29/11/2026 : rayons de ses tags, table envoyée par wl-portrait), par leur rayon principal puis
-  // secondaire, puis les autres à défaut ; à score égal, l'ordre tourne selon le jour et l'article (tirage stable pour tous les lecteurs).
+  // secondaire, puis les autres à défaut ; à rang de rayon égal, tirage de Thompson (01/12/2026) : celles qui font s'abonner passent devant.
   function rayonsArticle(table) {
     var out = [];
     Array.prototype.forEach.call(document.body.classList, function (c) { var r = c.indexOf('tag-') === 0 && table[c.slice(4)]; if (r && out.indexOf(r) < 0) out.push(r); });
@@ -79,10 +110,9 @@
   }
   function score(e, rayons) { return e.rayon && rayons.indexOf(e.rayon) >= 0 ? 2 : e.rayon2 && rayons.indexOf(e.rayon2) >= 0 ? 1 : 0; }
   function ordre(liste, rayons) {
-    var ici = location.pathname.replace(/\/+$/, ''), jour = Math.floor(Date.now() / 864e5), vus = {};
-    var cle = function (e) { var h = 0, s = ici + '|' + jour + '|' + (e.id || e.nom), i; for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+    var ici = location.pathname.replace(/\/+$/, ''), vus = {};
     return (liste || []).filter(function (e) { try { return e && e.photo && e.citation && e.nom && new URL(e.url).pathname.replace(/\/+$/, '') !== ici; } catch (er) { return false; } })
-      .map(function (e) { return { e: e, h: cle(e), s: score(e, rayons) }; }).sort(function (x, y) { return y.s - x.s || x.h - y.h; }).map(function (x) { return x.e; })
+      .map(function (e) { return { e: e, t: tirage(e.b), s: score(e, rayons) }; }).sort(function (x, y) { return y.s - x.s || y.t - x.t; }).map(function (x) { return x.e; })
       .filter(function (e) { var n = e.nom.toLowerCase(); if (vus[n]) return false; vus[n] = 1; return true; });
   }
   var auPlus = function (p, ms) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, ms); })]); };
@@ -130,7 +160,7 @@
           BOUTON: q ? 'Lire toute sa réponse →' : 'Lire l’interview →', PIED: 'Interview exclusive, réalisée pour Posthumain.' };
         var g = sansCommentaires(q ? gabarit : gabarit.replace(/<!--QUESTION-DEBUT-->[\s\S]*?<!--QUESTION-FIN-->/g, ''));
         var R = poser(place.apres, x.id, g.replace(/\{\{([A-Z_]+)\}\}/g, function (m, c2) { return champs[c2] == null ? '' : c2 === 'CITATION_HTML' ? champs[c2] : esc(champs[c2]); }));
-        if (R) suivre(R, 'utm_source=posthumain&utm_medium=encart_interview&utm_campaign=interviews&utm_content=' + x.ou);
+        if (R) { suivre(R, 'ref=site-interview-' + String(e.id || '').replace(/[^a-z0-9]/gi, '')); if (!payant && e.id) mesurer(R.host, R, e.id); }
       });
     });
   }

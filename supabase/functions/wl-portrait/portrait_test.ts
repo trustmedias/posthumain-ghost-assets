@@ -1,6 +1,6 @@
 // Tests hors ligne : deno test supabase/functions/wl-portrait/portrait_test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, citationFondue, fonctionDefaut, pagesDepuisReponse, phrases, propre, remplirEncart, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets, RAYONS, rayonsDeTags, rayonsDepuisTexte, scoreRayon, vignette } from "./portrait.ts";
+import { adresseSure, cadreVisage, candidatsDepuisPage, coupeValable, estMotPourMot, extraits, citationFondue, fonctionDefaut, pagesDepuisReponse, phrases, propre, remplirEncart, QUESTION_MAX, questionsDeFiche, questionValable, sansGuillemets, RAYONS, rayonsDeTags, rayonsDepuisTexte, scoreRayon, vignette, cumuler, forces, moyenne, tirage, refInterview, ficheDeRef } from "./portrait.ts";
 
 const publie = "Interrogé par Posthumain, X invite à la prudence : « les chiffres d'Alice & Bob et Google ne sont pas immédiatement comparables ». Selon lui : « la méthode “moderne” utilise environ 1 400 qubits. »";
 
@@ -118,4 +118,30 @@ Deno.test("vignette : photo du bucket servie en 144 px JPEG, autre adresse incha
     "https://abc.supabase.co/storage/v1/render/image/public/portraits/x-1.jpg?width=144&height=144&resize=cover&quality=80&format=origin");
   assertEquals(vignette("https://exemple.org/photo.jpg"), "https://exemple.org/photo.jpg");
   assertEquals(vignette(""), "");
+});
+Deno.test("bandit : les mesures anciennes comptent moins, les paramètres restent valables", () => {
+  const auj = Date.parse("2026-12-31T12:00:00Z");
+  const m = cumuler([{ jour: "2026-12-31", vus: 100, clics: 4 }, { jour: "2026-12-01", vus: 100, clics: 4 }], [{ le: "2026-12-31T10:00:00Z" }], auj);
+  assertEquals(Math.round(m.vus), 150); // 100 + 100 × ½ (30 jours = une demi-vie)
+  assertEquals(Math.round(m.abos), 1);
+  const f = forces({ vus: 0, clics: 2, abos: 3 }); // clics et abonnements sans affichage compté : jamais négatif
+  assertEquals(f.every((x) => x > 0), true);
+  assertEquals(f, [4, 80, 4, 30]);
+});
+Deno.test("bandit : la meilleure interview sort le plus souvent, une nouvelle garde sa chance", () => {
+  let s = 42; const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return (s + 0.5) / 2147483648; };
+  const bonne = forces({ vus: 3000, clics: 120, abos: 3 }), faible = forces({ vus: 3000, clics: 15, abos: 0 }), neuve = forces({ vus: 0, clics: 0, abos: 0 });
+  const g = { bonne: 0, faible: 0, neuve: 0 };
+  for (let i = 0; i < 4000; i++) { const t = { bonne: tirage(bonne, rnd), faible: tirage(faible, rnd), neuve: tirage(neuve, rnd) }; const k = (Object.keys(t) as (keyof typeof t)[]).sort((a, b) => t[b] - t[a])[0]; g[k]++; }
+  assertEquals(g.bonne > g.neuve && g.neuve > g.faible, true);
+  assertEquals(g.neuve > 100, true); // exploration
+  assertEquals(moyenne(bonne) > moyenne(faible), true);
+});
+Deno.test("source Ghost d'un abonnement → interview", () => {
+  assertEquals(refInterview("brief", "fmvuu1igq3xvoj"), "brief-interview-fmvuu1igq3xvoj");
+  assertEquals(ficheDeRef("brief-interview-fmvuu1igq3xvoj"), { canal: "brief", fiche: "fmvuu1igq3xvoj" });
+  assertEquals(ficheDeRef("site-interview-fmvs4qjfku0dnk"), { canal: "site", fiche: "fmvs4qjfku0dnk" });
+  assertEquals(ficheDeRef("brief-interview"), null);
+  assertEquals(ficheDeRef("brief-interview-abonne"), null);
+  assertEquals(ficheDeRef("posthumain newsletter"), null);
 });

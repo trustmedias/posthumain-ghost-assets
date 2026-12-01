@@ -247,3 +247,53 @@ export function vignette(url: string): string {
   const m = u.match(/^(https:\/\/[^/]+)\/storage\/v1\/object\/public\/([^?#]+)$/);
   return m ? m[1] + "/storage/v1/render/image/public/" + m[2] + "?width=" + VIGNETTE + "&height=" + VIGNETTE + "&resize=cover&quality=80&format=origin" : u;
 }
+
+// ---------- Quel encart montrer : un test qui apprend tout seul (01/12/2026, Jonathan) ----------
+// But : montrer de plus en plus souvent les interviews qui font s'abonner, sans figer un test A/B. Méthode de Thompson (« bandit ») :
+// pour chaque interview, on estime « abonnements par affichage » = (clics / affichages vus) × (abonnements / clics), chaque taux tiré
+// au hasard dans ce qu'on sait de lui (loi bêta). Une interview mesurée et forte sort souvent ; une nouvelle, encore incertaine, a
+// sa chance ; une faible s'efface d'elle-même. Les abonnements sont rares : tant qu'il y en a peu, le second taux reste proche de
+// l'a priori pour tout le monde et ce sont les clics qui départagent ; les abonnements prennent le dessus à mesure qu'ils s'accumulent.
+// Les mesures anciennes comptent moins (demi-vie DEMI_VIE jours) : un encart qui s'essouffle redescend.
+// Le rayon reste prioritaire (scoreRayon) : le tirage ne départage que les interviews de même rang de rayon.
+export const DEMI_VIE = 30;                          // 🎛️ jours : une mesure de 30 jours compte moitié moins qu'une d'aujourd'hui
+export const PRIOR_CLIC: [number, number] = [1, 80]; // 🎛️ avant toute mesure : ≈ 1,2 % des affichages vus font cliquer
+export const PRIOR_ABO: [number, number] = [1, 30];  // 🎛️ avant toute mesure : ≈ 3 % des clics finissent en abonnement
+export type Mesures = { vus: number; clics: number; abos: number };
+const poids = (jour: string, auj: number) => Math.pow(0.5, Math.max(0, (auj - Date.parse(String(jour).slice(0, 10) + "T12:00:00Z")) / 864e5) / DEMI_VIE);
+// Lignes quotidiennes (vus, clics) + dates des abonnements → mesures pondérées par leur âge.
+export function cumuler(lignes: { jour: string; vus: number; clics: number }[], abos: { le: string }[], auj = Date.now()): Mesures {
+  const m = { vus: 0, clics: 0, abos: 0 };
+  for (const l of lignes || []) { const w = poids(l.jour, auj); m.vus += w * Math.max(0, +l.vus || 0); m.clics += w * Math.max(0, +l.clics || 0); }
+  for (const a of abos || []) m.abos += poids(a.le, auj);
+  return m;
+}
+// Paramètres des deux lois bêta [a_clic, b_clic, a_abo, b_abo], arrondis (envoyés tels quels au site, qui tire lui-même).
+// Un clic ou un abonnement sans affichage compté (mails : ouvertures sous-estimées) ne rend jamais un paramètre négatif.
+export function forces(m: Mesures): [number, number, number, number] {
+  const r = (x: number) => Math.round(x * 100) / 100;
+  const clics = Math.max(m.clics, m.abos);
+  return [r(PRIOR_CLIC[0] + clics), r(PRIOR_CLIC[1] + Math.max(0, m.vus - clics)), r(PRIOR_ABO[0] + m.abos), r(PRIOR_ABO[1] + Math.max(0, clics - m.abos))];
+}
+// Espérance d'abonnements par affichage (pour trier sans hasard, ex. garder les meilleures dans la liste publique).
+export function moyenne(f: number[]): number { return (f[0] / (f[0] + f[1])) * (f[2] / (f[2] + f[3])); }
+// Tirage de Thompson : un abonnements-par-affichage plausible pour cette interview.
+export function tirage(f: number[], rnd: () => number = Math.random): number { return beta(f[0], f[1], rnd) * beta(f[2], f[3], rnd); }
+function normale(rnd: () => number) { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); }
+function gamma(k: number, rnd: () => number): number { // Marsaglia et Tsang
+  if (k < 1) return gamma(k + 1, rnd) * Math.pow(rnd() || 1e-12, 1 / k);
+  const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+  for (;;) {
+    let x, v; do { x = normale(rnd); v = 1 + c * x; } while (v <= 0);
+    v = v * v * v; const u = rnd();
+    if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+  }
+}
+function beta(a: number, b: number, rnd: () => number) { const x = gamma(a, rnd), y = gamma(b, rnd); return x / (x + y); }
+// Source Ghost d'un abonnement (« ?ref= » du lien de l'encart) → interview et canal. Les liens portent l'identifiant de la fiche :
+// brief-interview-<fiche> (carte des non-abonnés du brief), site-interview-<fiche> (encarts des articles).
+export function refInterview(canal: "brief" | "site", fiche: string): string { return canal + "-interview-" + String(fiche || "").replace(/[^a-z0-9]/gi, ""); }
+export function ficheDeRef(ref: string): { canal: "brief" | "site"; fiche: string } | null {
+  const m = String(ref || "").trim().match(/^(brief|site)-interview-([a-z0-9]{6,30})$/i);
+  return m && m[2].toLowerCase() !== "abonne" ? { canal: m[1].toLowerCase() as "brief" | "site", fiche: m[2] } : null;
+}
