@@ -146,6 +146,8 @@
 .phv .phv-vote:hover { border-color: var(--signal); }
 .phv .phv-vote[aria-pressed="true"] { background: var(--signal-fond); border-color: var(--signal-fond); color: var(--sur-signal); font-weight: 600; }
 .phv .phv-ligne.voile .phv-ligne-titre { filter: blur(5px); user-select: none; }
+.phv .phv-flou { user-select: none; -webkit-user-select: none; filter: none; min-height: 1em; }
+.phv .phv-flou canvas { max-width: 100%; }
 .phv .phv-ligne.non-retenue { opacity: .55; }
 .phv .phv-sources { margin: 8px 0 0 12px; padding-left: 12px; border-left: 1px solid var(--trait); font-size: 14px; color: var(--gris); display: grid; gap: 4px; }
 .phv .phv-vide { padding: 26px 0; color: var(--gris); border-bottom: 1px solid var(--trait); }
