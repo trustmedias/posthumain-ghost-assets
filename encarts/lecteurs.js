@@ -2,7 +2,9 @@
 // Carte HTML insérée par l'Usine AVANT le premier paragraphe des articles issus du vote posthumain.com/vote (étiquette interne
 // #propose-par-lecteurs). Dans le texte de l'article : réservée dans la mise en page dès le chargement (aucun décalage, CLS 0),
 // visible sur le site ET dans les mails. Source unique : ce fichier ; le nœud n8n « Tags — premium en dernier » en contient une
-// COPIE (à recopier si ce fichier change ; le test node encarts/lecteurs_test.mjs vérifie les deux).
+// COPIE à l'identique de blocLecteurs et insererLecteurs (à recopier si ce fichier change). Le thème du site met 48 px au-dessus
+// des tableaux du texte : « table{margin:0!important} » les annule. Le bloc se pose avant le premier paragraphe (ou en tête),
+// jamais deux fois. Si l'Usine ne peut pas le poser, l'article part sans lui et une alerte arrive (Writinglab + Telegram).
 // Mails (Gmail, Outlook classique et nouveau, Apple Mail) : tableaux + styles en ligne, polices SANS guillemets (Ghost rend invalide
 // font-family:'Fira Mono' et Gmail / Outlook jettent alors tout le style de l'élément), bouton = case colorée + lien en bloc
 // (mso-padding-alt pour Outlook classique), curseur = caractère █. Site : le <style> ajoute Fira Mono, le mode clair
@@ -14,7 +16,7 @@ function blocLecteurs(tour) {
   const F = 'font-family:Menlo,Consolas,monospace;';
   const S = 'div[data-ph-lecteurs]';
   const css =
-    'body ' + S + ' table{margin:0!important}' + // le thème met 48 px au-dessus des tableaux du texte
+    'body ' + S + ' table{margin:0!important}' +
     'body ' + S + ' .phl-cadre,body ' + S + ' .phl-cadre div,body ' + S + ' .phl-lien{font-family:Fira Mono,Menlo,Consolas,monospace!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-cadre{background:#020806!important;background-color:#020806!important;border:1px solid #00f170!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-label{color:#00f170!important;-webkit-text-fill-color:#00f170!important}' +
@@ -42,7 +44,6 @@ function blocLecteurs(tour) {
     '</td></tr></table></td></tr></table></div>\n' +
     '<!--kg-card-end: html-->';
 }
-// Pose le bloc avant le premier paragraphe (ou en tête si l'article n'en a pas). Jamais deux fois.
 function insererLecteurs(html, tour) {
   html = String(html || '');
   if (html.indexOf('data-ph-lecteurs') >= 0) return html;
