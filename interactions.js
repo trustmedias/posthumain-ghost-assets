@@ -418,7 +418,8 @@
     ".ph-lect-hote a.ph-lect .ph-lect-c{color:#00f170!important;-webkit-text-fill-color:#00f170!important;background:transparent!important;font-size:13px;font-weight:600}",
     ".ph-lect-hote a.ph-lect:hover .ph-lect-c,.ph-lect-hote a.ph-lect:focus-visible .ph-lect-c{text-decoration:underline!important}",
     ".ph-lect-hote a.ph-lect:focus-visible{outline:2px solid #00f170;outline-offset:2px}",
-    "@media(max-width:600px){.ph-lect-hote a.ph-lect{left:8px;bottom:8px;max-width:calc(100% - 16px);padding:6px 9px;border-radius:8px;gap:1px}.ph-lect-hote a.ph-lect .ph-lect-t{font-size:12px}.ph-lect-hote a.ph-lect .ph-lect-c{font-size:11.5px}}",
+    ".ph-lect-hote a.ph-lect .ph-lect-l,.ph-lect-hote a.ph-lect .ph-lect-s{background:transparent!important;color:inherit!important;-webkit-text-fill-color:inherit!important}.ph-lect-hote a.ph-lect .ph-lect-s{display:none}",
+    "@media(max-width:600px){.ph-lect-hote a.ph-lect{left:8px;bottom:8px;max-width:calc(100% - 16px);padding:5px 8px;border-radius:7px;gap:1px}.ph-lect-hote a.ph-lect .ph-lect-t{font-size:11px}.ph-lect-hote a.ph-lect .ph-lect-c{font-size:10.5px}.ph-lect-hote a.ph-lect .ph-lect-l{display:none}.ph-lect-hote a.ph-lect .ph-lect-s{display:inline}}",
     // mode clair du site : verre clair, texte sombre, vert foncé (règles plus spécifiques que « body * »)
     "html.white-mode body .ph-lect-hote a.ph-lect{background:rgba(255,255,255,.9)!important;border-color:#00813e!important;box-shadow:0 6px 22px rgba(0,0,0,.18)}",
     "html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-t,html.white-mode body .ph-lect-hote a.ph-lect .ph-lect-m{color:#070908!important;-webkit-text-fill-color:#070908!important;background:transparent!important}",
@@ -443,7 +444,9 @@
     hote.classList.add("ph-lect-hote");
     var a = document.createElement("a");
     a.className = "ph-lect"; a.href = LECTEURS_URL;
-    a.innerHTML = '<span class="ph-lect-t">🗳️ Sujet proposé par les lecteurs<span class="ph-lect-m"></span></span><span class="ph-lect-c">Proposez le sujet d’une prochaine enquête →</span>';
+    // textes courts sur téléphone (ph-lect-s), pour ne pas couvrir l'image
+    a.innerHTML = '<span class="ph-lect-t">🗳️ <span class="ph-lect-l">Sujet proposé</span><span class="ph-lect-s">Proposé</span> par les lecteurs<span class="ph-lect-m"></span></span>' +
+      '<span class="ph-lect-c"><span class="ph-lect-l">Proposez le sujet d’une prochaine enquête</span><span class="ph-lect-s">Proposez un sujet d’enquête</span> →</span>';
     hote.appendChild(a);
     // le mois du vote (mémorisé pour la session : une seule demande par visite)
     var poser = function (liste) {
