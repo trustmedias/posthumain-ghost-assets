@@ -259,21 +259,30 @@ export function vignette(url: string): string {
 export const DEMI_VIE = 30;                          // 🎛️ jours : une mesure de 30 jours compte moitié moins qu'une d'aujourd'hui
 export const PRIOR_CLIC: [number, number] = [1, 80]; // 🎛️ avant toute mesure : ≈ 1,2 % des affichages vus font cliquer
 export const PRIOR_ABO: [number, number] = [1, 30];  // 🎛️ avant toute mesure : ≈ 3 % des clics finissent en abonnement
-export type Mesures = { vus: number; clics: number; abos: number };
+// Deux taux, deux sources (01/12/2026) :
+//  - clics par affichage : SITE seulement, où « vu » veut dire encart à moitié visible pendant 1 s. Dans un brief, on ne sait pas qui
+//    est descendu jusqu'à l'encart (seulement qui a ouvert le mail) : mêler ces affichages pénaliserait les interviews passées par le brief ;
+//  - abonnements par clic : TOUS les clics (site + carte des non-abonnés du brief), le même geste d'un canal à l'autre.
+// Le brief choisit avec les mêmes paramètres (le contenu de l'encart est le même ; le site mesure bien plus vite).
+export type Mesures = { vus: number; clics: number; clicsTous: number; abos: number };
 const poids = (jour: string, auj: number) => Math.pow(0.5, Math.max(0, (auj - Date.parse(String(jour).slice(0, 10) + "T12:00:00Z")) / 864e5) / DEMI_VIE);
-// Lignes quotidiennes (vus, clics) + dates des abonnements → mesures pondérées par leur âge.
-export function cumuler(lignes: { jour: string; vus: number; clics: number }[], abos: { le: string }[], auj = Date.now()): Mesures {
-  const m = { vus: 0, clics: 0, abos: 0 };
-  for (const l of lignes || []) { const w = poids(l.jour, auj); m.vus += w * Math.max(0, +l.vus || 0); m.clics += w * Math.max(0, +l.clics || 0); }
+// Lignes quotidiennes (canal, vus, clics) + dates des abonnements → mesures pondérées par leur âge.
+export function cumuler(lignes: { jour: string; canal?: string; vus: number; clics: number }[], abos: { le: string }[], auj = Date.now()): Mesures {
+  const m = { vus: 0, clics: 0, clicsTous: 0, abos: 0 };
+  for (const l of lignes || []) {
+    const w = poids(l.jour, auj), c = w * Math.max(0, +l.clics || 0);
+    m.clicsTous += c;
+    if ((l.canal || "site") === "site") { m.vus += w * Math.max(0, +l.vus || 0); m.clics += c; }
+  }
   for (const a of abos || []) m.abos += poids(a.le, auj);
   return m;
 }
 // Paramètres des deux lois bêta [a_clic, b_clic, a_abo, b_abo], arrondis (envoyés tels quels au site, qui tire lui-même).
-// Un clic ou un abonnement sans affichage compté (mails : ouvertures sous-estimées) ne rend jamais un paramètre négatif.
-export function forces(m: Mesures): [number, number, number, number] {
-  const r = (x: number) => Math.round(x * 100) / 100;
-  const clics = Math.max(m.clics, m.abos);
-  return [r(PRIOR_CLIC[0] + clics), r(PRIOR_CLIC[1] + Math.max(0, m.vus - clics)), r(PRIOR_ABO[0] + m.abos), r(PRIOR_ABO[1] + Math.max(0, clics - m.abos))];
+// Un abonnement sans clic compté ne rend jamais un paramètre négatif.
+export function forces(m: Partial<Mesures>): [number, number, number, number] {
+  const r = (x: number) => Math.round(x * 100) / 100, vus = m.vus || 0, abos = m.abos || 0, clics = m.clics || 0;
+  const tous = Math.max(m.clicsTous ?? clics, clics, abos);
+  return [r(PRIOR_CLIC[0] + clics), r(PRIOR_CLIC[1] + Math.max(0, vus - clics)), r(PRIOR_ABO[0] + abos), r(PRIOR_ABO[1] + tous - abos)];
 }
 // Espérance d'abonnements par affichage (pour trier sans hasard, ex. garder les meilleures dans la liste publique).
 export function moyenne(f: number[]): number { return (f[0] / (f[0] + f[1])) * (f[2] / (f[2] + f[3])); }

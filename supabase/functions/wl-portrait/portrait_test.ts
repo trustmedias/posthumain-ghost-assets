@@ -121,16 +121,20 @@ Deno.test("vignette : photo du bucket servie en 144 px JPEG, autre adresse incha
 });
 Deno.test("bandit : les mesures anciennes comptent moins, les paramètres restent valables", () => {
   const auj = Date.parse("2026-12-31T12:00:00Z");
-  const m = cumuler([{ jour: "2026-12-31", vus: 100, clics: 4 }, { jour: "2026-12-01", vus: 100, clics: 4 }], [{ le: "2026-12-31T10:00:00Z" }], auj);
-  assertEquals(Math.round(m.vus), 150); // 100 + 100 × ½ (30 jours = une demi-vie)
+  const m = cumuler([{ jour: "2026-12-31", canal: "site", vus: 100, clics: 4 }, { jour: "2026-12-01", canal: "site", vus: 100, clics: 4 }, { jour: "2026-12-31", canal: "brief", vus: 3000, clics: 20 }], [{ le: "2026-12-31T10:00:00Z" }], auj);
+  assertEquals(Math.round(m.vus), 150); // 100 + 100 × ½ (30 jours = une demi-vie) ; les ouvertures du brief ne comptent pas comme affichages
+  assertEquals(Math.round(m.clics), 6);
+  assertEquals(Math.round(m.clicsTous), 26); // mais ses clics comptent pour le taux d'abonnement par clic
   assertEquals(Math.round(m.abos), 1);
-  const f = forces({ vus: 0, clics: 2, abos: 3 }); // clics et abonnements sans affichage compté : jamais négatif
+  const f = forces({ vus: 0, clics: 0, clicsTous: 0, abos: 3 }); // abonnements sans clic compté : jamais négatif
   assertEquals(f.every((x) => x > 0), true);
-  assertEquals(f, [4, 80, 4, 30]);
+  assertEquals(f, [1, 80, 4, 30]);
+  // L'interview qui a fait s'abonner par le brief passe devant une interview jamais mesurée.
+  assertEquals(moyenne(forces({ vus: 0, clics: 0, clicsTous: 21, abos: 1 })) > moyenne(forces({})), true);
 });
 Deno.test("bandit : la meilleure interview sort le plus souvent, une nouvelle garde sa chance", () => {
   let s = 42; const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return (s + 0.5) / 2147483648; };
-  const bonne = forces({ vus: 3000, clics: 120, abos: 3 }), faible = forces({ vus: 3000, clics: 15, abos: 0 }), neuve = forces({ vus: 0, clics: 0, abos: 0 });
+  const bonne = forces({ vus: 3000, clics: 120, clicsTous: 120, abos: 3 }), faible = forces({ vus: 3000, clics: 15, clicsTous: 15, abos: 0 }), neuve = forces({});
   const g = { bonne: 0, faible: 0, neuve: 0 };
   for (let i = 0; i < 4000; i++) { const t = { bonne: tirage(bonne, rnd), faible: tirage(faible, rnd), neuve: tirage(neuve, rnd) }; const k = (Object.keys(t) as (keyof typeof t)[]).sort((a, b) => t[b] - t[a])[0]; g[k]++; }
   assertEquals(g.bonne > g.neuve && g.neuve > g.faible, true);

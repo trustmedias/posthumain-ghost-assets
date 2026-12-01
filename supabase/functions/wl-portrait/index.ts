@@ -195,8 +195,8 @@ async function situerVisage(type: string, octets: Uint8Array, qui: string) {
 // ---------- Encarts publics ----------
 const enc = new TextEncoder();
 const b64e = (x: ArrayBuffer | string) => { const by = typeof x === "string" ? enc.encode(x) : new Uint8Array(x); let r = ""; for (const c of by) r += String.fromCharCode(c); return btoa(r).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_"); };
-async function ghostJwt() {
-  const [id, sec] = env("GHOST_ADMIN_API_KEY").split(":");
+async function ghostJwt(cle = "GHOST_ADMIN_API_KEY") {
+  const [id, sec] = env(cle).split(":");
   if (!id || !sec) throw new Error("clé Ghost absente");
   const iat = Math.floor(Date.now() / 1000), head = b64e(JSON.stringify({ alg: "HS256", kid: id, typ: "JWT" })), body = b64e(JSON.stringify({ iat, exp: iat + 300, aud: "/admin/" }));
   const k = await crypto.subtle.importKey("raw", new Uint8Array(sec.match(/.{2}/g)!.map((x) => parseInt(x, 16))), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -240,7 +240,7 @@ async function encarts(frais = false) {
     // Mesures de chaque interview (01/12/2026) : « b » = paramètres du tirage de Thompson (portrait.ts), le site tire lui-même.
     const ids = liste.map((e) => String(e.id)), depuis = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
     const [{ data: st }, { data: cv }] = await Promise.all([
-      db.from("wl_encart_stats").select("jour,fiche_id,vus,clics").in("fiche_id", ids).gte("jour", depuis),
+      db.from("wl_encart_stats").select("jour,fiche_id,canal,vus,clics").in("fiche_id", ids).gte("jour", depuis),
       db.from("wl_encart_conversions").select("fiche_id,le").in("fiche_id", ids),
     ]);
     for (const e of liste) e.b = forces(cumuler((st || []).filter((l) => l.fiche_id === e.id), (cv || []).filter((c) => c.fiche_id === e.id)));
@@ -277,7 +277,7 @@ async function encartMail(exclure: string[], ref: string) {
   const tete = liste.filter((e) => scoreRayon(e, rayons) === meilleur);
   // Parmi les mieux placées par le rayon, tirage de Thompson (portrait.ts) : les interviews qui font s'abonner sortent le plus souvent.
   let e = tete[0], t = -1;
-  for (const x of tete) { const v = tirage(x.b || forces({ vus: 0, clics: 0, abos: 0 })); if (v > t) { t = v; e = x; } }
+  for (const x of tete) { const v = tirage(x.b || forces({})); if (v > t) { t = v; e = x; } }
   const g = await gabarit();
   if (!g.includes("{{CITATION_HTML}}")) return null;
   // Carte des non-abonnés : la source Ghost porte l'interview (brief-interview-<fiche>) pour compter ses abonnements.
@@ -289,9 +289,10 @@ async function encartMail(exclure: string[], ref: string) {
 // ?ref=brief-interview-<fiche>. « Vus » = ouvertures des briefs du jour qui contenaient l'interview (mesure approchée, mais la même pour
 // toutes les interviews : la comparaison reste juste). Valeurs REMPLACÉES à chaque relevé (Ghost donne des totaux).
 // Abonnements : événements d'abonnement créé dont la source Ghost est brief-interview-<fiche> ou site-interview-<fiche>.
-async function ghostGet(chemin: string) {
+// Les clics des liens de mails ne sont lus qu'avec un jeton de personnel (GHOST_STAFF_API_KEY, comme wl-mails) : la clé d'intégration reçoit 403.
+async function ghostGet(chemin: string, cle = "GHOST_ADMIN_API_KEY") {
   const base = (env("GHOST_ADMIN_API_URL") || "https://the-last-journal.ghost.io").replace(/\/+$/g, "");
-  const r = await fetch(base + "/ghost/api/admin/" + chemin, { headers: { Authorization: "Ghost " + await ghostJwt(), "Accept-Version": "v6.0" }, signal: AbortSignal.timeout(20000) });
+  const r = await fetch(base + "/ghost/api/admin/" + chemin, { headers: { Authorization: "Ghost " + await ghostJwt(cle), "Accept-Version": "v6.0" }, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error("Ghost " + r.status + " " + chemin.split("?")[0]);
   return await r.json();
 }
@@ -306,7 +307,7 @@ async function releverStats(jours: number) {
   for (const p of ps) {
     const ouverts = (p.email && +p.email.opened_count) || 0, jour = jourZurich(p.published_at), ici = new Map<string, number>();
     // deno-lint-ignore no-explicit-any
-    for (const l of (await ghostGet("links/?limit=all&filter=" + encodeURIComponent("post_id:'" + p.id + "'"))).links || [] as any[]) {
+    for (const l of (await ghostGet("links/?limit=all&filter=" + encodeURIComponent("post_id:'" + p.id + "'"), "GHOST_STAFF_API_KEY")).links || [] as any[]) {
       let ref = ""; try { ref = new URL(l.link.to).searchParams.get("ref") || ""; } catch (_) { continue; }
       const r = ficheDeRef(ref);
       if (r && r.canal === "brief" && valables.has(r.fiche)) ici.set(r.fiche, (ici.get(r.fiche) || 0) + ((l.count && +l.count.clicks) || 0));
