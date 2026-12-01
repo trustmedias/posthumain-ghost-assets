@@ -21,7 +21,7 @@ function blocLecteurs(tour) {
     'body ' + S + ' .phl-rang{display:flex!important;align-items:center;justify-content:space-between;gap:16px}' +
     'body ' + S + ' .phl-txt{max-width:none!important;width:auto!important;flex:1 1 auto;min-width:0}body ' + S + ' .phl-act{padding:0!important;flex:0 0 auto}' +
     '@media (max-width:560px){body ' + S + ' .phl-rang{flex-direction:column;align-items:flex-start;gap:8px}body ' + S + ' .phl-cadre{padding:10px 12px!important}' +
-    'body ' + S + ' .phl-titre{font-size:14px!important;line-height:19px!important}body ' + S + ' .phl-label{font-size:11px!important}body ' + S + ' .phl-lien{padding:6px 11px!important;font-size:12px!important}}' +
+    'body ' + S + ' .phl-titre{font-size:13.5px!important;line-height:19px!important}body ' + S + ' .phl-label{font-size:11px!important}body ' + S + ' .phl-lien{padding:6px 11px!important;font-size:12px!important}}' +
     'body ' + S + ' .phl-cadre,body ' + S + ' .phl-cadre div,body ' + S + ' .phl-lien{font-family:Fira Mono,Menlo,Consolas,monospace!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-cadre{background:#020806!important;background-color:#020806!important;border:1px solid #00f170!important}' +
     'html:not(.white-mode) body ' + S + ' .phl-label{color:#00f170!important;-webkit-text-fill-color:#00f170!important}' +
@@ -47,7 +47,7 @@ function blocLecteurs(tour) {
     '<!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding:0;"><![endif]-->' +
     '<div class="phl-txt" style="display:inline-block;width:100%;max-width:350px;vertical-align:middle;">' +
     '<div class="phl-label" style="margin:0 0 2px 0;' + F + 'font-size:12px;line-height:16px;color:#00f170;">&gt; vote_des_lecteurs' + mois + '</div>' +
-    '<div class="phl-titre" style="margin:0;' + F + 'font-size:15px;line-height:21px;font-weight:bold;color:#ffffff;">Ce sujet, nos lecteurs l’ont choisi<span class="phl-cur" style="color:#00f170;font-weight:normal;">&#9608;</span></div>' +
+    '<div class="phl-titre" style="margin:0;' + F + 'font-size:14px;line-height:20px;font-weight:bold;color:#ffffff;">Ce sujet, nos lecteurs l’ont choisi<span class="phl-cur" style="color:#00f170;font-weight:normal;">&#9608;</span></div>' +
     '</div>' +
     '<!--[if mso]></td><td valign="middle" align="right" style="padding:0 0 0 12px;"><![endif]-->' +
     '<div class="phl-act" style="display:inline-block;vertical-align:middle;padding:8px 0 0 0;">' +
