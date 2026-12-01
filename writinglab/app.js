@@ -276,7 +276,11 @@
 #wl .fond .fd-t{flex:1;min-width:0}#wl .fond .fd-s{display:block;font-size:12px;color:rgba(243,236,224,.6)}\
 #wl .fond .fd-b{flex:none;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#f3ece0;border-radius:8px;padding:5px 9px;font:inherit;font-size:12.5px;line-height:1.2}#wl .fond .fd-b.x{border:none;background:none;opacity:.6;padding:5px 6px}\
 @keyframes wlfdrot{to{transform:rotate(360deg)}}@keyframes wlfdin{from{opacity:0;transform:translateY(10px)}}\
-#wl .fnav{position:sticky;top:var(--dtoph,56px);z-index:2;padding:8px 10px;background:rgba(11,10,8,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,190,90,.14)}\
+#wl .paper h2.fs-h{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;-webkit-user-select:none;margin-bottom:0;padding-bottom:6px}#wl .paper .fs.on h2.fs-h{margin-bottom:8px}\
+#wl .paper .fs-h .fs-t{flex:1;min-width:0}#wl .paper .fs-h .fs-r{font-size:11px;letter-spacing:.04em;text-transform:none;font-weight:700;color:#6b5f48!important;-webkit-text-fill-color:#6b5f48!important;background:#ece4d2;border-radius:999px;padding:2px 9px}\
+#wl .paper .fs-h .fs-c{font-size:14px;color:#0a7a45;width:16px;text-align:center}#wl .paper .fs-h:hover .fs-t{text-decoration:underline}#wl .paper .fs-d{margin:0 0 6px;font-size:13px;color:#6b5f48;font-family:Inter,sans-serif}\
+#wl .paper h3.fs-sub{font-family:Inter,sans-serif!important;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#0a7a45!important;-webkit-text-fill-color:#0a7a45!important;margin:16px 0 6px;font-weight:800}\
+#wl .fnav-b.ferme{opacity:.6}#wl .fnav{position:sticky;top:var(--dtoph,56px);z-index:2;padding:8px 10px;background:rgba(11,10,8,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,190,90,.14)}\
 #wl .fnav-in{display:flex;gap:6px;max-width:820px;margin:0 auto;overflow-x:auto;scrollbar-width:none}#wl .fnav-in::-webkit-scrollbar{display:none}\
 #wl .fnav-b{flex:none;cursor:pointer;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:rgba(243,236,224,.72);font:600 13px Inter,system-ui,sans-serif;white-space:nowrap}\
 #wl .fnav-b:hover{color:#f3ece0;background:rgba(255,255,255,.08)}#wl .fnav-b.on{color:#c9ffe0;background:rgba(0,255,119,.12);border-color:rgba(0,255,119,.42)}\
@@ -2314,38 +2318,93 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     // File d'envoi (02/11/2026) : mail validé qui attend sa place (3 min entre deux premiers mails d'une même boîte, 10 par heure).
     if (f.statut === 'en_file') h += '<div class="lead">⏳ Mail validé, en file d’envoi : il partira tout seul ' + (f.envoi_prevu_le ? 'vers ' + esc(heureTxt(f.envoi_prevu_le)) : 'dans quelques minutes') + ', même si vous fermez le lab (les envois d’une même boîte sont espacés pour ne pas être pris pour du spam).</div>' +
       (rw ? '<div class="acts"><button data-act="file-annuler" data-id="' + esc(f.fiche_id) + '">↩️ Annuler l’envoi (retour en brouillon)</button></div>' : '');
-    // la réponse et son insertion dans l'article
+    // 01/12/2026 (Jonathan) : la fiche est rangée en sections repliables, ouvertes ou fermées d'office selon l'avancement (fsOuverte) ;
+    // une section fermée n'est pas construite (ni ses chargements : appels enregistrés, traductions…) tant qu'on ne l'ouvre pas.
+    var fid = f.fiche_id, apIci = !!(S.appel && S.appel.fiche_id === fid);
+    // 💬 Réponse : la réponse reçue (ou l'attente), le téléphone, la réponse collée
+    var corpsRep = function () {
+      var b = '';
+      if (f.reponse) {
+        var capS0 = capSuite(), suiteOk = !!(capS0 && rw && catDroit(capS0) && ((((capS0.params || {}).fiche_id || {}).statuts || []).indexOf(f.statut) >= 0));
+        b += (f.reponse_le ? '<p class="fs-d">Reçue ' + esc(when(f.reponse_le)) + '</p>' : '') + ccBarre(f.copies, fid, 'cc-choisir', 'cc-repondre', f.contact.nom, suiteOk) + canalHTML(f, rw) + trLu(f.reponse, 'class="txt"') + piecesHTML(f.pieces);
+        if (f.statut === 'inséré') b += '<div class="lead">✅ Cité dans l’article :<br>' + nl(f.citation) + '</div>';
+      } else if (f.statut === 'envoyé' && rw) {
+        b += '<p class="lead">Pas encore de réponse (mail envoyé ' + esc(when(f.envoye_le)) + '). Le Courrier la rangera ici dès qu’elle arrive.</p>' +
+          '<div class="acts">' + (relancable(f) && !relancePrete(f) ? '<button data-act="relance" data-id="' + esc(fid) + '"' + (S.busy.secretaire ? ' disabled' : '') + '>🔁 Faire préparer une relance</button>' : '') +
+          '<button data-act="ap-ouvrir" data-id="' + esc(fid) + '">📞 Réponse par téléphone</button>' +
+          '<button data-act="colle" data-id="' + esc(fid) + '">📝 Réponse reçue ailleurs (autre adresse)</button></div>';
+      }
+      if (f.reponse && (f.statut === 'a répondu' || f.attente) && rw && !apIci) b += '<div class="acts"><button data-act="ap-ouvrir" data-id="' + esc(fid) + '">📞 Compléter par une réponse au téléphone</button>' +
+        (f.statut === 'a répondu' && capTraiter() ? '<button data-act="fiche-traitee" data-id="' + esc(fid) + '" title="Réponse purement logistique, sans contenu à citer : la fiche passe « en attente de réponse »">✓ Marquer comme traitée</button>' : '') + '</div>';
+      if (f.attente) b += '<p class="lead">📨 ' + esc(envoiTxt(f)) + ' : en attente de la réponse de ' + esc(f.contact.nom) + '. Sa réponse précédente reste ci-dessus (citations toujours possibles).</p>';
+      b += apListeHTML(f, rw) + appelHTML(f);
+      if (S.colle) b += '<label>Collez ou résumez la réponse</label><textarea class="pin" id="wl-colle"></textarea><label class="canal-l">Reçue par <select id="wl-colle-canal">' + CANAL_OPT.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></label><div class="acts"><button class="go" data-act="colle-go" data-id="' + esc(fid) + '">Enregistrer la réponse</button></div>';
+      return b;
+    };
+    if (f.reponse || (f.statut === 'envoyé' && rw) || apIci || S.colle) h += fsSection(f, 'reponse', f.reponse ? 'Sa réponse' : 'Réponse', f.statut === 'inséré' ? '✅ citée' : '', corpsRep);
     if (f.reponse) {
-      ccRattraper(f);
-      var capS0 = capSuite(), suiteOk = !!(capS0 && rw && catDroit(capS0) && ((((capS0.params || {}).fiche_id || {}).statuts || []).indexOf(f.statut) >= 0));
-      h += '<h2>Sa réponse' + (f.reponse_le ? ' · ' + esc(when(f.reponse_le)) : '') + '</h2>' + ccBarre(f.copies, f.fiche_id, 'cc-choisir', 'cc-repondre', f.contact.nom, suiteOk) + canalHTML(f, rw) + trLu(f.reponse, 'class="txt"') + piecesHTML(f.pieces);
-      if (f.statut === 'inséré') h += '<div class="lead">✅ Cité dans l’article :<br>' + nl(f.citation) + '</div>';
-      if (f.article_id && rw) h += citationBlock(f);
-      else h += '<p class="lead">Cette fiche n’est liée à aucun article : rattachez-la depuis l’Assistant pour pouvoir insérer la réponse.</p>';
-      h += portraitBlock(f, rw);
-    } else if (f.statut === 'envoyé' && rw) {
-      h += '<h2>Réponse</h2><p class="lead">Pas encore de réponse (mail envoyé ' + esc(when(f.envoye_le)) + '). Le Courrier la rangera ici dès qu’elle arrive.</p>' +
-        '<div class="acts">' + (relancable(f) && !relancePrete(f) ? '<button data-act="relance" data-id="' + esc(f.fiche_id) + '"' + (S.busy.secretaire ? ' disabled' : '') + '>🔁 Faire préparer une relance</button>' : '') +
-        '<button data-act="ap-ouvrir" data-id="' + esc(f.fiche_id) + '">📞 Réponse par téléphone</button>' +
-        '<button data-act="colle" data-id="' + esc(f.fiche_id) + '">📝 Réponse reçue ailleurs (autre adresse)</button></div>';
+      // ✅ Citations : toujours ouvertes
+      h += fsSection(f, 'citations', 'Dans l’article', f.statut === 'inséré' ? '✅ insérée' : '', function () { return f.article_id && rw ? citationBlock(f) : '<p class="lead">Cette fiche n’est liée à aucun article : rattachez-la depuis l’Assistant pour pouvoir insérer la réponse.</p>'; });
+      // 🖼️ Encart : ouvert tant que la photo n'est pas validée
+      ptCharger(fid);
+      h += fsSection(f, 'encart', 'Encart interview', fsEncartFait(f) ? '✅ fait' : '', function () { return portraitBlock(f, rw); });
     }
-    if (f.reponse && (f.statut === 'a répondu' || f.attente) && rw && !(S.appel && S.appel.fiche_id === f.fiche_id)) h += '<div class="acts"><button data-act="ap-ouvrir" data-id="' + esc(f.fiche_id) + '">📞 Compléter par une réponse au téléphone</button>' +
-      (f.statut === 'a répondu' && capTraiter() ? '<button data-act="fiche-traitee" data-id="' + esc(f.fiche_id) + '" title="Réponse purement logistique, sans contenu à citer : la fiche passe « en attente de réponse »">✓ Marquer comme traitée</button>' : '') + '</div>';
-    if (f.attente) h += '<p class="lead">📨 ' + esc(envoiTxt(f)) + ' : en attente de la réponse de ' + esc(f.contact.nom) + '. Sa réponse précédente reste ci-dessus (citations toujours possibles).</p>';
-    h += suitesEnvoyeesHTML(f);
-    h += suiteHTML(f, rw);
-    h += apListeHTML(f, rw);
-    h += appelHTML(f);
-    if (S.colle) h += '<label>Collez ou résumez la réponse</label><textarea class="pin" id="wl-colle"></textarea><label class="canal-l">Reçue par <select id="wl-colle-canal">' + CANAL_OPT.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></label><div class="acts"><button class="go" data-act="colle-go" data-id="' + esc(f.fiche_id) + '">Enregistrer la réponse</button></div>';
+    // ✉️ Fil : réponses envoyées dans le fil et réponse à rédiger ou à valider
+    if (!S.suites) suitesCharger();
+    var fil = suitesEnvoyeesHTML(f) + suiteHTML(f, rw), nEnv = fsEnvoyees(f).length;
+    if (fil) h += fsSection(f, 'fil', 'Fil de la conversation', fsFilAttente(f) ? '⏳ à valider' : nEnv ? nEnv + ' envoyée' + pl(nEnv) : '', function () { return fil; });
+    // ❓ Questions (et le mail envoyé) : toujours ouvertes
     var qe = questionsEnvoyees(f), qo = f.questions || [];
     var traduites = qe.length && qo.length && qe.join('|') !== qo.join('|');
-    if (qe.length || qo.length) h += '<h2>Questions ' + (f.statut === 'brouillon' ? 'prévues' : 'posées') + (traduites ? ' <span class="tag">' + (f.langue === 'en' ? 'en anglais, telles qu’envoyées' : 'telles qu’envoyées') + '</span>' : '') + '</h2><ol>' + (qe.length ? qe : qo).map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol>' +
-      (traduites ? '<details><summary>Version choisie dans le lab</summary><ol>' + qo.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></details>' : '');
-    if (f.mail_corps && f.statut !== 'brouillon') h += '<details><summary>Le mail envoyé · ' + esc(f.mail_sujet) + '</summary>' + trLu(f.mail_corps, 'class="txt" style="font-size:15px"') + '</details>';
-    h += '<h2>Historique</h2><ul class="tl">' + (f.historique || []).slice().reverse().map(function (e) { return '<li>' + esc(day(e.t) + ' ' + hm(e.t)) + ' — ' + histTxt(e.e) + (e.par && e.par !== 'courrier' ? ' (' + esc(membre(e.par).nom) + ')' : '') + '</li>'; }).join('') + '</ul>';
-    if (rw) h += '<div class="acts"><button class="red" data-act="archive" data-id="' + esc(f.fiche_id) + '">🗄️ Archiver la fiche</button></div>';
+    if (qe.length || qo.length || (f.mail_corps && f.statut !== 'brouillon')) h += fsSection(f, 'questions', 'Questions ' + (f.statut === 'brouillon' ? 'prévues' : 'posées'), (qe.length || qo.length) ? String((qe.length ? qe : qo).length) : '', function () {
+      var b = '';
+      if (qe.length || qo.length) b += (traduites ? '<p class="fs-d">' + (f.langue === 'en' ? 'En anglais, telles qu’envoyées' : 'Telles qu’envoyées') + '</p>' : '') + '<ol>' + (qe.length ? qe : qo).map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol>' +
+        (traduites ? '<details><summary>Version choisie dans le lab</summary><ol>' + qo.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></details>' : '');
+      if (f.mail_corps && f.statut !== 'brouillon') b += '<details><summary>Le mail envoyé · ' + esc(f.mail_sujet) + '</summary>' + trLu(f.mail_corps, 'class="txt" style="font-size:15px"') + '</details>';
+      return b;
+    });
+    // 🕓 Historique : toujours fermé
+    var hist = f.historique || [];
+    h += fsSection(f, 'historique', 'Historique', hist.length + ' événement' + pl(hist.length), function () {
+      return '<ul class="tl">' + hist.slice().reverse().map(function (e) { return '<li>' + esc(day(e.t) + ' ' + hm(e.t)) + ' — ' + histTxt(e.e) + (e.par && e.par !== 'courrier' ? ' (' + esc(membre(e.par).nom) + ')' : '') + '</li>'; }).join('') + '</ul>';
+    });
+    if (rw) h += '<div class="acts"><button class="red" data-act="archive" data-id="' + esc(fid) + '">🗄️ Archiver la fiche</button></div>';
     h += '</div>';
     return h;
+  }
+  // ---------- Sections repliables de la fiche (01/12/2026, règles de Jonathan) ----------
+  // Contact : toujours visible (pas une section). Réponse : ouverte, fermée une fois la personne citée. Citations : toujours ouvertes.
+  // Encart : ouvert tant que la photo n'est pas validée. Fil : fermé une fois fait (rien à valider ni à rédiger), ouvert sinon.
+  // Questions : toujours ouvertes. Historique : toujours fermé. Un clic sur le titre ouvre ou ferme ; ce choix est gardé pour la fiche
+  // pendant la session. Ce qu'on est en train de faire (appel, réponse collée, réponse dans le fil) garde sa section ouverte.
+  var FS_LIB = { reponse: '💬 Réponse', citations: '✅ Citations', encart: '🖼️ Encart', fil: '✉️ Fil', questions: '❓ Questions', historique: '🕓 Historique' };
+  function fsEnvoyees(f) { return ((S.suites && S.suites.l[f.fiche_id]) || {}).envoyees || []; }
+  function fsFilAttente(f) { var x = (S.suites && S.suites.l[f.fiche_id]) || {}; return !!x.corps; }
+  function fsEncartFait(f) { var r = ptEtat(f.fiche_id); return !!(r && r.portrait && r.portrait.statut === 'validee'); }
+  function fsDefaut(f, k) {
+    if (k === 'reponse') return f.statut !== 'inséré' || !!(S.appel && S.appel.fiche_id === f.fiche_id) || !!S.colle;
+    if (k === 'encart') return !fsEncartFait(f);
+    if (k === 'fil') return fsFilAttente(f) || S.suOuvert === f.fiche_id || (f.statut !== 'inséré' && !fsEnvoyees(f).length);
+    if (k === 'historique') return false;
+    return true; // citations, questions
+  }
+  function fsOuverte(f, k) {
+    if (k === 'fil' && (S.suOuvert === f.fiche_id || fsFilAttente(f))) return true;           // en cours d'écriture ou à valider
+    if (k === 'reponse' && ((S.appel && S.appel.fiche_id === f.fiche_id) || S.colle)) return true;
+    var m = (S.fsec || {})[f.fiche_id] || {};
+    return m[k] !== undefined ? m[k] : fsDefaut(f, k);
+  }
+  function fsSection(f, k, titre, resume, corps) {
+    var o = fsOuverte(f, k), b = o ? String(corps() || '') : '';
+    if (o) b = b.replace(/^\s*<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<h2(\s|>)/g, '<h3 class="fs-sub"$1').replace(/<\/h2>/g, '</h3>'); // les titres internes deviennent des sous-titres
+    return '<section class="fs' + (o ? ' on' : '') + '" data-fs="' + k + '"><h2 class="fs-h" data-act="fs-tog" data-id="' + esc(f.fiche_id) + '|' + k + '" role="button" tabindex="0" aria-expanded="' + o + '">' +
+      '<span class="fs-t">' + esc(titre) + '</span>' + (resume ? '<span class="fs-r">' + esc(resume) + '</span>' : '') + '<span class="fs-c" aria-hidden="true">' + (o ? '▾' : '▸') + '</span></h2>' + (o ? '<div class="fs-b">' + b + '</div>' : '') + '</section>';
+  }
+  function fsBasculer(fid, k, ouvrir) {
+    var f = fiche(fid); if (!f) return;
+    S.fsec = S.fsec || {}; S.fsec[fid] = S.fsec[fid] || {};
+    S.fsec[fid][k] = ouvrir === undefined ? !fsOuverte(f, k) : !!ouvrir;
+    paintDoc();
   }
   // Citations (21/10/2026) : l'Assistant (Opus) propose 1 à 5 extraits, chacun à sa place dans l'article (après un paragraphe simple,
   // jamais dans une carte, un encart HTML, une vidéo ou le paywall). Chaque proposition se montre en contexte : paragraphe d'avant (pâle),
@@ -2676,8 +2735,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     [/dans le fil/i, '✉️ Fil'], [/^questions/i, '❓ Questions'], [/^historique/i, '🕓 Historique']];
   function docNav(el) {
     var top = el.querySelector('.dtop'), p = el.querySelector('.paper'); if (!top || !p) return;
-    var secs = [{ el: p, lib: '📇 Contact' }], vus = { '📇 Contact': 1 };
-    Array.prototype.forEach.call(p.querySelectorAll('h2, #wl-appel'), function (h) {
+    var secs = [{ el: p, lib: '📇 Contact' }], vus = { '📇 Contact': 1 }, fss = p.querySelectorAll('[data-fs]');
+    if (fss.length) Array.prototype.forEach.call(fss, function (x) { var k = x.getAttribute('data-fs'); secs.push({ el: x, lib: FS_LIB[k] || k, fs: k, ferme: !x.classList.contains('on') }); });
+    else Array.prototype.forEach.call(p.querySelectorAll('h2, #wl-appel'), function (h) {
       var txt = (h.textContent || '').trim(), lib = h.id === 'wl-appel' ? '📞 Appel' : '';
       if (!lib) FNAV.some(function (x) { if (x[0].test(txt)) { lib = x[1]; return true; } return false; });
       if (!lib) lib = txt.length > 20 ? txt.slice(0, 19) + '…' : txt;
@@ -2685,7 +2745,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     });
     el._fsecs = null;
     if (secs.length < 3) return;
-    top.insertAdjacentHTML('afterend', '<nav class="fnav" aria-label="Sections de la fiche"><div class="fnav-in">' + secs.map(function (x, k) { return '<button type="button" class="fnav-b" data-act="fsec" data-id="' + k + '">' + esc(x.lib) + '</button>'; }).join('') + '</div></nav>');
+    top.insertAdjacentHTML('afterend', '<nav class="fnav" aria-label="Sections de la fiche"><div class="fnav-in">' + secs.map(function (x, k) { return '<button type="button" class="fnav-b' + (x.ferme ? ' ferme' : '') + '" data-act="fsec" data-id="' + k + '">' + esc(x.lib) + '</button>'; }).join('') + '</div></nav>');
     el.style.setProperty('--dtoph', top.offsetHeight + 'px');
     el._fsecs = secs; fnavActif(el);
     if (!el._fnavEc) { el._fnavEc = true; el.addEventListener('scroll', function () { if (el._fnavRaf) return; el._fnavRaf = requestAnimationFrame(function () { el._fnavRaf = 0; fnavActif(el); }); }, { passive: true }); }
@@ -2701,7 +2761,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     });
   }
   function fnavAller(k) {
-    var el = S.root.querySelector('.doc'), x = el && el._fsecs && el._fsecs[k]; if (!x || !x.el.isConnected) return;
+    var el = S.root.querySelector('.doc'), x = el && el._fsecs && el._fsecs[k]; if (!x) return;
+    if (x.fs && x.ferme && S.doc) { fsBasculer(S.doc.id, x.fs, true); var nx = el.querySelector('[data-fs="' + x.fs + '"]'); if (nx) { el._fsecs[k] = x = { el: nx, lib: x.lib, fs: x.fs }; } }
+    if (!x.el.isConnected) return;
     var y = k ? x.el.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - fnavDecalage(el) : 0;
     try { el.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) { el.scrollTop = Math.max(0, y); }
   }
@@ -6448,6 +6510,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'set-tab': S.setTab = id; LS.set('wl-set-tab', id); paintPanel(); var pb0 = S.root && S.root.querySelector('.panel'); if (pb0) pb0.scrollTop = 0; break;
       case 'theme': basculerTheme(); break;
       case 'fsec': fnavAller(Number(id) || 0); break;
+      case 'fs-tog': var fsx = String(id).split('|'); fsBasculer(fsx[0], fsx[1]); break;
       case 'fond-x': fondRetirer(id); break;
       case 'fond-rouvrir': var tR = S.fonds.filter(function (x) { return x.id === id; })[0]; fondRetirer(id); if (tR && tR.rouvrir) tR.rouvrir(); break;
       case 'voir-facture': masquerTip(); closeDoc(); S.ctab = 'factures'; openPanel('compta'); chargerFactures(); break;
@@ -6837,7 +6900,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     r.addEventListener('change', onInput);
     r.addEventListener('keydown', function (e) {
       if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('.info-svg')) { e.preventDefault(); infoOuvrir(e.target.getAttribute('data-id')); return; }
-      if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('.dcard[data-act]')) { e.preventDefault(); act(e.target.getAttribute('data-act'), e.target); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('.dcard[data-act], .fs-h[data-act]')) { e.preventDefault(); act(e.target.getAttribute('data-act'), e.target); return; }
       if (e.target && e.target.id === 'wl-msg' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); var b = r.querySelector('[data-act="send-msg"]'); if (b) b.click(); }
       if (e.target && e.target.id === 'wl-tel-msg' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); telEnvoyer(); }
     });
