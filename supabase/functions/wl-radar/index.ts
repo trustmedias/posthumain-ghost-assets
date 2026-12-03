@@ -26,6 +26,7 @@
 // clé Admin Ghost GHOST_ADMIN_API_KEY (format id:secret) et, facultatif, GHOST_ADMIN_API_URL.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe, parEmail, type Membre } from "./equipe.ts";
+import { continuerVisuel, etatsVisuels, lancerVisuel, type CtxVisuel } from "./visuel.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -343,6 +344,10 @@ async function proposerSujet(b: any, qui: string) {
     interet: ["fort", "moyen", "faible"].includes(String(o.interet)) ? String(o.interet) : "inconnu", pourquoi: txt(o.pourquoi, 600), note: txt(o.note, 800), sources };
 }
 
+// Visuel réseaux refait à la demande (03/12/2026, visuel.ts) : mêmes clés et mêmes appels Ghost / Airtable que le reste de wl-radar.
+const ctxVisuel: CtxVisuel = { db, env, ghostToken, ghostUrl, air };
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
 Deno.serve(async (req) => {
   const h = { ...cors(req), "Content-Type": "application/json", "Cache-Control": "no-store" };
   if (req.method === "OPTIONS") return new Response(null, { headers: h });
@@ -359,10 +364,25 @@ Deno.serve(async (req) => {
     if (!egal(req.headers.get("x-tv-secret") || "", env("TV_ADMIN_SECRET"))) return out({ ok: false, why: "unauthorized" }, 401);
     try { return out(await recevoirEvenement(b)); } catch (e) { return out({ ok: false, why: String((e as Error)?.message || e).slice(0, 200) }); }
   }
+  // Visuel réseaux (serveur à serveur) : étape suivante d'une tâche lancée par « 🔁 Refaire le visuel » (03/12/2026).
+  if (b.action === "visuel_etape") {
+    if (!egal(req.headers.get("x-tv-secret") || "", env("TV_ADMIN_SECRET"))) return out({ ok: false, why: "unauthorized" }, 401);
+    const id = Number(b.id) || 0;
+    if (!id) return out({ ok: false, why: "id" }, 400);
+    const p = continuerVisuel(ctxVisuel, id);
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime) EdgeRuntime.waitUntil(p); else await p;
+    return out({ ok: true });
+  }
+  // Essai (même secret) : fabrique un visuel sans toucher la ligne Social ; { id } relit l'état de la tâche.
+  if (b.action === "visuel_essai") {
+    if (!egal(req.headers.get("x-tv-secret") || "", env("TV_ADMIN_SECRET"))) return out({ ok: false, why: "unauthorized" }, 401);
+    if (b.id) { const { data } = await db.from("wl_visuels").select("id,statut,etape,erreur,image_url,image_title,image_subtitle,image_prompt").eq("id", Number(b.id)).single(); return out({ ok: true, visuel: data }); }
+    return out(await lancerVisuel(ctxVisuel, String(b.post_id || ""), "essai", true));
+  }
   const qui = await membre(String(b.token || "")).catch(() => null);
   if (!qui) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
   const chef = !!qui.chef;
-  const ecrit = ["proposer", "preciser", "choisir", "decocher", "ecarter", "remettre", "imposer", "ordre", "approuver", "approuver_fini", "ecarter_brouillon", "relancer_radar", "lancer_usine", "publier_maintenant", "alertes", "alertes_lu", "reglage_radar", "valider_special", "annuler_special", "inscriptions"];
+  const ecrit = ["proposer", "preciser", "choisir", "decocher", "ecarter", "remettre", "imposer", "ordre", "approuver", "approuver_fini", "ecarter_brouillon", "relancer_radar", "lancer_usine", "publier_maintenant", "refaire_visuel", "alertes", "alertes_lu", "reglage_radar", "valider_special", "annuler_special", "inscriptions"];
   if (ecrit.includes(String(b.action)) && !chef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
   try {
     // État de configuration (aucune valeur de secret n'est renvoyée).
@@ -482,7 +502,8 @@ Deno.serve(async (req) => {
       const rm = new Map((rps || []).map((x: any) => [x.post_id, { ...x.rapport, le: x.updated_at }]));
       const pm = new Map(((posts as any).posts || []).map((p: any) => [p.id, post(p)]));
       const sm = new Map(((soc as any).records || []).map((x: any) => [x.fields?.GhostPostId, { image: x.fields?.ImageURL || "", legende: x.fields?.Caption || "", hashtags: x.fields?.Hashtags || "", statut: x.fields?.Status || "" }]));
-      const brouillons = recs.map((s: any) => ({ ...s, post: pm.get(s.ghost_id) || null, social: sm.get(s.ghost_id) || null, rapport: rm.get(s.ghost_id) || null }))
+      const vm = await etatsVisuels(ctxVisuel, ids).catch(() => new Map());
+      const brouillons = recs.map((s: any) => ({ ...s, post: pm.get(s.ghost_id) || null, social: sm.get(s.ghost_id) || null, rapport: rm.get(s.ghost_id) || null, visuel: vm.get(s.ghost_id) || null }))
         .filter((x: any) => !x.post || x.post.statut === "draft" || x.post.statut === "scheduled")
         // Post Ghost introuvable alors que la requête Ghost a réussi : il a été supprimé à la main (22/10/2026).
         .map((x: any) => ({ ...x, ghost_supprime: !x.post && !(posts as any).erreur && /^[a-f0-9]{24}$/.test(x.ghost_id) }));
@@ -490,6 +511,9 @@ Deno.serve(async (req) => {
       return out({ ok: true, chef, brouillons, usine_ids, finis: await brouillonsFinis(), publies: await sansEmails(((pub as any).posts || []).filter((p: any) => !p.email_only).map(post)),
         erreur_ghost: (posts as any).erreur || (pub as any).erreur || "", at: new Date().toISOString() });
     }
+    // 🔁 Refaire le visuel réseaux (03/12/2026, visuel.ts) : sur demande seulement, à partir du titre actuel du post Ghost.
+    // Aucune exécution n8n ; ~3 minutes ; l'ancien visuel reste en place tant que le nouveau n'est pas prêt.
+    if (b.action === "refaire_visuel") return out(await lancerVisuel(ctxVisuel, String(b.post_id || ""), qui.id));
     // Approuver (= lien « Approuver » de Telegram, mais authentifié) : publié au batch du soir (~18 h 30).
     if (b.action === "approuver") {
       const s = await lireUn(String(b.id));
