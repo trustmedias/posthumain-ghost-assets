@@ -6168,7 +6168,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'mb-visuel':
         var b17 = ((S.marbre || {}).brouillons || []).filter(function (x) { return x.ghost_id === id; })[0], ck17 = S.clicking;
         var prog17 = b17 && b17.social && /programm/i.test(b17.social.statut || '');
-        confirmer('Refaire le visuel réseaux ?\n\n' + (b17 ? '« ' + ((b17.post || {}).titre || b17.titre) + ' »\n\n' : '') + 'Nouveau titre d’image, sous-titre et image, à partir du titre actuel de l’article (personnes toujours de dos). Environ 3 minutes et moins de 0,50 € ; les légendes ne changent pas.' + (prog17 ? '\n\n⚠️ Ce post est déjà programmé sur Postiz : la ligne Social sera mise à jour, mais il faudra remplacer l’image dans Postiz.' : '')).then(function (ok) { if (!ok) return; S.clicking = ck17;
+        confirmer('Refaire le visuel réseaux ?\n\n' + (b17 ? '« ' + ((b17.post || {}).titre || b17.titre) + ' »\n\n' : '') + 'Nouveau titre d’image, sous-titre et image, à partir du titre actuel de l’article (personnes sans visage visible). Environ 3 minutes et moins de 0,50 € ; les légendes ne changent pas.' + (prog17 ? '\n\n⚠️ Ce post est déjà programmé sur Postiz : la ligne Social sera mise à jour, mais il faudra remplacer l’image dans Postiz.' : '')).then(function (ok) { if (!ok) return; S.clicking = ck17;
           radarApi({ action: 'refaire_visuel', post_id: id }).then(function (r) {
             if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; }
             toast('🔁 Visuel en préparation : il apparaît ici d’ici 3 minutes.');
