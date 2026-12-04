@@ -1,0 +1,11 @@
+§§{--x-bg0:#f3f1ec;--x-bg1:#fbfaf7;--x-bg2:#ffffff;--x-bg3:#ffffff;--x-field:#ffffff;--x-s1:rgba(24,20,12,.028);--x-s2:rgba(24,20,12,.045);--x-s3:rgba(24,20,12,.075);--x-l1:rgba(24,20,12,.08);--x-l2:rgba(24,20,12,.13);--x-l3:rgba(24,20,12,.24);--x-tx:#15171a;--x-tx2:rgba(21,23,26,.7);--x-tx3:rgba(21,23,26,.48);--x-acc:#0b9a52;--x-accs:rgba(11,154,82,.1);--x-accl:rgba(11,154,82,.38);--x-acct:#08713c;--x-accon:#ffffff;--x-ambs:rgba(214,138,10,.1);--x-ambl:rgba(214,138,10,.34);--x-ambt:#8a5600;--x-amb:#d68a0a;--x-reds:rgba(200,30,60,.08);--x-redl:rgba(200,30,60,.3);--x-redt:#a3122a;--x-glass:rgba(251,250,247,.78);--x-hi:inset 0 1px 0 rgba(255,255,255,.8);--x-sh1:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(40,30,15,.08);--x-sh2:inset 0 1px 0 rgba(255,255,255,.9),0 18px 40px -18px rgba(40,30,15,.28),0 2px 6px rgba(40,30,15,.06);--x-sh3:0 0 0 1px rgba(24,20,12,.06),0 50px 110px -30px rgba(40,30,15,.35),0 18px 36px -18px rgba(40,30,15,.2);--x-glow:0 0 0 1px rgba(11,154,82,.6),0 10px 24px -8px rgba(11,154,82,.45),inset 0 1px 0 rgba(255,255,255,.3);--x-aur1:rgba(11,154,82,.07);--x-aur2:rgba(90,110,230,.05);--x-veil:rgba(30,24,14,.32)}
+§§ .logo{background:linear-gradient(92deg,#078a47,#0bb35f 60%,#3fcf86)!important;-webkit-background-clip:text!important;background-clip:text!important;filter:none!important}
+§§ .tab.sel::after{box-shadow:none}
+§§ .tab .n{box-shadow:none}
+§§ .btn.go{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 60%),var(--x-acc)!important;color:#fff!important}
+§§ .doc{background:rgba(40,32,20,.35)!important}
+§§ .paper{box-shadow:0 0 0 1px rgba(24,20,12,.06),0 40px 100px -30px rgba(40,30,15,.35)!important}
+§§ .floor svg rect[stroke="rgba(243,236,224,.16)"]{stroke:rgba(24,20,12,.12)}
+§§ .floor svg .roomname{fill:rgba(21,23,26,.4)}§§ .floor svg .lbl2{fill:rgba(21,23,26,.58)}
+§§ .dcard{box-shadow:0 0 0 1px rgba(24,20,12,.08),0 10px 24px -14px rgba(40,30,15,.35)!important}
+§§ ::-webkit-scrollbar-thumb{background:rgba(24,20,12,.16);background-clip:padding-box}
