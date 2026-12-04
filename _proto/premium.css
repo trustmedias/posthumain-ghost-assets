@@ -118,3 +118,11 @@
 § .floor svg .roomname{letter-spacing:.22em;fill:rgba(236,238,241,.36)}
 § .floor svg .lbl{font-family:var(--x-font);font-weight:700;letter-spacing:-.01em}
 § .floor svg .lbl2{font-family:var(--x-font);fill:rgba(236,238,241,.55)}
+§ .qbox input,§ .qbox input.in{padding-left:42px!important}
+§ .seg{gap:3px;padding:3px;border-radius:13px!important;border:1px solid var(--x-l1)!important;background:var(--x-s1)!important;box-shadow:var(--x-hi);overflow:visible!important}
+§ .seg button{border-radius:10px!important;color:var(--x-tx3)!important;-webkit-text-fill-color:currentColor!important;font-weight:600!important;font-family:var(--x-font)!important;transition:background .18s,color .18s,box-shadow .18s!important}
+§ .seg button:hover{color:var(--x-tx)!important;background:var(--x-s1)!important}
+§ .seg button.on{background:var(--x-s3)!important;color:var(--x-tx)!important;box-shadow:var(--x-sh1)!important}
+§ .seg button.on .n{background:var(--x-acc)!important;color:var(--x-accon)!important}
+§ .ar .ph{background:linear-gradient(135deg,var(--x-bg3),var(--x-bg1))!important}
+§ .ar .b{padding:12px 14px 14px!important}§ .ar .b .ti{letter-spacing:-.012em;line-height:1.32}
