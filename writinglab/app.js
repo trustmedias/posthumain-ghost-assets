@@ -473,6 +473,7 @@
 CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt button.pt-r{padding:9px 12px!important;border:1px solid #3a3026!important;border-radius:999px!important;background:#0f0d0b!important;color:#f3ece0!important;-webkit-text-fill-color:#f3ece0!important;font:inherit;font-size:14px!important;font-weight:500!important;line-height:1.2;box-shadow:none!important;cursor:pointer}#wl .pt button.pt-r.pt-on{border:2px solid #00ff77!important;background:#0d2017!important;padding:8px 11px!important}#wl .pt button.pt-r:focus-visible{border-color:#00ff77!important}"; // rayon de l'interview (studio photo)
   CSS += PHL_CSS.porte; // porte de couloir vers l'autre lab (shared/lab-core.js)
   CSS += "#wl .ob-voile{position:fixed;inset:0;z-index:3998900;background:transparent;cursor:default}#wl .ob-voile.plein{background:rgba(5,4,3,.72)}#wl .ob-trou{position:fixed;z-index:3998910;left:50%;top:50%;width:0;height:0;border-radius:14px;pointer-events:none;opacity:0;box-shadow:0 0 0 200vmax rgba(5,4,3,.72);transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),opacity .2s}#wl .ob-trou.on{opacity:1;outline:2px solid #00ff77;outline-offset:2px;animation:wlObHalo 1.6s ease-in-out infinite}@keyframes wlObHalo{0%,100%{outline-color:rgba(0,255,119,.95);filter:drop-shadow(0 0 0 rgba(0,255,119,0))}50%{outline-color:rgba(0,255,119,.45);filter:drop-shadow(0 0 14px rgba(0,255,119,.45))}}#wl .ob-carte{position:fixed;z-index:3998950;right:20px;bottom:20px;width:min(400px,calc(100vw - 32px));max-height:min(72vh,620px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 18px 14px;border-radius:18px;background:#14110c;border:1px solid rgba(0,255,119,.4);box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 6px rgba(0,255,119,.06);color:#f3ece0;outline:none;box-sizing:border-box;animation:wlObIn .35s cubic-bezier(.2,.8,.2,1)}#wl .ob-carte.haut{bottom:auto;top:20px}@keyframes wlObIn{from{opacity:0;transform:translateY(16px) scale(.98)}}#wl .ob-tete{display:flex;align-items:center;gap:10px}#wl .ob-em{font-size:30px;line-height:1}#wl .ob-n{font:700 12px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.12em;color:#00ff77}#wl .ob-ap{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,176,32,.16);color:#ffc861;border:1px solid rgba(255,176,32,.45)}#wl button.ob-x{margin-left:auto;width:34px;height:34px;padding:0!important;border-radius:10px!important;border:1px solid rgba(255,255,255,.14)!important;background:transparent!important;color:#f3ece0!important;font-size:16px!important;line-height:1!important;cursor:pointer;box-shadow:none!important}#wl .ob-barre{position:relative;height:5px;margin:10px 0 12px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}#wl .ob-barre i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#18b45f,#00ff77);transition:width .35s ease}#wl h2.ob-t{margin:0 0 6px!important;font:800 19px/1.25 Inter,system-ui,sans-serif!important;color:#f3ece0!important;letter-spacing:normal!important;text-transform:none!important;text-shadow:none!important}#wl .ob-c{font-size:15px;line-height:1.55}#wl .ob-c p{margin:0 0 8px!important;color:#e9e1d2!important;font-size:15px!important;line-height:1.55!important;text-shadow:none!important}#wl ul.ob-ul{margin:4px 0 8px 18px!important;padding:0!important}#wl ul.ob-ul li{margin:3px 0!important;color:#e9e1d2!important;font-size:14.5px!important;line-height:1.45!important}#wl ul.ob-ul li b{color:#f3ece0!important}#wl .ob-c p.ob-ex{padding:8px 10px;border-radius:10px;background:rgba(0,255,119,.07);border:1px solid rgba(0,255,119,.25);font-size:14px!important;font-style:italic}#wl .ob-c p.ob-note{padding:8px 10px;border-radius:10px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.35);font-size:14px!important}#wl .ob-b{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}#wl .ob-sp{flex:1}#wl button.ob-btn{min-height:40px;padding:8px 14px!important;border-radius:12px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.05)!important;color:#f3ece0!important;font:700 14px Inter,system-ui,sans-serif!important;cursor:pointer;box-shadow:none!important;text-transform:none!important;letter-spacing:normal!important}#wl button.ob-btn.ob-go{background:#00ff77!important;border-color:#00ff77!important;color:#05170d!important}#wl button.ob-lien{padding:6px 4px!important;border:none!important;background:transparent!important;color:rgba(243,236,224,.6)!important;font:600 13.5px Inter,system-ui,sans-serif!important;text-decoration:underline;cursor:pointer;box-shadow:none!important}#wl .ob-conf{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.38);font-size:14px;line-height:1.45}#wl .ob-carte .ob-b{position:sticky;bottom:-14px;margin-bottom:-14px;padding:10px 0 14px;background:inherit}@media (max-width:640px){#wl .ob-carte{left:10px;right:10px;bottom:10px;width:auto;max-height:56vh;padding:14px 14px 12px}#wl .ob-d{display:none}#wl h2.ob-t{font-size:17px!important}#wl .ob-c p,#wl ul.ob-ul li{font-size:14px!important}}@media (prefers-reduced-motion:reduce){#wl .ob-trou,#wl .ob-trou.on,#wl .ob-carte,#wl .ob-barre i{transition:none;animation:none}}"; // visite guidée (onboarding), bloc ob- : voir obDemarrer
+  CSS += "#wl:not(#phx) .wrap:has(> .ip){padding-bottom:0!important}#wl:not(#phx) .ip{display:flex;flex-direction:column;max-width:880px;min-height:340px;margin:2px auto 0;border:1px solid var(--x-l1,rgba(255,255,255,.08));border-radius:20px;background:var(--x-bg1,#0f0d0a);box-shadow:var(--x-sh2,0 18px 40px -16px rgba(0,0,0,.7));overflow:hidden}#wl:not(#phx) .ip-top{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:11px 14px 11px 18px;border-bottom:1px solid var(--x-l1,rgba(255,255,255,.08));background:var(--x-bg2,#14110c)}#wl:not(#phx) .ip-ti{min-width:0}#wl:not(#phx) .ip-ti b{display:block;font-size:15px;font-weight:700;letter-spacing:-.012em;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip-ti span{display:block;font-size:12px;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .seg.ip-f{margin:0!important}#wl:not(#phx) .seg.ip-f button{padding:6px 12px!important;font-size:12.5px!important}#wl:not(#phx) .ip-fw{position:relative;flex:1 1 auto;min-height:0;display:flex}#wl:not(#phx) .ip .chat{flex:1 1 auto;min-height:0;max-width:none!important;display:flex;flex-direction:column;gap:0!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 16px}#wl:not(#phx) .ip .chat>:first-child{margin-top:auto}#wl:not(#phx) .ip-p{display:flex;flex-direction:column}#wl:not(#phx) button.ip-g{display:flex!important;align-items:center;gap:10px;width:100%!important;height:auto!important;margin:8px 0 0!important;padding:9px 12px!important;border-radius:12px!important;border:1px solid var(--x-l1,rgba(255,255,255,.08))!important;background:var(--x-s1,rgba(255,255,255,.03))!important;color:var(--x-tx2,rgba(243,236,224,.7))!important;-webkit-text-fill-color:currentColor!important;font:500 12.5px var(--x-font,Inter,system-ui,sans-serif)!important;text-align:left;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer;transition:background .15s,border-color .15s,color .15s!important}#wl:not(#phx) button.ip-g:hover{background:var(--x-s2,rgba(255,255,255,.05))!important;border-color:var(--x-l2,rgba(255,255,255,.12))!important;color:var(--x-tx,#f3ece0)!important}#wl:not(#phx) button.ip-g.on{position:sticky;top:4px;z-index:3;background:var(--x-glass,rgba(16,13,9,.85))!important;backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-color:var(--x-l2,rgba(255,255,255,.12))!important}#wl:not(#phx) .ip-g b{flex:0 0 auto;font-size:13.5px;font-weight:650;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip-c{flex:0 0 auto;display:inline-block;width:12px;text-align:center;font-size:17px;line-height:1;color:var(--x-tx3,rgba(243,236,224,.5));transition:transform .2s}#wl:not(#phx) .ip-g.on .ip-c{transform:rotate(90deg)}#wl:not(#phx) .ip-m{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip-e{flex:0 0 auto;margin-left:auto;font-size:12px;white-space:nowrap;color:var(--x-tx3,rgba(243,236,224,.5));font-variant-numeric:tabular-nums}#wl:not(#phx) .ip-nl{flex:0 0 auto;padding:1px 8px;border-radius:99px;background:var(--x-acc,#00ff77);color:var(--x-accon,#04140b);font-size:11px;font-weight:800}#wl:not(#phx) .ip-b{display:flex;flex-direction:column;padding:2px 0 4px}#wl:not(#phx) .ip-j{display:flex;justify-content:center;margin:14px 0 4px}#wl:not(#phx) .ip-j span{padding:3px 11px;border-radius:99px;background:var(--x-s2,rgba(255,255,255,.05));border:1px solid var(--x-l1,rgba(255,255,255,.08));font-size:11.5px;font-weight:600;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip-new{display:flex;align-items:center;gap:10px;margin:12px 0 2px}#wl:not(#phx) .ip-new::before,#wl:not(#phx) .ip-new::after{content:'';flex:1;height:1px;background:rgba(255,95,115,.55)}#wl:not(#phx) .ip-new span{font-size:11.5px;font-weight:700;color:#ff8d9b}#wl:not(#phx) .ip .bub{max-width:min(80%,640px)!important;margin-top:10px;padding:8px 12px!important;font-size:14.5px;line-height:1.5}#wl:not(#phx) .ip .bub.suite{margin-top:3px}#wl:not(#phx) .ip .bub.me.suite{border-top-right-radius:6px!important}#wl:not(#phx) .ip .bub:not(.me).suite{border-top-left-radius:6px!important}#wl:not(#phx) .ip .bub .who{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin-bottom:2px;font-size:12px;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip .bub .who b{font-weight:650;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip .bub.bot .who b{color:var(--x-ambt,#ffcf8a)}#wl:not(#phx) .ip-h{font-variant-numeric:tabular-nums}#wl:not(#phx) .ip-art{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wl:not(#phx) .ip-vide{margin:auto;padding:40px 0;text-align:center;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) button.ip-bas{position:absolute;right:18px;bottom:14px;z-index:4;display:grid!important;place-items:center;width:40px!important;height:40px!important;padding:0!important;border-radius:50%!important;border:1px solid var(--x-l2,rgba(255,255,255,.14))!important;background:var(--x-bg3,#1b1712)!important;color:var(--x-tx,#f3ece0)!important;-webkit-text-fill-color:currentColor!important;font-size:17px!important;line-height:1!important;box-shadow:var(--x-sh2,0 10px 30px rgba(0,0,0,.5))!important;cursor:pointer;opacity:0;transform:translateY(8px) scale(.9);pointer-events:none;transition:opacity .2s,transform .2s!important}#wl:not(#phx) button.ip-bas.on{opacity:1;transform:none;pointer-events:auto}#wl:not(#phx) button.ip-bas span{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--x-acc,#00ff77);color:var(--x-accon,#04140b);-webkit-text-fill-color:currentColor;font-size:11px;font-weight:800;line-height:18px}#wl:not(#phx) .ip .ecrit{margin:0;padding:2px 18px 4px;min-height:0;font-size:12px}#wl:not(#phx) .ip .ecrit:empty{display:none}#wl:not(#phx) .ip .composer{position:static!important;max-width:none!important;padding:10px 12px 12px!important;background:var(--x-bg2,#14110c)!important;border-top:1px solid var(--x-l1,rgba(255,255,255,.08))}#wl:not(#phx) .ip .composer textarea.in{min-height:48px!important;max-height:30vh;resize:none!important}#wl:not(#phx) .ip-ac{gap:6px!important;margin-top:8px;flex-wrap:wrap}#wl:not(#phx) .ip-lie{display:flex;align-items:center;gap:6px;font-size:12.5px!important}#wl:not(#phx) .ip-k{font-size:11.5px;color:var(--x-tx3,rgba(243,236,224,.5))}@media (max-width:640px){#wl:not(#phx) .ip{border-radius:16px}#wl:not(#phx) .ip-top{padding:9px 10px 9px 14px}#wl:not(#phx) .ip-ti span,#wl:not(#phx) .ip-k{display:none}#wl:not(#phx) .ip .chat{padding:2px 10px 14px}#wl:not(#phx) .ip .bub{max-width:88%!important}#wl:not(#phx) .ip-e{display:none}}"; // 📞 Interphone : fil de messagerie rangé par périodes (04/12/2026), bloc ip- : voir chatListe / ipBrancher
   // Mode clair (22/10/2026) : la feuille claire est DÉRIVÉE de la feuille sombre ci-dessus par PHTheme.deriverClair
   // (shared/theme-mode.js) et ne s'applique que sous « #wl.wl-clair » : le mode sombre reste identique.
   // Ici, les seuls compléments écrits à la main : sols du plan (attributs SVG) et textes forcés par le thème du site.
@@ -1329,45 +1330,159 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       '<button type="button" data-act="pjs-add" data-id="' + esc(key) + '">📎 Joindre un fichier</button></div>';
   }
   function pjsData(key) { return ((S.pjs && S.pjs[key]) || []).map(function (f) { return { nom: f.nom, type: f.type, data: f.data }; }); }
-  // Chat instantané (24/10/2026) : la liste se redessine seule (même pendant qu'on écrit), le message envoyé s'affiche tout de suite
-  // (« envoi… » puis confirmé), et on voit quand quelqu'un d'autre écrit (diffusion temps réel sans contenu, voir sonnette()).
-  function chatListe() {
-    var me = D().me.id, ms = D().messages;
-    var list = ms.map(function (m) {
-      var bot = !D().equipe.some(function (w) { return w.id === m.auteur; });
-      var btns = m.auteur === 'compta' ? '<div class="row" style="margin-top:8px">' + (/^\s*(🧾|💸)/.test(m.texte || '') || /facture/i.test((m.texte || '').slice(0, 40)) ? '<button class="btn small" data-act="voir-facture">🧾 Voir la facture</button>' : '<button class="btn small" data-act="pieces">🪙 Ouvrir les pièces</button>') + '</div>' : bot && m.article_id ? '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">' + (art(m.article_id) ? '<button class="btn small" data-act="pick-art" data-id="' + esc(m.article_id) + '">📰 Ouvrir l’enquête</button>' : '') +
-        (art(m.article_id) || D().fiches.some(function (f) { return f.article_id === m.article_id; }) ? btnMails(m.article_id) : '') + '</div>' : '';
-      return '<div class="bub' + (m.auteur === me ? ' me' : '') + (bot ? ' bot' : '') + '"><div class="who">' + esc(m.nom) + ' · ' + esc(when(m.le)) + (m.article_titre && !bot ? ' · 📰 ' + esc(m.article_titre) : '') + '</div>' + (m.texte ? esc(m.texte).replace(/\n/g, '<br>') : '') + (m.fichier ? fichierHTML(m.fichier) : '') + btns + '</div>';
-    }).join('');
-    list += (S.enAttente || []).map(function (p) {
-      return '<div class="bub me attente' + (p.ko ? ' ko' : '') + '"><div class="who">' + esc(D().me.nom || '') + ' · ' + (p.ko ? '⚠️ pas envoyé' : '⏳ envoi…') + '</div>' + (p.texte ? esc(p.texte).replace(/\n/g, '<br>') : '') + (p.fichier ? '<div>📎 ' + esc(p.fichier) + '</div>' : '') + '</div>';
-    }).join('');
-    return list || '<div class="muted">Pas encore de message.</div>';
-  }
   function ecritTxt() {
     var me = D().me.id, now = Date.now(), qui = Object.keys(S.ecrit || {}).filter(function (k) { return k !== me && now - S.ecrit[k].at < 4500; }).map(function (k) { return S.ecrit[k].nom; });
     return qui.length ? '✍️ ' + qui.join(', ') + (qui.length > 1 ? ' écrivent…' : ' écrit…') : '';
   }
   function majEcrit() { var e = S.root && S.root.querySelector('#wl-ecrit'); if (e) e.textContent = ecritTxt(); }
-  function majChat() {
-    var c = S.root && S.root.querySelector('#wl .chat, .chat'); if (!c) return;
-    var bas = window.innerHeight + (S.root.scrollTop || 0) >= S.root.scrollHeight - 160;
+  // Chat instantané (24/10/2026) : la liste se redessine seule (même pendant qu'on écrit), le message envoyé s'affiche tout de suite
+  // (« envoi… » puis confirmé), et on voit quand quelqu'un d'autre écrit (diffusion temps réel sans contenu, voir sonnette()).
+  // Fil de messagerie (04/12/2026, demande de Jonathan : « il faut descendre tout en bas à chaque fois », « trop de messages qui
+  // s'accumulent », « rangé par semaine, les 4 dernières semaines, puis par mois, puis par année, compact, ça se déroule ») :
+  // - le fil a son propre défilement, la zone d'écriture reste en bas, et il s'ouvre sur le dernier message (ou sur « Nouveaux messages ») ;
+  // - les messages sont rangés en périodes repliables : cette semaine, la semaine dernière, il y a 2 et 3 semaines, puis un mois par
+  //   ligne (12 derniers mois), puis une année par ligne. Seules les périodes ouvertes sont dessinées (une période fermée = une ligne) ;
+  // - ouvertes d'office : cette semaine (ou la période la plus récente si la semaine est vide) et toute période avec un message non lu ;
+  // - dans une période : séparateurs de jour, messages successifs d'une même personne regroupés, heure seule (le jour est au-dessus) ;
+  // - filtre Tout / Équipe / Le lab (messages des employés virtuels : votes, Secrétaire, Comptable…), bouton ↓ quand on est remonté.
+  var fZ = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+  var fJourLong = new Intl.DateTimeFormat('fr-CH', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+  var fJourCourt = new Intl.DateTimeFormat('fr-CH', { timeZone: TZ, day: 'numeric', month: 'short' });
+  var MOIS_IP = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  function ipJour(d) { // jour civil à Zurich : { n: numéro de jour, y, m }
+    var p = fZ.format(new Date(d)).split('-'), y = +p[0], m = +p[1], j = +p[2];
+    return { n: Math.round(Date.UTC(y, m - 1, j) / 864e5), y: y, m: m };
+  }
+  function ipLundi(n) { var wd = new Date(n * 864e5).getUTCDay(); return n - ((wd + 6) % 7); }
+  function ipPeriode(d, auj) {
+    var j = ipJour(d), sem = Math.round((ipLundi(auj.n) - ipLundi(j.n)) / 7);
+    if (sem <= 0) return { k: 'w0', t: 'Cette semaine', o: 0 };
+    if (sem === 1) return { k: 'w1', t: 'La semaine dernière', o: 1 };
+    if (sem <= 3) return { k: 'w' + sem, t: 'Il y a ' + sem + ' semaines', o: sem };
+    var mois = (auj.y - j.y) * 12 + (auj.m - j.m);
+    if (mois < 12) return { k: 'm' + j.y + '-' + j.m, t: MOIS_IP[j.m - 1].charAt(0).toUpperCase() + MOIS_IP[j.m - 1].slice(1) + (j.y !== auj.y ? ' ' + j.y : ''), o: 10 + mois };
+    return { k: 'a' + j.y, t: String(j.y), o: 100 + (auj.y - j.y) };
+  }
+  function ipEstBot(m) { return !D().equipe.some(function (w) { return w.id === m.auteur; }); }
+  function ipBulle(m, suite) {
+    var me = D().me.id, bot = ipEstBot(m);
+    var btns = m.auteur === 'compta' ? '<div class="row" style="margin-top:8px">' + (/^\s*(🧾|💸)/.test(m.texte || '') || /facture/i.test((m.texte || '').slice(0, 40)) ? '<button class="btn small" data-act="voir-facture">🧾 Voir la facture</button>' : '<button class="btn small" data-act="pieces">🪙 Ouvrir les pièces</button>') + '</div>' : bot && m.article_id ? '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">' + (art(m.article_id) ? '<button class="btn small" data-act="pick-art" data-id="' + esc(m.article_id) + '">📰 Ouvrir l’enquête</button>' : '') +
+      (art(m.article_id) || D().fiches.some(function (f) { return f.article_id === m.article_id; }) ? btnMails(m.article_id) : '') + '</div>' : '';
+    var who = suite ? '' : '<div class="who"><b>' + esc(m.nom) + '</b><span class="ip-h">' + esc(m.le ? hm(m.le) : '') + '</span>' + (m.article_titre && !bot ? '<span class="ip-art">📰 ' + esc(m.article_titre) + '</span>' : '') + '</div>';
+    return '<div class="bub' + (m.auteur === me ? ' me' : '') + (bot ? ' bot' : '') + (suite ? ' suite' : '') + '"' + (suite && m.le ? ' title="' + esc(hm(m.le)) + '"' : '') + '>' + who + (m.texte ? esc(m.texte).replace(/\n/g, '<br>') : '') + (m.fichier ? fichierHTML(m.fichier) : '') + btns + '</div>';
+  }
+  function chatListe() {
+    var me = D().me.id, auj = ipJour(Date.now()), filtre = S.ipFiltre || 'tout';
+    var vu = S.ipVuEntree != null ? S.ipVuEntree : vuId();
+    var ms = D().messages.filter(function (m) { return filtre === 'tout' || (filtre === 'lab' ? ipEstBot(m) : !ipEstBot(m)); });
+    var per = {}, ordre = [];
+    ms.forEach(function (m) {
+      var p = ipPeriode(m.le || Date.now(), auj);
+      if (!per[p.k]) { per[p.k] = { p: p, ms: [], nonlus: 0 }; ordre.push(p.k); }
+      per[p.k].ms.push(m);
+      if (m.auteur !== me && (Number(m.id) || 0) > vu) per[p.k].nonlus++;
+    });
+    ordre.sort(function (a, b) { return per[b].p.o - per[a].p.o; }); // du plus ancien au plus récent, de haut en bas
+    S.ipOuv = S.ipOuv || {};
+    var recent = ordre[ordre.length - 1], sepFait = false;
+    var h = ordre.map(function (k) {
+      var g = per[k], ouv = S.ipOuv[k] != null ? S.ipOuv[k] : (k === 'w0' || k === recent || g.nonlus > 0);
+      var gens = []; g.ms.forEach(function (m) { var n = String(m.nom || '').replace(/^[^A-Za-zÀ-ÿ]+/, ''); n = ipEstBot(m) ? n.replace(/^(Les?|La|L’|L')\s*/i, '') : n.split(' ')[0]; n = n.charAt(0).toUpperCase() + n.slice(1); if (n && gens.indexOf(n) < 0) gens.push(n); });
+      var d0 = g.ms[0].le, d1 = g.ms[g.ms.length - 1].le;
+      var etendue = d0 && d1 ? (ipJour(d0).n === ipJour(d1).n ? fJourCourt.format(new Date(d1)) : fJourCourt.format(new Date(d0)) + ' – ' + fJourCourt.format(new Date(d1))) : '';
+      var tete = '<button type="button" class="ip-g' + (ouv ? ' on' : '') + '" data-act="ip-grp" data-id="' + esc(k) + '" aria-expanded="' + (ouv ? 'true' : 'false') + '"><span class="ip-c" aria-hidden="true">›</span><b>' + esc(g.p.t) + '</b>' +
+        '<span class="ip-m">' + g.ms.length + ' message' + pl(g.ms.length) + (ouv ? '' : ' · ' + esc(gens.slice(0, 3).join(', ') + (gens.length > 3 ? '…' : ''))) + '</span>' +
+        (g.nonlus ? '<span class="ip-nl">' + g.nonlus + ' nouveau' + (g.nonlus > 1 ? 'x' : '') + '</span>' : '') + '<span class="ip-e">' + esc(etendue) + '</span></button>';
+      if (!ouv) return '<section class="ip-p" data-k="' + esc(k) + '">' + tete + '</section>';
+      var corps = '', jour = null, prec = null;
+      g.ms.forEach(function (m) {
+        var j = m.le ? ipJour(m.le).n : null;
+        if (j !== jour) {
+          jour = j; prec = null;
+          var lib = j === auj.n ? 'Aujourd’hui' : j === auj.n - 1 ? 'Hier' : m.le ? fJourLong.format(new Date(m.le)) : '';
+          corps += '<div class="ip-j"><span>' + esc(lib.charAt(0).toUpperCase() + lib.slice(1)) + '</span></div>';
+        }
+        if (!sepFait && m.auteur !== me && (Number(m.id) || 0) > vu) { sepFait = true; prec = null; corps += '<div class="ip-new" id="wl-ip-new"><span>Nouveaux messages</span></div>'; }
+        var suite = prec && prec.auteur === m.auteur && !m.fichier && Date.parse(m.le) - Date.parse(prec.le) < 10 * 60000;
+        corps += ipBulle(m, suite); prec = m;
+      });
+      return '<section class="ip-p on" data-k="' + esc(k) + '">' + tete + '<div class="ip-b">' + corps + '</div></section>';
+    }).join('');
+    h += (S.enAttente || []).map(function (p) {
+      return '<div class="bub me attente' + (p.ko ? ' ko' : '') + '"><div class="who"><b>' + esc(D().me.nom || '') + '</b><span class="ip-h">' + (p.ko ? '⚠️ pas envoyé' : '⏳ envoi…') + '</span></div>' + (p.texte ? esc(p.texte).replace(/\n/g, '<br>') : '') + (p.fichier ? '<div>📎 ' + esc(p.fichier) + '</div>' : '') + '</div>';
+    }).join('');
+    return h || '<div class="ip-vide">' + (filtre === 'tout' ? 'Pas encore de message.' : 'Aucun message dans ce filtre.') + '</div>';
+  }
+  function ipFil() { return S.root && S.root.querySelector('.ip .chat'); }
+  function ipEnBas(c) { return c.scrollTop + c.clientHeight >= c.scrollHeight - 80; }
+  function ipAllerEnBas(doux) { var c = ipFil(); if (!c) return; if (doux && c.scrollTo) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' }); else c.scrollTop = c.scrollHeight; S.ipNouv = 0; ipMajBas(); }
+  function ipMajBas() {
+    var c = ipFil(), b = S.root && S.root.querySelector('.ip-bas'); if (!c || !b) return;
+    var loin = !ipEnBas(c); b.classList.toggle('on', loin);
+    b.innerHTML = '↓' + (S.ipNouv && loin ? '<span>' + S.ipNouv + '</span>' : '');
+    if (!loin) S.ipNouv = 0;
+  }
+  // hauteur du fil : tout l'écran sous le menu, la zone d'écriture comprise (clavier du téléphone pris en compte)
+  function ipTaille() {
+    var ip = S.root && S.root.querySelector('.ip'); if (!ip) return;
+    var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    var haut = ip.getBoundingClientRect().top;
+    ip.style.height = Math.max(340, Math.floor(vh - haut - 12)) + 'px';
+  }
+  function ipBrancher(premier) {
+    var c = ipFil(); if (!c) return;
+    ipTaille();
+    if (!c.dataset.br) {
+      c.dataset.br = '1'; var att = false;
+      c.addEventListener('scroll', function () { if (att) return; att = true; requestAnimationFrame(function () { att = false; ipMajBas(); }); }, { passive: true });
+    }
+    if (!S.ipTailleBr) {
+      S.ipTailleBr = true;
+      window.addEventListener('resize', ipTaille);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', ipTaille);
+    }
+    if (premier) {
+      var sep = S.root.querySelector('#wl-ip-new');
+      if (sep && sep.offsetTop - c.offsetTop > c.clientHeight * 0.4) c.scrollTop = Math.max(0, sep.offsetTop - c.offsetTop - 60);
+      else c.scrollTop = c.scrollHeight;
+    }
+    ipMajBas();
+  }
+  function majChat(forcerBas) {
+    var c = ipFil(); if (!c) return;
+    var bas = ipEnBas(c), avant = c.scrollHeight, haut = c.scrollTop, nAvant = c.querySelectorAll('.bub').length;
     c.innerHTML = chatListe(); majEcrit();
-    if (bas) S.root.scrollTop = S.root.scrollHeight;
+    var nApres = c.querySelectorAll('.bub').length;
+    if (forcerBas || bas) c.scrollTop = c.scrollHeight;
+    else { c.scrollTop = haut; if (nApres > nAvant && c.scrollHeight > avant) S.ipNouv = (S.ipNouv || 0) + (nApres - nAvant); }
+    ipMajBas();
+  }
+  // ouvrir / fermer une période sans faire sauter le fil : on garde la ligne cliquée au même endroit à l'écran
+  function ipBasculer(k) {
+    var c = ipFil(); if (!c) return;
+    var g = c.querySelector('.ip-p[data-k="' + k + '"]'), ouvert = !!(g && g.classList.contains('on'));
+    var avant = g ? g.getBoundingClientRect().top : 0;
+    S.ipOuv = S.ipOuv || {}; S.ipOuv[k] = !ouvert;
+    c.innerHTML = chatListe(); majEcrit();
+    var g2 = c.querySelector('.ip-p[data-k="' + k + '"]');
+    if (g2) c.scrollTop += g2.getBoundingClientRect().top - avant;
+    ipMajBas();
   }
   function viewInterphone() {
     var fichiers = classeurFichiers();
     if (!S.factures) chargerFactures();
-    var list = chatListe();
-    var a = art(S.art);
-    return '<p class="muted" style="margin-top:14px">Les messages et fichiers entre la rédaction et le rédacteur en chef. Entrée pour envoyer, Maj + Entrée pour aller à la ligne. Les fichiers échangés sont rangés dans le classeur, à droite.</p>' + classeurHTML(fichiers) +
-      '<div class="chat">' + list + '</div><div id="wl-ecrit" class="ecrit">' + esc(ecritTxt()) + '</div>' +
-      '<div class="composer"><textarea class="in' + (S.miseEnForme ? ' wl-mef" disabled' : '"') + ' id="wl-msg" placeholder="' + (S.dicte ? '🎙️ Je vous écoute…' : 'Votre message…') + '" rows="3">' + esc(S.msgDraft || '') + '</textarea>' +
+    var a = art(S.art), f = S.ipFiltre || 'tout';
+    return classeurHTML(fichiers) + '<div class="ip">' +
+      '<div class="ip-top"><div class="ip-ti"><b>📞 Interphone</b><span>La rédaction et le rédacteur en chef</span></div>' +
+      '<div class="seg ip-f" role="tablist">' + [['tout', 'Tout'], ['equipe', 'Équipe'], ['lab', 'Le lab']].map(function (x) { return '<button type="button" role="tab" class="' + (f === x[0] ? 'on' : '') + '" data-act="ip-filtre" data-id="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="ip-fw"><div class="chat" role="log" aria-live="polite">' + chatListe() + '</div><button type="button" class="ip-bas" data-act="ip-bas" aria-label="Aller au dernier message">↓</button></div>' +
+      '<div id="wl-ecrit" class="ecrit">' + esc(ecritTxt()) + '</div>' +
+      '<div class="composer"><textarea class="in' + (S.miseEnForme ? ' wl-mef" disabled' : '"') + ' id="wl-msg" placeholder="' + (S.dicte ? '🎙️ Je vous écoute…' : 'Votre message…') + '" rows="2">' + esc(S.msgDraft || '') + '</textarea>' +
       '<div id="wl-pj-zone">' + pjZone() + '</div>' +
-      '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><input type="file" id="wl-pj" style="display:none"><button class="btn" data-act="pj-choisir" type="button">📎 Joindre un fichier</button>' +
-      (SR ? '<button class="btn mic' + (S.dicte ? ' on' : '') + '" data-act="dicter" type="button" title="Dicter le message (le texte s’écrit dans le champ, vous relisez puis envoyez)">' + (S.dicte ? '⏹️ Arrêter' : '🎙️ Dicter') + '</button>' : '') +
-      (a ? '<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl-msg-art"> lié à « ' + esc(a.titre.slice(0, 60)) + ' »</label>' : '') +
-      '<span style="flex:1"></span><button class="btn go" data-act="send-msg">Envoyer</button></div></div>';
+      '<div class="row ip-ac"><input type="file" id="wl-pj" style="display:none"><button class="btn small" data-act="pj-choisir" type="button" title="Joindre un fichier">📎 Fichier</button>' +
+      (SR ? '<button class="btn small mic' + (S.dicte ? ' on' : '') + '" data-act="dicter" type="button" title="Dicter le message (le texte s’écrit dans le champ, vous relisez puis envoyez)">' + (S.dicte ? '⏹️ Arrêter' : '🎙️ Dicter') + '</button>' : '') +
+      (a ? '<label class="muted ip-lie"><input type="checkbox" id="wl-msg-art"> lié à « ' + esc(a.titre.slice(0, 60)) + ' »</label>' : '') +
+      '<span class="ip-k">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</span><span style="flex:1"></span><button class="btn go" data-act="send-msg">Envoyer</button></div></div></div>';
   }
   // Classeur : tiroir replié sur le bord droit (poignée), ouvert par-dessus le fil sans rien pousser ; plein écran sur mobile.
   // 02/11/2026 : le classeur range aussi les factures émises (PDF du Comptable, wl-facture « liste » : chacun ne voit que les siennes,
@@ -6076,7 +6191,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     setTimeout(function () { S.clicking = null; }, 0);
     switch (name) {
       case 'refresh': refresh(); break;
-      case 'tab': S.tab = t.getAttribute('data-tab'); S.clsr = false; LS.set('wl-tab', S.tab); closePanel(); render(); break;
+      case 'tab': S.tab = t.getAttribute('data-tab'); S.clsr = false; LS.set('wl-tab', S.tab); closePanel(); render(); if (S.tab === 'interphone') ipAllerEnBas(); break;
+      case 'ip-grp': ipBasculer(id); break; // Interphone : ouvrir / fermer une période (04/12/2026)
+      case 'ip-filtre': S.ipFiltre = id || 'tout'; S.ipOuv = {}; var fl = S.root.querySelector('.ip-f'); if (fl) [].forEach.call(fl.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-id') === S.ipFiltre); }); majChat(true); break;
+      case 'ip-bas': ipAllerEnBas(true); break;
       case 'articles': openPanel('articles'); break;
       case 'pick-art': pickArt(id); break;
       case 'open-ag': openPanel(t.getAttribute('data-ag').replace(/^j:vide$/, 'chef')); break;
@@ -6723,7 +6841,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         // Envoi instantané (24/10/2026) : le message s'affiche tout de suite (« envoi… »), le champ se vide, l'écriture continue derrière.
         var att = { tmp: uid(), texte: m, fichier: pj ? pj.nom : '' };
         S.enAttente = (S.enAttente || []).concat([att]);
-        var ta0 = S.root.querySelector('#wl-msg'); if (ta0) ta0.value = ''; S.msgDraft = ''; S.pj = null; majPj(); majChat();
+        var ta0 = S.root.querySelector('#wl-msg'); if (ta0) ta0.value = ''; S.msgDraft = ''; S.pj = null; majPj(); majChat(true);
         rtEnvoyer('ecrit', { fini: true });
         api('ecrire', { texte: m, article_id: lien && lien.checked && a ? a.id : '', article_titre: lien && lien.checked && a ? a.titre : '',
           fichier: pj ? { nom: pj.nom, type: pj.type, data: pj.data } : null, categorie: pj ? pj.categorie : '' }).then(function () {
@@ -6810,11 +6928,13 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var ae = document.activeElement, composing = ae && w.contains(ae) && ae.id === 'wl-msg';
     var gx = PHL.lireDefilement(w, ['.floor', '.kan']);
     var qf = ae && w.contains(ae) && (ae.id === 'wl-q' || ae.id === 'wl-qa') ? { id: ae.id, a: ae.selectionStart, b: ae.selectionEnd } : null;
-    if (!composing) w.innerHTML = S.tab === 'articles' ? viewArticles() : S.tab === 'suivi' ? viewSuivi() : S.tab === 'interphone' ? viewInterphone() : viewBureau();
-    else if (S.tab === 'interphone') majChat();
+    var ipDeja = S.tab === 'interphone' && !!w.querySelector('.ip'); // fil déjà affiché : on ne met à jour que les messages (le défilement reste)
+    if (S.tab === 'interphone' && !ipDeja) S.ipVuEntree = vuId(); else if (S.tab !== 'interphone') S.ipVuEntree = null;
+    if (!composing && !ipDeja) w.innerHTML = S.tab === 'articles' ? viewArticles() : S.tab === 'suivi' ? viewSuivi() : S.tab === 'interphone' ? viewInterphone() : viewBureau();
+    else if (S.tab === 'interphone') { majChat(); majClasseurCompte(); }
     if (qf) { var nq = w.querySelector('#' + qf.id); if (nq) { nq.focus({ preventScroll: true }); try { nq.setSelectionRange(qf.a, qf.b); } catch (e) {} } }
     PHL.remettreDefilement(w, gx);
-    if (S.tab === 'interphone') { marquerVu(); r.querySelector('.tabs').innerHTML = tabs(); }
+    if (S.tab === 'interphone') { if (!ipDeja && !composing) { r.scrollTop = 0; ipBrancher(true); } marquerVu(); r.querySelector('.tabs').innerHTML = tabs(); }
     paintPanel(); paintDoc(); markBusy();
   }
 
