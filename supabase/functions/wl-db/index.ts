@@ -364,11 +364,52 @@ async function relancePrete(b: any) {
   const { data } = await db.from("wl_fiches").update({ relance_sujet: sujet, relance_corps: corps, relance_prete_le: new Date().toISOString(), historique: JSON.stringify(h.slice(-60)) })
     .eq("fiche_id", id).eq("statut", "envoyé").select();
   if (!data || !data.length) return { ok: true, pose: false, why: "fiche modifiée entre-temps" };
-  const jours = f.envoye_le ? Math.max(1, Math.floor((Date.now() - Date.parse(f.envoye_le)) / 864e5)) : 0;
-  const texte = "⏰ Relance prête pour " + (f.contact_nom || f.contact_email || "un contact") + (f.article_titre ? " (article « " + f.article_titre + " »)" : "") + " : pas de réponse depuis " + jours + " jours. Relisez-la dans sa fiche puis envoyez-la, ou ignorez-la.";
-  await db.from("wl_messages").insert({ auteur: "secretaire", nom: NOMS.secretaire, texte, article_id: f.article_id || null, article_titre: f.article_titre || null });
-  await push([String(f.redacteur || "")], "⏰ Relance prête : " + (f.contact_nom || ""), (f.article_titre || "") + " — pas de réponse depuis " + jours + " jours", "suivi");
+  await recapRelances();
   return { ok: true, pose: true, fiche_id: id };
+}
+// Récapitulatif quotidien des relances (04/12/2026, demande de Jonathan : un message « ⏰ Relance prête pour X » par chercheur et par
+// jour encombrait l'Interphone). La tournée de 9 h appelle relance_prete une fois par fiche, presque toutes dans la même seconde :
+// chaque appel attend un court instant (avec un décalage au hasard), puis reconstruit depuis la base LA liste des relances posées
+// aujourd'hui (heure de Zurich) et l'écrit dans UN seul message de la Secrétaire, repéré par categorie = « recap-relances:AAAA-MM-JJ ».
+// Le premier appel réveillé crée le message et envoie une seule notification par rédacteur ; les suivants ne font que le mettre à jour.
+// En cas de création simultanée, le message le plus ancien est gardé et les doublons supprimés.
+function jourZurich(d = new Date()) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(d); }
+function debutJourZurich(z: string) {
+  const [y, m, j] = z.split("-").map(Number), midi = new Date(Date.UTC(y, m - 1, j, 12));
+  const dec = Date.parse(midi.toLocaleString("en-US", { timeZone: "Europe/Zurich" })) - Date.parse(midi.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(Date.UTC(y, m - 1, j) - dec).toISOString();
+}
+async function recapRelances() {
+  await new Promise((r) => setTimeout(r, 1200 + Math.floor(Math.random() * 1800)));
+  const z = jourZurich(), cle = "recap-relances:" + z;
+  const { data: fs } = await db.from("wl_fiches").select("fiche_id,contact_nom,contact_email,article_titre,redacteur,envoye_le,relance_prete_le,statut")
+    .gte("relance_prete_le", debutJourZurich(z)).eq("statut", "envoyé").order("relance_prete_le", { ascending: true }).limit(60);
+  const l = (fs || []) as any[];
+  if (!l.length) return;
+  const ligne = (f: any) => {
+    const jours = f.envoye_le ? Math.max(1, Math.floor((Date.now() - Date.parse(f.envoye_le)) / 864e5)) : 0;
+    return "• " + (f.contact_nom || f.contact_email || "un contact") + (f.article_titre ? " — « " + f.article_titre + " »" : "") + (jours ? " (sans réponse depuis " + jours + " j)" : "");
+  };
+  const texte = "⏰ Relances prêtes aujourd’hui (" + l.length + ") : pas de réponse à la première demande. Relisez chacune dans sa fiche, puis envoyez-la ou ignorez-la.\n" + l.map(ligne).join("\n");
+  const { data: ex } = await db.from("wl_messages").select("id,texte").eq("auteur", "secretaire").eq("categorie", cle).order("id", { ascending: true });
+  const deja = (ex || []) as any[];
+  if (!deja.length) {
+    await db.from("wl_messages").insert({ auteur: "secretaire", nom: NOMS.secretaire, texte, categorie: cle });
+    const { data: ex2 } = await db.from("wl_messages").select("id").eq("auteur", "secretaire").eq("categorie", cle).order("id", { ascending: true });
+    const ids = ((ex2 || []) as any[]).map((x) => x.id);
+    if (ids.length > 1) await db.from("wl_messages").delete().in("id", ids.slice(1)); // création simultanée : on garde le plus ancien
+    if (ids.length > 1 && ids[0] !== undefined) await db.from("wl_messages").update({ texte }).eq("id", ids[0]);
+    // une seule notification par rédacteur concerné, avec ses relances à lui
+    const parRed: Record<string, any[]> = {};
+    for (const f of l) { const r = String(f.redacteur || ""); if (r) (parRed[r] = parRed[r] || []).push(f); }
+    for (const [r, lr] of Object.entries(parRed)) {
+      const noms = lr.map((f) => f.contact_nom || f.contact_email || "un contact");
+      await push([r], "⏰ " + lr.length + " relance" + (lr.length > 1 ? "s prêtes" : " prête"), noms.slice(0, 4).join(", ") + (noms.length > 4 ? "…" : "") + " — à relire dans le Writinglab", "suivi");
+    }
+    return;
+  }
+  if (deja.length > 1) await db.from("wl_messages").delete().in("id", deja.slice(1).map((x) => x.id));
+  if (deja[0].texte !== texte) await db.from("wl_messages").update({ texte }).eq("id", deja[0].id);
 }
 // ---------- Alertes de panne (22/10/2026) ----------
 // Une alerte par clé (workflow + nœud) et par heure au plus : message « 🚨 » dans l'Interphone + push au rédacteur en chef.
