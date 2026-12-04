@@ -6944,6 +6944,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var font = document.createElement('link'); font.rel = 'stylesheet';
     font.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap';
     document.head.appendChild(font);
+    try { if (PHL.premium) { var PREM = PHL.premium('#wl', { acc: '#00ff77', accRgb: '0,255,119', clair: 'wl-clair' }); CSS += '\n' + PREM.css; CSS_CLAIR_MAIN += '\n' + PREM.clair; } } catch (e) { /* habillage premium (shared/lab-core.js, 04/12/2026) : sans lui, l'ancien style reste */ }
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     try { if (window.PHTheme && PHTheme.deriverClair) { var stc = document.createElement('style'); stc.id = 'wl-clair-css'; stc.textContent = PHTheme.deriverClair(CSS, '#wl', '#wl.wl-clair') + '\n' + CSS_CLAIR_MAIN; document.head.appendChild(stc); } } catch (e) { /* pas de mode clair : le lab reste sombre */ }
     var r = document.createElement('div'); r.id = 'wl';
