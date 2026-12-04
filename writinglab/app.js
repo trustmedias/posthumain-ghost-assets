@@ -1257,6 +1257,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     return '<div class="dcard ' + s[2] + '" tabindex="0" role="button" data-act="' + (f.statut === 'brouillon' ? 'open-valid' : 'open-fiche') + '" data-id="' + esc(f.fiche_id) + '"><div class="k">' + s[0] + ' ' + esc(s[1]) + ' · ' + og[0] + ' ' + og[1] + (D().me.chef ? ' · ' + esc(qui(f)) : '') + '</div>' +
       '<div class="ti">' + nomFiche(f) + '</div><div class="su">' + esc([f.contact.role, f.contact.institution].filter(Boolean).join(', ')) + '</div>' +
       '<div class="su">📰 ' + esc(f.article_titre || 'sans article') + '</div>' + (extra || '') +
+      (f.attente && f.reponse_le ? '<div class="su">💬 <b>a répondu ' + esc(when(f.reponse_le)) + '</b> · ' + (f.attente.type === 'suite' ? 'suite envoyée ' : 'réponse traitée ') + esc(when(f.attente.le)) + ', on attend la suite</div>' : '') + // 04/12/2026 : on voit qu'il y a eu une réponse (Jonathan ne la retrouvait pas)
       (relancePrete(f) ? '<div class="su">⏰ <b>relance prête à valider</b></div>' : '') + (relanceInfo(f) ? '<div class="su">🔁 ' + esc(relanceInfo(f)) + '</div>' : '') +
       (estRebond(f) && f.statut !== 'rebond' ? '<div class="su"><b>✉️ adresse invalide</b></div>' : '') + '</div>';
   }
