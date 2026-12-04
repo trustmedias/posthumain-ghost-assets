@@ -3881,7 +3881,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // Phrases de la note qui disent ce qui ne va pas (relectures faites avant le champ « à corriger » du 04/12/2026).
   function rlSurligner(note) {
     return (String(note).match(/[^.!?]+[.!?]*\s*/g) || [String(note)]).map(function (ph) {
-      return /(faux|fausse|erron|incorrect|inexact|impr[ée]cis|corrig|devrait|il faut|[àa] revoir|manque|absent|ne correspond|contredi|incoh[ée]ren|trompeu|mal |n.est pas|ne dit pas|au lieu de|plut[ôo]t que)/i.test(ph) ? '<mark class="rl-mk">' + esc(ph.trim()) + '</mark> ' : esc(ph);
+      return /(faux|fausse|erron|incorrect|inexact|impr[ée]cis|corrig|devrait|il faut|[àa] revoir|manque|absent|ne correspond|contredi|incoh[ée]ren|trompeu|mal |n.est pas|ne dit pas|au lieu de|plut[ôo]t que|en revanche|cependant|toutefois|alors que|^\s*mais\b|^\s*or\b)/i.test(ph) ? '<mark class="rl-mk">' + esc(ph.trim()) + '</mark> ' : esc(ph);
     }).join('');
   }
   // ✏️ Légende du graphique k (04/12/2026, demande de Jonathan) : légende actuelle, légende corrigée proposée par l'audit (modifiable),
