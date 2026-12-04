@@ -24,7 +24,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe, parEmail, type Membre } from "./equipe.ts";
 import { contexteKb } from "./kb.ts";
 import { blocsPayants, extraitGuide, marquerCoupure, messageConversion, normaliserCoupure, OUTIL_CONVERSION, poserCoupure, raisonRefus, systemeConversion } from "./premium.ts";
-import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, normaliserCorrections, remplacerImage } from "./blocs.ts";
+import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, normaliserCorrections, remplacerImage, remplacerLegende } from "./blocs.ts";
 import { bilan, changementsHumains, changementsIA, mapperVerdict, messageJuge, nbChangementsJournaliste, type Ordre, OUTIL_VERDICT, type Revision, systemeJuge, textesDe } from "./comparaison.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -167,6 +167,8 @@ const OUTIL = {
     sources_audit: { type: "array", description: "Une ligne par source de la liste (et par source ajoutée).", items: { type: "object", properties: { n: { type: "integer" }, url: { type: "string" },
       verdict: { type: "string", enum: ["ok", "corrigee", "remplacee", "ajoutee", "retiree", "inaccessible"] }, note: { type: "string", description: "La page soutient-elle la phrase, ce qu'elle dit de plus ou de contraire, titre et date exacts, ce qui a été fait." } } } },
     graphiques: { type: "array", items: { type: "object", properties: { bloc: { type: "integer" }, verdict: { type: "string", enum: ["juste", "imprecision", "faute", "non_verifie"] }, note: { type: "string" }, a_refaire: { type: "boolean", description: "Vrai seulement pour une vraie faute (chiffre ou unité faux, source qui ne dit pas ce chiffre, graphique aberrant ou trompeur, contradiction avec le texte)." },
+      a_corriger: { type: "string", description: "Pour tout graphique qui n'est pas « juste » : UNE phrase courte et directe qui dit seulement ce qu'il faut corriger (dans le graphique et/ou sa légende), sans rappeler ce qui va bien. Vide si le graphique est juste." },
+      legende_corrigee: { type: "string", description: "Si la légende actuelle est fausse, imprécise, incomplète ou contredit le graphique ou sa source : la légende complète corrigée, prête à remplacer l'actuelle telle quelle (même style, avec la source). Vide si la légende est bonne." },
       refaire: { type: "object", description: "Pour tout graphique qui n'est pas « juste » : les données corrigées et sourcées du graphique refait.", properties: { titre: { type: "string" }, type: { type: "string", enum: ["barres", "barres_horizontales", "barres_groupees", "courbe"] }, unite: { type: "string" },
         series: { type: "array", items: { type: "object", properties: { nom: { type: "string" }, points: { type: "array", items: { type: "object", properties: { label: { type: "string" }, valeur: { type: "number" } } } } } } },
         source: { type: "string", description: "Source exacte des chiffres (nom et URL)." }, legende: { type: "string", description: "Légende sous le graphique, avec la source." }, changement: { type: "string", description: "Ce qui change par rapport au graphique d'origine." } } } } } },
@@ -187,7 +189,7 @@ function systeme(skill: string, guide: string, lundi: string, kb: string) {
       "Chaque correction a un « resume » d'une phrase (ce qui change et pourquoi), des « details » s'il y a plusieurs changements dans le bloc, ses « categories » et, pour un fait corrigé, l'URL de la source qui le justifie. Le rédacteur en chef valide chaque correction une par une sur son téléphone : ne touche pas un bloc sans raison, mais corrige vraiment tout ce qui doit l'être.",
       "La visibilité de l'article (premium ou non) et son statut ne changent jamais. Un article est premium seulement si sa visibilité est paid ou tiers.",
     ].map((x) => "- " + x).join("\n"),
-    "=== MÉTHODE : LA RELECTURE DU LUNDI ===\n1. Correction complète selon le skill revise-article ci-dessous (toutes ses passes, y compris la passe premium si l'article est premium, et sa vérification de préservation pour le texte que tu rends).\n2. Audit complet des sources, puis 3. audit des graphiques, selon les consignes de Jonathan plus bas. Outils : web_search et web_fetch. Ouvre CHAQUE URL de la liste des sources avec web_fetch. Une page qui refuse le serveur (403, anti-robot) est « inaccessible » (lien sans doute valide), jamais déclarée morte. Les graphiques te sont joints en images après l'article ; un graphique dont l'image manque est « non_verifie ».",
+    "=== MÉTHODE : LA RELECTURE DU LUNDI ===\n1. Correction complète selon le skill revise-article ci-dessous (toutes ses passes, y compris la passe premium si l'article est premium, et sa vérification de préservation pour le texte que tu rends).\n2. Audit complet des sources, puis 3. audit des graphiques, selon les consignes de Jonathan plus bas. Outils : web_search et web_fetch. Ouvre CHAQUE URL de la liste des sources avec web_fetch. Une page qui refuse le serveur (403, anti-robot) est « inaccessible » (lien sans doute valide), jamais déclarée morte. Les graphiques te sont joints en images après l'article ; un graphique dont l'image manque est « non_verifie ». Pour chaque graphique qui n'est pas « juste », écris dans « a_corriger » la seule chose à corriger, en une phrase (la note garde l'explication complète) ; la légende fait partie du graphique : si elle est fausse ou incomplète, donne la légende corrigée complète dans « legende_corrigee », même quand les chiffres du graphique sont bons.",
     "=== SKILL posthumain-revision:revise-article (SKILL.md) ===\n" + skill,
     "=== SKILL : references/revision-guide.md ===\n" + guide,
     "=== CONSIGNES DE JONATHAN (relecture du lundi ; elles priment sur le skill quand elles le contredisent) ===\n" + lundi,
@@ -499,7 +501,7 @@ async function terminer(row: any, msg: any) {
     // deno-lint-ignore no-explicit-any
     sources_audit: (Array.isArray(o.sources_audit) ? o.sources_audit : []).slice(0, 40).map((x: any) => ({ n: Number(x?.n) || 0, url: court(x?.url, 600), verdict: court(x?.verdict, 20), note: court(x?.note, 700) })),
     // deno-lint-ignore no-explicit-any
-    graphiques: (Array.isArray(o.graphiques) ? o.graphiques : []).slice(0, 12).map((x: any) => ({ bloc: Number(x?.bloc), verdict: court(x?.verdict, 20), note: court(x?.note, 700), a_refaire: x?.a_refaire === true, src: ((row.blocs || []).find((b: Bloc) => b.i === Number(x?.bloc)) || {}).src || "", refaire: specGraphique(x?.refaire) })),
+    graphiques: (Array.isArray(o.graphiques) ? o.graphiques : []).slice(0, 12).map((x: any) => ({ bloc: Number(x?.bloc), verdict: court(x?.verdict, 20), note: court(x?.note, 700), a_corriger: court(x?.a_corriger, 400), legende_corrigee: court(x?.legende_corrigee, 600), a_refaire: x?.a_refaire === true, src: ((row.blocs || []).find((b: Bloc) => b.i === Number(x?.bloc)) || {}).src || "", refaire: specGraphique(x?.refaire) })),
     suggestions: liste(o.suggestions, 12, 600), a_verifier: liste(o.a_verifier, 12, 600), preservation: court(o.preservation, 1200),
     stats: { tours: row.tours + 1, recherches: Number(msg.usage?.server_tool_use?.web_search_requests || 0), pages: nbFetch },
   };
@@ -700,6 +702,59 @@ function graphiquesDans(lex: any, graphes: any[], ks: number[]): number[] {
   const faits: number[] = [];
   for (const g of graphes || []) if (g.statut === "pret" && ks.includes(g.k) && remplacerImage(lex, g.src_avant, { src: g.src, largeur: g.largeur, hauteur: g.hauteur, legende: g.legende, alt: g.alt })) faits.push(g.k);
   return faits;
+}
+
+// ---------- Légende d'un graphique (04/12/2026) ----------
+// Image actuelle du graphique k dans l'article : le graphique refait s'il a déjà été posé, sinon celui d'origine.
+// deno-lint-ignore no-explicit-any
+function srcActuel(row: any, k: number): string {
+  const g = (row.resultat?.graphiques || [])[k] || {}, j = (row.graphes || []).find((x: { k: number }) => x.k === k);
+  return j && j.statut === "applique" && j.src ? String(j.src) : String(g.src || "");
+}
+async function proposerLegende(id: number, k: number, qui: string) {
+  const { data } = await db.from("wl_relectures").select("id,titre,blocs,resultat,graphes").eq("id", id).limit(1);
+  const row = data && data[0]; if (!row) return { ok: false, why: "relecture introuvable" };
+  const g = (row.resultat?.graphiques || [])[k]; if (!g) return { ok: false, why: "graphique introuvable" };
+  const src = srcActuel(row, k), bloc = (row.blocs || []).find((x: Bloc) => x.src === g.src) || {};
+  const actuelle = String(g.legende_appliquee?.texte || (bloc as Bloc).legende || "");
+  const contenu: unknown[] = [];
+  if (/^https:\/\//.test(src)) contenu.push({ type: "image", source: { type: "url", url: src } });
+  contenu.push({ type: "text", text: [
+    "Article Posthumain : « " + court(row.titre, 200) + " ».",
+    "Légende actuelle du graphique : « " + (actuelle || "(aucune)") + " »",
+    "Audit du Correcteur : " + (g.note || "(aucun)"),
+    g.a_corriger ? "Ce qu'il faut corriger : " + g.a_corriger : "",
+    g.refaire?.source ? "Source exacte des chiffres : " + g.refaire.source : "",
+    g.legende_corrigee ? "Légende proposée par l'audit : « " + g.legende_corrigee + " »" : "",
+    "Écris la légende corrigée de CE graphique (le graphique joint), en français, prête à remplacer l'actuelle telle quelle : même style et même longueur à peu près, avec la source. Corrige seulement ce que l'audit signale, ne change rien d'autre. Réponds par la légende seule, sans guillemets ni commentaire.",
+  ].filter(Boolean).join("\n") });
+  const r = await anthropic("messages", { method: "POST", body: JSON.stringify({ model: MODELE, max_tokens: 2000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, messages: [{ role: "user", content: contenu }] }) });
+  // deno-lint-ignore no-explicit-any
+  const msg: any = await r.json().catch(() => ({}));
+  if (!r.ok) return { ok: false, why: "le Correcteur n’a pas pu écrire la légende (" + r.status + ")" };
+  try { const u = msg.usage || {}; await db.from("wl_couts").insert({ membre: qui || null, usage: "relecture_legende", modele: String(msg.model || MODELE), tokens_in: Number(u.input_tokens || 0) + Number(u.cache_read_input_tokens || 0) + Number(u.cache_creation_input_tokens || 0), tokens_out: Number(u.output_tokens || 0), cout_eur: Math.round(((Number(u.input_tokens || 0) * 4 + Number(u.output_tokens || 0) * 20) / 1e6) * 0.92 * 1e5) / 1e5 }); } catch (_) { /* coût non noté */ }
+  const texte = (msg.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("").trim().replace(/^[«"“]\s*|\s*[»"”]$/g, "");
+  if (!texte) return { ok: false, why: "réponse vide, réessayez" };
+  return { ok: true, legende: court(texte, 600) };
+}
+async function appliquerLegende(id: number, k: number, legende: string, qui: string) {
+  const texte = court(legende, 600);
+  if (!texte) return { ok: false, why: "légende vide" };
+  const { data } = await db.from("wl_relectures").select("id,post_id,resultat,graphes").eq("id", id).limit(1);
+  const row = data && data[0]; if (!row) return { ok: false, why: "relecture introuvable" };
+  if (!(row.resultat?.graphiques || [])[k]) return { ok: false, why: "graphique introuvable" };
+  const src = srcActuel(row, k);
+  for (let essai = 0; essai < 2; essai++) {
+    const p = await lirePost(row.post_id);
+    const lex = JSON.parse(p.lexical);
+    if (!remplacerLegende(lex, src, texte)) return { ok: false, why: "le graphique n’est plus dans l’article (remplacé ou supprimé)" };
+    try { await ghost(`posts/${p.id}/`, "PUT", { posts: [{ lexical: JSON.stringify(lex), updated_at: p.updated_at }] }); }
+    catch (e) { if ((e as { statut?: number }).statut === 409 && essai === 0) continue; throw e; }
+    const R = row.resultat; R.graphiques[k] = { ...R.graphiques[k], legende_appliquee: { texte, le: new Date().toISOString(), par: qui } };
+    await db.from("wl_relectures").update({ resultat: R }).eq("id", row.id);
+    return { ok: true, legende: texte };
+  }
+  return { ok: false, why: "Ghost a refusé l’enregistrement : réessayez" };
 }
 
 // ---------- Valider : appliquer dans Ghost ----------
@@ -1018,7 +1073,7 @@ Deno.serve(async (req) => {
     if (!me) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
     let joursJ: number[] = [];
     if (!me.chef) {
-      if (!["liste", "detail", "valider", "refaire_graphique", "appliquer_graphique"].includes(String(b.action))) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
+      if (!["liste", "detail", "valider", "refaire_graphique", "appliquer_graphique", "proposer_legende", "appliquer_legende"].includes(String(b.action))) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
       joursJ = (await lireAuto()).journalistes;
       if (!joursJ.length) return b.action === "liste" ? out({ ok: true, ferme: true, relectures: [] }) : out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
       if (b.action !== "liste") {
@@ -1059,6 +1114,11 @@ Deno.serve(async (req) => {
       }
       return out({ ok: false, why: "Ghost a refusé l’enregistrement : réessayez" });
     }
+    // ✏️ Légende d'un graphique (04/12/2026, demande de Jonathan : l'audit disait parfois « le graphique est bon, c'est la légende qui est
+    // fausse » sans aucun moyen de la corriger depuis le lab). proposer_legende : réécrit la légende selon l'audit (rien n'est écrit) ;
+    // appliquer_legende : remplace la légende de CE graphique dans Ghost (Lexical, rien d'autre ne bouge) et garde la trace dans la relecture.
+    if (b.action === "proposer_legende") return out(await proposerLegende(Number(b.id), Number(b.k), me.id));
+    if (b.action === "appliquer_legende") return out(await appliquerLegende(Number(b.id), Number(b.k), String(b.legende || ""), me.id));
     if (b.action === "ecarter") {
       const { error } = await db.from("wl_relectures").update({ statut: "ecartee", updated_at: new Date().toISOString() }).eq("id", Number(b.id)).in("statut", ["prete", "erreur", "en_cours"]);
       if (error) return out({ ok: false, why: error.message });

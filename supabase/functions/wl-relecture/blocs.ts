@@ -250,6 +250,13 @@ export function remplacerImage(lex: Any, srcAvant: string, n: { src: string; lar
   if (n.alt) img.alt = n.alt;
   return true;
 }
+// Légende seule d'une image (graphique) retrouvée par son adresse (04/12/2026 : « ✏️ Corriger la légende » du Correcteur).
+export function remplacerLegende(lex: Any, src: string, legende: string): boolean {
+  const img = (lireLexical(lex).root.children as Any[]).find((x) => x.type === "image" && String(x.src || "") === src);
+  if (!img) return false;
+  img.caption = '<span style="white-space: pre-wrap;">' + escH(legende) + "</span>";
+  return true;
+}
 // Dimensions d'une image JPEG ou PNG (en-tête seulement).
 export function dimensionsImage(b: Uint8Array): { largeur: number; hauteur: number } | null {
   if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) return { largeur: (b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0, hauteur: (b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) >>> 0 };

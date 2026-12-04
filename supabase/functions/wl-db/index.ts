@@ -133,7 +133,12 @@ async function apresEcriture(table: string, action: string, row: Record<string, 
       }
     }
     if (table === "fiches" && row.statut === "a répondu") {
-      for (const f of data || []) await push([String(f.redacteur || ""), ...CHEFS], "📬 Réponse de " + (f.contact_nom || "votre contact"), "Pour « " + (f.article_titre || "") + " » : la réponse est rangée dans sa fiche.", "suivi");
+      // 04/12/2026 : réponse automatique (absence) repérée par la relève : notification distincte, pour ne pas faire croire à une vraie réponse
+      for (const f of data || []) {
+        const dern = parse(f.historique).slice(-1)[0] || {}, auto = /^réponse automatique/.test(String(dern.e || ""));
+        await push([String(f.redacteur || ""), ...CHEFS], (auto ? "🤖 Réponse automatique de " : "📬 Réponse de ") + (f.contact_nom || "votre contact"),
+          auto ? "Absence ou message automatique. Sa vraie réponse sera rangée dans la fiche quand elle arrivera." : "Pour « " + (f.article_titre || "") + " » : la réponse est rangée dans sa fiche.", "suivi");
+      }
     }
   } catch (_) { /* jamais bloquant */ }
 }
