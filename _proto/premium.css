@@ -114,3 +114,7 @@
 § button.clsr-h{background:var(--x-glass)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-color:var(--x-l2)!important;box-shadow:var(--x-sh2)!important;border-radius:14px 0 0 14px!important}
 § .clsr-top{border-bottom-color:var(--x-l1)!important}
 @media (prefers-reduced-motion:reduce){§ .card,§ .ar,§ .dcard,§ .btn,§ .panel,§ .clsr{transition:none!important}§ .card:hover,§ .ar:hover,§ .dcard:hover{transform:none!important}}
+§ .floor svg rect[stroke="rgba(243,236,224,.16)"]{stroke:rgba(255,255,255,.1);stroke-width:2px}
+§ .floor svg .roomname{letter-spacing:.22em;fill:rgba(236,238,241,.36)}
+§ .floor svg .lbl{font-family:var(--x-font);font-weight:700;letter-spacing:-.01em}
+§ .floor svg .lbl2{font-family:var(--x-font);fill:rgba(236,238,241,.55)}
