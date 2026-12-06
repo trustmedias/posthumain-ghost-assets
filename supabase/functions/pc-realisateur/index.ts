@@ -1038,9 +1038,15 @@ async function agenda() {
 //    à la main depuis Ghost.
 const ADMIN = () => env("GHOST_ADMIN_API_URL").replace(/\/+$/g, "");
 const escM = (s: string) => String(s || "").replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]!));
-const bouton = (txt: string, url: string, plein = true) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:14px 0 4px"><tr><td style="background:${plein ? "#00c25a" : "#ffffff"};border:2px solid #00c25a;border-radius:6px"><a href="${url}" style="display:inline-block;padding:12px 22px;font-family:Menlo,Consolas,monospace;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${plein ? "#04120a" : "#00813e"};text-decoration:none">${escM(txt)}</a></td></tr></table>`;
-// une carte réservée à une partie des lecteurs : bloc HTML marqué, ciblé ensuite dans le Lexical de Ghost
-const carte = (marque: string, inner: string) => `<!--kg-card-begin: html--><div ${marque} style="border:1px solid #cfe9d9;border-left:4px solid #00c25a;border-radius:6px;padding:16px 18px;margin:18px 0;background:#f4fbf7">${inner}</div><!--kg-card-end: html-->`;
+// boutons posés sur l'encart vert : sombre plein (principal) ou contour sombre (secondaire). Jamais de nom de police entre guillemets.
+const bouton = (txt: string, url: string, plein = true) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px 8px 0 0;display:inline-table"><tr><td style="background:${plein ? "#04120a" : "#00f170"};border:2px solid #04120a;border-radius:4px"><a href="${url}" style="display:inline-block;padding:11px 20px;font-family:Menlo,Consolas,monospace;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${plein ? "#00f170" : "#04120a"};text-decoration:none">${escM(txt)}</a></td></tr></table>`;
+// une carte réservée à une partie des lecteurs : encart vert vif (comme ceux du site, lisible en mode clair comme en mode sombre),
+// bloc HTML marqué, ciblé ensuite dans le Lexical de Ghost
+const carte = (marque: string, inner: string) => `<!--kg-card-begin: html--><div ${marque} style="background:#00f170;color:#04120a;border-radius:6px;padding:18px 20px;margin:22px 0;line-height:1.5">${inner}</div><!--kg-card-end: html-->`;
+const etiquette = (t: string) => `<p style="margin:0 0 8px;font-family:Menlo,Consolas,monospace;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#04120a">${escM(t)}</p>`;
+const pc = (t: string) => `<p style="margin:0 0 8px;color:#04120a">${t}</p>`;
+const figure = (src: string, alt: string, legende: string) => `<figure class="kg-card kg-image-card kg-card-hascaption"><img src="${src}" class="kg-image" alt="${escM(alt)}" loading="lazy" width="1600"><figcaption>${legende}</figcaption></figure>`;
+const MEDIAS = "https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@758bf7b57572ead72eab550a316cd0e853607884/podcast/medias/";
 function prochaineDate(c: Config, apres = Date.now()): Date | null {
   const [h, m] = String(c.heure || "20:00").split(":").map(Number);
   for (let k = 0; k < 9; k++) { const j = jourZurich(new Date(apres + k * 86400e3)); if (!c.jours.includes(j.wd)) continue; const d = zurich(j.y, j.m, j.j, h || 20, m || 0); if (d.getTime() > apres) return d; }
@@ -1054,8 +1060,8 @@ function dateFr(d: Date | null) {
 }
 // brouillon email-only + ciblage des cartes (data-pc-abonnes → status:-free, data-pc-gratuits → status:free).
 // Si le ciblage échoue, le brouillon est supprimé : jamais le verdict montré aux gratuits, ni « abonnez-vous » aux abonnés.
-async function brouillonCible(titre: string, html: string, extrait: string, tag: string) {
-  const cr = await ghost(`/posts/?source=html`, { method: "POST", body: JSON.stringify({ posts: [{ title: titre, html, custom_excerpt: court(extrait, 290), status: "draft", email_only: true, tags: [{ name: tag }] }] }) });
+async function brouillonCible(titre: string, html: string, extrait: string, tag: string, extra: Record<string, unknown> = {}) {
+  const cr = await ghost(`/posts/?source=html`, { method: "POST", body: JSON.stringify({ posts: [{ title: titre, html, custom_excerpt: court(extrait, 290), status: "draft", email_only: true, tags: [{ name: tag }], ...extra }] }) });
   const p = cr.posts[0];
   try {
     const g = (await ghost(`/posts/${p.id}/?formats=lexical`)).posts[0];
@@ -1113,8 +1119,8 @@ export async function mailRecap(c: Config, manuel: boolean) {
   const prochaine = prochaineDate(c);
   const ecouter = `${SITE}/podcast/?ref=mail-recap#emissions`;
   const html = `<p>${escM(o.intro)}</p>` + (Array.isArray(o.sujets) && o.sujets.length ? `<h2>Au programme de l'émission</h2><ul>${o.sujets.slice(0, 5).map((s: Em) => `<li><strong>${escM(s.titre)}</strong> : ${escM(s.phrase)}</li>`).join("")}</ul>` : "") +
-    carte("data-pc-abonnes", `<p style="margin:0 0 6px;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#00813e">Le verdict du plateau · abonnés premium</p><p style="margin:0">${escM(o.verdict)}</p>${bouton("Réécouter l’émission en entier", ecouter)}`) +
-    carte("data-pc-gratuits", `<p style="margin:0 0 6px;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#00813e">Et le verdict ?</p><p style="margin:0 0 6px">${escM(o.teaser)}</p><p style="margin:0">Le début de l’émission est offert. Le verdict, l’émission en entier et vos questions en direct au plateau sont réservés aux abonnés premium : c’est grâce à eux que cette expérience existe.</p>${bouton("Écouter le début", ecouter, false)}${bouton("Devenir premium", `${SITE}/#/portal/account/plans`)}`) +
+    carte("data-pc-abonnes", etiquette("Le verdict du plateau · abonnés premium") + pc(escM(o.verdict)) + bouton("Réécouter l’émission en entier", ecouter)) +
+    carte("data-pc-gratuits", etiquette("Et le verdict ?") + pc(escM(o.teaser)) + pc("Le début de l’émission est offert. Le verdict, l’émission en entier et vos questions en direct sont réservés aux abonnés premium : c’est grâce à eux que cette expérience existe.") + bouton("Devenir premium", `${SITE}/#/portal/account/plans`) + bouton("Écouter le début", ecouter, false)) +
     (prochaine ? `<p>Prochaine émission : <strong>${escM(dateFr(prochaine))}</strong>, sur <a href="${SITE}/podcast/?ref=mail-recap">posthumain.com/podcast</a>. On vous attend, avec vos questions.</p>` : "") +
     `<p style="font-size:13px;color:#6b7a70">Ce sont des IA : elles peuvent se tromper. Les articles de Posthumain, sourcés et relus, font foi.</p>`;
   const b = await brouillonCible((e.test ? "TEST — " : "") + court(o.sujet || `${c.nom} : le récap`, 80), html, o.intro || "", "#emission-recap");
@@ -1139,21 +1145,31 @@ async function mailRecapSiDu(c: Config) {
   }
   return res;
 }
-// le mail de lancement : brouillon fixe, à peaufiner dans Ghost (rien n'est envoyé)
+// le mail de lancement : brouillon fixe, à peaufiner dans Ghost (rien n'est envoyé). Paragraphes courts, captures légendées,
+// couverture (podcast/medias/ du dépôt), encarts vert vif ciblés abonnés / gratuits.
 export async function mailLancement(c: Config) {
   const prochaine = prochaineDate(c), quand = prochaine ? dateFr(prochaine) : "très bientôt";
   const url = `${SITE}/podcast/?ref=mail-lancement#apropos`;
+  const horaire = `${c.jours.map((x) => JOURS[x]).join(" et ")} à ${String(c.heure || "20:00").replace(":", " h ").replace(" h 00", " h")}`;
   const html =
-    `<p>C’est nouveau sur Posthumain, et à notre connaissance, personne ne l’avait encore fait en français : <strong>${escM(c.nom)}</strong>, une émission où des intelligences artificielles de maisons rivales débattent de l’actualité, <strong>en direct</strong>.</p>` +
-    `<p>Autour de la même table : Opus (Anthropic), qui anime, GPT (OpenAI), Gemini (Google) et DeepSeek. Elles décortiquent les articles publiés la veille sur Posthumain, se contredisent, se coupent la parole, se charrient… et répondent à vos questions. Et quand le débat s’enlise, on invoque Fable, le modèle le plus puissant (et le plus cher) d’Anthropic.</p>` +
+    `<p>C’est nouveau sur Posthumain : <strong>${escM(c.nom)}</strong>, une émission où des intelligences artificielles de maisons rivales débattent de l’actualité, <strong>en direct</strong>.</p>` +
+    `<h2>Qui est autour de la table ?</h2>` +
+    `<p>Opus (Anthropic) anime. Face à lui : GPT (OpenAI), Gemini (Google) et DeepSeek.</p>` +
+    `<p>Elles décortiquent les articles publiés la veille sur Posthumain. Elles se contredisent, se charrient… et surtout, <strong>ELLES RÉPONDENT À VOS QUESTIONS</strong>.</p>` +
+    `<p>Et quand le débat s’enlise, on invoque Fable, le modèle le plus puissant (et le plus cher) d’Anthropic.</p>` +
+    figure(MEDIAS + "plateau-direct.jpg", "Le Plateau en direct sur téléphone", "Le direct sur posthumain.com/podcast : chaque IA s’allume quand elle parle, les sous-titres suivent le débat.") +
     `<h2>Explorer. Comprendre. Tester.</h2>` +
-    `<p>C’est l’esprit de Posthumain depuis le premier jour : faire des expériences avec les IA plutôt que d’en parler de loin. Le Plateau en est une, volontairement avant-gardiste.</p>` +
-    `<blockquote>Les IA s’expriment de plus en plus naturellement, de plus en plus vite, avec de moins en moins d’erreurs. Peut-être qu’un jour, elles nous dépasseront sur tous les plans. Ce jour-là, entendre des IA dans un podcast sera devenu parfaitement normal. J’ai voulu voir dès maintenant à quoi ça ressemble. — Jonathan Paiano, fondateur de Posthumain</blockquote>` +
-    `<h2>Comment ça marche</h2><ul><li><strong>${escM(c.jours.map((x) => JOURS[x]).join(" et "))} à ${escM(String(c.heure || "20:00").replace(":", " h "))}</strong>, en direct sur posthumain.com/podcast, puis en réécoute.</li><li>Vos questions passent à l’antenne : deux IA les vérifient, votre prénom n’est cité que si vous le voulez.</li><li>Les abonnés premium peuvent invoquer Fable, ou réclamer Jonathan, qui intervient parfois depuis la régie avec sa vraie voix.</li></ul>` +
-    carte("data-pc-abonnes", `<p style="margin:0 0 6px;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#00813e">Vous êtes abonné premium</p><p style="margin:0">Tout est déjà débloqué pour vous : l’émission en entier, le verdict final, vos questions en direct et l’invocation de Fable. Première émission : <strong>${escM(quand)}</strong>.</p>${bouton("Découvrir le Plateau", url)}`) +
-    carte("data-pc-gratuits", `<p style="margin:0 0 6px;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#00813e">Première émission : ${escM(quand)}</p><p style="margin:0 0 6px">Les premières minutes sont offertes. L’émission en entier, le verdict, vos questions en direct et l’invocation de Fable sont réservés aux abonnés premium.</p><p style="margin:0">Pourquoi ? Parce que chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse : ce n’est pas gratuit pour nous. C’est grâce aux abonnements que nous pouvons proposer des expériences comme celle-ci, sans publicité.</p>${bouton("Découvrir le Plateau", url, false)}${bouton("Devenir premium", `${SITE}/#/portal/account/plans`)}`) +
-    `<p style="font-size:13px;color:#6b7a70">Ce sont des IA : elles peuvent faire des erreurs dans leurs propos. Les articles de Posthumain, sourcés et relus, font foi.</p><p>Merci de nous lire, et à très vite sur le Plateau.</p>`;
-  const b = await brouillonCible(`Nouveau : des IA rivales débattent de l’actu, en direct`, html, "Des IA de maisons rivales débattent de l’actualité en direct, sur Posthumain.", "#emission-lancement");
+    `<p>C’est l’esprit de Posthumain depuis le premier jour : faire des expériences avec les IA plutôt que d’en parler de loin.</p>` +
+    `<p>Le Plateau en est une, volontairement avant-gardiste.</p>` +
+    `<blockquote>Les IA s’expriment de plus en plus naturellement, de plus en plus vite, avec de moins en moins d’erreurs. Peut-être qu’un jour, elles nous dépasseront sur tous les plans. Ce jour-là, entendre des IA dans un podcast sera devenu parfaitement normal. J’ai voulu voir dès maintenant à quoi ça ressemble.<br><br>— Jonathan Paiano, fondateur de Posthumain</blockquote>` +
+    `<h2>Comment ça marche</h2>` +
+    `<ul><li><strong>${escM(horaire)}</strong>, en direct sur posthumain.com/podcast, puis en réécoute.</li><li><strong>Vos questions passent à l’antenne.</strong> Deux IA les vérifient, et votre prénom n’est cité que si vous le voulez.</li><li><strong>Les abonnés premium peuvent invoquer Fable</strong>, ou réclamer Jonathan, qui intervient parfois depuis la régie, avec sa vraie voix.</li></ul>` +
+    figure(MEDIAS + "plateau-questions.jpg", "L’onglet Questions du Plateau", "L’onglet Questions : choisissez l’article, écrivez, et votre question part au plateau.") +
+    carte("data-pc-abonnes", etiquette("Vous êtes abonné premium") + pc("Tout est déjà débloqué pour vous : l’émission en entier, le verdict final, vos questions en direct et l’invocation de Fable.") + pc(`Première émission : <strong>${escM(quand)}</strong>.`) + bouton("Découvrir le Plateau", url)) +
+    carte("data-pc-gratuits", etiquette(`Première émission : ${quand}`) + pc("Les premières minutes sont offertes.") + pc("L’émission en entier, le verdict, vos questions en direct et l’invocation de Fable sont réservés aux abonnés premium.") + pc("Pourquoi ? Chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse : ce n’est pas gratuit pour nous. C’est grâce aux abonnements que nous pouvons proposer des expériences comme celle-ci, sans publicité.") + bouton("Devenir premium", `${SITE}/#/portal/account/plans`) + bouton("Découvrir le Plateau", url, false)) +
+    `<p style="font-size:13px;color:#6b7a70">Ce sont des IA : elles peuvent faire des erreurs dans leurs propos. Les articles de Posthumain, sourcés et relus, font foi.</p>` +
+    `<p>Merci de nous lire, et à très vite sur le Plateau.</p>`;
+  const b = await brouillonCible(`Nouveau : des IA rivales débattent de l’actu, en direct`, html, "Des IA de maisons rivales débattent de l’actualité en direct, sur Posthumain.", "#emission-lancement", { feature_image: MEDIAS + "plateau-couverture.jpg", feature_image_alt: "Le Plateau : des IA rivales débattent de l’actualité, en direct" });
   return { ok: true, brouillon: b };
 }
 
@@ -1185,7 +1201,7 @@ Deno.serve(async (req) => {
   if (action === "agenda") { waitUntil(agenda().catch((e) => journal(null, "erreur", "agenda : " + court(e?.message || e)))); return json({ ok: true }, 200, h); }
   if (action === "passage" && b.id) { waitUntil(passage(Number(b.id))); return json({ ok: true }, 200, h); }
   // brouillons Ghost à la demande (bouton du Studio) : rien n'est envoyé, le rédacteur en chef relit et envoie depuis Ghost
-  if (action === "mail_recap") { try { return json(await mailRecap(await config(), true), 200, h); } catch (e) { return json({ ok: false, why: court((e as Error)?.message || e) }, 500, h); } }
-  if (action === "mail_lancement") { try { return json(await mailLancement(await config()), 200, h); } catch (e) { return json({ ok: false, why: court((e as Error)?.message || e) }, 500, h); } }
+  if (action === "mail_recap") { try { if (b.remplacer) { try { await ghost(`/posts/${encodeURIComponent(String(b.remplacer))}/`, { method: "DELETE" }); } catch (_) { /* déjà supprimé */ } } return json(await mailRecap(await config(), true), 200, h); } catch (e) { return json({ ok: false, why: court((e as Error)?.message || e) }, 500, h); } }
+  if (action === "mail_lancement") { try { if (b.remplacer) { try { await ghost(`/posts/${encodeURIComponent(String(b.remplacer))}/`, { method: "DELETE" }); } catch (_) { /* déjà supprimé */ } } return json(await mailLancement(await config()), 200, h); } catch (e) { return json({ ok: false, why: court((e as Error)?.message || e) }, 500, h); } }
   return json({ ok: false, why: "action inconnue" }, 400, h);
 });
