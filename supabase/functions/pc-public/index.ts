@@ -12,13 +12,18 @@ import {
 type Row = any;
 const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
 
-async function emissionCourante(): Promise<Row | null> {
-  const { data } = await db.from("pc_emissions").select("*").eq("test", false).in("statut", ["direct", "prete", "preparation"]).order("id", { ascending: false }).limit(1);
-  return data?.[0] || null;
+// 🧪 Mode test (06/12/2026) : une émission de test n'existe que pour la rédaction (rédacteur en chef vérifié côté serveur) ;
+// le public ne la voit pas, ne l'entend pas, et ses questions restent pour la vraie émission. Même moteur, même page.
+async function emissionCourante(redaction = false): Promise<Row | null> {
+  let q = db.from("pc_emissions").select("*").in("statut", ["direct", "prete", "preparation"]);
+  if (!redaction) q = q.eq("test", false);
+  const { data } = await q.order("id", { ascending: false }).limit(5);
+  const l = data || [];
+  return l.find((e: Row) => e.statut === "direct") || l[0] || null; // le direct d'abord (une émission de test peut se préparer en même temps)
 }
 function prochaine(c: Config, e: Row | null) {
-  if (e && e.debut && (e.statut === "prete" || e.statut === "preparation")) return { debut: e.debut, titre: e.titre || null };
-  if (!c.actif) return null;
+  if (e && e.debut && (e.statut === "prete" || e.statut === "preparation")) return { debut: e.debut, titre: e.titre || null, test: !!e.test };
+  if (!c.actif || c.mode_test) return null; // en mode test, rien n'est annoncé au public
   const [h, m] = String(c.heure || "20:00").split(":").map(Number);
   for (let k = 0; k < 8; k++) {
     const j = jourZurich(new Date(Date.now() + k * 86400e3));
@@ -88,7 +93,7 @@ Deno.serve(async (req) => {
     // Usine (serveur à serveur, sans donnée privée) : la push du jour est-elle réservée à l'émission ? (jamais deux pushs le même jour)
     if (action === "push_reservee") {
       const j = jourZurich();
-      let reservee = !!(c.actif && c.push.actif && (c.push.jours || []).includes(j.wd));
+      let reservee = !!(c.actif && !c.mode_test && c.push.actif && (c.push.jours || []).includes(j.wd)); // émission de test : jamais de push
       if (reservee) { const { data } = await db.from("pc_emissions").select("statut").eq("date_emission", j.iso).eq("test", false).limit(1); if (data?.[0]?.statut === "annulee" || data?.[0]?.statut === "erreur") reservee = false; }
       if (reservee) {
         // pas d'émission sans article publié la veille : dans ce cas la push reste à l'article du jour
@@ -107,8 +112,9 @@ Deno.serve(async (req) => {
     let premium = false, nomMembre = "";
     if (email) {
       try { const m = await membreGhost(email); premium = m.premium; nomMembre = m.nom; } catch (_) { /* Ghost lent : traité comme gratuit */ }
-      if (!premium && await estChef(email)) premium = true;
     }
+    const redaction = !!email && await estChef(email);
+    if (redaction) premium = true; // la rédaction entend tout, conclusion comprise
     const role = !email ? "visiteur" : premium ? "premium" : "gratuit";
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "";
     const cleIp = "ip:" + (await sha("podcast|" + ip)).slice(0, 24);
@@ -118,8 +124,8 @@ Deno.serve(async (req) => {
       if (action === "replay") {
         const { data } = await db.from("pc_emissions").select("*").eq("id", Number(b.id)).eq("statut", "terminee").limit(1);
         e = data?.[0] || null;
-        if (!e || (e.test && !(await estChef(email)))) return json({ ok: false, why: "émission introuvable" }, 404, h);
-      } else e = await emissionCourante();
+        if (!e || (e.test && !redaction)) return json({ ok: false, why: "émission introuvable" }, 404, h);
+      } else e = await emissionCourante(redaction);
       const limiteS = role === "gratuit" ? c.ecoute.gratuit_s : role === "visiteur" ? c.ecoute.anonyme_s : 0;
       let deja = 0;
       if (e && role === "gratuit") deja = await ecouteDe(e.id, email!);
@@ -127,9 +133,9 @@ Deno.serve(async (req) => {
       const enDirect = e?.statut === "direct";
       const segs = e && (enDirect || action === "replay") ? await segmentsPublics(e, role, bloque, b.depuis ? Number(b.depuis) : null, action === "replay") : [];
       return json({
-        ok: true, role, serveur: new Date().toISOString(), nom: c.nom, sous_titre: c.sous_titre, jours: c.jours, heure: c.heure,
+        ok: true, role, redaction, mode_test: redaction ? !!c.mode_test : undefined, serveur: new Date().toISOString(), nom: c.nom, sous_titre: c.sous_titre, jours: c.jours, heure: c.heure,
         pseudo: nomMembre ? nomMembre.split(/\s+/)[0] : "",
-        emission: e ? { id: e.id, titre: e.titre, statut: e.statut, debut: e.debut, debut_reel: e.debut_reel, fin: e.fin, sommaire: sommaire(e, premium), date: e.date_emission } : null,
+        emission: e ? { id: e.id, test: !!e.test, titre: e.titre, statut: e.statut, debut: e.debut, debut_reel: e.debut_reel, fin: e.fin, sommaire: sommaire(e, premium), date: e.date_emission } : null,
         segments: segs, prochaine: action === "etat" ? prochaine(c, e) : null,
         ecoute: { limite_s: limiteS, deja_s: deja, bloque },
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
@@ -139,8 +145,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "emissions") {
-      const { data } = await db.from("pc_emissions").select("id,titre,date_emission,deroule,debut_reel,fin,chapitres").eq("statut", "terminee").eq("test", false).order("date_emission", { ascending: false }).limit(30);
-      return json({ ok: true, role, emissions: (data || []).map((e: Row) => ({ id: e.id, titre: e.titre, date: e.date_emission, sommaire: sommaire(e, premium), duree_ms: e.fin && e.debut_reel ? Date.parse(e.fin) - Date.parse(e.debut_reel) : null })) }, 200, h);
+      let q = db.from("pc_emissions").select("id,titre,date_emission,deroule,debut_reel,fin,chapitres,test").eq("statut", "terminee");
+      if (!redaction) q = q.eq("test", false);
+      const { data } = await q.order("id", { ascending: false }).limit(30);
+      return json({ ok: true, role, emissions: (data || []).map((e: Row) => ({ id: e.id, test: !!e.test, titre: e.titre, date: e.date_emission, sommaire: sommaire(e, premium), duree_ms: e.fin && e.debut_reel ? Date.parse(e.fin) - Date.parse(e.debut_reel) : null })) }, 200, h);
     }
 
     if (action === "ecoute") {
@@ -156,7 +164,7 @@ Deno.serve(async (req) => {
     // ---------- tout ce qui suit : abonnés premium
     if (action === "question" || action === "manitou" || action === "vote_jonathan") {
       if (role !== "premium") return json({ ok: false, why: role === "visiteur" ? "connexion" : "premium" }, 403, h);
-      const e = await emissionCourante();
+      const e = await emissionCourante(redaction);
       const pseudo = propre(b.pseudo || (nomMembre ? nomMembre.split(/\s+/)[0] : ""), 24) || "Un abonné";
       if (action === "vote_jonathan") {
         if (!e || e.statut !== "direct") return json({ ok: false, why: "Le vote n'est ouvert que pendant le direct." }, 409, h);

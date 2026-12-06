@@ -145,3 +145,7 @@ button { font: inherit; color: inherit; }
 .pc-toast.err { background: var(--rouge); color: #fff; }
 @media (min-width: 860px) { .pc-toast { bottom: 28px; } }
 .pc-squelette { height: 18px; border-radius: 8px; background: var(--plaque2); margin: 10px 0; }
+
+/* 🧪 mode test : bandeau réservé à la rédaction */
+.pc-test { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px dashed rgba(255, 176, 32, .7); background: rgba(255, 176, 32, .1); color: #ffd27a; font-size: 14.5px; line-height: 1.45; }
+:host([data-mode="light"]) .pc-test { background: #fff6e0; color: #7a4b00; border-color: #e0a020; }

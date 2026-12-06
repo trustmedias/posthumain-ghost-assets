@@ -190,6 +190,7 @@
   // ---------------------------------------------------------------- rendu
   function compteHTML() {
     var r = role();
+    if (S.d && S.d.redaction) return '<span class="pc-statut" title="Vous voyez aussi les émissions de test">Rédaction</span>';
     if (r === 'premium') return '<a class="pc-statut" href="#/portal/account" data-portal="account">Premium</a>';
     if (r === 'gratuit') return '<a class="pc-btn-mini" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>';
     return '<a class="pc-btn-mini" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Connexion</a>';
@@ -234,24 +235,31 @@
       (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>🔮 ' + (reste ? 'Invoquer le Grand Manitou' : 'Manitou déjà invoqué') + '</button>' : '') +
       '<button type="button" class="pc-geste" data-act="vote-jonathan">🧑‍💻 On veut Jonathan !</button></div>';
   }
+  // 🧪 mode test (06/12/2026) : seule la rédaction voit une émission de test, avec ce bandeau ; le public ne la voit pas du tout
+  function bandeauTest(e) {
+    if (!S.d || !S.d.redaction) return '';
+    if (e && e.test) return '<div class="pc-test">🧪 <b>Émission de test</b> · seule la rédaction la voit et l’entend. Le public ne voit rien.</div>';
+    if (S.d.mode_test) return '<div class="pc-test">🧪 <b>Mode test activé</b> · les émissions restent privées à la rédaction jusqu’à ce que vous le coupiez dans le Studio.</div>';
+    return '';
+  }
   function vueDirect() {
     var d = S.d || {}, e = d.emission;
     if (P.replay) {
       var r = P.replay, pos = Math.min(r.total, maintenant() - r.t0);
-      return '<section class="pc-carte"><p class="pc-kicker">Replay · ' + esc(dateTxt(r.date + 'T12:00:00')) + '</p><h1 class="pc-h1">' + esc(r.titre || d.nom) + '</h1>' +
+      return bandeauTest(P.replay.test ? { test: true } : null) + '<section class="pc-carte"><p class="pc-kicker">Replay · ' + esc(dateTxt(r.date + 'T12:00:00')) + '</p><h1 class="pc-h1">' + esc(r.titre || d.nom) + '</h1>' +
         plateauHTML() + sousTitreHTML() +
         '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '⏸ Pause' : '▶ Écouter') + ' <span class="pc-petit">' + duree(pos) + ' / ' + duree(r.total) + '</span></button>' +
         sommaireHTML(r) + '<p class="pc-astuce"><button type="button" class="pc-btn secondaire" data-act="quitter-replay" style="min-height:40px">← Revenir au direct</button></p></section>';
     }
     if (!e || e.statut !== 'direct') {
       var pr = d.prochaine;
-      return '<section class="pc-carte"><p class="pc-kicker">' + esc(d.nom || 'L’émission') + '</p><h1 class="pc-h1">' + esc(d.sous_titre || '') + '</h1>' +
+      return bandeauTest(e) + '<section class="pc-carte"><p class="pc-kicker">' + esc(d.nom || 'L’émission') + '</p><h1 class="pc-h1">' + esc(d.sous_titre || '') + '</h1>' +
         (pr ? '<p class="pc-gris" style="margin:10px 0 0">Prochaine émission : <b>' + esc(dateTxt(pr.debut)) + ' à ' + esc(heureTxt(pr.debut)) + '</b></p><div class="pc-compte" id="pc-compte-rebours"></div>' + (e && e.statut !== 'direct' ? '<p class="pc-petit">Le plateau se prépare…</p>' : '')
           : '<p class="pc-gris" style="margin:10px 0 0">Pas d’émission prévue pour l’instant. Réécoutez les précédentes dans « Émissions ».</p>') +
         plateauHTML() + '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
         '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">💬 Écrire au plateau</button></section>';
     }
-    return '<section class="pc-carte"><p class="pc-direct">EN DIRECT</p><h1 class="pc-h1" style="margin-top:8px">' + esc(e.titre || d.nom) + '</h1>' +
+    return bandeauTest(e) + '<section class="pc-carte"><p class="pc-direct">' + (e.test ? 'EN DIRECT · TEST' : 'EN DIRECT') + '</p><h1 class="pc-h1" style="margin-top:8px">' + esc(e.titre || d.nom) + '</h1>' +
       plateauHTML() + sousTitreHTML() +
       '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '🔇 Couper le son' : '▶ Écouter le direct') + '</button>' +
       (role() !== 'premium' && d.ecoute && d.ecoute.bloque ? '<p class="pc-astuce">🔒 Votre écoute gratuite est terminée pour cette émission.</p>' : '') +
@@ -283,7 +291,7 @@
     if (!S.emissions) { chargerEmissions(); return '<section class="pc-carte"><div class="pc-squelette"></div><div class="pc-squelette" style="width:60%"></div></section>'; }
     if (!S.emissions.length) return '<section class="pc-carte"><h2 class="pc-h2">Les émissions</h2><p class="pc-gris">Les replays apparaîtront ici après la première émission.</p></section>';
     return '<section><p class="pc-kicker">Replays</p><div class="pc-liste">' + S.emissions.map(function (e) {
-      return '<button type="button" class="pc-em" data-act="replay" data-id="' + e.id + '"><span class="play">▶</span><span><span class="d">' + esc(dateTxt(e.date + 'T12:00:00')) + (e.duree_ms ? ' · ' + Math.round(e.duree_ms / 60000) + ' min' : '') + '</span><span class="ti" style="display:block">' + esc(e.titre || 'Émission') + '</span>' +
+      return '<button type="button" class="pc-em" data-act="replay" data-id="' + e.id + '"><span class="play">▶</span><span><span class="d">' + esc(dateTxt(e.date + 'T12:00:00')) + (e.duree_ms ? ' · ' + Math.round(e.duree_ms / 60000) + ' min' : '') + '</span><span class="ti" style="display:block">' + (e.test ? '🧪 ' : '') + esc(e.titre || 'Émission') + '</span>' +
         '<span class="pc-petit">' + esc((e.sommaire || []).filter(function (b) { return !b.conclusion; }).map(function (b) { return b.titre; }).slice(0, 3).join(' · ')) + '</span></span></button>';
     }).join('') + '</div></section>';
   }
@@ -330,7 +338,9 @@
     var depuis = P.segs.length && !P.replay ? Date.now() + P.decalage - 20000 : null;
     return api('etat', depuis ? { depuis: depuis } : {}).then(function (r) {
       enCharge = false;
-      if (!r || !r.ok) { if (!S.d) root.innerHTML = '<section class="pc-carte"><p>' + esc((r && r.why) || 'Chargement impossible.') + '</p><button type="button" class="pc-btn" data-act="recharger">Réessayer</button></section>'; return; }
+      // réseau instable : ce qui est déjà programmé continue de jouer, on réessaie au tour suivant (jamais de coupure pour ça)
+      if (!r || !r.ok) { S.ratés = (S.ratés || 0) + 1; if (!S.d) root.innerHTML = '<section class="pc-carte"><p>' + esc((r && r.why) || 'Chargement impossible.') + '</p><button type="button" class="pc-btn" data-act="recharger">Réessayer</button></section>'; else if (S.ratés === 2) toast('Connexion instable : le son continue, on se reconnecte…'); return; }
+      if (S.ratés >= 2) toast('Reconnecté.'); S.ratés = 0;
       P.decalage = Date.parse(r.serveur) - Date.now();
       var avant = S.d, nbAvant = avant ? (avant.questions || []).length : 0;
       var emChange = !avant || !avant.emission || !r.emission || avant.emission.id !== r.emission.id || avant.emission.statut !== r.emission.statut;
@@ -355,7 +365,7 @@
       var segs = (r.segments || []).slice().sort(function (a, b) { return Date.parse(a.debut) - Date.parse(b.debut); });
       if (!segs.length) { toast('Ce replay est vide.', true); return; }
       var t0 = Date.parse(segs[0].debut), fin = segs.reduce(function (m, s) { return Math.max(m, Date.parse(s.debut) + Number(s.duree || 0)); }, t0);
-      P.replay = { id: id, t0: t0, total: fin - t0, titre: r.emission.titre, date: r.emission.date, sommaire: r.emission.sommaire };
+      P.replay = { id: id, t0: t0, total: fin - t0, titre: r.emission.titre, date: r.emission.date, sommaire: r.emission.sommaire, test: !!r.emission.test };
       P.segs = segs; P.posBase = 0; P.conclusionVue = false;
       S.d.ecoute = r.ecoute;
       S.onglet = 'direct'; location.hash = 'direct'; dessiner();
