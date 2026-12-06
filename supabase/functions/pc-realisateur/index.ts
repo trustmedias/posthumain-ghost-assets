@@ -842,7 +842,14 @@ async function assemblerReplay(e: Em, c: Config) {
   // une seule fabrication même si deux passages se croisent : on réserve la place (replay_pret) avant de travailler
   const { data: pris } = await db.from("pc_emissions").update({ replay_pret: true }).eq("id", e.id).eq("replay_pret", false).select("id");
   if (!pris?.length) return;
-  try { await fabriquerReplay(e, c); } catch (err) { await db.from("pc_emissions").update({ replay_pret: false }).eq("id", e.id); throw err; }
+  // en cas d'échec : on réessaie au passage suivant, 3 fois au plus (avant : on réessayait toutes les 15 s, sans fin)
+  try { await fabriquerReplay(e, c); } catch (err) {
+    const m = court((err as Error)?.message || err, 200);
+    await journal(e.id, "erreur", "Replay impossible : " + m);
+    const { count } = await db.from("pc_journal").select("id", { count: "exact", head: true }).eq("emission_id", e.id).like("texte", "Replay impossible%");
+    if ((count || 0) < 3) await db.from("pc_emissions").update({ replay_pret: false }).eq("id", e.id);
+    else await alerte("replay-" + e.id, "replay impossible", `Le replay de l'émission du ${e.date_emission} n'a pas pu être assemblé (3 essais) : ${m}`);
+  }
 }
 async function fabriquerReplay(e: Em, c: Config) {
   const segs = (await segments(e)).filter((s) => (s.statut === "joue" || s.statut === "pret") && s.audio_url);
@@ -854,7 +861,7 @@ async function fabriquerReplay(e: Em, c: Config) {
     try { const r = await fetch(s.audio_url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) continue; morceaux.push(new Uint8Array(await r.arrayBuffer())); pos += Number(s.duree_ms || 0); } catch (_) { continue; }
     if (s.texte && s.origine !== "jingle") lignes.push(`${nomVoix(c, s.voix)} : ${sansBalises(s.texte)}`);
   }
-  if (!morceaux.length) { await db.from("pc_emissions").update({ replay_pret: false }).eq("id", e.id); return; }
+  if (!morceaux.length) { await journal(e.id, "alerte", "Replay : aucun morceau audio à assembler (rien à réécouter)."); return; } // on n'y revient pas
   const total = morceaux.reduce((a, b) => a + b.length, 0); const tout = new Uint8Array(total); let o = 0; for (const m of morceaux) { tout.set(m, o); o += m.length; }
   const url = await deposer(nomFichier("e" + e.id + "/replay"), tout, "audio/mpeg");
   await db.from("pc_emissions").update({ replay_url: url, replay_pret: true, chapitres, transcription: lignes.join("\n").slice(0, 200000), fin: e.fin || new Date().toISOString() }).eq("id", e.id);
@@ -1005,7 +1012,8 @@ async function agenda() {
       const debut = zurich(j.y, j.m, j.j, h || 20, m || 0);
       const now = Date.now();
       if (now >= debut.getTime() - c.preparation_min * 60_000 && now < debut.getTime() + 15 * 60_000) {
-        const { data: ex } = await db.from("pc_emissions").select("id").eq("date_emission", j.iso).eq("test", !!c.mode_test).neq("statut", "annulee").limit(1);
+        // une émission annulée (pas d'article la veille…) compte aussi : sinon l'agenda la recréait toutes les 5 minutes
+        const { data: ex } = await db.from("pc_emissions").select("id").eq("date_emission", j.iso).eq("test", !!c.mode_test).limit(1);
         if (!ex?.length) {
           const mois = await coutMois();
           if (mois >= c.budget.mensuel_usd) { out.bloque = "plafond mensuel"; await alerte("mensuel", "plafond mensuel atteint", `Le plafond mensuel de l'émission (${c.budget.mensuel_usd} $) est atteint (${mois} $) : pas d'émission ce soir. Réglable dans la régie.`); }
@@ -1014,7 +1022,8 @@ async function agenda() {
       }
     }
   }
-  if (c.mail.actif) { try { out.mail = await mailPromoSiDu(c); } catch (err) { await journal(null, "erreur", "Mail promo : " + court((err as Error)?.message || err, 200)); } }
+  // jamais de mail aux abonnés tant que le mode test est actif (le public ne verrait pas l'émission annoncée)
+  if (c.mail.actif && !c.mode_test) { try { out.mail = await mailPromoSiDu(c); } catch (err) { const m = court((err as Error)?.message || err, 200); await journal(null, "erreur", "Mail promo : " + m); await alerte("mail-" + jourZurich().iso, "mail promo non envoyé", `Le mail promo de l'émission n'a pas pu partir : ${m}. Pas de nouvel essai aujourd'hui.`); } }
   return out;
 }
 
@@ -1053,8 +1062,8 @@ export async function mailPromo(c: Config, segment: string, test: boolean) {
 }
 async function mailPromoSiDu(c: Config) {
   if (!mailDu(c)) return null;
+  await sauverConfig({ mail: { dernier: jourZurich().iso } }); // noté AVANT l'envoi : un échec ne relance pas un essai (et un brouillon Ghost) toutes les 5 minutes
   const res = await mailPromo(c, c.mail.cible || "status:free", false);
-  await sauverConfig({ mail: { dernier: jourZurich().iso } });
   await journal(null, "info", "Mail promo envoyé : " + res.sujet);
   return res;
 }
