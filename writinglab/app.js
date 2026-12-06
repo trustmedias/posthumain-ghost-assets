@@ -7289,9 +7289,16 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += '<h2>Écoute et questions</h2><div class="st-grid">' + n('pcp-anon', 'Sans compte (min)', Math.round(c.ecoute.anonyme_s / 60), 1, 30) + n('pcp-grat', 'Compte gratuit (min)', Math.round(c.ecoute.gratuit_s / 60), 2, 60) + n('pcp-qmax', 'Questions par auditeur', c.questions.max_par_auditeur, 1, 10) + n('pcp-evap', 'Questions avant qu’une biffée s’évapore', c.questions.evaporation, 1, 10) + n('pcp-man', 'Interventions du Manitou max.', c.manitou.interventions_max, 0, 5) + n('pcp-jseuil', 'Votes pour appeler Jonathan', c.jonathan.seuil_votes, 1, 100) + '</div>';
     h += '<h2>Dynamique du plateau</h2><div class="st-grid">' + n('pcp-int', 'Coupures de parole (%)', Math.round((d.interruptions || 0) * 100), 0, 40) + n('pcp-chev', 'Chevauchements (%)', Math.round((d.chevauchements || 0) * 100), 0, 40) + n('pcp-rir', 'Rires de fond (%)', Math.round((d.rires || 0) * 100), 0, 50) + n('pcp-rvol', 'Volume des rires (%)', Math.round((d.rires_volume || 0.28) * 100), 10, 60) + '</div>';
     h += '<h2>Notification push</h2><label class="st-sw"><input type="checkbox" id="pcp-push"' + (c.push.actif ? ' checked' : '') + '> Push Webpushr au début de l’émission</label><p class="st-small">Ces jours-là, elle remplace la push d’article (jamais deux pushs le même jour).' + (sante.webpushr ? '' : ' ⚠️ Clé Webpushr absente.') + '</p>' + pcJoursHTML('pcp-pj', c.push.jours);
-    h += '<h2>Mail promotionnel</h2><label class="st-sw"><input type="checkbox" id="pcp-mail"' + (c.mail.actif ? ' checked' : '') + '> Envoyer le mail de promotion de l’émission</label><div class="st-grid"><label>Fréquence<select class="in" id="pcp-mfreq">' + [['hebdo', '1 fois par semaine'], ['2hebdo', '2 fois par semaine'], ['mensuel', '1 fois par mois'], ['2mensuel', '2 fois par mois']].map(function (o) { return '<option value="' + o[0] + '"' + (c.mail.frequence === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
-      '<label>Jour<select class="in" id="pcp-mjour">' + [1, 2, 3, 4, 5, 6, 0].map(function (j) { return '<option value="' + j + '"' + (Number(c.mail.jour) === j ? ' selected' : '') + '>' + JOURS_C[j] + '</option>'; }).join('') + '</select></label><label>Destinataires<select class="in" id="pcp-mcible">' + [['status:free', 'Inscrits gratuits'], ['all', 'Tous les inscrits'], ['status:-free', 'Abonnés payants']].map(function (o) { return '<option value="' + o[0] + '"' + (c.mail.cible === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>' +
-      '<div class="st-row"><button class="btn small" data-act="pc-mail-test">✉️ M’envoyer un mail test</button></div>' + (c.mail.dernier ? '<p class="st-small">Dernier envoi : ' + esc(c.mail.dernier) + '</p>' : '');
+    // mails de l'émission (06/12/2026, Jonathan) : le récap régulier (jour, heure, brouillon ou envoi tout seul, jamais le jour du Grand
+    // Format ou du best-of) et le brouillon de lancement, à peaufiner dans Ghost
+    h += '<h2>Mails de l’émission</h2><p class="st-small">Le récap raconte la dernière émission : les sujets pour tous, le résumé du verdict pour les abonnés premium, une invitation à s’abonner pour les gratuits. Un seul mail, deux versions. Jamais en mode test.</p>' +
+      '<label class="st-sw"><input type="checkbox" id="pcp-mail"' + (c.mail.actif ? ' checked' : '') + '> Préparer le récap automatiquement</label><div class="st-grid">' +
+      '<label>Jour<select class="in" id="pcp-mjour">' + [0, 1, 2, 3, 4, 5, 6].map(function (j) { return '<option value="' + j + '"' + (Number(c.mail.jour) === j ? ' selected' : '') + '>' + JOURS_C[j] + '</option>'; }).join('') + '</select></label>' +
+      '<label>Heure<input class="in" id="pcp-mheure" type="time" value="' + esc(c.mail.heure || '10:00') + '"></label>' +
+      '<label>Ensuite<select class="in" id="pcp-mmode">' + [['brouillon', 'Brouillon à relire (je l’envoie)'], ['envoi', 'Envoi automatique']].map(function (o) { return '<option value="' + o[0] + '"' + ((c.mail.mode || 'brouillon') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>' +
+      '<label class="st-sw"><input type="checkbox" id="pcp-meviter"' + (c.mail.eviter !== false ? ' checked' : '') + '> Pas le jour du Grand Format ni du best-of du mois</label>' +
+      '<div class="st-row"><button class="btn small" data-act="pc-mail-recap">📝 Préparer le récap maintenant (brouillon)</button><button class="btn small" data-act="pc-mail-lancement">🚀 Brouillon du mail de lancement</button></div>' +
+      (c.mail.dernier ? '<p class="st-small">Dernier passage du récap : ' + esc(c.mail.dernier) + '</p>' : '');
     h += '<h2>Telegram</h2><label class="st-sw"><input type="checkbox" id="pcp-tg"' + (c.telegram.actif ? ' checked' : '') + '> Bot de questions et annonce sur la chaîne</label><div class="st-grid"><label>Chaîne d’annonce (@nom ou id)<input class="in" id="pcp-tgch" value="' + esc(c.telegram.chaine || '') + '"></label><label>Lien du groupe (facultatif)<input class="in" id="pcp-tggr" value="' + esc(c.telegram.lien_groupe || '') + '"></label></div>' +
       '<div class="st-row"><button class="btn small" data-act="pc-telegram">🤖 ' + (c.telegram.bot ? 'Rebrancher @' + esc(c.telegram.bot) : 'Brancher le bot') + '</button>' + (sante.telegram ? '' : '<span class="st-small">⚠️ Ajoutez d’abord le secret Supabase TELEGRAM_PODCAST_BOT_TOKEN.</span>') + '</div>';
     if (c.mode_test) {
@@ -7317,7 +7324,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       manitou: { interventions_max: num('pcp-man', c.manitou.interventions_max) }, jonathan: { seuil_votes: num('pcp-jseuil', c.jonathan.seuil_votes) },
       dynamique: { interruptions: num('pcp-int', 12) / 100, chevauchements: num('pcp-chev', 10) / 100, rires: num('pcp-rir', 20) / 100, rires_volume: num('pcp-rvol', 28) / 100 },
       push: { actif: coche('pcp-push'), jours: jours('pcp-pj') },
-      mail: { actif: coche('pcp-mail'), frequence: val('pcp-mfreq') || 'hebdo', jour: Number(val('pcp-mjour')), cible: val('pcp-mcible') || 'status:free' },
+      mail: { actif: coche('pcp-mail'), jour: Number(val('pcp-mjour')), heure: val('pcp-mheure') || '10:00', mode: val('pcp-mmode') || 'brouillon', eviter: coche('pcp-meviter') },
       telegram: { actif: coche('pcp-tg'), chaine: val('pcp-tgch').trim(), lien_groupe: val('pcp-tggr').trim() },
       labo: q('pcp-lpanne') ? { panne: val('pcp-lpanne'), type: val('pcp-ltype') || 'panne', taux: Math.max(0.1, Math.min(1, num('pcp-ltaux', 50) / 100)) } : c.labo,
     };
@@ -7392,7 +7399,12 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         return true;
       }
       case 'pc-sauver': pcSimple({ action: 'reglages', patch: pcLireParametres() }, '💾 Paramètres enregistrés.'); return true;
-      case 'pc-mail-test': pcSimple({ action: 'mail_test' }, function (r) { return '✉️ Mail test ' + (r.sujet ? '« ' + r.sujet + ' » ' : '') + 'envoyé.'; }); return true;
+      case 'pc-mail-recap': case 'pc-mail-lancement':
+        toast('⏳ Préparation du brouillon dans Ghost…');
+        pcApi({ action: name === 'pc-mail-recap' ? 'mail_recap' : 'mail_lancement' }).then(function (r) {
+          if (r && r.ok && r.brouillon) { var w = window.open(r.brouillon.lien, '_blank'); toast(w ? '✅ Brouillon prêt dans Ghost (rien n’est envoyé) : il s’ouvre dans un nouvel onglet.' : '✅ Brouillon prêt dans Ghost (rien n’est envoyé) : Ghost → Articles → Brouillons.'); }
+          else toast('⚠️ ' + ((r && r.why) || 'Impossible pour l’instant.'), true);
+        }); return true;
       case 'pc-telegram': pcSimple({ action: 'telegram_brancher', chaine: val('pcp-tgch').trim(), lien_groupe: val('pcp-tggr').trim() }, function (r) { return '🤖 Bot @' + r.bot + ' branché.'; }); return true;
       case 'pc-publier': pcSimple({ action: 'publier_page' }, function (r) { return '🌐 Page /podcast ' + (r.cree ? 'créée' : 'mise à jour') + ' (commit ' + r.commit + ').'; }); return true;
     }
