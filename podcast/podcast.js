@@ -487,7 +487,7 @@
   function chargerArticles(force) {
     if (S.artsCharge || (!force && S.arts && Date.now() - S.arts.at < 300000)) return;
     S.artsCharge = true;
-    api('articles').then(function (r) { S.artsCharge = false; if (r && r.ok) { S.arts = { at: Date.now(), l: r.articles || [], pour: r.pour, prochaine: r.prochaine };
+    api('articles').then(function (r) { S.artsCharge = false; if (r && r.ok) { S.arts = { at: Date.now(), l: r.articles || [], closes: r.closes || [], pour: r.pour, prochaine: r.prochaine };
       // bascule automatique : quelques minutes avant la fin du direct, les questions passent à la prochaine émission (articles du jour)
       clearTimeout(S.artsBascule); if (r.bascule_ms) S.artsBascule = setTimeout(function () { chargerArticles(true); }, Math.min(r.bascule_ms + 1500, 2147483000)); S.offre = r.offre || S.offre; if (S.artChoisi && !S.arts.l.some(function (x) { return x.id === S.artChoisi; })) S.artChoisi = ''; if (S.onglet === 'questions') dessiner(); } });
   }
@@ -497,8 +497,12 @@
     if (!A) chargerArticles();
     if (A && A.pour === 'direct' && !(e && e.statut === 'direct')) chargerArticles(true); // le direct vient de finir
     var direct = A ? A.pour === 'direct' : !!(e && e.statut === 'direct'), finit = !direct && !!(e && e.statut === 'direct');
-    var h = '<section class="pc-carte"><h2 class="pc-h2">Posez votre question au plateau</h2><p class="pc-gris" style="margin-top:4px">' + (direct ? 'Sur un des articles débattus en ce moment : la question passe à l’antenne pendant le direct.' : finit ? 'L’émission se termine : votre question est gardée pour la prochaine' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + ', sur les articles du jour.' : 'Sur un des articles du jour : les IA y répondront à la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + '.') + '</p>';
-    h += '<p class="pc-etape"><span>1</span>Choisissez l’article</p>';
+    var h = '<section class="pc-carte"><h2 class="pc-h2">Posez votre question au plateau</h2><p class="pc-gris" style="margin-top:4px">' + (direct ? 'Sur un des articles débattus en ce moment : la question passe à l’antenne pendant le direct.' : finit ? 'L’émission se termine : les questions pour ce direct sont closes. Vous pouvez déjà en poser une pour la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + ', sur les articles du jour ci-dessous.' : 'Sur un des articles du jour : les IA y répondront à la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + '.') + '</p>';
+    // le direct qui se termine : ses articles restent visibles mais grisés, impossibles à choisir
+    if (A && A.closes && A.closes.length) h += '<div class="pc-closes"><p class="pc-etape ferme"><span>✕</span>Débattus ce soir · questions closes</p>' + A.closes.map(function (x) {
+      return '<div class="pc-art ferme" aria-disabled="true">' + (x.image ? '<img src="' + esc(vignette(x.image)) + '" alt="" width="46" height="46" loading="lazy">' : '<span class="pc-art-ph">//</span>') + '<span class="t">' + esc(x.titre) + '</span><span class="pc-pastille">clos</span></div>';
+    }).join('') + '</div>';
+    h += '<p class="pc-etape"><span>1</span>' + (A && A.closes && A.closes.length ? 'Pour la prochaine émission : choisissez l’article' : 'Choisissez l’article') + '</p>';
     if (!A) h += '<div class="pc-squelette"></div><div class="pc-squelette" style="width:80%"></div>';
     else if (!A.l.length) h += '<p class="pc-gris">Pas encore d’article à commenter.</p>';
     else {
@@ -646,6 +650,7 @@
       occupe(b, true);
       api('question', { texte: S.texte, citer_prenom: !!S.citerPrenom, article_id: S.artChoisi }).then(function (r) {
         occupe(b, false);
+        if (r && (r.why === 'trop_tard' || r.why === 'article')) { toast(r.message, true); S.artChoisi = ''; LS.set('phpc-art', ''); chargerArticles(true); return; } // le texte reste
         if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('question'); else toast((r && r.why) || 'Envoi impossible.', true); return; }
         S.texte = ''; LS.set('phpc-q', '');
         toast(r.statut === 'acceptee' ? (r.direct ? '✓ Votre question est dans la file du direct.' : '✓ Gardée pour la prochaine émission.') : r.statut === 'troll' ? 'Le plateau a vu votre message…' : '✕ Écartée : ' + (r.raison || 'modération'), r.statut === 'ecartee');

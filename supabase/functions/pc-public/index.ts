@@ -31,24 +31,26 @@ let cacheArticles: { cle: string; v: Row; exp: number } | null = null;
 const urlSite = (u: string) => String(u || "").replace("https://the-last-journal.ghost.io", SITE);
 const deDossier = (e: Row) => ((e?.dossier?.articles || []) as Row[]).map((a) => ({ id: a.id, titre: a.titre, url: a.url, image: a.image || null, premium: !!a.premium }));
 function finPrevue(e: Row): number { return Date.parse(e.debut_reel || e.debut) + Number(e.duree_min || 20) * 60_000; }
-async function cibleQuestions(e: Row | null, c: Config): Promise<{ pour: "direct" | "prochaine"; emission: Row | null; bascule_ms?: number }> {
+async function cibleQuestions(e: Row | null, c: Config): Promise<{ pour: "direct" | "prochaine"; emission: Row | null; bascule_ms?: number; closes?: Row }> {
   const marge = Number((c.questions as Row).fin_direct_min ?? 5) * 60_000;
   if (e && e.statut === "direct") {
     const reste = finPrevue(e) - Date.now();
     if (reste > marge) return { pour: "direct", emission: e, bascule_ms: reste - marge };
-    return { pour: "prochaine", emission: null };
+    return { pour: "prochaine", emission: null, closes: e }; // dernières minutes : les questions sur ce direct sont closes
   }
   if (e && (e.statut === "prete" || e.statut === "preparation")) return { pour: "prochaine", emission: e };
   return { pour: "prochaine", emission: null };
 }
 async function articlesQuestions(e: Row | null, c: Config): Promise<Row> {
   const ci = await cibleQuestions(e, c);
+  // les articles du direct qui se termine : montrés grisés (« questions closes »), jamais sélectionnables
+  const closes = ci.closes ? deDossier(ci.closes) : undefined;
   if (ci.emission && deDossier(ci.emission).length) return { pour: ci.pour, emission_id: ci.emission.id, bascule_ms: ci.bascule_ms, articles: deDossier(ci.emission) };
   // articles pas encore débattus : depuis le jour de la dernière émission (aujourd'hui si elle a eu lieu aujourd'hui), au plus tôt hier
   const { data: der } = await db.from("pc_emissions").select("date_emission").eq("test", false).in("statut", ["direct", "terminee"]).order("date_emission", { ascending: false }).limit(1);
   const hier = jourZurich(new Date(Date.now() - 86400e3)).iso, jour = der?.[0]?.date_emission && der[0].date_emission > hier ? der[0].date_emission : hier;
   const cle = jour;
-  if (cacheArticles && cacheArticles.cle === cle && cacheArticles.exp > Date.now()) return { ...cacheArticles.v, emission_id: ci.emission?.id };
+  if (cacheArticles && cacheArticles.cle === cle && cacheArticles.exp > Date.now()) return { ...cacheArticles.v, emission_id: ci.emission?.id, closes };
   let posts: Row[] = [];
   try {
     const [y, m, j] = jour.split("-").map(Number), de = zurich(y, m, j, 0, 0).toISOString().slice(0, 19).replace("T", " ");
@@ -58,7 +60,7 @@ async function articlesQuestions(e: Row | null, c: Config): Promise<Row> {
   } catch (_) { posts = []; }
   const out = { pour: "prochaine", articles: posts.slice(0, 5).map((p) => ({ id: p.id, titre: p.title, url: urlSite(p.url), image: p.feature_image ? urlSite(p.feature_image) : null, premium: p.visibility === "paid" || p.visibility === "tiers" })) };
   cacheArticles = { cle, v: out, exp: Date.now() + 300_000 };
-  return { ...out, emission_id: ci.emission?.id };
+  return { ...out, emission_id: ci.emission?.id, closes };
 }
 // l'offre premium, exactement comme la page de vote (mêmes avantages, mêmes prix) : la même fenêtre d'abonnement partout
 let cacheOffre: { v: Row; exp: number } | null = null;
@@ -272,11 +274,21 @@ Deno.serve(async (req) => {
         const { count } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("auteur_email", email);
         if ((count || 0) >= c.questions.max_par_auditeur) return json({ ok: false, why: `${c.questions.max_par_auditeur} questions par émission au plus.` }, 429, h);
       }
+      // la personne a choisi un article du direct, mais on est passé dans ses dernières minutes entre-temps : on refuse franchement
+      // (jamais de bascule silencieuse vers la prochaine émission : elle voulait parler au direct)
+      const aq = action === "question" ? await articlesQuestions(e, c) : null;
+      if (aq && b.article_id && !(aq.articles || []).some((a: Row) => a.id === String(b.article_id))) {
+        let ferme = (aq.closes || []).some((a: Row) => a.id === String(b.article_id));
+        if (!ferme) { // l'émission vient de se terminer pendant qu'elle écrivait
+          const { data: fin } = await db.from("pc_emissions").select("dossier").eq("statut", "terminee").order("id", { ascending: false }).limit(1);
+          ferme = deDossier(fin?.[0]).some((a: Row) => a.id === String(b.article_id));
+        }
+        return json({ ok: false, why: ferme ? "trop_tard" : "article", message: ferme ? "Trop tard pour ce direct : l’émission se termine, les questions sont closes. Votre texte est gardé : choisissez un article de la prochaine émission si vous voulez l’y envoyer." : "Cet article n’est plus proposé. Choisissez-en un dans la liste." }, 409, h);
+      }
       const mod = texte ? await moderer(texte, c, e?.id ?? null) : { statut: "acceptee", raison: "", verdicts: [] };
       const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
       // l'article choisi dans l'onglet Questions (seulement un des articles proposés)
       let art: Row = null;
-      const aq = action === "question" ? await articlesQuestions(e, c) : null;
       if (aq && b.article_id) art = (aq.articles || []).find((a: Row) => a.id === String(b.article_id)) || null;
       // la question va à l'émission visée (direct s'il lui reste assez de temps, émission préparée, sinon la prochaine : emission_id vide)
       const cible = action === "manitou" ? e?.id ?? null : aq?.emission_id ?? null;
