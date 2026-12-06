@@ -149,3 +149,142 @@ button { font: inherit; color: inherit; }
 /* 🧪 mode test : bandeau réservé à la rédaction */
 .pc-test { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px dashed rgba(255, 176, 32, .7); background: rgba(255, 176, 32, .1); color: #ffd27a; font-size: 14.5px; line-height: 1.45; }
 :host([data-mode="light"]) .pc-test { background: #fff6e0; color: #7a4b00; border-color: #e0a020; }
+
+/* ======================================================================================================
+   LE PLATEAU (06/12/2026) — studio en 2,5D, CSS + SVG, caméra fixe. Celui qui parle s'allume au rythme réel de sa voix (--niv,
+   analyseur Web Audio) ; main levée avant de prendre la parole ; faisceau quand la parole passe ; rires, coupures, blocages,
+   Grand Manitou en hologramme, Jonathan en régie. Couleurs : celles de chaque IA (--c). Animations : transform/opacity seulement.
+   ====================================================================================================== */
+.sc { --niv: 0; --sc-bg1: #07110c; --sc-bg2: #020403; --sc-table1: #1b2420; --sc-table2: #0b100d; --sc-plaque: rgba(10, 16, 13, .82); --sc-grille: rgba(0, 241, 112, .16);
+  position: relative; aspect-ratio: 4 / 3.3; margin: 14px -6px 4px; border-radius: 18px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(0, 241, 112, .10), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(192, 139, 255, .10), transparent 70%), linear-gradient(180deg, var(--sc-bg1), var(--sc-bg2));
+  border: 1px solid rgba(var(--signal-rgb), .18); box-shadow: inset 0 0 60px rgba(0, 0, 0, .6); }
+@media (min-width: 640px) { .sc { aspect-ratio: 16 / 8.6; margin: 16px 0 6px; } .sc-siege { width: 108px; } .sc-av { width: 74px; height: 74px; } .sc-em { font-size: 35px; } .sc-micro { width: 13px; height: 20px; } .sc-plaque { min-width: 84px; padding: 4px 10px 5px; } .sc-plaque b { font-size: 13.5px; } .sc-plaque small { font-size: 9.5px; } .sc-main { font-size: 24px; top: -20px; } .sc-bulle { min-width: 30px; height: 30px; font-size: 17px; } .sc-holo-orbe { font-size: 28px; } }
+:host([data-mode="light"]) .sc { --sc-bg1: #eef4ef; --sc-bg2: #dbe5dd; --sc-table1: #ffffff; --sc-table2: #e3eae4; --sc-plaque: rgba(255, 255, 255, .9); --sc-grille: rgba(0, 129, 62, .14);
+  border-color: rgba(0, 129, 62, .2); box-shadow: inset 0 0 50px rgba(30, 60, 40, .08); }
+.sc::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px); mix-blend-mode: overlay; }
+:host([data-mode="light"]) .sc::after { display: none; }
+
+/* mur de lumière, enseigne ON AIR, sol en grille */
+.sc-mur { position: absolute; inset: 0 0 45% 0; z-index: 0; }
+.sc-mur i { position: absolute; bottom: 8%; width: 3px; height: 62%; border-radius: 3px; background: linear-gradient(180deg, transparent, var(--c), transparent); opacity: .42; box-shadow: 0 0 14px var(--c); animation: scMur 5s ease-in-out infinite; }
+:host([data-mode="light"]) .sc-mur i { opacity: .55; box-shadow: none; }
+@keyframes scMur { 0%, 100% { transform: scaleY(.85); opacity: .32; } 50% { transform: scaleY(1); opacity: .6; } }
+.sc-onair { position: absolute; top: 5%; right: 4%; z-index: 2; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .22em; padding: 4px 9px; border-radius: 6px; border: 1.5px solid rgba(255, 90, 74, .35); color: rgba(255, 120, 100, .4); }
+.sc-direct .sc-onair { color: #ffd9d3; border-color: #ff5a4a; background: rgba(255, 60, 40, .16); box-shadow: 0 0 14px rgba(255, 70, 50, .55), inset 0 0 10px rgba(255, 70, 50, .35); text-shadow: 0 0 8px #ff5a4a; animation: scNeon 6s infinite; }
+:host([data-mode="light"]) .sc-direct .sc-onair { color: #b3261e; background: #ffe9e6; text-shadow: none; box-shadow: 0 0 10px rgba(194, 58, 42, .35); }
+@keyframes scNeon { 0%, 92%, 96%, 100% { opacity: 1; } 94% { opacity: .55; } 95% { opacity: .9; } }
+.sc-sol { position: absolute; left: -30%; right: -30%; bottom: -12%; height: 58%; z-index: 0; transform: perspective(420px) rotateX(66deg); transform-origin: 50% 100%;
+  background-image: linear-gradient(var(--sc-grille) 1px, transparent 1px), linear-gradient(90deg, var(--sc-grille) 1px, transparent 1px); background-size: 46px 46px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 45%); mask-image: linear-gradient(180deg, transparent, #000 45%); animation: scSol 14s linear infinite; }
+@keyframes scSol { to { background-position: 0 46px, 0 0; } }
+
+/* la table */
+.sc-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; overflow: visible; pointer-events: none; }
+.sc-ombre { fill: rgba(0, 0, 0, .45); filter: blur(2px); }
+:host([data-mode="light"]) .sc-ombre { fill: rgba(30, 50, 40, .12); }
+.sc-rim, .sc-rimg, .sc-rim2 { fill: none; vector-effect: non-scaling-stroke; }
+.sc-rim { stroke-width: 2.5px; }
+.sc-rimg { stroke-width: 14px; opacity: .2; }
+.sc-direct .sc-rimg { animation: scRim 3s ease-in-out infinite; }
+@keyframes scRim { 50% { opacity: .34; } }
+.sc-rim2 { stroke: rgba(var(--signal-rgb), .16); stroke-width: 1px; stroke-dasharray: 3 5; }
+
+/* les sièges */
+.sc-siege { position: absolute; z-index: 4; width: 84px; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%) scale(var(--s, 1)); perspective: 320px; }
+.sc-av { position: relative; width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 28%, #1d2622), #0c120f 70%); border: 2px solid color-mix(in srgb, var(--c) 45%, transparent);
+  transform: rotateY(var(--tourne, 0deg)); transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), border-color .25s, box-shadow .25s; animation: scSouffle 4.5s ease-in-out infinite; }
+:host([data-mode="light"]) .sc-av { background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--c) 18%, #eef2ef) 75%); }
+.sc-siege:nth-child(odd) .sc-av { animation-delay: -2.1s; }
+@keyframes scSouffle { 50% { translate: 0 -1.5px; } }
+.sc-em { position: relative; z-index: 2; font-size: 28px; line-height: 1; }
+.sc-halo { position: absolute; inset: -14px; border-radius: 50%; z-index: 0; background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, transparent), transparent 66%); opacity: 0; transition: opacity .2s; }
+.sc-siege.parle .sc-av { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent), 0 0 24px var(--c); transform: rotateY(var(--tourne, 0deg)) scale(calc(1.06 + var(--niv) * .1)); animation: none; }
+.sc-siege.parle .sc-halo { opacity: calc(.38 + var(--niv) * .6); transform: scale(calc(1 + var(--niv) * .45)); }
+.sc:not(.sc-son) .sc-siege.parle .sc-halo { animation: scParole .42s ease-in-out infinite alternate; }
+@keyframes scParole { from { opacity: .3; transform: scale(.95); } to { opacity: .85; transform: scale(1.25); } }
+.sc-siege:not(.parle):not(.leve) { filter: saturate(.75) brightness(.86); }
+:host([data-mode="light"]) .sc-siege:not(.parle):not(.leve) { filter: saturate(.8); opacity: .88; }
+
+/* micro et plaque nominative, sur la table */
+.sc-micro { position: relative; width: 11px; height: 17px; margin-top: 3px; border-radius: 6px; background: repeating-linear-gradient(0deg, #2b302d 0 1.5px, #161a18 1.5px 3px); border: 1px solid #3c433f; z-index: 1; }
+.sc-micro::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 7px; margin-left: -1px; background: #3c433f; }
+.sc-micro i { position: absolute; left: 50%; top: -6px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #3a1a17; transition: background .2s, box-shadow .2s; }
+.sc-siege.parle .sc-micro i { background: #ff4b3a; box-shadow: 0 0 8px #ff4b3a; }
+.sc-plaque { margin-top: 9px; padding: 3px 8px 4px; min-width: 64px; text-align: center; border-radius: 6px; background: var(--sc-plaque); border-top: 2px solid var(--c); box-shadow: 0 4px 12px rgba(0, 0, 0, .35); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.sc-plaque b { display: block; font-size: 11.5px; line-height: 1.2; color: var(--fort); white-space: nowrap; }
+.sc-plaque small { display: block; font-family: var(--mono); font-size: 8.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--sourd); }
+.sc-siege.parle .sc-plaque { box-shadow: 0 0 16px color-mix(in srgb, var(--c) 55%, transparent); }
+.sc-vu { display: flex; gap: 2px; align-items: flex-end; height: 12px; margin-top: 4px; opacity: 0; transition: opacity .2s; }
+.sc-vu i { width: 3px; border-radius: 1px; background: var(--c); height: calc((.2 + var(--niv) * var(--k, .8)) * 12px); box-shadow: 0 0 6px var(--c); }
+.sc-vu i:nth-child(1) { --k: .5; } .sc-vu i:nth-child(2) { --k: .9; } .sc-vu i:nth-child(3) { --k: 1.2; } .sc-vu i:nth-child(4) { --k: .8; } .sc-vu i:nth-child(5) { --k: .55; }
+.sc-siege.parle .sc-vu { opacity: 1; }
+.sc:not(.sc-son) .sc-siege.parle .sc-vu i { animation: scVu .5s ease-in-out infinite alternate; }
+.sc:not(.sc-son) .sc-siege.parle .sc-vu i:nth-child(2n) { animation-delay: -.25s; }
+@keyframes scVu { from { height: 3px; } to { height: 12px; } }
+
+/* main levée, bulles, réactions */
+.sc-main { position: absolute; top: -16px; right: 2px; z-index: 5; font-size: 20px; opacity: 0; transform: translateY(12px) scale(.5) rotate(-12deg); transform-origin: 50% 100%; transition: opacity .25s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.sc-siege.leve .sc-main { opacity: 1; transform: translateY(0) scale(1) rotate(0); animation: scSalut .9s ease-in-out .3s infinite; }
+.sc-siege.coupe .sc-main { animation-duration: .35s; filter: drop-shadow(0 0 6px var(--ambre)); }
+@keyframes scSalut { 0%, 100% { rotate: 0deg; } 30% { rotate: 14deg; } 60% { rotate: -8deg; } }
+.sc-siege.leve .sc-av { border-color: var(--c); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 50%, transparent); }
+.sc-bulle { position: absolute; top: -14px; left: 0; z-index: 5; min-width: 26px; height: 26px; padding: 0 5px; display: flex; align-items: center; justify-content: center; font-size: 15px; border-radius: 13px 13px 13px 3px;
+  background: var(--sc-plaque); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 40%, transparent); opacity: 0; transform: scale(.3) translateY(8px); transition: opacity .2s, transform .3s cubic-bezier(.3, 1.7, .5, 1); }
+.sc-bulle.on { opacity: 1; transform: scale(1) translateY(0); }
+.sc-siege.rit .sc-av { animation: scRire .32s ease-in-out 3; }
+@keyframes scRire { 50% { translate: 0 -5px; } }
+.sc-siege.bloque .sc-av { animation: scBug .18s steps(2) infinite; filter: grayscale(.9) contrast(1.3); border-color: #888; box-shadow: 0 0 0 2px rgba(255, 255, 255, .1); }
+@keyframes scBug { 0% { translate: -2px 0; } 50% { translate: 2px 1px; } 100% { translate: 0 -1px; } }
+
+/* le Grand Manitou : hologramme au-dessus de la table */
+.sc-holo { position: absolute; left: 50%; top: 17%; z-index: 2; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.sc-holo-orbe { position: relative; z-index: 2; font-size: 22px; opacity: .38; filter: drop-shadow(0 0 10px var(--c)); animation: scFlotte 5s ease-in-out infinite; transition: font-size .5s, opacity .5s; }
+.sc-holo-cone { position: absolute; top: 60%; left: 50%; width: 150px; height: 190px; margin-left: -75px; z-index: 1; clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 55%, transparent), transparent); opacity: .08; transition: opacity .5s; }
+.sc-holo-nom { margin-top: 2px; font-family: var(--mono); font-size: 9px; letter-spacing: .15em; text-transform: uppercase; color: var(--c); opacity: 0; transition: opacity .4s; }
+.sc-holo.leve .sc-holo-orbe { opacity: .8; }
+.sc-holo.parle .sc-holo-orbe { font-size: 40px; opacity: 1; animation-duration: 2.2s; filter: drop-shadow(0 0 22px var(--c)) drop-shadow(0 0 40px var(--c)); }
+.sc-holo.parle .sc-holo-cone { opacity: .55; }
+.sc-holo.parle .sc-holo-nom { opacity: 1; }
+@keyframes scFlotte { 50% { translate: 0 -6px; } }
+.sc-manitou { animation: scEclair 1.2s ease-out 1; }
+.sc-manitou .sc-siege { filter: brightness(.7) saturate(.6); }
+@keyframes scEclair { 0% { box-shadow: inset 0 0 0 rgba(192, 139, 255, 0); } 12% { box-shadow: inset 0 0 120px rgba(192, 139, 255, .65); } 100% { box-shadow: inset 0 0 60px rgba(0, 0, 0, .6); } }
+
+/* Jonathan en régie, carte d'événement (question, troll, invocation) */
+.sc-regie { position: absolute; left: 4%; bottom: 5%; z-index: 6; display: flex; flex-direction: column; padding: 6px 12px; border-radius: 10px; background: var(--sc-plaque); border: 1px solid var(--ambre); color: var(--fort);
+  font-size: 12px; box-shadow: 0 0 18px rgba(255, 176, 32, .4); opacity: 0; transform: translateY(14px); transition: opacity .3s, transform .35s; }
+.sc-regie span { font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ambre); }
+.sc-regie.on { opacity: 1; transform: none; }
+.sc-carte { position: absolute; top: 5%; left: 50%; z-index: 6; padding: 6px 12px; border-radius: 999px; background: var(--sc-plaque); border: 1px solid rgba(var(--signal-rgb), .5); color: var(--fort); font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 0 16px rgba(var(--signal-rgb), .35); opacity: 0; transform: translate(-50%, -14px); transition: opacity .3s, transform .4s cubic-bezier(.3, 1.5, .5, 1); }
+.sc-carte.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* la parole passe : faisceau et impulsions */
+.sc-flux-l { fill: none; stroke: var(--c); stroke-width: 7px; opacity: .16; vector-effect: non-scaling-stroke; stroke-linecap: round; animation: scFluxFin 1.5s ease-out forwards; }
+.sc-flux-t { fill: none; stroke: var(--c); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: scFlux .7s ease-out forwards, scFluxFin 1.5s ease-out forwards; }
+.sc-flux-p { fill: #fff; stroke: var(--c); stroke-width: .6; vector-effect: non-scaling-stroke; }
+@keyframes scFlux { to { stroke-dashoffset: 0; } }
+@keyframes scFluxFin { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sc *, .sc { animation: none !important; transition: none !important; }
+}
+
+/* projecteur sur celui qui parle */
+.sc-spot { position: absolute; left: 50%; bottom: 62%; width: 130px; height: 260px; margin-left: -65px; z-index: -1; pointer-events: none; clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--c) 45%, transparent)); opacity: 0; transition: opacity .35s; }
+.sc-siege.parle .sc-spot { opacity: calc(.28 + var(--niv) * .35); }
+:host([data-mode="light"]) .sc-siege.parle .sc-spot { opacity: .22; }
+@media (max-width: 520px) {
+  .sc-siege { width: 70px; }
+  .sc-av { width: 48px; height: 48px; }
+  .sc-em { font-size: 23px; }
+  .sc-plaque { min-width: 54px; padding: 2px 6px 3px; margin-top: 7px; }
+  .sc-plaque b { font-size: 10.5px; }
+  .sc-plaque small { font-size: 7.5px; }
+  .sc-main { font-size: 17px; }
+  .sc-onair { font-size: 9.5px; padding: 3px 7px; }
+}
