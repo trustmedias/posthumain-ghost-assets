@@ -222,24 +222,34 @@ async function modeleDeSecours(f: string, refuse: string): Promise<string | null
   for (const re of PREFS[f] || []) { const ok = l.filter((x) => re.test(x)).sort((a, b) => versionNum(b) - versionNum(a)); if (ok.length) return ok[0]; }
   return null;
 }
+const REFLEXION = new Map<string, number>(); // par modèle : 0 réflexion coupée, 1 effort « low », 2 réglage par défaut
 type IAOpts = { fournisseur: string; modele: string; systeme: string; messages: Msg[]; max?: number; effort?: "low" | "medium" | "high"; emissionId?: number | null; cacheSysteme?: boolean; json?: boolean; timeoutMs?: number; limite?: number };
 // limite : heure (ms) à laquelle la réponse doit être là (direct) ; au-delà, pas de nouvel essai et l'appel est coupé
 const resteAvant = (limite?: number) => limite ? limite - Date.now() : Infinity;
 // deno-lint-ignore no-explicit-any
 async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: number; texte: string; tin: number; tout: number; refus: boolean; err: string; fin?: string }> {
   const max = o.max || 400, to = AbortSignal.timeout(Math.max(3000, Math.min(o.timeoutMs || 60000, resteAvant(o.limite) - 500)));
-  let r: Response, j: any = {};
+  let r: Response = new Response("{}", { status: 599 }), j: any = {};
   if (o.fournisseur === "anthropic") {
     const sys = o.cacheSysteme ? [{ type: "text", text: o.systeme, cache_control: { type: "ephemeral" } }] : o.systeme;
     // Opus réfléchit parfois avant de répondre : avec un plafond serré, la réplique sortait vide (pilote du 06/12). Le plafond n'est
     // qu'une limite : seuls les jetons réellement produits sont payés, la longueur reste fixée par la consigne.
     const corps: Record<string, unknown> = { model: modele, max_tokens: Math.max(max, 1500), system: sys, messages: o.messages };
-    // sans effort demandé : pas de réflexion préalable (test du 06/12 : Opus dépensait 300 à 500 jetons de réflexion pour une réplique de 40 mots)
-    if (o.effort) { corps.thinking = { type: "adaptive" }; corps.output_config = { effort: o.effort }; } else corps.thinking = { type: "disabled" };
+    // sans effort demandé : le moins de réflexion possible (test du 06/12 : Opus dépensait 300 à 900 jetons de réflexion pour une
+    // réplique de 40 mots). Essais dans l'ordre : réflexion coupée, sinon effort « low », sinon rien ; ce qui marche est retenu par modèle.
     const envoyer = () => fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: to, headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify(corps) });
-    r = await envoyer();
-    j = await r.json().catch(() => ({}));
-    if (!r.ok && r.status === 400 && !o.effort && /thinking/i.test(JSON.stringify(j))) { delete corps.thinking; r = await envoyer(); j = await r.json().catch(() => ({})); }
+    const reglerReflexion = (k: number) => { delete corps.thinking; delete corps.output_config; if (k === 0) corps.thinking = { type: "disabled" }; if (k === 1) { corps.thinking = { type: "adaptive" }; corps.output_config = { effort: "low" }; } };
+    if (o.effort) { corps.thinking = { type: "adaptive" }; corps.output_config = { effort: o.effort }; r = await envoyer(); j = await r.json().catch(() => ({})); }
+    else {
+      for (let k = REFLEXION.get(modele) ?? 0; k <= 2; k++) {
+        reglerReflexion(k); r = await envoyer(); j = await r.json().catch(() => ({}));
+        if (!(r.status === 400 && k < 2 && /thinking|effort|output_config/i.test(JSON.stringify(j)))) {
+          // accepté mais le modèle a quand même réfléchi : la prochaine fois, effort « low »
+          const reflechi = (j.content || []).some((b: { type: string }) => b.type === "thinking" || b.type === "redacted_thinking");
+          REFLEXION.set(modele, reflechi && k === 0 ? 1 : k); break;
+        }
+      }
+    }
     if (!r.ok) return { ok: false, status: r.status, texte: "", tin: 0, tout: 0, refus: false, err: court(j?.error?.message || r.statusText, 200) };
     const u = j.usage || {};
     const txt = (j.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("").trim();
