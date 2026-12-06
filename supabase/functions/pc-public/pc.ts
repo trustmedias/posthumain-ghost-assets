@@ -234,9 +234,12 @@ async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: 
     // Opus réfléchit parfois avant de répondre : avec un plafond serré, la réplique sortait vide (pilote du 06/12). Le plafond n'est
     // qu'une limite : seuls les jetons réellement produits sont payés, la longueur reste fixée par la consigne.
     const corps: Record<string, unknown> = { model: modele, max_tokens: Math.max(max, 1500), system: sys, messages: o.messages };
-    if (o.effort) { corps.thinking = { type: "adaptive" }; corps.output_config = { effort: o.effort }; }
-    r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: to, headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify(corps) });
+    // sans effort demandé : pas de réflexion préalable (test du 06/12 : Opus dépensait 300 à 500 jetons de réflexion pour une réplique de 40 mots)
+    if (o.effort) { corps.thinking = { type: "adaptive" }; corps.output_config = { effort: o.effort }; } else corps.thinking = { type: "disabled" };
+    const envoyer = () => fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: to, headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify(corps) });
+    r = await envoyer();
     j = await r.json().catch(() => ({}));
+    if (!r.ok && r.status === 400 && !o.effort && /thinking/i.test(JSON.stringify(j))) { delete corps.thinking; r = await envoyer(); j = await r.json().catch(() => ({})); }
     if (!r.ok) return { ok: false, status: r.status, texte: "", tin: 0, tout: 0, refus: false, err: court(j?.error?.message || r.statusText, 200) };
     const u = j.usage || {};
     const txt = (j.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("").trim();
