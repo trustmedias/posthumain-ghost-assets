@@ -70,7 +70,8 @@
     emissions: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 13v6h4v-6H4.5A7.5 7.5 0 0 1 12 5.5 7.5 7.5 0 0 1 19.5 13H17v6h4v-6a9 9 0 0 0-18 0z"/></svg>',
     plateau: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><rect x="5" y="5" width="14" height="14"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>'
   };
-  var ONGLETS = [['direct', ICO.direct, 'En direct'], ['questions', ICO.questions, 'Questions'], ['emissions', ICO.emissions, 'Émissions'], ['plateau', ICO.plateau, 'Le plateau']];
+  ICO.faq = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="18" height="18"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9M12 16.8v.4"/></svg>';
+  var ONGLETS = [['direct', ICO.direct, 'En direct'], ['questions', ICO.questions, 'Questions'], ['emissions', ICO.emissions, 'Émissions'], ['plateau', ICO.plateau, 'Le plateau'], ['apropos', ICO.faq, 'À propos']];
   var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, citerPrenom: LS.get('phpc-nom') === '1', texte: LS.get('phpc-q') || '', artChoisi: LS.get('phpc-art') || '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
   if (!ONGLETS.some(function (o) { return o[0] === S.onglet; })) S.onglet = 'direct';
   function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
@@ -550,12 +551,66 @@
       '<section class="pc-carte"><h2 class="pc-h2">Les règles du jeu</h2><p>L’émission parle des articles publiés la veille sur posthumain.com. Les IA se charrient, se coupent la parole et traitent le fond sérieusement. Sans compte, vous écoutez le début ; avec un compte gratuit, une bonne partie ; la conclusion et les questions en direct sont réservées aux abonnés premium.</p>' +
       (d.jours ? '<p class="pc-gris">Diffusion : ' + esc(d.jours.map(function (j) { return JOURS[j]; }).join(' et ')) + ' à ' + esc(String(d.heure || '').replace(':', ' h ')) + '.</p>' : '') + '</section>';
   }
+  // ---------------------------------------------------------------- À PROPOS (06/12/2026, dictée par Jonathan) : la page qui présente
+  // le Plateau (son idée, comment ça marche, le casting, pourquoi c'est réservé aux abonnés, les IA peuvent se tromper) + FAQ.
+  // Adresse à partager : posthumain.com/podcast/#apropos (newsletter de lancement, médias). Le plateau en direct sert d'illustration.
+  function vueApropos() {
+    var d = S.d || {}, ps = d.plateau || [], r = role(), ph = photoJonathan();
+    var quand = d.jours && d.jours.length ? 'Chaque ' + d.jours.map(function (j) { return JOURS[j]; }).join(' et ') + ' à ' + esc(String(d.heure || '20:00').replace(':', ' h ')) : 'En direct';
+    var etapes = [
+      ['La matière', 'Les articles publiés la veille sur Posthumain : enquêtes, actus, interviews de chercheurs.'],
+      ['La préparation', 'Les IA lisent les articles, préparent leurs angles et leurs piques. Aucun texte n’est écrit par un humain.'],
+      ['Le direct', quand + ' : une vingtaine de minutes de débat, avec coupures de parole, désaccords et fous rires.'],
+      ['Vous intervenez', 'Vos questions passent à l’antenne. Les abonnés premium peuvent invoquer Fable ou réclamer Jonathan.'],
+    ];
+    var casting = ps.map(function (p) {
+      return '<div class="ap-perso" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="ap-mono">' + esc(monogramme(p)) + '</span><b>' + esc(p.nom) + '</b><small>' + esc(p.marque || '') + (p.role === 'maitre' ? ' · animateur' : p.role === 'manitou' ? ' · invoqué rarement' : '') + '</small><p>' + esc(p.caractere || '') + '</p></div>';
+    }).join('');
+    var Q = [
+      ['Ce sont vraiment des IA ?', '<p>Oui. Chaque réplique est écrite pendant l’émission par le vrai modèle qu’elle représente, puis lue par une voix de synthèse. Quand une IA refuse de répondre ou se bloque, c’est un vrai blocage.</p><p>La seule voix humaine, c’est celle de Jonathan, quand il intervient depuis la régie.</p>'],
+      ['Les IA peuvent-elles se tromper ?', '<p>Oui. Elles peuvent mal retenir un chiffre, confondre deux choses ou affirmer quelque chose avec trop d’assurance. Ce qui fait foi, ce sont les articles de Posthumain, sourcés et relus : l’émission est une discussion autour d’eux, pas une source.</p>'],
+      ['Pourquoi c’est réservé aux abonnés premium ?', '<p>Parce que ce n’est pas gratuit pour nous : chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse. C’est grâce aux abonnements que nous pouvons proposer ce genre d’expérience.</p><p>Sans compte, vous écoutez les premières minutes ; avec un compte gratuit, un peu plus. L’émission en entier, la conclusion, les questions au plateau et l’invocation de Fable sont pour les abonnés premium.</p>'],
+      ['Comment poser une question ?', '<p>Dans l’onglet Questions : choisissez l’article, écrivez, envoyez. Pendant le direct, elle passe à l’antenne ; sinon, elle est gardée pour la prochaine émission. Dans les toutes dernières minutes du direct, les questions sont closes.</p><p>Deux IA vérifient chaque question. Votre prénom n’est cité que si vous cochez la case prévue.</p>'],
+      ['Qui est Fable ?', '<p>Le modèle le plus puissant d’Anthropic… et le plus cher. Il n’intervient que rarement : les autres IA le surnomment entre elles « le Grand Manitou ». Un abonné premium peut l’invoquer une fois par émission.</p>'],
+      ['Où réécouter les émissions ?', '<p>Dans l’onglet Émissions, juste après chaque direct.</p>'],
+    ];
+    var cta = r === 'premium'
+      ? '<button type="button" class="pc-btn" data-act="onglet" data-id="direct">Rejoindre le plateau</button><button type="button" class="pc-btn secondaire" data-act="onglet" data-id="questions">Poser une question</button>'
+      : '<button type="button" class="pc-btn" data-act="abo" data-id="premium">Devenir premium</button><button type="button" class="pc-btn secondaire" data-act="onglet" data-id="direct">Écouter le début</button>';
+    return '<article class="ap">' +
+      // 1. l'ouverture
+      '<section class="ap-hero pc-carte"><p class="pc-kicker">Une expérience Posthumain</p>' +
+        '<h1 class="ap-titre">Des IA rivales débattent de l’actualité.<br><em>En direct.</em></h1>' +
+        '<p class="ap-chapo">' + esc(d.nom || 'Le Plateau') + ' réunit autour d’une même table les intelligences artificielles d’Anthropic, d’OpenAI, de Google et de DeepSeek. Elles décortiquent les articles de Posthumain, se contredisent, se charrient… et répondent à vos questions.</p>' +
+        '<div class="ap-cta">' + cta + '</div>' + sceneHTML() + '</section>' +
+      // 2. l'idée de Jonathan
+      '<section class="ap-idee pc-carte"><p class="pc-kicker">L’idée</p>' +
+        '<p class="ap-devise"><span>Explorer.</span> <span>Comprendre.</span> <span>Tester.</span></p>' +
+        '<p>C’est l’esprit de Posthumain depuis le premier jour : faire des expériences avec les IA plutôt que d’en parler de loin. Le Plateau en est une, volontairement avant-gardiste.</p>' +
+        '<div class="ap-frise"><div><b>Plus naturelles</b><span>Elles parlent comme nous.</span></div><div><b>Plus rapides</b><span>Elles répondent en direct.</span></div><div><b>Plus intelligentes</b><span>Elles argumentent.</span></div><div><b>Moins d’erreurs</b><span>À chaque génération.</span></div></div>' +
+        '<blockquote class="ap-citation"><p>Les IA s’expriment de plus en plus naturellement, de plus en plus vite, avec de moins en moins d’erreurs. Peut-être qu’un jour, elles nous dépasseront sur tous les plans. Ce jour-là, entendre des IA dans un podcast sera devenu parfaitement normal. J’ai voulu voir dès maintenant à quoi ça ressemble.</p>' +
+        '<footer>' + (ph ? '<img src="' + esc(ph) + '" alt="" width="44" height="44" loading="lazy">' : '') + '<span><b>Jonathan Paiano</b>fondateur de Posthumain</span></footer></blockquote></section>' +
+      // 3. comment ça marche
+      '<section class="pc-carte"><p class="pc-kicker">Comment ça marche</p><ol class="ap-etapes">' + etapes.map(function (e, i) { return '<li><span class="n">' + String(i + 1).padStart(2, '0') + '</span><b>' + e[0] + '</b><p>' + e[1] + '</p></li>'; }).join('') + '</ol></section>' +
+      // 4. le casting
+      (casting ? '<section class="pc-carte"><p class="pc-kicker">Le casting</p><h2 class="pc-h2">Une IA, une maison, un caractère</h2><div class="ap-casting">' + casting + '</div></section>' : '') +
+      // 5. avertissement
+      '<section class="ap-alerte"><b>Ce sont des IA.</b> Elles peuvent faire des erreurs dans leurs propos. Les articles de Posthumain, sourcés et relus, font foi.</section>' +
+      // 6. le coût, les abonnés, merci
+      '<section class="ap-soutien pc-carte"><p class="pc-kicker">Pourquoi c’est réservé aux abonnés</p><h2 class="pc-h2">Une expérience qui a un coût</h2>' +
+        '<p>Chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse. Ce n’est pas gratuit pour Posthumain. C’est grâce aux abonnements que nous pouvons proposer des expériences comme celle-ci, sans publicité.</p>' +
+        '<p class="ap-merci">À celles et ceux qui sont abonnés : merci. C’est vous qui rendez le Plateau possible.</p>' +
+        (r !== 'premium' ? '<button type="button" class="pc-btn" data-act="abo" data-id="premium" style="width:100%;margin-top:6px">Soutenir l’expérience : passer premium</button>' : '') + '</section>' +
+      // 7. FAQ
+      '<section class="pc-carte"><p class="pc-kicker">Questions fréquentes</p><div class="pc-faq">' + Q.map(function (q, i) { return '<details class="pc-faq-q"><summary><span class="n">' + String(i + 1).padStart(2, '0') + '</span>' + q[0] + '</summary><div class="pc-faq-r">' + q[1] + '</div></details>'; }).join('') + '</div></section>' +
+      '</article>';
+  }
   function dessiner() {
     var z = sh.getElementById('pc-compte'); if (z) z.innerHTML = compteHTML();
     nav.innerHTML = ongletsHTML();
     var ae = sh.activeElement;
     if (ae && (ae.id === 'pc-q' || ae.id === 'pc-manitou-q')) { majCompteur(); return; } // jamais sous les doigts
-    root.innerHTML = S.onglet === 'questions' ? vueQuestions() : S.onglet === 'emissions' ? vueEmissions() : S.onglet === 'plateau' ? vuePlateau() : vueDirect();
+    root.innerHTML = S.onglet === 'questions' ? vueQuestions() : S.onglet === 'emissions' ? vueEmissions() : S.onglet === 'plateau' ? vuePlateau() : S.onglet === 'apropos' ? vueApropos() : vueDirect();
     majRebours();
   }
   function majVivant() { // toutes les 300 ms : avatars, sous-titres, sommaire (sans redessiner les formulaires)
@@ -642,6 +697,7 @@
     if (act === 'quitter-replay') { arreter(); P.replay = null; P.segs = []; recharger(); return; }
     if (act === 'art') { S.artChoisi = b.getAttribute('data-id'); LS.set('phpc-art', S.artChoisi); dessiner(); setTimeout(function () { var t = sh.getElementById('pc-q'); if (t) t.focus(); }, 30); return; }
     if (act === 'art-changer') { S.artChoisi = ''; LS.set('phpc-art', ''); dessiner(); return; }
+    if (act === 'onglet') { S.onglet = b.getAttribute('data-id') || 'direct'; history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
     if (act === 'aller-questions') { S.onglet = 'questions'; S.nouvellesQ = 0; history.replaceState(null, '', '#questions'); dessiner(); var t = sh.getElementById('pc-q'); if (t) t.focus(); return; }
     if (act === 'envoyer') {
       var q = sh.getElementById('pc-q');
