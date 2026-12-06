@@ -2,9 +2,9 @@
 // Identité vérifiée côté serveur : jeton d'identité du membre Ghost (signé, clés publiques du site) + statut lu dans Ghost.
 // Écoute limitée (décision de Jonathan) : sans compte 3 min (compteur du navigateur), compte gratuit 10 min (compteur du serveur),
 // premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
-// Questions, vote « on veut Jonathan » et invocation du Grand Manitou : abonnés premium seulement, double modération IA.
+// Questions (sur un article choisi), vote « on veut Jonathan » et invocation de Fable : abonnés premium seulement, double modération IA.
 import {
-  config, cors, court, db, emailDuJeton, estChef, ghost, json, jourZurich, limite, membreGhost, moderer, plateau, propre, sansBalises, sha, zurich,
+  config, cors, court, db, emailDuJeton, estChef, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, sansBalises, sha, zurich,
   type Config,
 } from "./pc.ts";
 
@@ -20,6 +20,39 @@ async function emissionCourante(redaction = false): Promise<Row | null> {
   const { data } = await q.order("id", { ascending: false }).limit(5);
   const l = data || [];
   return l.find((e: Row) => e.statut === "direct") || l[0] || null; // le direct d'abord (une émission de test peut se préparer en même temps)
+}
+// Onglet Questions (06/12/2026, Jonathan) : on choisit d'abord l'article, puis on pose sa question. Articles = ceux de l'émission en
+// cours, sinon les articles publiés depuis hier (débattus à la prochaine émission). Gardés 5 min en mémoire (pas d'appel Ghost par visiteur).
+let cacheArticles: { v: Row; exp: number } | null = null;
+const urlSite = (u: string) => String(u || "").replace("https://the-last-journal.ghost.io", SITE);
+async function articlesQuestions(e: Row | null): Promise<Row> {
+  const da = (e?.dossier?.articles || []) as Row[];
+  if (e && da.length && ["direct", "prete", "preparation"].includes(e.statut)) {
+    return { pour: e.statut === "direct" ? "direct" : "prochaine", emission_id: e.id, articles: da.map((a) => ({ id: a.id, titre: a.titre, url: a.url, image: a.image || null, premium: !!a.premium })) };
+  }
+  if (cacheArticles && cacheArticles.exp > Date.now()) return cacheArticles.v;
+  let posts: Row[] = [];
+  try {
+    const v = jourZurich(new Date(Date.now() - 86400e3)), de = zurich(v.y, v.m, v.j, 0, 0).toISOString().slice(0, 19).replace("T", " ");
+    const champs = "fields=id,title,url,feature_image,visibility,email_only";
+    posts = ((await ghost(`/posts/?filter=${encodeURIComponent(`status:published+published_at:>='${de}'`)}&limit=8&order=published_at%20desc&${champs}`))?.posts || []).filter((p: Row) => !p.email_only);
+    if (!posts.length) posts = ((await ghost(`/posts/?filter=${encodeURIComponent("status:published")}&limit=6&order=published_at%20desc&${champs}`))?.posts || []).filter((p: Row) => !p.email_only).slice(0, 3);
+  } catch (_) { posts = []; }
+  const out = { pour: "prochaine", articles: posts.slice(0, 5).map((p) => ({ id: p.id, titre: p.title, url: urlSite(p.url), image: p.feature_image ? urlSite(p.feature_image) : null, premium: p.visibility === "paid" || p.visibility === "tiers" })) };
+  cacheArticles = { v: out, exp: Date.now() + 300_000 };
+  return out;
+}
+// l'offre premium, exactement comme la page de vote (mêmes avantages, mêmes prix) : la même fenêtre d'abonnement partout
+let cacheOffre: { v: Row; exp: number } | null = null;
+async function offre(): Promise<Row> {
+  if (cacheOffre && cacheOffre.exp > Date.now()) return cacheOffre.v;
+  let v: Row = null;
+  try {
+    const out = await ghost(`/tiers/?filter=${encodeURIComponent("type:paid+active:true")}&include=monthly_price,yearly_price,benefits&limit=5`);
+    v = (out?.tiers || []).filter((x: Row) => x.visibility !== "none").map((x: Row) => ({ nom: x.name, avantages: (x.benefits || []).slice(0, 8), mensuel: x.monthly_price || null, annuel: x.yearly_price || null, devise: String(x.currency || "eur").toUpperCase() }));
+  } catch (_) { v = null; }
+  cacheOffre = { v, exp: Date.now() + 3600_000 };
+  return v;
 }
 function prochaine(c: Config, e: Row | null) {
   if (e && e.debut && (e.statut === "prete" || e.statut === "preparation")) return { debut: e.debut, titre: e.titre || null, test: !!e.test };
@@ -50,7 +83,7 @@ async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: nu
   return (data || []).filter((s: Row) => toutes || !depuis || Date.parse(s.debut_prevu) + Number(s.duree_ms || 0) >= depuis - 5000).map((s: Row) => {
     const verrou = (s.conclusion && !premium) || (bloque && !premium);
     return {
-      id: s.id, bloc: s.bloc, conclusion: s.conclusion, voix: s.voix, fond: s.origine === "fond", debut: s.debut_prevu, duree: s.duree_ms,
+      id: s.id, bloc: s.bloc, conclusion: s.conclusion, voix: s.voix, fond: s.origine === "fond", reaction: s.origine === "fond" ? String(s.meta?.type || "rire") : undefined, debut: s.debut_prevu, duree: s.duree_ms,
       volume: s.origine === "fond" ? Number(s.meta?.volume || 0.28) : 1, gain: Number(s.meta?.gain || 1),
       url: verrou ? null : s.audio_url, texte: verrou || s.origine === "fond" || s.origine === "jingle" ? null : sansBalises(s.texte || "").slice(0, 900),
       verrou, refus: !!s.meta?.refus, origine: s.origine,
@@ -58,7 +91,7 @@ async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: nu
   });
 }
 async function questionsPubliques(e: Row | null, c: Config, email: string | null) {
-  let q = db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,created_at,traitee_at").in("source", ["site", "telegram"]).order("created_at", { ascending: false }).limit(60);
+  let q = db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,created_at,traitee_at,article_titre").in("source", ["site", "telegram"]).order("created_at", { ascending: false }).limit(60);
   q = e ? q.or(`emission_id.eq.${e.id},emission_id.is.null`) : q.is("emission_id", null);
   const { data } = await q;
   const l = (data || []).reverse();
@@ -69,8 +102,8 @@ async function questionsPubliques(e: Row | null, c: Config, email: string | null
     const apres = traites.filter((y: Row) => Date.parse(y.created_at) > Date.parse(x.created_at)).length;
     return apres < n; // biffée en rouge, puis évaporée après N questions suivantes
   }).slice(-40).map((x: Row) => ({
-    id: x.id, source: x.source, pseudo: x.auteur_nom || (x.source === "telegram" ? "Auditeur Telegram" : "Auditeur"), premium: x.premium,
-    texte: x.statut === "ecartee" && /non publiable|consigne/.test(x.raison || "") ? null : x.texte, statut: x.statut, raison: x.raison, moi: !!email && x.auteur_email === email,
+    id: x.id, source: x.source, pseudo: x.auteur_nom || (x.source === "telegram" ? "Auditeur Telegram" : x.premium ? "Abonné anonyme" : "Auditeur"), premium: x.premium,
+    texte: x.statut === "ecartee" && /non publiable|consigne/.test(x.raison || "") ? null : x.texte, statut: x.statut, raison: x.raison, article: x.article_titre || null, moi: !!email && x.auteur_email === email,
   }));
 }
 async function ecouteDe(eId: number, email: string): Promise<number> {
@@ -144,6 +177,11 @@ Deno.serve(async (req) => {
       }, 200, h);
     }
 
+    if (action === "articles") {
+      const e = await emissionCourante(redaction);
+      const [a, o] = await Promise.all([articlesQuestions(e), offre()]);
+      return json({ ok: true, role, ...a, prochaine: prochaine(c, e), offre: o }, 200, h);
+    }
     if (action === "emissions") {
       let q = db.from("pc_emissions").select("id,titre,date_emission,deroule,debut_reel,fin,chapitres,test").eq("statut", "terminee");
       if (!redaction) q = q.eq("test", false);
@@ -165,7 +203,9 @@ Deno.serve(async (req) => {
     if (action === "question" || action === "manitou" || action === "vote_jonathan") {
       if (role !== "premium") return json({ ok: false, why: role === "visiteur" ? "connexion" : "premium" }, 403, h);
       const e = await emissionCourante(redaction);
-      const pseudo = propre(b.pseudo || (nomMembre ? nomMembre.split(/\s+/)[0] : ""), 24) || "Un abonné";
+      // le prénom n'est lu à l'antenne que si l'abonné a coché « citer mon prénom » (Jonathan, 06/12) ; sinon jamais nommé.
+      // Toujours le prénom de son compte Ghost, jamais un pseudo saisi.
+      const pseudo = b.citer_prenom === true && nomMembre ? (propre(nomMembre.split(/\s+/)[0], 24) || null) : null;
       if (action === "vote_jonathan") {
         if (!e || e.statut !== "direct") return json({ ok: false, why: "Le vote n'est ouvert que pendant le direct." }, 409, h);
         const { error } = await db.from("pc_votes").insert({ emission_id: e.id, email, type: "jonathan" });
@@ -176,11 +216,11 @@ Deno.serve(async (req) => {
       if (action === "question" && texte.length < 8) return json({ ok: false, why: "Votre question est trop courte." }, 400, h);
       if (await limite("m:" + email, action, action === "manitou" ? 3 : 12, 60) || await limite(cleIp, action, 30, 60)) return json({ ok: false, why: "Trop d'essais : réessayez plus tard." }, 429, h);
       if (action === "manitou") {
-        if (!c.manitou.invocation_premium) return json({ ok: false, why: "L'invocation du Grand Manitou est fermée." }, 409, h);
-        if (!e || e.statut !== "direct") return json({ ok: false, why: "Le Grand Manitou ne s'invoque que pendant le direct." }, 409, h);
-        if (Number(e.manitou_utilise || 0) >= c.manitou.interventions_max) return json({ ok: false, why: "Le Grand Manitou s'est déjà exprimé ce soir." }, 409, h);
+        if (!c.manitou.invocation_premium) return json({ ok: false, why: "L'invocation de Fable est fermée." }, 409, h);
+        if (!e || e.statut !== "direct") return json({ ok: false, why: "Fable ne s'invoque que pendant le direct." }, 409, h);
+        if (Number(e.manitou_utilise || 0) >= c.manitou.interventions_max) return json({ ok: false, why: "Fable s'est déjà exprimé pendant cette émission." }, 409, h);
         const { count } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("source", "manitou").neq("statut", "ecartee");
-        if ((count || 0) >= c.manitou.interventions_max) return json({ ok: false, why: "Un abonné a déjà invoqué le Grand Manitou ce soir." }, 409, h);
+        if ((count || 0) >= c.manitou.interventions_max) return json({ ok: false, why: "Un abonné a déjà invoqué Fable pendant cette émission." }, 409, h);
       }
       if (action === "question" && e) {
         const { count } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("auteur_email", email);
@@ -188,8 +228,11 @@ Deno.serve(async (req) => {
       }
       const mod = texte ? await moderer(texte, c, e?.id ?? null) : { statut: "acceptee", raison: "", verdicts: [] };
       const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
+      // l'article choisi dans l'onglet Questions (seulement un des articles proposés)
+      let art: Row = null;
+      if (action === "question" && b.article_id) art = ((await articlesQuestions(e)).articles || []).find((a: Row) => a.id === String(b.article_id)) || null;
       const { data, error } = await db.from("pc_questions").insert({ emission_id: e && (e.statut === "direct" || action === "manitou") ? e.id : null, source: action === "manitou" ? "manitou" : "site",
-        auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2 }).select("id").limit(1);
+        auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2, article_id: art?.id || null, article_titre: art?.titre || null }).select("id").limit(1);
       if (error) return json({ ok: false, why: "Enregistrement impossible, réessayez." }, 500, h);
       return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: e?.statut === "direct" }, 200, h);
     }
