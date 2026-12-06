@@ -4,7 +4,7 @@
 // premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
 // Questions, vote « on veut Jonathan » et invocation du Grand Manitou : abonnés premium seulement, double modération IA.
 import {
-  config, cors, court, db, emailDuJeton, estChef, json, jourZurich, limite, membreGhost, moderer, plateau, propre, sansBalises, sha, zurich,
+  config, cors, court, db, emailDuJeton, estChef, ghost, json, jourZurich, limite, membreGhost, moderer, plateau, propre, sansBalises, sha, zurich,
   type Config,
 } from "./pc.ts";
 
@@ -90,6 +90,15 @@ Deno.serve(async (req) => {
       const j = jourZurich();
       let reservee = !!(c.actif && c.push.actif && (c.push.jours || []).includes(j.wd));
       if (reservee) { const { data } = await db.from("pc_emissions").select("statut").eq("date_emission", j.iso).eq("test", false).limit(1); if (data?.[0]?.statut === "annulee" || data?.[0]?.statut === "erreur") reservee = false; }
+      if (reservee) {
+        // pas d'émission sans article publié la veille : dans ce cas la push reste à l'article du jour
+        try {
+          const v = jourZurich(new Date(Date.now() - 86400e3));
+          const f = (d: Date) => d.toISOString().slice(0, 19).replace("T", " "), de = f(zurich(v.y, v.m, v.j, 0, 0)), a = f(zurich(j.y, j.m, j.j, 0, 0));
+          const r = await ghost(`/posts/?fields=id&limit=1&filter=${encodeURIComponent(`status:published+published_at:>='${de}'+published_at:<'${a}'`)}`);
+          if (!(r?.posts || []).length) reservee = false;
+        } catch (_) { /* Ghost muet : on garde la réservation décidée par les réglages */ }
+      }
       return json({ ok: true, reservee }, 200, h);
     }
     if (!ORIGINES.includes(origin)) return json({ ok: false, why: "origin_not_allowed" }, 403, h);
