@@ -397,7 +397,8 @@ async function clipSecours(e: Em, c: Config, parleurId: string, cibleId: string,
 // préparation : les phrases de filet de chaque IA du plateau, enregistrées d'avance (une seule fois, gardées d'une émission à l'autre)
 async function prechauffer(e: Em, c: Config) {
   const pr = presentsDe(e, c);
-  await Promise.allSettled(pr.flatMap((p) => { const parleur = autreVoix(e, c, [p.id], true); return (["retard", "panne"] as const).map((t) => clipSecours(e, c, parleur, p.id, t)); }));
+  // une par une : le forfait ElevenLabs limite le nombre de voix générées en même temps
+  for (const p of pr) { const parleur = autreVoix(e, c, [p.id], true); for (const t of ["retard", "panne"] as const) await clipSecours(e, c, parleur, p.id, t); }
 }
 async function secourir(e: Em, s: Seg, c: Config, direct: boolean, raison: "panne" | "vide" | "micro" | "retard") {
   // une seule fois par réplique, même si le filet et le passage la lâchent en même temps

@@ -345,7 +345,8 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
   let voixEssai = voix;
   for (let essai = 0; essai < 2; essai++) {
     let voixEnCause = false;
-    for (const m of modeles) {
+    for (let mi = 0, occupe = 0; mi < modeles.length; mi++) {
+      const m = modeles[mi];
       if (resteAvant(limite) < 2500) throw new Error("ElevenLabs : délai dépassé" + (derniere ? " (" + derniere + ")" : ""));
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voixEssai)}/with-timestamps?output_format=mp3_44100_64`, {
         method: "POST", headers: { "xi-api-key": env("ELEVENLABS_API_KEY"), "Content-Type": "application/json" },
@@ -361,6 +362,8 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
         return { octets: oct, duree_ms: Math.max(duree, Math.round(oct.length / 8.2)), type: "audio/mpeg", modele: m, voix: voixEssai };
       }
       derniere = court(JSON.stringify(j?.detail || j), 200);
+      // trop de voix en même temps (limite de requêtes simultanées du forfait) : on patiente et on réessaie le même modèle (test du 06/12)
+      if (r.status === 429 && occupe < 6 && resteAvant(limite) > 4000) { occupe++; await attendre(700 + occupe * 600 + Math.round(Math.random() * 400)); mi--; continue; }
       if (/voice/i.test(derniere) && /(not.?found|does not exist|invalid|not available)/i.test(derniere)) { voixEnCause = true; break; } // voix introuvable : essayer une autre voix
       if (!/model/i.test(derniere) && r.status !== 404 && r.status < 500) break; // autre erreur : inutile d'essayer les autres modèles (panne 5xx : on essaie le suivant)
     }
