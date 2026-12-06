@@ -63,10 +63,17 @@
   }
 
   // ---------------------------------------------------------------- état
-  var ONGLETS = [['direct', '🎙️', 'En direct'], ['questions', '💬', 'Questions'], ['emissions', '🎧', 'Émissions'], ['plateau', '🤖', 'Le plateau']];
+  // icônes au trait, carrées (plus d'emojis : Jonathan, 06/12, « ça fait trop Claude, pas post-humain »)
+  var ICO = {
+    direct: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><rect x="9" y="2.5" width="6" height="12"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M8 22h8"/></svg>',
+    questions: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 4h18v13H8l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>',
+    emissions: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 13v6h4v-6H4.5A7.5 7.5 0 0 1 12 5.5 7.5 7.5 0 0 1 19.5 13H17v6h4v-6a9 9 0 0 0-18 0z"/></svg>',
+    plateau: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><rect x="5" y="5" width="14" height="14"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>'
+  };
+  var ONGLETS = [['direct', ICO.direct, 'En direct'], ['questions', ICO.questions, 'Questions'], ['emissions', ICO.emissions, 'Émissions'], ['plateau', ICO.plateau, 'Le plateau']];
   var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, citerPrenom: LS.get('phpc-nom') === '1', texte: LS.get('phpc-q') || '', artChoisi: LS.get('phpc-art') || '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
   if (!ONGLETS.some(function (o) { return o[0] === S.onglet; })) S.onglet = 'direct';
-  function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', emoji: '🧑‍💻', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
+  function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
   function role() { return (S.d && S.d.role) || 'visiteur'; }
 
   // ---------------------------------------------------------------- lecteur (Web Audio)
@@ -166,7 +173,6 @@
     return cur;
   }
   // réactions de fond en cours : { voix: type } (rire, désaccord, impatience, approbation, surprise, hésitation, agacement, colère)
-  var EMO = { rire: '😆', desaccord: '🙄', impatience: '✋', approbation: '👍', surprise: '😮', hesitation: '🤔', agacement: '😒', colere: '😠' };
   function reactions() { var now = maintenant(), m = {}; P.segs.forEach(function (s) { if (!s.fond || !s.debut) return; var d = Date.parse(s.debut); if (now >= d && now < d + Number(s.duree || 0)) m[s.voix] = s.reaction || 'rire'; }); return m; }
 
   // ---------------------------------------------------------------- fenêtres (verrous, abonnement, Grand Manitou)
@@ -195,7 +201,7 @@
       gestes: ['Le plateau vous répond en direct', 'Poser vos questions, invoquer Fable, réclamer Jonathan : c’est réservé aux abonnés premium.'],
     };
     if (ABO[type]) h = aboHTML(ABO[type][0], ABO[type][1]);
-    if (type === 'manitou-go') h = '<p class="pc-kicker">🔮 Invocation</p><h2 class="pc-h2">Invoquer Fable</h2><p class="pc-gris">Le plus gros modèle d’Anthropic : il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
+    if (type === 'manitou-go') h = '<p class="pc-kicker">// Invocation</p><h2 class="pc-h2">Invoquer Fable</h2><p class="pc-gris">Le plus gros modèle d’Anthropic : il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
       '<div class="pc-form"><label for="pc-manitou-q">Votre question (facultative)</label><textarea id="pc-manitou-q" maxlength="280" placeholder="Sans question, il tranchera le débat en cours."></textarea></div>' +
       '<button type="button" class="pc-btn" data-act="manitou-go">Invoquer</button>';
     var v = document.createElement('div'); v.className = 'pc-voile'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
@@ -214,18 +220,27 @@
   function ongletsHTML() {
     return ONGLETS.map(function (o) { return '<button type="button" role="tab" class="pc-onglet' + (S.onglet === o[0] ? ' on' : '') + '" aria-selected="' + (S.onglet === o[0]) + '" data-onglet="' + o[0] + '"><span class="i" aria-hidden="true">' + o[1] + '</span><span>' + o[2] + '</span>' + (o[0] === 'questions' && S.nouvellesQ ? '<span class="pt"></span>' : '') + '</button>'; }).join('');
   }
-  // ---------------------------------------------------------------- le plateau (06/12/2026) : un vrai studio en 2,5D, CSS + SVG
+  // ---------------------------------------------------------------- le plateau (refait le 06/12/2026, style Posthumain : carré, néon, Matrix)
   // Jonathan : « un plateau podcast, on voit qui prend la parole, ils lèvent la main, le micro devant eux, les informations qui se
-  // transfèrent… très léger mais super bien fait ». Caméra fixe, pas de three.js : sièges en arc derrière une table en néon, plaque
-  // nominative et micro devant chacun. Celui qui parle s'allume au rythme réel de sa voix (analyseur Web Audio), celui qui va parler
-  // lève la main, la parole passe en faisceau lumineux, et le plateau réagit : rires, coupure de parole, blocage, Grand Manitou, Jonathan.
-  var SC = { cle: '', cur: null, prec: null, raf: 0, niv: 0 };
+  // transfèrent… » puis « le faisceau est coupé à mi-chemin, ça fait pas faisceau… trop rudimentaire, pas post-humain : design carré, à la
+  // Matrix, néon ». Caméra fixe, CSS + SVG + une petite pluie de caractères (canvas). Un projecteur de poursuite suit l'orateur depuis le
+  // plafond ; la parole passe d'une IA à l'autre en flux de données complet ; sièges en cadres carrés avec monogramme ; réactions en
+  // étiquettes (HA HA, NON…, ATTENDS…). Celui qui parle s'allume au rythme réel de sa voix (analyseur Web Audio, --niv).
+  var SC = { cle: '', cur: null, prec: null, raf: 0, niv: 0, pluie: 0 };
+  // réactions de fond : étiquette affichée au-dessus de la voix (plus d'emojis : Jonathan, « ça fait trop Claude »)
+  var TAG = { rire: 'HA HA', desaccord: 'NON…', impatience: 'ATTENDS', approbation: 'OUI', surprise: 'QUOI ?!', hesitation: 'HMM…', agacement: 'PFF', colere: 'STOP !' };
+  function monogramme(p) {
+    var n = String((p && p.nom) || '?').trim(), caps = n.match(/[A-Z]/g);
+    if (n.length <= 3) return n.toUpperCase();
+    return caps && caps.length >= 2 ? caps.slice(0, 2).join('') : n.slice(0, 2).toUpperCase();
+  }
+  var MAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
   function scenePlaces(l) {
     var k = l.length, out = {};
     l.forEach(function (p, i) {
       var t = k === 1 ? 0.5 : i / (k - 1), a = Math.PI * (1.16 + 0.68 * t); // arc du fond de la table, de gauche à droite
-      var x = 50 + 38 * Math.cos(a), y = 55 + 9 * Math.sin(a); // le bloc siège (avatar, micro, plaque) est centré sur ce point : plaque posée sur le bord de la table
-      out[p.id] = { x: x, y: y, s: 0.9 + (y - 46) / 9 * 0.14 };
+      var x = 50 + 38 * Math.cos(a), y = 61 + 9 * Math.sin(a);
+      out[p.id] = { x: x, y: y, s: 0.9 + (y - 52) / 9 * 0.14 };
     });
     return out;
   }
@@ -238,48 +253,59 @@
   function sceneHTML() {
     var l = sceneSieges(), pos = scenePlaces(l), d = S.d || {}, man = (d.plateau || []).filter(function (p) { return p.role === 'manitou'; })[0];
     SC.pos = pos; SC.cle = l.map(function (p) { return p.id; }).join(',');
-    var barres = l.concat(man ? [man] : []).map(function (p, i, t) { return '<i style="--c:' + esc(p.couleur) + ';left:' + (8 + i * (84 / Math.max(1, t.length - 1))) + '%;animation-delay:' + (i * -1.3) + 's"></i>'; }).join('');
+    // graduations autour de la table (comme une console holographique)
+    var ticks = '';
+    for (var i = 0; i < 72; i++) { var a = i / 72 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r1 = i % 6 ? 0.965 : 0.93; ticks += 'M' + (50 + 38 * c).toFixed(2) + ' ' + (72 + 13.5 * s).toFixed(2) + 'L' + (50 + 38 * r1 * c).toFixed(2) + ' ' + (72 + 13.5 * r1 * s).toFixed(2); }
+    var barres = ''; for (var b = 0; b < 21; b++) barres += '<i style="--k:' + (0.25 + Math.abs(Math.sin(b * 1.7)) * 0.75).toFixed(2) + ';animation-delay:' + (-b * 0.11).toFixed(2) + 's"></i>';
     var h = '<div class="sc" data-n="' + l.length + '" aria-label="Le plateau de l’émission">' +
-      '<div class="sc-mur">' + barres + '</div><div class="sc-onair"><span>ON AIR</span></div><div class="sc-sol"></div>' +
+      '<canvas class="sc-pluie" aria-hidden="true"></canvas><div class="sc-sol"></div><div class="sc-horizon"></div>' +
+      '<div class="sc-coin a"></div><div class="sc-coin b"></div><div class="sc-coin c"></div><div class="sc-coin d"></div>' +
+      '<div class="sc-hud" aria-hidden="true"><span class="sc-rec">REC</span><span class="sc-tc">00:00:00</span></div>' +
+      '<div class="sc-onair"><span>ON AIR</span></div>' +
+      '<div class="sc-lampe" aria-hidden="true"></div><div class="sc-projo" aria-hidden="true"></div><div class="sc-flaque" aria-hidden="true"></div>' +
       '<svg class="sc-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>' +
         '<linearGradient id="scrim" x1="0" x2="1">' + l.map(function (p, i) { return '<stop offset="' + (l.length > 1 ? i / (l.length - 1) : 0.5) + '" stop-color="' + esc(p.couleur) + '"/>'; }).join('') + '</linearGradient>' +
-        '<radialGradient id="sctab" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="var(--sc-table1)"/><stop offset="1" stop-color="var(--sc-table2)"/></radialGradient></defs>' +
-        '<ellipse cx="50" cy="69" rx="40" ry="15" class="sc-ombre"/><ellipse cx="50" cy="66" rx="38" ry="13.5" fill="url(#sctab)"/>' +
-        '<ellipse cx="50" cy="66" rx="38" ry="13.5" class="sc-rimg" stroke="url(#scrim)"/><ellipse cx="50" cy="66" rx="38" ry="13.5" class="sc-rim" stroke="url(#scrim)"/><ellipse cx="50" cy="66" rx="24" ry="7.5" class="sc-rim2"/>' +
-        '<g class="sc-fx"></g></svg>';
-    if (man) h += '<div class="sc-holo" data-perso="' + esc(man.id) + '" style="--c:' + esc(man.couleur) + '"><span class="sc-holo-cone"></span><span class="sc-holo-orbe">' + esc(man.emoji || '🔮') + '</span><span class="sc-holo-nom">' + esc(man.nom) + '</span></div>';
+        '<pattern id="scgr" width="3" height="1.2" patternUnits="userSpaceOnUse"><path d="M3 0H0V1.2" class="sc-gr"/></pattern></defs>' +
+        '<ellipse cx="50" cy="76" rx="41" ry="15" class="sc-ombre"/>' +
+        '<ellipse cx="50" cy="72" rx="38" ry="13.5" class="sc-table"/><ellipse cx="50" cy="72" rx="38" ry="13.5" fill="url(#scgr)" class="sc-trame"/>' +
+        '<ellipse cx="50" cy="72" rx="38" ry="13.5" class="sc-rimg" stroke="url(#scrim)"/><ellipse cx="50" cy="72" rx="38" ry="13.5" class="sc-rim" stroke="url(#scrim)"/>' +
+        '<path d="' + ticks + '" class="sc-ticks"/><ellipse cx="50" cy="72" rx="25" ry="8.2" class="sc-rim2"/><ellipse cx="50" cy="72" rx="13" ry="4.3" class="sc-rim3"/>' +
+        '</svg><svg class="sc-fxpx" aria-hidden="true"><defs><filter id="scflou" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter></defs><g class="sc-fx"></g></svg>' +
+      '<div class="sc-onde" aria-hidden="true">' + barres + '</div>';
+    if (man) h += '<div class="sc-holo" data-perso="' + esc(man.id) + '" style="--c:' + esc(man.couleur) + '"><span class="sc-holo-cone"></span><span class="sc-holo-orbe"><b>' + esc(monogramme(man)) + '</b></span><span class="sc-holo-nom">' + esc(man.nom) + '</span></div>';
     l.forEach(function (p) {
       var q = pos[p.id];
       h += '<div class="sc-siege" data-perso="' + esc(p.id) + '" style="--c:' + esc(p.couleur || '#00f170') + ';left:' + q.x.toFixed(2) + '%;top:' + q.y.toFixed(2) + '%;--s:' + q.s.toFixed(3) + '">' +
-        '<span class="sc-spot" aria-hidden="true"></span><span class="sc-main" aria-hidden="true">✋</span><span class="sc-bulle" aria-hidden="true"></span>' +
-        '<span class="sc-av"><span class="sc-halo"></span><span class="sc-em">' + esc(p.emoji || '🤖') + '</span></span>' +
+        '<span class="sc-main" aria-hidden="true">' + MAIN + '</span><span class="sc-bulle" aria-hidden="true"></span>' +
+        '<span class="sc-av"><span class="sc-halo"></span><b class="sc-mono">' + esc(monogramme(p)) + '</b><i class="sc-balai"></i></span>' +
         '<span class="sc-micro" aria-hidden="true"><i></i></span>' +
         '<span class="sc-plaque"><b>' + esc(p.nom) + '</b><small>' + esc(p.marque || '') + '</small></span>' +
         '<span class="sc-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>';
     });
-    h += '<div class="sc-regie" aria-live="polite"><b>🎙️ Jonathan</b><span>en studio</span></div><div class="sc-carte"></div></div>';
+    h += '<div class="sc-regie" aria-live="polite"><b>Jonathan</b><span>en régie</span></div><div class="sc-carte"></div></div>';
     return h;
   }
   function majScene() {
     var sc = root.querySelector('.sc'); if (!sc) return;
     if (SC.cle !== sceneSieges().map(function (p) { return p.id; }).join(',')) { var tmp = document.createElement('div'); tmp.innerHTML = sceneHTML(); sc.parentNode.replaceChild(tmp.firstChild, sc); sc = root.querySelector('.sc'); }
+    pluie(sc);
     var now = maintenant(), cur = segmentCourant(), rs = reactions();
     // la prochaine réplique : main levée un peu avant, et « coupe la parole » si elle démarre avant la fin de celle en cours
     var suiv = null;
     P.segs.forEach(function (s) { if (s.fond || !s.debut || s === cur) return; var d = Date.parse(s.debut); if (d > now - 100 && (!suiv || d < Date.parse(suiv.debut))) suiv = s; });
     var finCur = cur ? Date.parse(cur.debut) + Number(cur.duree || 0) : 0, dSuiv = suiv ? Date.parse(suiv.debut) - now : 1e9;
     var leve = suiv && suiv.voix !== (cur && cur.voix) && dSuiv < 2600 ? suiv.voix : null, coupe = leve && cur && Date.parse(suiv.debut) < finCur - 120;
-    var parle = cur ? cur.voix : null;
+    var parle = cur && !cur.verrou ? cur.voix : null;
     [].forEach.call(sc.querySelectorAll('.sc-siege'), function (el) {
       var id = el.getAttribute('data-perso');
-      el.classList.toggle('parle', parle === id && !cur.verrou);
+      el.classList.toggle('parle', parle === id);
       el.classList.toggle('leve', leve === id);
       el.classList.toggle('coupe', !!coupe && leve === id);
-      Object.keys(EMO).forEach(function (t) { el.classList.toggle('r-' + t, rs[id] === t); });
+      Object.keys(TAG).forEach(function (t) { el.classList.toggle('r-' + t, rs[id] === t); });
       el.classList.toggle('rit', !!rs[id]);
       el.classList.toggle('bloque', parle === id && !!cur.refus);
-      var b = el.querySelector('.sc-bulle'), txt = parle === id && cur.refus ? '🚫' : coupe && leve === id ? '⚡' : rs[id] ? EMO[rs[id]] || '😆' : '';
-      if (b.textContent !== txt) { b.textContent = txt; b.classList.toggle('on', !!txt); }
+      var b = el.querySelector('.sc-bulle'), txt = parle === id && cur.refus ? 'BLOQUÉ' : coupe && leve === id ? 'COUPE !' : rs[id] ? TAG[rs[id]] || 'HA HA' : '';
+      if (b.textContent !== txt) { b.textContent = txt; b.classList.toggle('on', !!txt); b.setAttribute('data-t', parle === id && cur.refus ? 'bloque' : coupe && leve === id ? 'coupe' : rs[id] || ''); }
       // celui qui parle se tourne vers celui qui va répondre
       var q = SC.pos && SC.pos[id], v = leve && SC.pos && SC.pos[leve];
       el.style.setProperty('--tourne', parle === id && q && v ? (v.x > q.x ? 14 : -14) + 'deg' : '0deg');
@@ -288,29 +314,85 @@
     sc.classList.toggle('sc-manitou', !!holo && parle === holo.getAttribute('data-perso'));
     sc.classList.toggle('sc-direct', !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay);
     sc.classList.toggle('sc-son', !!(P.lecture && P.an)); // sinon le plateau « parle » sur une animation (aperçu muet)
+    var p = parle ? pc(parle) : null; sc.style.setProperty('--pc', (p && p.couleur) || '#00f170');
+    sc.classList.toggle('sc-parole', !!parle);
     var rg = sc.querySelector('.sc-regie'); rg.classList.toggle('on', parle === 'jonathan');
-    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? '💬 Question d’un auditeur' : cur && cur.origine === 'troll' ? '🧌 Tentative de troll' : cur && cur.origine === 'manitou' ? '🔮 Fable est invoqué' : '';
-    if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); }
-    // la parole passe : un faisceau de l'ancien orateur vers le nouveau, avec une impulsion qui voyage
+    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : '';
+    if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); ca.classList.toggle('troll', !!cur && cur.origine === 'troll'); }
+    // compteur de l'émission (coin du cadre)
+    var tc = sc.querySelector('.sc-tc'), e = S.d && S.d.emission, t0 = P.replay ? P.replay.t0 : e && (e.debut_reel || e.debut) ? Date.parse(e.debut_reel || e.debut) : 0;
+    if (tc) { var ms = t0 ? Math.max(0, now - t0) : 0, s2 = Math.floor(ms / 1000); tc.textContent = String(Math.floor(s2 / 3600)).padStart(2, '0') + ':' + String(Math.floor(s2 / 60) % 60).padStart(2, '0') + ':' + String(s2 % 60).padStart(2, '0'); }
+    projecteur(sc, parle);
+    // la parole passe : un flux de données de l'ancien orateur vers le nouveau
     var orateur = parle && parle !== 'jonathan' ? parle : null;
     if (orateur && orateur !== SC.cur) { SC.prec = SC.cur; SC.cur = orateur; if (SC.prec) faisceau(sc, SC.prec, SC.cur); }
   }
-  function pointDe(sc, id) {
-    if (SC.pos && SC.pos[id]) return { x: SC.pos[id].x, y: SC.pos[id].y - 9 };
-    var h = sc.querySelector('.sc-holo[data-perso="' + id + '"]'); return h ? { x: 50, y: 30 } : null;
+  // projecteur de poursuite : accroché au plafond (au centre), il pivote vers celui qui parle et éclaire le sol sous lui.
+  // Calculé en pixels (le cadre change de proportions entre téléphone et ordinateur) ; les transitions CSS font le mouvement.
+  function projecteur(sc, id) {
+    var pr = sc.querySelector('.sc-projo'), fl = sc.querySelector('.sc-flaque'); if (!pr || !fl) return;
+    var cible = id && SC.pos && SC.pos[id] ? SC.pos[id] : id && sc.querySelector('.sc-holo[data-perso="' + id + '"]') ? { x: 50, y: 27, holo: true } : null;
+    if (!cible) { pr.classList.remove('on'); fl.classList.remove('on'); return; }
+    var w = sc.clientWidth, h = sc.clientHeight, x0 = w / 2, y0 = -h * 0.04, x1 = cible.x / 100 * w, y1 = (cible.y + (cible.holo ? 0 : 3)) / 100 * h;
+    var dx = x1 - x0, dy = y1 - y0, L = Math.sqrt(dx * dx + dy * dy) + h * 0.06, ang = Math.atan2(dx, dy) * 180 / Math.PI;
+    pr.style.height = L.toFixed(0) + 'px'; pr.style.transform = 'translateX(-50%) rotate(' + (-ang).toFixed(2) + 'deg)';
+    fl.style.left = cible.x.toFixed(2) + '%'; fl.style.top = (cible.y + (cible.holo ? 6 : 6.5)).toFixed(2) + '%';
+    pr.classList.add('on'); fl.classList.add('on');
   }
+  function pointDe(sc, id) {
+    if (SC.pos && SC.pos[id]) return { x: SC.pos[id].x, y: SC.pos[id].y - 7 };
+    var h = sc.querySelector('.sc-holo[data-perso="' + id + '"]'); return h ? { x: 50, y: 25 } : null;
+  }
+  // la parole passe : une ligne de données tracée en entier de l'un à l'autre (dégradé de la couleur de l'un vers celle de l'autre),
+  // une impulsion lumineuse qui la parcourt, des paquets qui voyagent, un éclat à l'arrivée ; puis tout s'éteint (1,7 s).
+  // Dessinée en PIXELS (calque à part, sans étirement) : l'ancien faisceau, dans un repère étiré avec « non-scaling-stroke », avait des
+  // tirets faussés et paraissait coupé à mi-chemin (Jonathan, 06/12).
+  var FLUX_N = 0;
   function faisceau(sc, de, vers) {
-    var a = pointDe(sc, de), b = pointDe(sc, vers), g = sc.querySelector('.sc-fx'); if (!a || !b || !g) return;
-    var p = pc(vers), mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 16 - Math.abs(a.x - b.x) * 0.12;
+    var A = pointDe(sc, de), B = pointDe(sc, vers), g = sc.querySelector('.sc-fx'), svg = sc.querySelector('.sc-fxpx'); if (!A || !B || !g || !svg) return;
+    var W = sc.clientWidth, H = sc.clientHeight; svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var a = { x: A.x / 100 * W, y: A.y / 100 * H }, b = { x: B.x / 100 * W, y: B.y / 100 * H };
+    var ca = pc(de).couleur || '#00f170', cb = pc(vers).couleur || '#00f170', id = 'scfl' + (++FLUX_N);
+    var mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - H * 0.09 - Math.abs(a.x - b.x) * 0.16;
     var d = 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1);
-    var ns = 'http://www.w3.org/2000/svg', grp = document.createElementNS(ns, 'g'); grp.setAttribute('class', 'sc-flux'); grp.style.setProperty('--c', p.couleur || '#00f170');
-    grp.innerHTML = '<path d="' + d + '" class="sc-flux-l" pathLength="100"/><path d="' + d + '" class="sc-flux-t" pathLength="100"/>' +
-      [0, 0.12, 0.24].map(function (t) { return '<circle r="1.1" class="sc-flux-p"><animateMotion dur="0.9s" begin="' + t + 's" fill="freeze" path="' + d + '"/></circle>'; }).join('');
+    var ns = 'http://www.w3.org/2000/svg', grp = document.createElementNS(ns, 'g'); grp.setAttribute('class', 'sc-flux');
+    var paquets = ''; for (var k = 0; k < 5; k++) paquets += '<rect x="-2" y="-2" width="4" height="4" class="sc-flux-p" style="animation-delay:' + (0.1 + k * 0.07) + 's"><animateMotion dur="0.75s" begin="' + (0.1 + k * 0.07).toFixed(2) + 's" fill="freeze" path="' + d + '"/></rect>';
+    grp.innerHTML = '<defs><linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" x1="' + a.x.toFixed(2) + '" y1="' + a.y.toFixed(2) + '" x2="' + b.x.toFixed(2) + '" y2="' + b.y.toFixed(2) + '"><stop offset="0" stop-color="' + esc(ca) + '"/><stop offset="1" stop-color="' + esc(cb) + '"/></linearGradient></defs>' +
+      '<path d="' + d + '" pathLength="1" class="sc-flux-g" stroke="url(#' + id + ')" filter="url(#scflou)"/>' +
+      '<path d="' + d + '" pathLength="1" class="sc-flux-l" stroke="url(#' + id + ')"/>' +
+      '<path d="' + d + '" pathLength="1" class="sc-flux-c"/>' + paquets +
+      '<rect x="' + (b.x - 9).toFixed(1) + '" y="' + (b.y - 9).toFixed(1) + '" width="18" height="18" class="sc-flux-e" style="stroke:' + esc(cb) + '"/>';
     g.appendChild(grp);
-    setTimeout(function () { if (grp.parentNode) grp.parentNode.removeChild(grp); }, 1600);
+    setTimeout(function () { if (grp.parentNode) grp.parentNode.removeChild(grp); }, 1800);
     while (g.childNodes.length > 3) g.removeChild(g.firstChild);
   }
   function pc(id) { return perso(id); }
+  // pluie de caractères façon Matrix derrière le plateau : très discrète, ~14 images/s, arrêtée quand la page est cachée
+  function pluie(sc) {
+    var cv = sc.querySelector('.sc-pluie'); if (!cv || cv._ok) return; cv._ok = true;
+    var ctx = cv.getContext('2d'); if (!ctx) return;
+    var CH = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワ0123456789POSTHUMAIN<>/=+*', taille = 12, cols = [], w = 0, h = 0, dpr = Math.min(2, window.devicePixelRatio || 1);
+    var calibrer = function () { w = cv.clientWidth; h = cv.clientHeight; if (!w || !h) return; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); var n = Math.ceil(w / taille); cols = []; for (var i = 0; i < n; i++) cols.push(Math.random() * -h / taille); };
+    calibrer();
+    var calme = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var image = function () {
+      if (!cv.isConnected) { clearInterval(SC.pluie); return; }
+      if (document.hidden) return;
+      if (cv.clientWidth !== w || cv.clientHeight !== h) calibrer();
+      ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-over'; ctx.font = '600 ' + (taille - 1) + 'px "Fira Mono", ui-monospace, monospace';
+      var clair = MODE === 'light';
+      for (var i = 0; i < cols.length; i++) {
+        var y = cols[i] * taille; if (Math.random() > 0.55) continue;
+        ctx.fillStyle = Math.random() > 0.94 ? (clair ? 'rgba(0,90,40,.9)' : '#d9ffe9') : (clair ? 'rgba(0,129,62,.55)' : 'rgba(0,241,112,.75)');
+        ctx.fillText(CH.charAt(Math.floor(Math.random() * CH.length)), i * taille, y);
+        cols[i] += 1; if (y > h && Math.random() > 0.96) cols[i] = Math.random() * -12;
+      }
+    };
+    clearInterval(SC.pluie);
+    if (calme) { for (var k = 0; k < 40; k++) image(); return; }
+    SC.pluie = setInterval(image, 72);
+  }
   // niveau réel de la voix (analyseur Web Audio) : l'orateur pulse au rythme de ce qu'on entend
   function sceneBoucle() {
     cancelAnimationFrame(SC.raf);
@@ -334,7 +416,7 @@
     if (cur && cur.voix === 'jonathan' && !l.some(function (p) { return p.id === 'jonathan'; })) l.push(perso('jonathan'));
     return '<div class="pc-plateau ' + (classe || '') + '">' + l.map(function (p) {
       var parle = cur && cur.voix === p.id;
-      return '<div class="pc-av' + (parle ? ' parle' : '') + (rs[p.id] ? ' rit r-' + rs[p.id] : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond">' + esc(p.emoji || '🤖') + '</div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
+      return '<div class="pc-av' + (parle ? ' parle' : '') + (rs[p.id] ? ' rit r-' + rs[p.id] : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond"><b>' + esc(monogramme(p)) + '</b></div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
     }).join('') + '</div>';
   }
   function sommaireHTML(e) {
@@ -343,7 +425,7 @@
     if (P.replay) P.segs.forEach(function (s) { if (!s.fond && s.debut && debutBloc[s.bloc] == null) debutBloc[s.bloc] = Date.parse(s.debut) - P.replay.t0; });
     return '<ol class="pc-sommaire">' + (e.sommaire || []).map(function (b, i) {
       var cl = b.bloc === bloc ? 'cours' : (bloc >= 0 && b.bloc < bloc ? 'fait' : '');
-      var corps = '<span class="n">' + String(i + 1).padStart(2, '0') + '</span><span>' + esc(b.titre) + '</span>' + (b.verrou ? '<span class="cad">🔒 premium</span>' : '');
+      var corps = '<span class="n">' + String(i + 1).padStart(2, '0') + '</span><span>' + esc(b.titre) + '</span>' + (b.verrou ? '<span class="cad">▣ premium</span>' : '');
       if (P.replay && debutBloc[b.bloc] != null && !b.verrou) return '<li class="' + cl + '"><button type="button" class="saut" data-act="chapitre" data-pos="' + debutBloc[b.bloc] + '">' + corps + '</button></li>';
       return '<li class="' + cl + (b.verrou ? ' verrou' : '') + '">' + corps + '</li>';
     }).join('') + '</ol>';
@@ -353,23 +435,23 @@
     if (!P.lecture) return '<div class="pc-sous-titre vide">Touchez « Écouter » pour rejoindre le plateau.</div>';
     if (!cur) return '<div class="pc-sous-titre vide">…</div>';
     var p = perso(cur.voix);
-    if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">🔒</span>' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</div>';
+    if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">// accès premium</span>' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</div>';
     return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.emoji || '') + ' ' + esc(p.nom) + (cur.refus ? ' · bloqué' : '') + '</span>' + esc(cur.texte || '…') + '</div>';
   }
   function gestesHTML() {
     var r = role(), d = S.d || {}, e = d.emission;
     if (!e || e.statut !== 'direct' || P.replay) return '';
-    if (r !== 'premium') return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">💬 Poser une question au plateau</button><button type="button" class="pc-geste manitou" data-act="abo" data-id="manitou">🔮 Invoquer Fable</button></div><p class="pc-astuce">Les questions en direct, l’invocation de Fable et le vote « on veut Jonathan » sont réservés aux abonnés premium.</p>';
+    if (r !== 'premium') return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question au plateau</button><button type="button" class="pc-geste manitou" data-act="abo" data-id="manitou">Invoquer Fable</button></div><p class="pc-astuce">Les questions en direct, l’invocation de Fable et le vote « on veut Jonathan » sont réservés aux abonnés premium.</p>';
     var reste = d.regles ? d.regles.manitou_restant : 0;
-    return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">💬 Poser une question</button>' +
-      (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>🔮 ' + (reste ? 'Invoquer Fable' : 'Fable déjà invoqué') + '</button>' : '') +
-      '<button type="button" class="pc-geste" data-act="vote-jonathan">🧑‍💻 On veut Jonathan !</button></div>';
+    return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question</button>' +
+      (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>' + (reste ? 'Invoquer Fable' : 'Fable déjà invoqué') + '</button>' : '') +
+      '<button type="button" class="pc-geste" data-act="vote-jonathan">On veut Jonathan !</button></div>';
   }
   // 🧪 mode test (06/12/2026) : seule la rédaction voit une émission de test, avec ce bandeau ; le public ne la voit pas du tout
   function bandeauTest(e) {
     if (!S.d || !S.d.redaction) return '';
-    if (e && e.test) return '<div class="pc-test">🧪 <b>Émission de test</b> · seule la rédaction la voit et l’entend. Le public ne voit rien.</div>';
-    if (S.d.mode_test) return '<div class="pc-test">🧪 <b>Mode test activé</b> · les émissions restent privées à la rédaction jusqu’à ce que vous le coupiez dans le Studio.</div>';
+    if (e && e.test) return '<div class="pc-test"><b>// Émission de test</b> · seule la rédaction la voit et l’entend. Le public ne voit rien.</div>';
+    if (S.d.mode_test) return '<div class="pc-test"><b>// Mode test activé</b> · les émissions restent privées à la rédaction jusqu’à ce que vous le coupiez dans le Studio.</div>';
     return '';
   }
   function vueDirect() {
@@ -387,12 +469,12 @@
         (pr ? '<p class="pc-gris" style="margin:10px 0 0">Prochaine émission : <b>' + esc(dateTxt(pr.debut)) + ' à ' + esc(heureTxt(pr.debut)) + '</b></p><div class="pc-compte" id="pc-compte-rebours"></div>' + (e && e.statut !== 'direct' ? '<p class="pc-petit">Le plateau se prépare…</p>' : '')
           : '<p class="pc-gris" style="margin:10px 0 0">Pas d’émission prévue pour l’instant. Réécoutez les précédentes dans « Émissions ».</p>') +
         sceneHTML() + '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
-        '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">💬 Écrire au plateau</button></section>';
+        '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">Écrire au plateau</button></section>';
     }
     return bandeauTest(e) + '<section class="pc-carte"><p class="pc-direct">' + (e.test ? 'EN DIRECT · TEST' : 'EN DIRECT') + '</p><h1 class="pc-h1" style="margin-top:8px">' + esc(e.titre || d.nom) + '</h1>' +
       sceneHTML() + sousTitreHTML() +
-      '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '🔇 Couper le son' : '▶ Écouter le direct') + '</button>' +
-      (role() !== 'premium' && d.ecoute && d.ecoute.bloque ? '<p class="pc-astuce">🔒 Votre écoute gratuite est terminée pour cette émission.</p>' : '') +
+      '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '<span class="ic">■</span> Couper le son' : '<span class="ic">▶</span> Écouter le direct') + '</button>' +
+      (role() !== 'premium' && d.ecoute && d.ecoute.bloque ? '<p class="pc-astuce">Votre écoute gratuite est terminée pour cette émission.</p>' : '') +
       gestesHTML() + sommaireHTML(e) + '<p class="pc-astuce">Gardez cette page ouverte : sur téléphone, verrouiller l’écran peut couper le son.</p></section>';
   }
   // Onglet Questions (06/12/2026, Jonathan) : 1. on choisit l'article (vignette, une ligne), il se verrouille ; 2. on écrit sa question.
@@ -415,7 +497,7 @@
       var choisi = A.l.filter(function (x) { return x.id === S.artChoisi; })[0];
       h += '<div class="pc-arts' + (choisi ? ' choisi' : '') + '" role="radiogroup" aria-label="Article concerné">' + (choisi ? [choisi] : A.l).map(function (x) {
         return '<button type="button" class="pc-art' + (choisi ? ' on' : '') + '" role="radio" aria-checked="' + (!!choisi) + '" data-act="art" data-id="' + esc(x.id) + '">' +
-          (x.image ? '<img src="' + esc(vignette(x.image)) + '" alt="" width="46" height="46" loading="lazy">' : '<span class="pc-art-ph">📰</span>') +
+          (x.image ? '<img src="' + esc(vignette(x.image)) + '" alt="" width="46" height="46" loading="lazy">' : '<span class="pc-art-ph">//</span>') +
           '<span class="t">' + esc(x.titre) + '</span>' + (x.premium ? '<span class="pc-pastille prem">premium</span>' : '') + (choisi ? '<span class="ok" aria-hidden="true">✓</span>' : '') + '</button>';
       }).join('') + '</div>' + (choisi ? '<button type="button" class="pc-lien pc-changer" data-act="art-changer">Changer d’article</button>' : '');
       if (choisi) {
@@ -443,7 +525,7 @@
     if (!S.emissions) { chargerEmissions(); return '<section class="pc-carte"><div class="pc-squelette"></div><div class="pc-squelette" style="width:60%"></div></section>'; }
     if (!S.emissions.length) return '<section class="pc-carte"><h2 class="pc-h2">Les émissions</h2><p class="pc-gris">Les replays apparaîtront ici après la première émission.</p></section>';
     return '<section><p class="pc-kicker">Replays</p><div class="pc-liste">' + S.emissions.map(function (e) {
-      return '<button type="button" class="pc-em" data-act="replay" data-id="' + e.id + '"><span class="play">▶</span><span><span class="d">' + esc(dateTxt(e.date + 'T12:00:00')) + (e.duree_ms ? ' · ' + Math.round(e.duree_ms / 60000) + ' min' : '') + '</span><span class="ti" style="display:block">' + (e.test ? '🧪 ' : '') + esc(e.titre || 'Émission') + '</span>' +
+      return '<button type="button" class="pc-em" data-act="replay" data-id="' + e.id + '"><span class="play">▶</span><span><span class="d">' + esc(dateTxt(e.date + 'T12:00:00')) + (e.duree_ms ? ' · ' + Math.round(e.duree_ms / 60000) + ' min' : '') + '</span><span class="ti" style="display:block">' + (e.test ? '[TEST] ' : '') + esc(e.titre || 'Émission') + '</span>' +
         '<span class="pc-petit">' + esc((e.sommaire || []).filter(function (b) { return !b.conclusion; }).map(function (b) { return b.titre; }).slice(0, 3).join(' · ')) + '</span></span></button>';
     }).join('') + '</div></section>';
   }
@@ -451,7 +533,7 @@
     var d = S.d || {};
     return '<section class="pc-carte"><p class="pc-kicker">Le plateau</p><h1 class="pc-h1">' + esc(d.nom || '') + '</h1><p class="pc-gris">' + esc(d.sous_titre || '') + '. Chaque voix est jouée par le vrai modèle qu’elle représente : quand une IA se bloque, c’est un vrai blocage.</p></section>' +
       ((d.plateau || []).map(function (p) {
-        return '<section class="pc-carte pc-perso" style="--c:' + esc(p.couleur || '#00f170') + '"><div class="rond">' + esc(p.emoji) + '</div><div><div class="nm">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque) + (p.role === 'maitre' ? ' · maître de cérémonie' : p.role === 'manitou' ? ' · invoqué rarement · surnommé « le Grand Manitou »' : '') + '</div><p>' + esc(p.caractere) + '</p><p class="df">Son défaut : ' + esc(p.defaut) + '</p></div></section>';
+        return '<section class="pc-carte pc-perso" style="--c:' + esc(p.couleur || '#00f170') + '"><div class="rond"><b>' + esc(monogramme(p)) + '</b></div><div><div class="nm">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque) + (p.role === 'maitre' ? ' · maître de cérémonie' : p.role === 'manitou' ? ' · invoqué rarement · surnommé « le Grand Manitou »' : '') + '</div><p>' + esc(p.caractere) + '</p><p class="df">Son défaut : ' + esc(p.defaut) + '</p></div></section>';
       }).join('')) +
       '<section class="pc-carte"><h2 class="pc-h2">Les règles du jeu</h2><p>L’émission parle des articles publiés la veille sur posthumain.com. Les IA se charrient, se coupent la parole et traitent le fond sérieusement. Sans compte, vous écoutez le début ; avec un compte gratuit, une bonne partie ; la conclusion et les questions en direct sont réservées aux abonnés premium.</p>' +
       (d.jours ? '<p class="pc-gris">Diffusion : ' + esc(d.jours.map(function (j) { return JOURS[j]; }).join(' et ')) + ' à ' + esc(String(d.heure || '').replace(':', ' h ')) + '.</p>' : '') + '</section>';
@@ -558,7 +640,7 @@
         occupe(b, false);
         if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('question'); else toast((r && r.why) || 'Envoi impossible.', true); return; }
         S.texte = ''; LS.set('phpc-q', '');
-        toast(r.statut === 'acceptee' ? (r.direct ? '✅ Votre question est dans la file du direct.' : '✅ Gardée pour la prochaine émission.') : r.statut === 'troll' ? '👀 Le plateau a vu votre message…' : '❌ Écartée : ' + (r.raison || 'modération'), r.statut === 'ecartee');
+        toast(r.statut === 'acceptee' ? (r.direct ? '✓ Votre question est dans la file du direct.' : '✓ Gardée pour la prochaine émission.') : r.statut === 'troll' ? 'Le plateau a vu votre message…' : '✕ Écartée : ' + (r.raison || 'modération'), r.statut === 'ecartee');
         var t2 = sh.getElementById('pc-q'); if (t2) t2.value = '';
         if (sh.activeElement && sh.activeElement.blur) sh.activeElement.blur();
         recharger();
@@ -571,14 +653,14 @@
       var mq = sh.getElementById('pc-manitou-q'); occupe(b, true);
       api('manitou', { texte: mq ? mq.value : '', citer_prenom: !!S.citerPrenom }).then(function (r) {
         occupe(b, false); fenetre(null);
-        toast(r && r.ok ? (r.statut === 'acceptee' ? '🔮 Fable a été invoqué. Écoutez bien…' : '❌ Invocation écartée : ' + (r.raison || 'modération')) : (r && r.why) || 'Invocation impossible.', !(r && r.ok && r.statut === 'acceptee'));
+        toast(r && r.ok ? (r.statut === 'acceptee' ? '✓ Fable a été invoqué. Écoutez bien…' : '✕ Invocation écartée : ' + (r.raison || 'modération')) : (r && r.why) || 'Invocation impossible.', !(r && r.ok && r.statut === 'acceptee'));
         recharger();
       });
       return;
     }
     if (act === 'vote-jonathan') {
       occupe(b, true);
-      api('vote_jonathan').then(function (r) { occupe(b, false); toast(r && r.ok ? (r.deja ? 'Vous avez déjà voté. ' : '🧑‍💻 Vote compté ! ') + r.votes + ' / ' + r.seuil + ' pour appeler Jonathan.' : (r && r.why) || 'Vote impossible.', !(r && r.ok)); });
+      api('vote_jonathan').then(function (r) { occupe(b, false); toast(r && r.ok ? (r.deja ? 'Vous avez déjà voté. ' : '✓ Vote compté ! ') + r.votes + ' / ' + r.seuil + ' pour appeler Jonathan.' : (r && r.why) || 'Vote impossible.', !(r && r.ok)); });
       return;
     }
     if (act === 'relier-telegram') {
