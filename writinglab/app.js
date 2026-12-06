@@ -7224,6 +7224,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     return h + qs.map(function (q) {
       var st = PC_Q[q.statut] || [q.statut, ''], v = q.verdicts || [];
       return '<div class="st-q' + (q.statut === 'troll' || q.statut === 'ecartee' ? ' biffee' : '') + '"><div class="st-qh"><b>' + esc(q.auteur_nom || 'Auditeur') + '</b> ' + pcTag(q.source) + (q.premium ? pcTag('premium', 'g') : '') + pcTag(st[0], st[1]) + ' <span class="st-small">' + esc(when(q.created_at)) + '</span></div><div class="st-qt">' + esc(q.texte) + '</div>' +
+        // question vocale : l'enregistrement (à écouter avant l'antenne) et ce que Scribe a entendu, mot pour mot
+        (q.audio_url && q.source === 'site' ? '<div class="st-small">🎙️ Question vocale' + (q.voix_antenne ? ' · <b>sa voix passera à l’antenne</b>' : ' · lue par le plateau') + '</div><audio controls preload="none" src="' + esc(q.audio_url) + '" style="width:100%;height:36px;margin:4px 0"></audio>' + (q.transcription && q.transcription !== q.texte ? '<div class="st-small">Entendu : « ' + esc(q.transcription) + ' »</div>' : '') : '') +
         (q.raison ? '<div class="st-small">Raison : ' + esc(q.raison) + '</div>' : '') + (Array.isArray(v) && v.length ? '<div class="st-small">Juges : ' + v.map(function (j) { return esc((j.modele || j.juge || '?') + ' → ' + (j.verdict || j.decision || '?')); }).join(' · ') + '</div>' : '') +
         (['attente', 'ecartee', 'troll', 'acceptee'].indexOf(q.statut) >= 0 ? '<div class="st-row">' + (q.statut !== 'acceptee' ? '<button class="btn small" data-act="pc-q" data-id="' + q.id + '" data-i="1">✅ Accepter</button>' : '') + (q.statut !== 'ecartee' ? '<button class="btn small" data-act="pc-q" data-id="' + q.id + '" data-i="0">🚫 Écarter</button>' : '') + '</div>' : '') + '</div>';
     }).join('');
@@ -7282,7 +7284,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var c = r.config, d = c.dynamique || {}, sante = r.sante || {};
     var n = function (id, lab, v, min, max, step) { return '<label>' + lab + '<input class="in" id="' + id + '" type="number" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + esc(String(v)) + '" inputmode="decimal"></label>'; };
     var h = pcInterrupteur(c) + '<label class="st-sw big"><input type="checkbox" id="pcp-actif"' + (c.actif ? ' checked' : '') + '> Émissions automatiques actives</label><p class="st-small">Désactivé : rien ne part tout seul, vous pouvez toujours lancer un pilote ou un direct d’essai depuis l’Antenne. Pas d’émission sans article publié la veille.</p>';
-    h += '<h2>Quand</h2>' + pcJoursHTML('pcp-j', c.jours) + '<div class="st-grid"><label>Heure du direct<input class="in" id="pcp-heure" type="time" value="' + esc(c.heure) + '"></label>' + n('pcp-duree', 'Durée (min)', c.duree_min, 5, 60) + n('pcp-prep', 'Préparation avant (min)', c.preparation_min, 20, 180) + '</div>';
+    h += '<h2>Quand</h2>' + pcJoursHTML('pcp-j', c.jours) + '<div class="st-grid"><label>Heure du direct<input class="in" id="pcp-heure" type="time" value="' + esc(c.heure) + '"></label>' + n('pcp-duree', 'Durée (min)', c.duree_min, 5, 60) + n('pcp-prep', 'Préparation avant (min)', c.preparation_min, 20, 180) + n('pcp-sujets', 'Sujets par émission', c.sujets_max || 2, 1, 5) + '</div>' +
+      '<label class="st-lab">Public visé (règle commune à toutes les IA)<textarea class="in" id="pcp-public" rows="2" maxlength="300">' + esc(c.public_vise || '') + '</textarea></label><p class="st-small">Un article sur lequel un auditeur a posé une question est toujours débattu, quitte à faire un sujet de plus.</p>';
     h += '<label class="st-sw"><input type="checkbox" id="pcp-pal"' + (c.paliers && c.paliers.actif ? ' checked' : '') + '> Plus d’émissions par semaine quand le nombre d’abonnés premium augmente (paliers)</label>';
     h += '<h2>Nom</h2><div class="st-grid"><label>Nom de l’émission<input class="in" id="pcp-nom" maxlength="40" value="' + esc(c.nom) + '"></label><label>Sous-titre<input class="in" id="pcp-sous" maxlength="120" value="' + esc(c.sous_titre) + '"></label></div>';
     h += '<h2>Budget</h2><div class="st-grid">' + n('pcp-bud-e', 'Par émission ($)', c.budget.par_emission_usd, 1, 50, 0.5) + n('pcp-bud-m', 'Par mois ($)', c.budget.mensuel_usd, 5, 500, 5) + '</div>';
@@ -7317,7 +7320,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var c = pcR().config;
     return {
       actif: coche('pcp-actif'), nom: val('pcp-nom').trim() || c.nom, sous_titre: val('pcp-sous').trim() || c.sous_titre, jours: jours('pcp-j'), heure: val('pcp-heure') || c.heure,
-      duree_min: num('pcp-duree', c.duree_min), preparation_min: num('pcp-prep', c.preparation_min), paliers: { actif: coche('pcp-pal') },
+      duree_min: num('pcp-duree', c.duree_min), sujets_max: num('pcp-sujets', c.sujets_max || 2), public_vise: (val('pcp-public') || '').trim() || c.public_vise, preparation_min: num('pcp-prep', c.preparation_min), paliers: { actif: coche('pcp-pal') },
       budget: { par_emission_usd: num('pcp-bud-e', c.budget.par_emission_usd), mensuel_usd: num('pcp-bud-m', c.budget.mensuel_usd) },
       ecoute: { anonyme_s: Math.round(num('pcp-anon', c.ecoute.anonyme_s / 60) * 60), gratuit_s: Math.round(num('pcp-grat', c.ecoute.gratuit_s / 60) * 60) },
       questions: { max_par_auditeur: num('pcp-qmax', c.questions.max_par_auditeur), evaporation: num('pcp-evap', c.questions.evaporation) },

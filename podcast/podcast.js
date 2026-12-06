@@ -72,9 +72,9 @@
   };
   ICO.faq = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="18" height="18"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9M12 16.8v.4"/></svg>';
   var ONGLETS = [['direct', ICO.direct, 'En direct'], ['questions', ICO.questions, 'Questions'], ['emissions', ICO.emissions, 'Émissions'], ['plateau', ICO.plateau, 'Le plateau'], ['apropos', ICO.faq, 'À propos']];
-  var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, citerPrenom: LS.get('phpc-nom') === '1', texte: LS.get('phpc-q') || '', artChoisi: LS.get('phpc-art') || '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
+  var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, citerPrenom: LS.get('phpc-nom') === '1', voixAntenne: LS.get('phpc-voix') === '1', vocal: null, enreg: null, texte: LS.get('phpc-q') || '', artChoisi: LS.get('phpc-art') || '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
   if (!ONGLETS.some(function (o) { return o[0] === S.onglet; })) S.onglet = 'direct';
-  function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
+  function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', couleur: '#ffb020', marque: 'humain' } : id === 'auditeur' ? { id: 'auditeur', nom: 'Auditeur en ligne', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
   function role() { return (S.d && S.d.role) || 'visiteur'; }
 
   // ---------------------------------------------------------------- lecteur (Web Audio)
@@ -117,7 +117,11 @@
         if (off >= b.duration - 0.05) return;
         var src = P.ctx.createBufferSource(), g = P.ctx.createGain();
         src.buffer = b; g.gain.value = Math.max(0, Math.min(2, Number(s.volume || 1) * Number(s.gain || 1)));
-        src.connect(g); g.connect(P.sortie);
+        if (s.origine === 'auditeur') { // un auditeur au micro : son de téléphone (bande 300–3400 Hz), comme un appel à la radio
+          var hp = P.ctx.createBiquadFilter(), lp = P.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300; lp.type = 'lowpass'; lp.frequency.value = 3400;
+          src.connect(hp); hp.connect(lp); lp.connect(g);
+        } else src.connect(g);
+        g.connect(P.sortie);
         src.start(quand, off);
         P.sources[s.id] = { src: src, deb: deb, quand: quand };
         src.onended = function () { if (P.sources[s.id] && P.sources[s.id].src === src) delete P.sources[s.id]; };
@@ -198,6 +202,7 @@
       premium: ['La suite et la conclusion vous attendent', 'Pour écouter l’émission en entier, la conclusion comprise, passez premium.'],
       conclusion: ['Le verdict du plateau est réservé aux abonnés premium', 'Chaque IA tranche, la réponse de chercheur la plus forte, parfois Fable : c’est la partie que l’abonnement débloque.'],
       question: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question' : 'Votre compte gratuit ne permet pas de poser une question', 'Les questions au plateau sont réservées aux abonnés premium.' + (S.texte.trim() ? ' Votre question reste ici : vous la retrouverez après votre abonnement.' : '')],
+      vocal: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question de vive voix' : 'Les questions vocales sont réservées aux abonnés premium', 'Enregistrez votre question, et si vous le voulez, c’est votre voix que tout le monde entendra à l’antenne. Une exclusivité des abonnés premium.'],
       manitou: ['Invoquer Fable est réservé aux abonnés premium', 'Le plus gros modèle d’Anthropic, invoqué rarement parce qu’il coûte une fortune : c’est un privilège d’abonné.'],
       gestes: ['Le plateau vous répond en direct', 'Poser vos questions, invoquer Fable, réclamer Jonathan : c’est réservé aux abonnés premium.'],
     };
@@ -323,7 +328,7 @@
     var rg = sc.querySelector('.sc-regie'); rg.classList.toggle('on', parle === 'jonathan'); rg.classList.toggle('leve', leve === 'jonathan');
     var st = rg.querySelector('.sc-regie-st'), stt = parle === 'jonathan' ? 'en direct de la régie' : leve === 'jonathan' ? 'prend la parole…' : 'régie · en veille';
     if (st.textContent !== stt) st.textContent = stt;
-    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : '';
+    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : cur && cur.origine === 'auditeur' ? 'Auditeur en ligne' + (cur.qui ? ' · ' + cur.qui : '') : '';
     if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); ca.classList.toggle('troll', !!cur && cur.origine === 'troll'); }
     // compteur de l'émission (coin du cadre)
     var tc = sc.querySelector('.sc-tc'), e = S.d && S.d.emission, t0 = P.replay ? P.replay.t0 : e && (e.debut_reel || e.debut) ? Date.parse(e.debut_reel || e.debut) : 0;
@@ -442,7 +447,7 @@
     if (!cur) return '<div class="pc-sous-titre vide">…</div>';
     var p = perso(cur.voix);
     if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">// accès premium</span>' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</div>';
-    return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.nom) + (cur.refus ? ' · bloqué' : '') + '</span>' + esc(cur.texte || '…') + '</div>';
+    return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.nom) + (cur.origine === 'auditeur' && cur.qui ? ' · ' + esc(cur.qui) : '') + (cur.refus ? ' · bloqué' : '') + '</span>' + esc(cur.texte || '…') + '</div>';
   }
   function gestesHTML() {
     var r = role(), d = S.d || {}, e = d.emission;
@@ -492,6 +497,61 @@
       // bascule automatique : quelques minutes avant la fin du direct, les questions passent à la prochaine émission (articles du jour)
       clearTimeout(S.artsBascule); if (r.bascule_ms) S.artsBascule = setTimeout(function () { chargerArticles(true); }, Math.min(r.bascule_ms + 1500, 2147483000)); S.offre = r.offre || S.offre; if (S.artChoisi && !S.arts.l.some(function (x) { return x.id === S.artChoisi; })) S.artChoisi = ''; if (S.onglet === 'questions') dessiner(); } });
   }
+  // ---------------------------------------------------------------- question VOCALE (06/12/2026, Jonathan)
+  // Abonnés premium : on enregistre (40 s au plus), le navigateur mesure s'il y a bien une voix (énergie dans la bande de la parole,
+  // 300–3400 Hz), le serveur garde l'audio tel quel et le transcrit SANS remise en forme ; le texte brut revient dans le champ, à corriger
+  // si besoin. Case « Diffuser ma voix à l'antenne » : décochée d'office, mémorisée une fois cochée. Non-abonnés : fenêtre d'abonnement.
+  var VOCAL_MAX_S = 40, MICRO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg>';
+  function vocalHTML() {
+    var E = S.enreg;
+    if (E && E.etat === 'enreg') return '<div class="pc-vocal rec"><span class="pc-rec-pt"></span><span class="pc-rec-t" id="pc-rec-t">0:00 / 0:' + VOCAL_MAX_S + '</span><span class="pc-rec-niv"><i id="pc-rec-niv"></i></span><button type="button" class="pc-btn" data-act="vocal-stop">Terminer</button></div>';
+    if (E && E.etat === 'envoi') return '<div class="pc-vocal"><span class="pc-rec-attente"></span><span class="pc-petit">Transcription de votre question…</span></div>';
+    if (S.vocal) return '<div class="pc-vocal ok"><audio controls preload="metadata" src="' + esc(S.vocal.url) + '"></audio><div class="ligne"><button type="button" class="pc-lien" data-act="vocal-refaire">Réenregistrer</button><button type="button" class="pc-lien" data-act="vocal-oublier">Supprimer l’enregistrement</button></div>' +
+      (S.vocal.audible ? '<p class="pc-astuce">Votre question est transcrite ci-dessous, telle quelle : corrigez-la si besoin, elle aide les IA à bien la comprendre.</p>' : '<p class="pc-astuce err">On vous entend mal : votre voix ne pourra pas passer à l’antenne, mais le plateau lira votre question écrite.</p>') + '</div>';
+    return '<button type="button" class="pc-btn secondaire pc-micro-btn" data-act="vocal">' + MICRO + '<span>Poser ma question à voix haute</span></button><p class="pc-astuce" style="margin-top:6px">Ou écrivez-la :</p>';
+  }
+  function majFormVocal() { var f = root.querySelector('.pc-vocal, .pc-micro-btn'); if (!f) return dessiner(); var t = document.createElement('div'); t.innerHTML = vocalHTML(); var nx = f.classList.contains('pc-micro-btn') ? f.nextElementSibling : null; f.parentNode.replaceChild(t.firstChild, f); if (nx && nx.classList.contains('pc-astuce') && !S.vocal && S.enreg) nx.remove(); }
+  function enregistrer() {
+    if (S.enreg) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast('Votre navigateur ne permet pas d’enregistrer : écrivez votre question.', true); return; }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (flux) {
+      var types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'], type = types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
+      var rec = new MediaRecorder(flux, type ? { mimeType: type, audioBitsPerSecond: 64000 } : undefined), morceaux = [];
+      var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(flux).connect(an);
+      var td = new Float32Array(an.fftSize), fd = new Uint8Array(an.frequencyBinCount), hz = ctx.sampleRate / an.fftSize, b0 = Math.floor(300 / hz), b1 = Math.ceil(3400 / hz);
+      var E = S.enreg = { etat: 'enreg', debut: Date.now(), voix: 0, somme: 0, n: 0, flux: flux, rec: rec, ctx: ctx };
+      E.tic = setInterval(function () {
+        an.getFloatTimeDomainData(td); var s = 0; for (var i = 0; i < td.length; i++) s += td[i] * td[i]; var rms = Math.sqrt(s / td.length);
+        an.getByteFrequencyData(fd); var tot = 0, bande = 0; for (var k = 1; k < fd.length; k++) { tot += fd[k]; if (k >= b0 && k <= b1) bande += fd[k]; }
+        if (rms > 0.012 && tot > 0 && bande / tot > 0.45) { E.voix += 0.05; E.somme += rms; E.n++; } // une voix : assez forte, et surtout dans la bande de la parole
+        var el = sh.getElementById('pc-rec-niv'); if (el) el.style.width = Math.min(100, Math.round(rms * 600)) + '%';
+        var sec = (Date.now() - E.debut) / 1000, t = sh.getElementById('pc-rec-t'); if (t) t.textContent = Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0') + ' / 0:' + VOCAL_MAX_S;
+        if (sec >= VOCAL_MAX_S) arreterEnreg();
+      }, 50);
+      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) morceaux.push(ev.data); };
+      rec.onstop = function () {
+        clearInterval(E.tic); flux.getTracks().forEach(function (t) { t.stop(); }); try { ctx.close(); } catch (e) { /* rien */ }
+        var duree = Date.now() - E.debut, blob = new Blob(morceaux, { type: rec.mimeType || type || 'audio/webm' });
+        if (duree < 1500) { S.enreg = null; majFormVocal(); toast('Trop court : maintenez l’enregistrement le temps de poser votre question.', true); return; }
+        if (E.voix < 0.8) { S.enreg = null; majFormVocal(); toast('On ne vous entend pas bien : rapprochez-vous du micro et réessayez.', true); return; }
+        var moy = E.n ? E.somme / E.n : 0.05, gain = Math.max(0.6, Math.min(3, 0.08 / (moy || 0.05))); // volume ramené à celui des IA
+        E.etat = 'envoi'; majFormVocal();
+        var fr = new FileReader();
+        fr.onload = function () {
+          var b64 = String(fr.result || '').split(',')[1] || '';
+          api('vocal', { audio: b64, mime: blob.type, duree_ms: duree, mesure: { voix_s: Math.round(E.voix * 10) / 10, gain: Math.round(gain * 100) / 100 } }).then(function (r) {
+            S.enreg = null;
+            if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('vocal'); else toast((r && r.why) || 'Envoi de l’enregistrement impossible.', true); majFormVocal(); return; }
+            S.vocal = r; if (r.texte) { S.texte = r.texte; LS.set('phpc-q', S.texte); }
+            dessiner();
+          });
+        };
+        fr.readAsDataURL(blob);
+      };
+      rec.start(250); majFormVocal();
+    }).catch(function () { toast('Micro refusé : autorisez le micro pour ce site, ou écrivez votre question.', true); });
+  }
+  function arreterEnreg() { var E = S.enreg; if (E && E.etat === 'enreg' && E.rec.state !== 'inactive') E.rec.stop(); }
   function vignette(u) { return u ? String(u).replace(/\/content\/images\/(?!size\/)/, '/content/images/size/w300/') : ''; }
   function vueQuestions() {
     var d = S.d || {}, r = role(), e = d.emission, A = S.arts;
@@ -514,9 +574,10 @@
           '<span class="t">' + esc(x.titre) + '</span>' + (x.premium ? '<span class="pc-pastille prem">premium</span>' : '') + (choisi ? '<span class="ok" aria-hidden="true">✓</span>' : '') + '</button>';
       }).join('') + '</div>' + (choisi ? '<button type="button" class="pc-lien pc-changer" data-act="art-changer">Changer d’article</button>' : '');
       if (choisi) {
-        h += '<p class="pc-etape"><span>2</span>Votre question</p><div class="pc-form">' +
+        h += '<p class="pc-etape"><span>2</span>Votre question</p><div class="pc-form">' + vocalHTML() +
           '<label for="pc-q" class="pc-sr">Votre question</label><textarea id="pc-q" maxlength="' + ((d.regles && d.regles.longueur_max) || 280) + '" placeholder="Une question, une objection, une vanne pour une IA…">' + esc(S.texte) + '</textarea>' +
           // décochée d'office ; une fois cochée, elle le reste (mémorisée sur cet appareil). Décochée : jamais nommé à l'antenne
+          (S.vocal && S.vocal.audible ? '<label class="pc-case"><input type="checkbox" id="pc-voix"' + (S.voixAntenne ? ' checked' : '') + '><span>Diffuser ma voix à l’antenne (sinon, le plateau lit ma question)</span></label>' : '') +
           '<label class="pc-case"><input type="checkbox" id="pc-nom"' + (S.citerPrenom ? ' checked' : '') + '><span>Le plateau peut citer mon prénom' + (d.pseudo ? ' (« une question de ' + esc(d.pseudo) + ' »)' : '') + '</span></label>' +
           '<div class="ligne"><span class="pc-petit" id="pc-compteur">' + S.texte.length + ' / ' + ((d.regles && d.regles.longueur_max) || 280) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
           '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Les questions au plateau sont réservées aux abonnés premium.') + '</p></div>';
@@ -529,7 +590,7 @@
     else h += '<ul class="pc-file">' + qs.slice().reverse().map(function (q) {
       var biffee = q.statut === 'ecartee' || q.statut === 'troll';
       var pas = { attente: ['en vérification', ''], acceptee: ['dans la file', 'ok'], antenne: ['à l’antenne', 'antenne'], repondue: ['répondue', 'ok'], ecartee: ['écartée', ''], troll: ['troll repéré', ''] }[q.statut] || [q.statut, ''];
-      return '<li class="pc-q' + (biffee ? ' biffee' : '') + (q.moi ? ' moi' : '') + '"><div class="h"><b>' + esc(q.pseudo) + '</b>' + (q.source === 'telegram' ? '<span class="pc-pastille">Telegram</span>' : '') + (q.premium ? '<span class="pc-pastille prem">premium</span>' : '') + '<span class="pc-pastille ' + pas[1] + '">' + esc(pas[0]) + '</span></div>' +
+      return '<li class="pc-q' + (biffee ? ' biffee' : '') + (q.moi ? ' moi' : '') + '"><div class="h"><b>' + esc(q.pseudo) + '</b>' + (q.source === 'telegram' ? '<span class="pc-pastille">Telegram</span>' : '') + (q.premium ? '<span class="pc-pastille prem">premium</span>' : '') + (q.vocal ? '<span class="pc-pastille">' + (q.voix ? 'voix à l’antenne' : 'vocale') + '</span>' : '') + '<span class="pc-pastille ' + pas[1] + '">' + esc(pas[0]) + '</span></div>' +
         '<div class="t">' + (q.texte ? esc(q.texte) : '<i>question masquée</i>') + '</div>' + (q.article ? '<div class="pc-petit">sur « ' + esc(q.article) + ' »</div>' : '') + (biffee ? '<div class="raison">' + esc(q.statut === 'troll' ? 'Tentative de troll repérée par les deux IA' : 'Écartée : ' + (q.raison || 'modération')) + '</div>' : '') + '</li>';
     }).join('') + '</ul>';
     return h + '</section>';
@@ -561,7 +622,7 @@
       ['La matière', 'Les articles publiés la veille sur Posthumain : enquêtes, actus, interviews de chercheurs.'],
       ['La préparation', 'Les IA lisent les articles, préparent leurs angles et leurs piques. Aucun texte n’est écrit par un humain.'],
       ['Le direct', quand + ' : une vingtaine de minutes de débat, avec coupures de parole, désaccords et fous rires.'],
-      ['Vous intervenez', 'Vos questions passent à l’antenne. Les abonnés premium peuvent invoquer Fable ou réclamer Jonathan.'],
+      ['Vous intervenez', 'Vos questions passent à l’antenne, écrites ou de vive voix : si vous le voulez, c’est votre voix que tout le monde entend. Les abonnés premium peuvent aussi invoquer Fable ou réclamer Jonathan.'],
     ];
     var casting = ps.map(function (p) {
       return '<div class="ap-perso" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="ap-mono">' + esc(monogramme(p)) + '</span><b>' + esc(p.nom) + '</b><small>' + esc(p.marque || '') + (p.role === 'maitre' ? ' · animateur' : p.role === 'manitou' ? ' · invoqué rarement' : '') + '</small><p>' + esc(p.caractere || '') + '</p></div>';
@@ -570,7 +631,7 @@
       ['Ce sont vraiment des IA ?', '<p>Oui. Chaque réplique est écrite pendant l’émission par le vrai modèle qu’elle représente, puis lue par une voix de synthèse. Quand une IA refuse de répondre ou se bloque, c’est un vrai blocage.</p><p>La seule voix humaine, c’est celle de Jonathan, quand il intervient depuis la régie.</p>'],
       ['Les IA peuvent-elles se tromper ?', '<p>Oui. Elles peuvent mal retenir un chiffre, confondre deux choses ou affirmer quelque chose avec trop d’assurance. Ce qui fait foi, ce sont les articles de Posthumain, sourcés et relus : l’émission est une discussion autour d’eux, pas une source.</p>'],
       ['Pourquoi c’est réservé aux abonnés premium ?', '<p>Parce que ce n’est pas gratuit pour nous : chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse. C’est grâce aux abonnements que nous pouvons proposer ce genre d’expérience.</p><p>Sans compte, vous écoutez les premières minutes ; avec un compte gratuit, un peu plus. L’émission en entier, la conclusion, les questions au plateau et l’invocation de Fable sont pour les abonnés premium.</p>'],
-      ['Comment poser une question ?', '<p>Dans l’onglet Questions : choisissez l’article, écrivez, envoyez. Pendant le direct, elle passe à l’antenne ; sinon, elle est gardée pour la prochaine émission. Dans les toutes dernières minutes du direct, les questions sont closes.</p><p>Deux IA vérifient chaque question. Votre prénom n’est cité que si vous cochez la case prévue.</p>'],
+      ['Comment poser une question ?', '<p>Dans l’onglet Questions : choisissez l’article, puis écrivez votre question ou enregistrez-la à voix haute (abonnés premium). Si vous cochez la case prévue, c’est votre voix que l’on entend à l’antenne, comme un appel à la radio ; sinon, le plateau lit votre question.</p><p>Ensuite, envoyez. Pendant le direct, elle passe à l’antenne ; sinon, elle est gardée pour la prochaine émission. Dans les toutes dernières minutes du direct, les questions sont closes.</p><p>Deux IA vérifient chaque question. Votre prénom n’est cité que si vous cochez la case prévue.</p>'],
       ['Qui est Fable ?', '<p>Le modèle le plus puissant d’Anthropic… et le plus cher. Il n’intervient que rarement : les autres IA le surnomment entre elles « le Grand Manitou ». Un abonné premium peut l’invoquer une fois par émission.</p>'],
       ['Où réécouter les émissions ?', '<p>Dans l’onglet Émissions, juste après chaque direct.</p>'],
     ];
@@ -699,16 +760,21 @@
     if (act === 'art-changer') { S.artChoisi = ''; LS.set('phpc-art', ''); dessiner(); return; }
     if (act === 'onglet') { S.onglet = b.getAttribute('data-id') || 'direct'; history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
     if (act === 'aller-questions') { S.onglet = 'questions'; S.nouvellesQ = 0; history.replaceState(null, '', '#questions'); dessiner(); var t = sh.getElementById('pc-q'); if (t) t.focus(); return; }
+    if (act === 'vocal') { if (role() !== 'premium') { fenetre('vocal'); return; } enregistrer(); return; }
+    if (act === 'vocal-stop') { arreterEnreg(); return; }
+    if (act === 'vocal-refaire') { S.vocal = null; dessiner(); enregistrer(); return; }
+    if (act === 'vocal-oublier') { S.vocal = null; dessiner(); return; }
     if (act === 'envoyer') {
       var q = sh.getElementById('pc-q');
       S.texte = q ? q.value : ''; LS.set('phpc-q', S.texte);
       if (role() !== 'premium') { fenetre('question'); return; }
       occupe(b, true);
-      api('question', { texte: S.texte, citer_prenom: !!S.citerPrenom, article_id: S.artChoisi }).then(function (r) {
+      var vo = S.vocal ? { url: S.vocal.url, type: S.vocal.type, duree_ms: S.vocal.duree_ms, audible: S.vocal.audible, gain: S.vocal.gain, jeton: S.vocal.jeton, transcription: S.vocal.texte } : null;
+      api('question', { texte: S.texte, citer_prenom: !!S.citerPrenom, article_id: S.artChoisi, vocal: vo, voix_antenne: !!(vo && vo.audible && S.voixAntenne) }).then(function (r) {
         occupe(b, false);
         if (r && (r.why === 'trop_tard' || r.why === 'article')) { toast(r.message, true); S.artChoisi = ''; LS.set('phpc-art', ''); chargerArticles(true); return; } // le texte reste
         if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('question'); else toast((r && r.why) || 'Envoi impossible.', true); return; }
-        S.texte = ''; LS.set('phpc-q', '');
+        S.texte = ''; LS.set('phpc-q', ''); S.vocal = null;
         toast(r.statut === 'acceptee' ? (r.direct ? '✓ Votre question est dans la file du direct.' : '✓ Gardée pour la prochaine émission.') : r.statut === 'troll' ? 'Le plateau a vu votre message…' : '✕ Écartée : ' + (r.raison || 'modération'), r.statut === 'ecartee');
         var t2 = sh.getElementById('pc-q'); if (t2) t2.value = '';
         if (sh.activeElement && sh.activeElement.blur) sh.activeElement.blur();
@@ -738,7 +804,10 @@
     }
   });
   sh.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'pc-q') { S.texte = ev.target.value; majCompteur(); } });
-  sh.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'pc-nom') { S.citerPrenom = !!ev.target.checked; LS.set('phpc-nom', S.citerPrenom ? '1' : ''); } });
+  sh.addEventListener('change', function (ev) {
+    if (ev.target && ev.target.id === 'pc-nom') { S.citerPrenom = !!ev.target.checked; LS.set('phpc-nom', S.citerPrenom ? '1' : ''); }
+    if (ev.target && ev.target.id === 'pc-voix') { S.voixAntenne = !!ev.target.checked; LS.set('phpc-voix', S.voixAntenne ? '1' : ''); } // décochée d'office, mémorisée une fois cochée
+  });
   sh.addEventListener('focusout', function () { setTimeout(function () { var ae = sh.activeElement; if (!ae || (ae.id !== 'pc-q' && ae.id !== 'pc-nom')) nav.innerHTML = ongletsHTML(); }, 50); });
   window.addEventListener('hashchange', function () {
     if (payantPose && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; recharger(); }

@@ -70,9 +70,11 @@ export const DEFAUT = {
   jours: [3, 6],                        // 0 = dimanche … 6 = samedi : mercredi et samedi
   heure: "20:00",
   duree_min: 20,
+  sujets_max: 2,                        // articles débattus par émission (+1 si un auditeur a posé une question sur un autre)
+  public_vise: "un grand public curieux, pas des spécialistes : un ado de 16 ans ou quelqu’un qui écoute en faisant la cuisine doit pouvoir tout suivre", // à qui on parle : règle commune à toutes les IA (Jonathan, 06/12 : « trop intellectuel, dur à suivre »)
   preparation_min: 60,
   paliers: { actif: false, seuils: [{ premium: 0, soirs: 2 }, { premium: 150, soirs: 3 }, { premium: 300, soirs: 5 }], ordre: [3, 6, 5, 2, 4] },
-  questions: { max_par_auditeur: 3, longueur_max: 280, evaporation: 3, trolls_charries_max: 1, intervalle_s: 60, fin_direct_min: 5 }, // fin_direct_min : dans les dernières minutes du direct, les questions vont à l'émission suivante
+  questions: { max_par_auditeur: 3, longueur_max: 280, evaporation: 3, trolls_charries_max: 1, intervalle_s: 60, fin_direct_min: 5, vocal_max_s: 40 }, // fin_direct_min : dans les dernières minutes du direct, les questions vont à l'émission suivante
   ecoute: { anonyme_s: 180, gratuit_s: 600 },
   budget: { par_emission_usd: 6, mensuel_usd: 60 },
   manitou: { mots_max: 40, interventions_max: 2, invocation_premium: true },
