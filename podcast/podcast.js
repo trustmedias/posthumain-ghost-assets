@@ -64,7 +64,7 @@
 
   // ---------------------------------------------------------------- état
   var ONGLETS = [['direct', '🎙️', 'En direct'], ['questions', '💬', 'Questions'], ['emissions', '🎧', 'Émissions'], ['plateau', '🤖', 'Le plateau']];
-  var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, pseudo: LS.get('phpc-pseudo') || '', texte: '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
+  var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, citerPrenom: LS.get('phpc-nom') === '1', texte: LS.get('phpc-q') || '', artChoisi: LS.get('phpc-art') || '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
   if (!ONGLETS.some(function (o) { return o[0] === S.onglet; })) S.onglet = 'direct';
   function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', emoji: '🧑‍💻', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
   function role() { return (S.d && S.d.role) || 'visiteur'; }
@@ -165,9 +165,21 @@
     P.segs.forEach(function (s) { if (s.fond || !s.debut) return; var d = Date.parse(s.debut); if (now >= d && now < d + Number(s.duree || 0) + 250) cur = s; });
     return cur;
   }
-  function rieurs() { var now = maintenant(); return P.segs.filter(function (s) { if (!s.fond || !s.debut) return false; var d = Date.parse(s.debut); return now >= d && now < d + Number(s.duree || 0); }).map(function (s) { return s.voix; }); }
+  // réactions de fond en cours : { voix: type } (rire, désaccord, impatience, approbation, surprise, hésitation, agacement, colère)
+  var EMO = { rire: '😆', desaccord: '🙄', impatience: '✋', approbation: '👍', surprise: '😮', hesitation: '🤔', agacement: '😒', colere: '😠' };
+  function reactions() { var now = maintenant(), m = {}; P.segs.forEach(function (s) { if (!s.fond || !s.debut) return; var d = Date.parse(s.debut); if (now >= d && now < d + Number(s.duree || 0)) m[s.voix] = s.reaction || 'rire'; }); return m; }
 
   // ---------------------------------------------------------------- fenêtres (verrous, abonnement, Grand Manitou)
+  // même fenêtre que la page de vote : titre, phrase, avantages et prix de l'offre premium (Ghost), un seul bouton vers les offres payantes
+  function aboHTML(titre, sous) {
+    var o = (S.offre && S.offre[0]) || null, dev = function (c) { return c === 'EUR' ? '€' : c; }, px = function (n) { return (n / 100).toFixed(2).replace('.', ',').replace(',00', ''); };
+    var av = (o && o.avantages && o.avantages.length ? o.avantages.slice(0, 5) : ['Toutes les enquêtes premium en entier']).filter(function (a) { return !/\btv\b|documentaire/i.test(String(a)); });
+    av.push('L’émission en entier, la conclusion comprise, et vos questions en direct au plateau');
+    var prix = o && o.mensuel ? 'Dès ' + px(o.mensuel) + ' ' + dev(o.devise) + ' par mois' + (o.annuel ? ', ou ' + px(o.annuel) + ' ' + dev(o.devise) + ' par an' : '') + '. Sans engagement.' : 'Sans engagement.';
+    var v = role() === 'visiteur';
+    return '<h2 class="pc-h2">' + esc(titre) + '</h2><p class="pc-gris">' + esc(sous) + '</p><ul class="pc-avantages">' + av.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul><p class="pc-prix">' + esc(prix) + '</p>' +
+      (v ? '<a class="pc-btn" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Déjà un compte, gratuit ou premium ? Me connecter</a>' : '<a class="pc-btn" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>');
+  }
   function fenetre(type) {
     S.fenetre = type;
     var f = sh.querySelector('.pc-voile'); if (f) f.parentNode.removeChild(f);
@@ -175,11 +187,15 @@
     var h = '';
     if (type === 'compte') h = '<p class="pc-kicker">Écoute gratuite</p><h2 class="pc-h2">On vous garde la suite</h2><p>Créez votre compte gratuit Posthumain pour continuer d’écouter l’émission.</p>' +
       '<a class="pc-btn" href="#/portal/signup" data-portal="signup">Créer mon compte gratuit</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">J’ai déjà un compte : me connecter</a>';
-    if (type === 'premium') h = '<p class="pc-kicker">Abonnés premium</p><h2 class="pc-h2">La suite et la conclusion vous attendent</h2><p>Pour écouter l’émission en entier, la conclusion comprise, et poser vos questions en direct au plateau, passez premium.</p>' +
-      (role() === 'visiteur' ? '<a class="pc-btn" href="#/portal/signup" data-portal="signup" data-payant>Passer premium</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Déjà abonné ? Me connecter</a>' : '<a class="pc-btn" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>');
-    if (type === 'conclusion') h = '<p class="pc-kicker">🔒 Conclusion</p><h2 class="pc-h2">Le verdict du plateau est réservé aux abonnés premium</h2><p>Chaque IA tranche, la réponse de chercheur la plus forte, et parfois le Grand Manitou. C’est la partie que l’abonnement débloque.</p>' +
-      (role() === 'visiteur' ? '<a class="pc-btn" href="#/portal/signup" data-portal="signup" data-payant>Passer premium</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Déjà abonné ? Me connecter</a>' : '<a class="pc-btn" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>');
-    if (type === 'manitou') h = '<p class="pc-kicker">🔮 Invocation</p><h2 class="pc-h2">Invoquer le Grand Manitou</h2><p class="pc-gris">Il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
+    var ABO = {
+      premium: ['La suite et la conclusion vous attendent', 'Pour écouter l’émission en entier, la conclusion comprise, passez premium.'],
+      conclusion: ['Le verdict du plateau est réservé aux abonnés premium', 'Chaque IA tranche, la réponse de chercheur la plus forte, parfois Fable : c’est la partie que l’abonnement débloque.'],
+      question: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question' : 'Votre compte gratuit ne permet pas de poser une question', 'Les questions au plateau sont réservées aux abonnés premium.' + (S.texte.trim() ? ' Votre question reste ici : vous la retrouverez après votre abonnement.' : '')],
+      manitou: ['Invoquer Fable est réservé aux abonnés premium', 'Le plus gros modèle d’Anthropic, invoqué rarement parce qu’il coûte une fortune : c’est un privilège d’abonné.'],
+      gestes: ['Le plateau vous répond en direct', 'Poser vos questions, invoquer Fable, réclamer Jonathan : c’est réservé aux abonnés premium.'],
+    };
+    if (ABO[type]) h = aboHTML(ABO[type][0], ABO[type][1]);
+    if (type === 'manitou-go') h = '<p class="pc-kicker">🔮 Invocation</p><h2 class="pc-h2">Invoquer Fable</h2><p class="pc-gris">Le plus gros modèle d’Anthropic : il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
       '<div class="pc-form"><label for="pc-manitou-q">Votre question (facultative)</label><textarea id="pc-manitou-q" maxlength="280" placeholder="Sans question, il tranchera le débat en cours."></textarea></div>' +
       '<button type="button" class="pc-btn" data-act="manitou-go">Invoquer</button>';
     var v = document.createElement('div'); v.className = 'pc-voile'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
@@ -247,7 +263,7 @@
   function majScene() {
     var sc = root.querySelector('.sc'); if (!sc) return;
     if (SC.cle !== sceneSieges().map(function (p) { return p.id; }).join(',')) { var tmp = document.createElement('div'); tmp.innerHTML = sceneHTML(); sc.parentNode.replaceChild(tmp.firstChild, sc); sc = root.querySelector('.sc'); }
-    var now = maintenant(), cur = segmentCourant(), rs = rieurs();
+    var now = maintenant(), cur = segmentCourant(), rs = reactions();
     // la prochaine réplique : main levée un peu avant, et « coupe la parole » si elle démarre avant la fin de celle en cours
     var suiv = null;
     P.segs.forEach(function (s) { if (s.fond || !s.debut || s === cur) return; var d = Date.parse(s.debut); if (d > now - 100 && (!suiv || d < Date.parse(suiv.debut))) suiv = s; });
@@ -259,9 +275,10 @@
       el.classList.toggle('parle', parle === id && !cur.verrou);
       el.classList.toggle('leve', leve === id);
       el.classList.toggle('coupe', !!coupe && leve === id);
-      el.classList.toggle('rit', rs.indexOf(id) >= 0);
+      Object.keys(EMO).forEach(function (t) { el.classList.toggle('r-' + t, rs[id] === t); });
+      el.classList.toggle('rit', !!rs[id]);
       el.classList.toggle('bloque', parle === id && !!cur.refus);
-      var b = el.querySelector('.sc-bulle'), txt = parle === id && cur.refus ? '🚫' : coupe && leve === id ? '⚡' : rs.indexOf(id) >= 0 ? '😆' : '';
+      var b = el.querySelector('.sc-bulle'), txt = parle === id && cur.refus ? '🚫' : coupe && leve === id ? '⚡' : rs[id] ? EMO[rs[id]] || '😆' : '';
       if (b.textContent !== txt) { b.textContent = txt; b.classList.toggle('on', !!txt); }
       // celui qui parle se tourne vers celui qui va répondre
       var q = SC.pos && SC.pos[id], v = leve && SC.pos && SC.pos[leve];
@@ -272,7 +289,7 @@
     sc.classList.toggle('sc-direct', !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay);
     sc.classList.toggle('sc-son', !!(P.lecture && P.an)); // sinon le plateau « parle » sur une animation (aperçu muet)
     var rg = sc.querySelector('.sc-regie'); rg.classList.toggle('on', parle === 'jonathan');
-    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? '💬 Question d’un auditeur' : cur && cur.origine === 'troll' ? '🧌 Tentative de troll' : cur && cur.origine === 'manitou' ? '🔮 Le Grand Manitou est invoqué' : '';
+    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? '💬 Question d’un auditeur' : cur && cur.origine === 'troll' ? '🧌 Tentative de troll' : cur && cur.origine === 'manitou' ? '🔮 Fable est invoqué' : '';
     if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); }
     // la parole passe : un faisceau de l'ancien orateur vers le nouveau, avec une impulsion qui voyage
     var orateur = parle && parle !== 'jonathan' ? parle : null;
@@ -312,12 +329,12 @@
     SC.raf = requestAnimationFrame(tour);
   }
   function plateauHTML(classe) {
-    var cur = segmentCourant(), rs = rieurs();
+    var cur = segmentCourant(), rs = reactions();
     var l = ((S.d && S.d.plateau) || []).slice();
     if (cur && cur.voix === 'jonathan' && !l.some(function (p) { return p.id === 'jonathan'; })) l.push(perso('jonathan'));
     return '<div class="pc-plateau ' + (classe || '') + '">' + l.map(function (p) {
       var parle = cur && cur.voix === p.id;
-      return '<div class="pc-av' + (parle ? ' parle' : '') + (rs.indexOf(p.id) >= 0 ? ' rit' : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond">' + esc(p.emoji || '🤖') + '</div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
+      return '<div class="pc-av' + (parle ? ' parle' : '') + (rs[p.id] ? ' rit r-' + rs[p.id] : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond">' + esc(p.emoji || '🤖') + '</div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
     }).join('') + '</div>';
   }
   function sommaireHTML(e) {
@@ -342,10 +359,10 @@
   function gestesHTML() {
     var r = role(), d = S.d || {}, e = d.emission;
     if (!e || e.statut !== 'direct' || P.replay) return '';
-    if (r !== 'premium') return '<div class="pc-gestes"><a class="pc-geste" href="#/portal/' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-portal="' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-payant>💬 Poser une question au plateau</a></div><p class="pc-astuce">Les questions en direct, l’invocation du Grand Manitou et le vote « on veut Jonathan » sont réservés aux abonnés premium.</p>';
+    if (r !== 'premium') return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">💬 Poser une question au plateau</button><button type="button" class="pc-geste manitou" data-act="abo" data-id="manitou">🔮 Invoquer Fable</button></div><p class="pc-astuce">Les questions en direct, l’invocation de Fable et le vote « on veut Jonathan » sont réservés aux abonnés premium.</p>';
     var reste = d.regles ? d.regles.manitou_restant : 0;
     return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">💬 Poser une question</button>' +
-      (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>🔮 ' + (reste ? 'Invoquer le Grand Manitou' : 'Manitou déjà invoqué') + '</button>' : '') +
+      (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>🔮 ' + (reste ? 'Invoquer Fable' : 'Fable déjà invoqué') + '</button>' : '') +
       '<button type="button" class="pc-geste" data-act="vote-jonathan">🧑‍💻 On veut Jonathan !</button></div>';
   }
   // 🧪 mode test (06/12/2026) : seule la rédaction voit une émission de test, avec ce bandeau ; le public ne la voit pas du tout
@@ -378,16 +395,38 @@
       (role() !== 'premium' && d.ecoute && d.ecoute.bloque ? '<p class="pc-astuce">🔒 Votre écoute gratuite est terminée pour cette émission.</p>' : '') +
       gestesHTML() + sommaireHTML(e) + '<p class="pc-astuce">Gardez cette page ouverte : sur téléphone, verrouiller l’écran peut couper le son.</p></section>';
   }
+  // Onglet Questions (06/12/2026, Jonathan) : 1. on choisit l'article (vignette, une ligne), il se verrouille ; 2. on écrit sa question.
+  // Tout le monde peut préparer sa question ; à l'envoi, un non-abonné voit la même fenêtre d'abonnement que la page de vote.
+  function chargerArticles(force) {
+    if (S.artsCharge || (!force && S.arts && Date.now() - S.arts.at < 300000)) return;
+    S.artsCharge = true;
+    api('articles').then(function (r) { S.artsCharge = false; if (r && r.ok) { S.arts = { at: Date.now(), l: r.articles || [], pour: r.pour, prochaine: r.prochaine }; S.offre = r.offre || S.offre; if (S.artChoisi && !S.arts.l.some(function (x) { return x.id === S.artChoisi; })) S.artChoisi = ''; if (S.onglet === 'questions') dessiner(); } });
+  }
+  function vignette(u) { return u ? String(u).replace(/\/content\/images\/(?!size\/)/, '/content/images/size/w300/') : ''; }
   function vueQuestions() {
-    var d = S.d || {}, r = role(), e = d.emission;
-    var h = '<section class="pc-carte"><h2 class="pc-h2">' + (e && e.statut === 'direct' ? 'Posez votre question au plateau' : 'Posez votre question pour la prochaine émission') + '</h2>';
-    if (r === 'premium') {
-      h += '<div class="pc-form"><label for="pc-pseudo">Votre prénom ou pseudo (lu à l’antenne)</label><input id="pc-pseudo" maxlength="24" autocomplete="nickname" value="' + esc(S.pseudo || d.pseudo || '') + '">' +
-        '<label for="pc-q">Votre question</label><textarea id="pc-q" maxlength="' + ((d.regles && d.regles.longueur_max) || 280) + '" placeholder="Une question sur un article de la veille, une objection, une vanne pour une IA…">' + esc(S.texte) + '</textarea>' +
-        '<div class="ligne"><span class="pc-petit" id="pc-compteur">' + S.texte.length + ' / ' + ((d.regles && d.regles.longueur_max) || 280) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
-        '<p class="pc-astuce">Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.</p></div>';
-    } else h += '<p class="pc-gris">Les questions au plateau sont réservées aux abonnés premium. Vous pouvez aussi écrire au bot Telegram de l’émission, ouvert à tous.</p>' +
-      '<a class="pc-btn" href="#/portal/' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-portal="' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-payant>Passer premium</a>';
+    var d = S.d || {}, r = role(), e = d.emission, A = S.arts;
+    if (!A) chargerArticles();
+    var direct = A ? A.pour === 'direct' : !!(e && e.statut === 'direct');
+    var h = '<section class="pc-carte"><h2 class="pc-h2">Posez votre question au plateau</h2><p class="pc-gris" style="margin-top:4px">' + (direct ? 'Sur un des articles débattus en ce moment : la question passe à l’antenne pendant le direct.' : 'Sur un des articles du jour : les IA y répondront à la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + '.') + '</p>';
+    h += '<p class="pc-etape"><span>1</span>Choisissez l’article</p>';
+    if (!A) h += '<div class="pc-squelette"></div><div class="pc-squelette" style="width:80%"></div>';
+    else if (!A.l.length) h += '<p class="pc-gris">Pas encore d’article à commenter.</p>';
+    else {
+      var choisi = A.l.filter(function (x) { return x.id === S.artChoisi; })[0];
+      h += '<div class="pc-arts' + (choisi ? ' choisi' : '') + '" role="radiogroup" aria-label="Article concerné">' + (choisi ? [choisi] : A.l).map(function (x) {
+        return '<button type="button" class="pc-art' + (choisi ? ' on' : '') + '" role="radio" aria-checked="' + (!!choisi) + '" data-act="art" data-id="' + esc(x.id) + '">' +
+          (x.image ? '<img src="' + esc(vignette(x.image)) + '" alt="" width="46" height="46" loading="lazy">' : '<span class="pc-art-ph">📰</span>') +
+          '<span class="t">' + esc(x.titre) + '</span>' + (x.premium ? '<span class="pc-pastille prem">premium</span>' : '') + (choisi ? '<span class="ok" aria-hidden="true">✓</span>' : '') + '</button>';
+      }).join('') + '</div>' + (choisi ? '<button type="button" class="pc-lien pc-changer" data-act="art-changer">Changer d’article</button>' : '');
+      if (choisi) {
+        h += '<p class="pc-etape"><span>2</span>Votre question</p><div class="pc-form">' +
+          '<label for="pc-q" class="pc-sr">Votre question</label><textarea id="pc-q" maxlength="' + ((d.regles && d.regles.longueur_max) || 280) + '" placeholder="Une question, une objection, une vanne pour une IA…">' + esc(S.texte) + '</textarea>' +
+          // décochée d'office ; une fois cochée, elle le reste (mémorisée sur cet appareil). Décochée : jamais nommé à l'antenne
+          '<label class="pc-case"><input type="checkbox" id="pc-nom"' + (S.citerPrenom ? ' checked' : '') + '><span>Le plateau peut citer mon prénom' + (d.pseudo ? ' (« une question de ' + esc(d.pseudo) + ' »)' : '') + '</span></label>' +
+          '<div class="ligne"><span class="pc-petit" id="pc-compteur">' + S.texte.length + ' / ' + ((d.regles && d.regles.longueur_max) || 280) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
+          '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Les questions au plateau sont réservées aux abonnés premium.') + '</p></div>';
+      }
+    }
     if (d.telegram && d.telegram.bot) h += '<p class="pc-astuce">Aussi sur Telegram : <a href="https://t.me/' + esc(d.telegram.bot) + '" target="_blank" rel="noopener" style="color:inherit">@' + esc(d.telegram.bot) + '</a>' + (r !== 'visiteur' ? ' · <button type="button" class="pc-btn secondaire" data-act="relier-telegram" style="min-height:34px;padding:0 12px;font-size:14px">Relier mon compte</button>' : '') + '</p>';
     h += '</section><section class="pc-carte"><h2 class="pc-h2">La file</h2>';
     var qs = d.questions || [];
@@ -396,7 +435,7 @@
       var biffee = q.statut === 'ecartee' || q.statut === 'troll';
       var pas = { attente: ['en vérification', ''], acceptee: ['dans la file', 'ok'], antenne: ['à l’antenne', 'antenne'], repondue: ['répondue', 'ok'], ecartee: ['écartée', ''], troll: ['troll repéré', ''] }[q.statut] || [q.statut, ''];
       return '<li class="pc-q' + (biffee ? ' biffee' : '') + (q.moi ? ' moi' : '') + '"><div class="h"><b>' + esc(q.pseudo) + '</b>' + (q.source === 'telegram' ? '<span class="pc-pastille">Telegram</span>' : '') + (q.premium ? '<span class="pc-pastille prem">premium</span>' : '') + '<span class="pc-pastille ' + pas[1] + '">' + esc(pas[0]) + '</span></div>' +
-        '<div class="t">' + (q.texte ? esc(q.texte) : '<i>question masquée</i>') + '</div>' + (biffee ? '<div class="raison">' + esc(q.statut === 'troll' ? 'Tentative de troll repérée par les deux IA' : 'Écartée : ' + (q.raison || 'modération')) + '</div>' : '') + '</li>';
+        '<div class="t">' + (q.texte ? esc(q.texte) : '<i>question masquée</i>') + '</div>' + (q.article ? '<div class="pc-petit">sur « ' + esc(q.article) + ' »</div>' : '') + (biffee ? '<div class="raison">' + esc(q.statut === 'troll' ? 'Tentative de troll repérée par les deux IA' : 'Écartée : ' + (q.raison || 'modération')) + '</div>' : '') + '</li>';
     }).join('') + '</ul>';
     return h + '</section>';
   }
@@ -412,7 +451,7 @@
     var d = S.d || {};
     return '<section class="pc-carte"><p class="pc-kicker">Le plateau</p><h1 class="pc-h1">' + esc(d.nom || '') + '</h1><p class="pc-gris">' + esc(d.sous_titre || '') + '. Chaque voix est jouée par le vrai modèle qu’elle représente : quand une IA se bloque, c’est un vrai blocage.</p></section>' +
       ((d.plateau || []).map(function (p) {
-        return '<section class="pc-carte pc-perso" style="--c:' + esc(p.couleur || '#00f170') + '"><div class="rond">' + esc(p.emoji) + '</div><div><div class="nm">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque) + (p.role === 'maitre' ? ' · maître de cérémonie' : p.role === 'manitou' ? ' · invoqué rarement' : '') + '</div><p>' + esc(p.caractere) + '</p><p class="df">Son défaut : ' + esc(p.defaut) + '</p></div></section>';
+        return '<section class="pc-carte pc-perso" style="--c:' + esc(p.couleur || '#00f170') + '"><div class="rond">' + esc(p.emoji) + '</div><div><div class="nm">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque) + (p.role === 'maitre' ? ' · maître de cérémonie' : p.role === 'manitou' ? ' · invoqué rarement · surnommé « le Grand Manitou »' : '') + '</div><p>' + esc(p.caractere) + '</p><p class="df">Son défaut : ' + esc(p.defaut) + '</p></div></section>';
       }).join('')) +
       '<section class="pc-carte"><h2 class="pc-h2">Les règles du jeu</h2><p>L’émission parle des articles publiés la veille sur posthumain.com. Les IA se charrient, se coupent la parole et traitent le fond sérieusement. Sans compte, vous écoutez le début ; avec un compte gratuit, une bonne partie ; la conclusion et les questions en direct sont réservées aux abonnés premium.</p>' +
       (d.jours ? '<p class="pc-gris">Diffusion : ' + esc(d.jours.map(function (j) { return JOURS[j]; }).join(' et ')) + ' à ' + esc(String(d.heure || '').replace(':', ' h ')) + '.</p>' : '') + '</section>';
@@ -421,7 +460,7 @@
     var z = sh.getElementById('pc-compte'); if (z) z.innerHTML = compteHTML();
     nav.innerHTML = ongletsHTML();
     var ae = sh.activeElement;
-    if (ae && (ae.id === 'pc-q' || ae.id === 'pc-pseudo' || ae.id === 'pc-manitou-q')) { majCompteur(); return; } // jamais sous les doigts
+    if (ae && (ae.id === 'pc-q' || ae.id === 'pc-manitou-q')) { majCompteur(); return; } // jamais sous les doigts
     root.innerHTML = S.onglet === 'questions' ? vueQuestions() : S.onglet === 'emissions' ? vueEmissions() : S.onglet === 'plateau' ? vuePlateau() : vueDirect();
     majRebours();
   }
@@ -492,7 +531,7 @@
     var a = ev.target.closest && ev.target.closest('a[data-portal]');
     if (a) { ev.preventDefault(); fenetre(null); if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } } location.hash = '#/portal/' + a.getAttribute('data-portal'); return; }
     var o = ev.target.closest && ev.target.closest('[data-onglet]');
-    if (o) { S.onglet = o.getAttribute('data-onglet'); if (S.onglet === 'questions') S.nouvellesQ = 0; history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
+    if (o) { S.onglet = o.getAttribute('data-onglet'); if (S.onglet === 'questions') { S.nouvellesQ = 0; chargerArticles(); } history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act');
     if (act === 'mode') { if (window.PHTheme) window.PHTheme.toggle(); else majMode(MODE === 'light' ? 'dark' : 'light'); return; }
@@ -507,15 +546,18 @@
     if (act === 'chapitre') { sauter(Number(b.getAttribute('data-pos')) || 0); return; }
     if (act === 'replay') { ouvrirReplay(Number(b.getAttribute('data-id')), b); return; }
     if (act === 'quitter-replay') { arreter(); P.replay = null; P.segs = []; recharger(); return; }
+    if (act === 'art') { S.artChoisi = b.getAttribute('data-id'); LS.set('phpc-art', S.artChoisi); dessiner(); setTimeout(function () { var t = sh.getElementById('pc-q'); if (t) t.focus(); }, 30); return; }
+    if (act === 'art-changer') { S.artChoisi = ''; LS.set('phpc-art', ''); dessiner(); return; }
     if (act === 'aller-questions') { S.onglet = 'questions'; S.nouvellesQ = 0; history.replaceState(null, '', '#questions'); dessiner(); var t = sh.getElementById('pc-q'); if (t) t.focus(); return; }
     if (act === 'envoyer') {
-      var q = sh.getElementById('pc-q'), ps = sh.getElementById('pc-pseudo');
-      S.texte = q ? q.value : ''; S.pseudo = ps ? ps.value.trim() : ''; LS.set('phpc-pseudo', S.pseudo);
+      var q = sh.getElementById('pc-q');
+      S.texte = q ? q.value : ''; LS.set('phpc-q', S.texte);
+      if (role() !== 'premium') { fenetre('question'); return; }
       occupe(b, true);
-      api('question', { texte: S.texte, pseudo: S.pseudo }).then(function (r) {
+      api('question', { texte: S.texte, citer_prenom: !!S.citerPrenom, article_id: S.artChoisi }).then(function (r) {
         occupe(b, false);
-        if (!r || !r.ok) { toast(r && r.why === 'premium' ? 'Réservé aux abonnés premium.' : (r && r.why) || 'Envoi impossible.', true); return; }
-        S.texte = '';
+        if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('question'); else toast((r && r.why) || 'Envoi impossible.', true); return; }
+        S.texte = ''; LS.set('phpc-q', '');
         toast(r.statut === 'acceptee' ? (r.direct ? '✅ Votre question est dans la file du direct.' : '✅ Gardée pour la prochaine émission.') : r.statut === 'troll' ? '👀 Le plateau a vu votre message…' : '❌ Écartée : ' + (r.raison || 'modération'), r.statut === 'ecartee');
         var t2 = sh.getElementById('pc-q'); if (t2) t2.value = '';
         if (sh.activeElement && sh.activeElement.blur) sh.activeElement.blur();
@@ -523,12 +565,13 @@
       });
       return;
     }
-    if (act === 'manitou') { fenetre('manitou'); return; }
+    if (act === 'manitou') { fenetre('manitou-go'); return; }
+    if (act === 'abo') { chargerArticles(); fenetre(b.getAttribute('data-id') || 'gestes'); return; }
     if (act === 'manitou-go') {
       var mq = sh.getElementById('pc-manitou-q'); occupe(b, true);
-      api('manitou', { texte: mq ? mq.value : '', pseudo: S.pseudo || (S.d && S.d.pseudo) || '' }).then(function (r) {
+      api('manitou', { texte: mq ? mq.value : '', citer_prenom: !!S.citerPrenom }).then(function (r) {
         occupe(b, false); fenetre(null);
-        toast(r && r.ok ? (r.statut === 'acceptee' ? '🔮 Le Grand Manitou a été invoqué. Écoutez bien…' : '❌ Invocation écartée : ' + (r.raison || 'modération')) : (r && r.why) || 'Invocation impossible.', !(r && r.ok && r.statut === 'acceptee'));
+        toast(r && r.ok ? (r.statut === 'acceptee' ? '🔮 Fable a été invoqué. Écoutez bien…' : '❌ Invocation écartée : ' + (r.raison || 'modération')) : (r && r.why) || 'Invocation impossible.', !(r && r.ok && r.statut === 'acceptee'));
         recharger();
       });
       return;
@@ -543,8 +586,9 @@
       api('telegram_code').then(function (r) { occupe(b, false); if (r && r.ok) { window.open(r.lien, '_blank', 'noopener'); toast('Ouvrez Telegram et touchez « Démarrer ».'); } else toast((r && r.why) || 'Impossible pour l’instant.', true); });
     }
   });
-  sh.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'pc-q') { S.texte = ev.target.value; majCompteur(); } if (ev.target && ev.target.id === 'pc-pseudo') S.pseudo = ev.target.value; });
-  sh.addEventListener('focusout', function () { setTimeout(function () { var ae = sh.activeElement; if (!ae || (ae.id !== 'pc-q' && ae.id !== 'pc-pseudo')) nav.innerHTML = ongletsHTML(); }, 50); });
+  sh.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'pc-q') { S.texte = ev.target.value; majCompteur(); } });
+  sh.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'pc-nom') { S.citerPrenom = !!ev.target.checked; LS.set('phpc-nom', S.citerPrenom ? '1' : ''); } });
+  sh.addEventListener('focusout', function () { setTimeout(function () { var ae = sh.activeElement; if (!ae || (ae.id !== 'pc-q' && ae.id !== 'pc-nom')) nav.innerHTML = ongletsHTML(); }, 50); });
   window.addEventListener('hashchange', function () {
     if (payantPose && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; recharger(); }
   });
@@ -559,4 +603,5 @@
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });
   recharger();
+  chargerArticles(); // articles du jour et offre premium (fenêtres d'abonnement), gardés 5 min par le serveur
 })();
