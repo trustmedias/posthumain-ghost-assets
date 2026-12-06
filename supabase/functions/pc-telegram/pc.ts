@@ -227,7 +227,9 @@ async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: 
   let r: Response, j: any = {};
   if (o.fournisseur === "anthropic") {
     const sys = o.cacheSysteme ? [{ type: "text", text: o.systeme, cache_control: { type: "ephemeral" } }] : o.systeme;
-    const corps: Record<string, unknown> = { model: modele, max_tokens: max, system: sys, messages: o.messages };
+    // Opus réfléchit parfois avant de répondre : avec un plafond serré, la réplique sortait vide (pilote du 06/12). Le plafond n'est
+    // qu'une limite : seuls les jetons réellement produits sont payés, la longueur reste fixée par la consigne.
+    const corps: Record<string, unknown> = { model: modele, max_tokens: Math.max(max, 1500), system: sys, messages: o.messages };
     if (o.effort) { corps.thinking = { type: "adaptive" }; corps.output_config = { effort: o.effort }; }
     r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: to, headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify(corps) });
     j = await r.json().catch(() => ({}));
