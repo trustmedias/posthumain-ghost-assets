@@ -54,6 +54,21 @@ async function offre(): Promise<Row> {
   cacheOffre = { v, exp: Date.now() + 3600_000 };
   return v;
 }
+// photo de Jonathan pour la régie du plateau : sa photo de profil Ghost (Jonathan, 06/12 : « mon avatar, il est déjà sur Ghost »), 6 h de cache
+let cachePhoto: { v: string | null; exp: number } | null = null;
+async function photoJonathan(c: Config): Promise<string | null> {
+  const force = (c.jonathan as Row)?.photo; if (force) return String(force);
+  if (cachePhoto && cachePhoto.exp > Date.now()) return cachePhoto.v;
+  let v: string | null = null;
+  try {
+    const out = await ghost(`/users/?limit=all&include=roles&fields=name,profile_image`);
+    const l = (out?.users || []) as Row[];
+    const u = l.find((x) => /jonathan/i.test(x.name || "") && x.profile_image) || l.find((x) => (x.roles || []).some((r: Row) => r.name === "Owner") && x.profile_image);
+    v = u?.profile_image || null;
+  } catch (_) { v = null; }
+  cachePhoto = { v, exp: Date.now() + 6 * 3600_000 };
+  return v;
+}
 function prochaine(c: Config, e: Row | null) {
   if (e && e.debut && (e.statut === "prete" || e.statut === "preparation")) return { debut: e.debut, titre: e.titre || null, test: !!e.test };
   if (!c.actif || c.mode_test) return null; // en mode test, rien n'est annoncé au public
@@ -172,7 +187,7 @@ Deno.serve(async (req) => {
         segments: segs, prochaine: action === "etat" ? prochaine(c, e) : null,
         ecoute: { limite_s: limiteS, deja_s: deja, bloque },
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
-        plateau: publicPlateau(c, e), telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "" } : null,
+        plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "" } : null,
         regles: { questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
       }, 200, h);
     }

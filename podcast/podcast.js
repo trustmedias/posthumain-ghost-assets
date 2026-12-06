@@ -244,14 +244,18 @@
     });
     return out;
   }
+  // Fable a son siège à la table comme les autres (Jonathan, 06/12 : « pas comme si c'était le dieu »), au bout de la rangée ;
+  // le maître de cérémonie au centre
   function sceneSieges() {
-    var l = ((S.d && S.d.plateau) || []).filter(function (p) { return p.role !== 'manitou'; });
-    var m = l.filter(function (p) { return p.role === 'maitre'; })[0];
-    if (m) { l = l.filter(function (p) { return p !== m; }); l.splice(Math.floor(l.length / 2), 0, m); } // le maître de cérémonie au centre
+    var tous = (S.d && S.d.plateau) || [], m = tous.filter(function (p) { return p.role === 'maitre'; })[0];
+    var l = tous.filter(function (p) { return p.role !== 'maitre' && p.role !== 'manitou'; }).concat(tous.filter(function (p) { return p.role === 'manitou'; }));
+    if (m) l.splice(Math.floor(l.length / 2), 0, m);
     return l;
   }
+  // Jonathan en régie : sa photo de profil Ghost (servie par pc-public), monogramme à défaut
+  function photoJonathan() { return (S.d && S.d.jonathan && S.d.jonathan.photo) || ''; }
   function sceneHTML() {
-    var l = sceneSieges(), pos = scenePlaces(l), d = S.d || {}, man = (d.plateau || []).filter(function (p) { return p.role === 'manitou'; })[0];
+    var l = sceneSieges(), pos = scenePlaces(l), ph = photoJonathan();
     SC.pos = pos; SC.cle = l.map(function (p) { return p.id; }).join(',');
     // graduations autour de la table (comme une console holographique)
     var ticks = '';
@@ -272,17 +276,18 @@
         '<path d="' + ticks + '" class="sc-ticks"/><ellipse cx="50" cy="72" rx="25" ry="8.2" class="sc-rim2"/><ellipse cx="50" cy="72" rx="13" ry="4.3" class="sc-rim3"/>' +
         '</svg><svg class="sc-fxpx" aria-hidden="true"><defs><filter id="scflou" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter></defs><g class="sc-fx"></g></svg>' +
       '<div class="sc-onde" aria-hidden="true">' + barres + '</div>';
-    if (man) h += '<div class="sc-holo" data-perso="' + esc(man.id) + '" style="--c:' + esc(man.couleur) + '"><span class="sc-holo-cone"></span><span class="sc-holo-orbe"><b>' + esc(monogramme(man)) + '</b></span><span class="sc-holo-nom">' + esc(man.nom) + '</span></div>';
     l.forEach(function (p) {
       var q = pos[p.id];
-      h += '<div class="sc-siege" data-perso="' + esc(p.id) + '" style="--c:' + esc(p.couleur || '#00f170') + ';left:' + q.x.toFixed(2) + '%;top:' + q.y.toFixed(2) + '%;--s:' + q.s.toFixed(3) + '">' +
+      h += '<div class="sc-siege' + (p.role === 'manitou' ? ' fable' : '') + '" data-perso="' + esc(p.id) + '" style="--c:' + esc(p.couleur || '#00f170') + ';left:' + q.x.toFixed(2) + '%;top:' + q.y.toFixed(2) + '%;--s:' + q.s.toFixed(3) + '">' +
         '<span class="sc-main" aria-hidden="true">' + MAIN + '</span><span class="sc-bulle" aria-hidden="true"></span>' +
         '<span class="sc-av"><span class="sc-halo"></span><b class="sc-mono">' + esc(monogramme(p)) + '</b><i class="sc-balai"></i></span>' +
         '<span class="sc-micro" aria-hidden="true"><i></i></span>' +
         '<span class="sc-plaque"><b>' + esc(p.nom) + '</b><small>' + esc(p.marque || '') + '</small></span>' +
         '<span class="sc-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>';
     });
-    h += '<div class="sc-regie" aria-live="polite"><b>Jonathan</b><span>en régie</span></div><div class="sc-carte"></div></div>';
+    // la régie : Jonathan, avec sa vraie voix ; toujours visible (en veille), elle s'allume quand il prend la parole
+    h += '<div class="sc-regie"><span class="sc-regie-ph">' + (ph ? '<img src="' + esc(ph) + '" alt="" width="40" height="40" loading="lazy">' : '<b>JP</b>') + '<i class="sc-balai"></i></span>' +
+      '<span class="sc-regie-t"><b>Jonathan</b><span class="sc-regie-st">régie · en veille</span><span class="sc-vu"><i></i><i></i><i></i><i></i><i></i></span></span></div><div class="sc-carte"></div></div>';
     return h;
   }
   function majScene() {
@@ -310,13 +315,13 @@
       var q = SC.pos && SC.pos[id], v = leve && SC.pos && SC.pos[leve];
       el.style.setProperty('--tourne', parle === id && q && v ? (v.x > q.x ? 14 : -14) + 'deg' : '0deg');
     });
-    var holo = sc.querySelector('.sc-holo'); if (holo) { var hid = holo.getAttribute('data-perso'); holo.classList.toggle('parle', parle === hid); holo.classList.toggle('leve', leve === hid); }
-    sc.classList.toggle('sc-manitou', !!holo && parle === holo.getAttribute('data-perso'));
     sc.classList.toggle('sc-direct', !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay);
     sc.classList.toggle('sc-son', !!(P.lecture && P.an)); // sinon le plateau « parle » sur une animation (aperçu muet)
     var p = parle ? pc(parle) : null; sc.style.setProperty('--pc', (p && p.couleur) || '#00f170');
     sc.classList.toggle('sc-parole', !!parle);
-    var rg = sc.querySelector('.sc-regie'); rg.classList.toggle('on', parle === 'jonathan');
+    var rg = sc.querySelector('.sc-regie'); rg.classList.toggle('on', parle === 'jonathan'); rg.classList.toggle('leve', leve === 'jonathan');
+    var st = rg.querySelector('.sc-regie-st'), stt = parle === 'jonathan' ? 'en direct de la régie' : leve === 'jonathan' ? 'prend la parole…' : 'régie · en veille';
+    if (st.textContent !== stt) st.textContent = stt;
     var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : '';
     if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); ca.classList.toggle('troll', !!cur && cur.origine === 'troll'); }
     // compteur de l'émission (coin du cadre)
@@ -331,17 +336,17 @@
   // Calculé en pixels (le cadre change de proportions entre téléphone et ordinateur) ; les transitions CSS font le mouvement.
   function projecteur(sc, id) {
     var pr = sc.querySelector('.sc-projo'), fl = sc.querySelector('.sc-flaque'); if (!pr || !fl) return;
-    var cible = id && SC.pos && SC.pos[id] ? SC.pos[id] : id && sc.querySelector('.sc-holo[data-perso="' + id + '"]') ? { x: 50, y: 27, holo: true } : null;
+    var cible = id && SC.pos && SC.pos[id] ? SC.pos[id] : null; // Jonathan n'est pas à la table : c'est sa régie qui s'allume
     if (!cible) { pr.classList.remove('on'); fl.classList.remove('on'); return; }
-    var w = sc.clientWidth, h = sc.clientHeight, x0 = w / 2, y0 = -h * 0.04, x1 = cible.x / 100 * w, y1 = (cible.y + (cible.holo ? 0 : 3)) / 100 * h;
+    var w = sc.clientWidth, h = sc.clientHeight, x0 = w / 2, y0 = -h * 0.04, x1 = cible.x / 100 * w, y1 = (cible.y + 3) / 100 * h;
     var dx = x1 - x0, dy = y1 - y0, L = Math.sqrt(dx * dx + dy * dy) + h * 0.06, ang = Math.atan2(dx, dy) * 180 / Math.PI;
     pr.style.height = L.toFixed(0) + 'px'; pr.style.transform = 'translateX(-50%) rotate(' + (-ang).toFixed(2) + 'deg)';
-    fl.style.left = cible.x.toFixed(2) + '%'; fl.style.top = (cible.y + (cible.holo ? 6 : 6.5)).toFixed(2) + '%';
+    fl.style.left = cible.x.toFixed(2) + '%'; fl.style.top = (cible.y + 6.5).toFixed(2) + '%';
     pr.classList.add('on'); fl.classList.add('on');
   }
   function pointDe(sc, id) {
     if (SC.pos && SC.pos[id]) return { x: SC.pos[id].x, y: SC.pos[id].y - 7 };
-    var h = sc.querySelector('.sc-holo[data-perso="' + id + '"]'); return h ? { x: 50, y: 25 } : null;
+    return null;
   }
   // la parole passe : une ligne de données tracée en entier de l'un à l'autre (dégradé de la couleur de l'un vers celle de l'autre),
   // une impulsion lumineuse qui la parcourt, des paquets qui voyagent, un éclat à l'arrivée ; puis tout s'éteint (1,7 s).
@@ -416,7 +421,7 @@
     if (cur && cur.voix === 'jonathan' && !l.some(function (p) { return p.id === 'jonathan'; })) l.push(perso('jonathan'));
     return '<div class="pc-plateau ' + (classe || '') + '">' + l.map(function (p) {
       var parle = cur && cur.voix === p.id;
-      return '<div class="pc-av' + (parle ? ' parle' : '') + (rs[p.id] ? ' rit r-' + rs[p.id] : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond"><b>' + esc(monogramme(p)) + '</b></div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
+      return '<div class="pc-av' + (parle ? ' parle' : '') + (rs[p.id] ? ' rit r-' + rs[p.id] : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond">' + (p.id === 'jonathan' && photoJonathan() ? '<img src="' + esc(photoJonathan()) + '" alt="" width="62" height="62">' : '<b>' + esc(monogramme(p)) + '</b>') + '</div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
     }).join('') + '</div>';
   }
   function sommaireHTML(e) {
