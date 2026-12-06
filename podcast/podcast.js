@@ -1,0 +1,438 @@
+/* Posthumain — page /podcast : l'émission où des IA rivales débattent de l'actu (06/12/2026).
+   Tout passe par la fonction Supabase « pc-public » (aucune exécution n8n). Identité vérifiée côté serveur
+   (jeton membre Ghost + statut lu dans Ghost) : cette page n'affiche que ce que le serveur autorise.
+   LECTEUR : l'émission est une suite de petits fichiers audio datés par le serveur. Chaque page les joue à l'heure prévue (Web Audio) :
+   tout le monde entend la même chose au même moment ; une réplique peut démarrer avant la fin de la précédente (coupure, chevauchement)
+   et les rires de fond sont joués plus bas (volume donné par le serveur). Les replays utilisent le même moteur sur une horloge virtuelle.
+   ÉCOUTE LIMITÉE : sans compte 3 min (compteur de ce navigateur), compte gratuit 10 min (compteur du serveur), premium tout ;
+   la conclusion n'arrive jamais aux non-premium (le serveur n'envoie ni son audio ni son texte). */
+(function () {
+  'use strict';
+  var API = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/pc-public';
+  if (document.getElementById('phpc-app')) return;
+
+  // ---------------------------------------------------------------- coquille plein écran (Shadow DOM)
+  var ICI = (document.currentScript && document.currentScript.src) || '';
+  var CSS = ICI ? ICI.replace(/podcast\.js(\?.*)?$/, 'podcast.css') : 'https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@main/podcast/podcast.css';
+  var host = document.createElement('div'); host.id = 'phpc-app'; document.body.appendChild(host);
+  var sh = host.attachShadow({ mode: 'open' });
+  var MODE = window.PHTheme ? window.PHTheme.get() : (document.documentElement.classList.contains('white-mode') ? 'light' : 'dark');
+  host.setAttribute('data-mode', MODE);
+  sh.innerHTML = '<style>:host{all:initial;position:fixed;inset:0;z-index:3999000;display:block;overflow:hidden;background:#0f0f0f;color:#e6ebe7;font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;visibility:visible}:host([data-mode="light"]){background:#f4f6f3;color:#1a1f1c}' +
+    '.pc-coque{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;opacity:0;transition:opacity .2s}.pc-coque.pret{opacity:1}</style>' +
+    '<link rel="stylesheet" href="' + CSS + '">' +
+    '<div class="pc-coque"><header class="pc-barre"><a class="pc-marque" href="/" aria-label="Retour sur posthumain.com">posthumain<b>/podcast</b></a>' +
+    '<div class="pc-actions"><span id="pc-compte"></span><button type="button" class="pc-mode" data-act="mode"></button></div></header>' +
+    '<nav class="pc-onglets" role="tablist" aria-label="Sections de l’émission"></nav>' +
+    '<main class="pc-page" id="pc"><div class="pc-carte"><div class="pc-squelette" style="width:40%"></div><div class="pc-squelette"></div><div class="pc-squelette" style="width:70%"></div></div></main></div>';
+  var coque = sh.querySelector('.pc-coque'), root = sh.getElementById('pc'), nav = sh.querySelector('.pc-onglets');
+  var lienCss = sh.querySelector('link');
+  var montre = false; function montrer() { if (montre) return; montre = true; coque.classList.add('pret'); }
+  new Promise(function (ok) { lienCss.addEventListener('load', ok); lienCss.addEventListener('error', ok); }).then(function () { setTimeout(montrer, 60); });
+  setTimeout(montrer, 6000);
+  var SOLEIL = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var LUNE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  function majMode(m) { MODE = m; host.setAttribute('data-mode', m); var b = sh.querySelector('.pc-mode'); if (!b) return; b.innerHTML = m === 'light' ? LUNE : SOLEIL; b.setAttribute('aria-label', m === 'light' ? 'Passer en mode sombre' : 'Passer en mode clair'); b.title = b.getAttribute('aria-label'); }
+  majMode(MODE); if (window.PHTheme) window.PHTheme.onChange(majMode);
+
+  // ---------------------------------------------------------------- outils
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  function dateTxt(iso) { var d = new Date(iso); return JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()]; }
+  function heureTxt(iso) { var d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ' h ' + String(d.getMinutes()).padStart(2, '0'); }
+  function duree(ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  var LS = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* stockage fermé */ } } };
+  var toastT = null;
+  function toast(m, err) { var t = sh.querySelector('.pc-toast'); if (!t) { t = document.createElement('div'); t.className = 'pc-toast'; t.setAttribute('role', 'status'); coque.appendChild(t); } t.className = 'pc-toast' + (err ? ' err' : ''); t.textContent = m; clearTimeout(toastT); toastT = setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3800); }
+  function occupe(b, oui) { if (!b) return; b.classList.toggle('charge', !!oui); b.disabled = !!oui; }
+
+  // ---------------------------------------------------------------- jeton membre Ghost (2 min) et appels
+  var jeton = { v: null, t: 0 };
+  function lireJeton() {
+    if (jeton.t && Date.now() - jeton.t < 120000) return Promise.resolve(jeton.v);
+    return fetch('/members/api/session', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; })
+      .then(function (t) { jeton = { v: t && t.split('.').length === 3 ? t : null, t: Date.now() }; return jeton.v; });
+  }
+  function api(action, corps) {
+    return lireJeton().then(function (t) {
+      var b = Object.assign({ action: action }, corps || {}), h = { 'Content-Type': 'application/json' };
+      if (t) h.Authorization = 'Bearer ' + t;
+      return fetch(API, { method: 'POST', headers: h, body: JSON.stringify(b) }).then(function (r) { return r.json().catch(function () { return { ok: false, why: 'Réponse illisible du serveur.' }; }); });
+    }).catch(function () { return { ok: false, why: 'Connexion impossible : vérifiez votre réseau.' }; });
+  }
+
+  // ---------------------------------------------------------------- état
+  var ONGLETS = [['direct', '🎙️', 'En direct'], ['questions', '💬', 'Questions'], ['emissions', '🎧', 'Émissions'], ['plateau', '🤖', 'Le plateau']];
+  var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, pseudo: LS.get('phpc-pseudo') || '', texte: '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
+  if (!ONGLETS.some(function (o) { return o[0] === S.onglet; })) S.onglet = 'direct';
+  function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', emoji: '🧑‍💻', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
+  function role() { return (S.d && S.d.role) || 'visiteur'; }
+
+  // ---------------------------------------------------------------- lecteur (Web Audio)
+  var P = { ctx: null, sortie: null, sources: {}, tampons: {}, segs: [], replay: null, lecture: false, decalage: 0, posBase: 0, ctxBase: 0, tic: null, ecouteS: 0, dernierTic: 0, conclusionVue: false, silence: null };
+  function maintenant() {
+    if (P.replay) return P.replay.t0 + P.posBase + (P.ctx && P.lecture ? (P.ctx.currentTime - P.ctxBase) * 1000 : 0);
+    return Date.now() + P.decalage;
+  }
+  function silenceIOS() {
+    // garde la session audio ouverte (sinon iOS coupe le son de Web Audio quand l'écran se verrouille)
+    if (P.silence) return P.silence.play().catch(function () {});
+    var n = 8000, buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer);
+    var w = function (o, s) { for (var i = 0; i < s.length; i++) buf[o + i] = s.charCodeAt(i); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true);
+    for (var i = 44; i < buf.length; i++) buf[i] = 128;
+    var s = ''; for (var k = 0; k < buf.length; k++) s += String.fromCharCode(buf[k]);
+    P.silence = new Audio('data:audio/wav;base64,' + btoa(s)); P.silence.loop = true; P.silence.setAttribute('playsinline', ''); P.silence.volume = 0.01;
+    return P.silence.play().catch(function () {});
+  }
+  function tampon(url) {
+    if (!P.tampons[url]) P.tampons[url] = fetch(url).then(function (r) { if (!r.ok) throw new Error('audio ' + r.status); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (ok, ko) { P.ctx.decodeAudioData(ab, ok, ko); }); })
+      .catch(function () { delete P.tampons[url]; return null; });
+    return P.tampons[url];
+  }
+  function toutArreter() { Object.keys(P.sources).forEach(function (id) { try { P.sources[id].src.stop(); } catch (e) { /* déjà fini */ } }); P.sources = {}; }
+  function planifier() {
+    if (!P.lecture || !P.ctx) return;
+    var now = maintenant();
+    P.segs.forEach(function (s) {
+      if (!s.url || s.verrou || !s.debut) return;
+      var deb = Date.parse(s.debut), fin = deb + Number(s.duree || 0);
+      var deja = P.sources[s.id];
+      if (deja && deja.deb !== deb && deja.quand > P.ctx.currentTime + 0.05) { try { deja.src.stop(); } catch (e) { /* rien */ } delete P.sources[s.id]; deja = null; } // reprogrammé avant d'avoir commencé
+      if (deja || fin < now - 150 || deb - now > 40000) return;
+      tampon(s.url).then(function (b) {
+        if (!b || !P.lecture || P.sources[s.id]) return;
+        var t = maintenant(), quand = P.ctx.currentTime + (deb - t) / 1000, off = 0;
+        if (quand < P.ctx.currentTime) { off = (t - deb) / 1000; quand = P.ctx.currentTime; }
+        if (off >= b.duration - 0.05) return;
+        var src = P.ctx.createBufferSource(), g = P.ctx.createGain();
+        src.buffer = b; g.gain.value = Math.max(0, Math.min(2, Number(s.volume || 1) * Number(s.gain || 1)));
+        src.connect(g); g.connect(P.sortie);
+        src.start(quand, off);
+        P.sources[s.id] = { src: src, deb: deb, quand: quand };
+        src.onended = function () { if (P.sources[s.id] && P.sources[s.id].src === src) delete P.sources[s.id]; };
+      });
+    });
+  }
+  function demarrer(btn) {
+    try {
+      if (!P.ctx) { var AC = window.AudioContext || window.webkitAudioContext; P.ctx = new AC(); P.sortie = P.ctx.createGain(); P.sortie.connect(P.ctx.destination); }
+    } catch (e) { toast('Votre navigateur ne peut pas lire l’émission.', true); return; }
+    silenceIOS();
+    occupe(btn, true);
+    P.ctx.resume().then(function () {
+      occupe(btn, false);
+      if (P.replay) P.ctxBase = P.ctx.currentTime;
+      P.lecture = true; P.dernierTic = Date.now(); planifier(); dessiner();
+      if ('mediaSession' in navigator) {
+        try { navigator.mediaSession.metadata = new window.MediaMetadata({ title: (S.d && S.d.emission && S.d.emission.titre) || (S.d && S.d.nom) || 'L’émission', artist: 'Posthumain', album: (S.d && S.d.nom) || '' }); } catch (e) { /* rien */ }
+        navigator.mediaSession.setActionHandler('pause', function () { arreter(); dessiner(); });
+        navigator.mediaSession.setActionHandler('play', function () { demarrer(); });
+      }
+    });
+  }
+  function arreter() {
+    if (P.replay && P.ctx && P.lecture) P.posBase += (P.ctx.currentTime - P.ctxBase) * 1000;
+    P.lecture = false; toutArreter();
+    if (P.ctx) P.ctx.suspend().catch(function () {});
+    if (P.silence) P.silence.pause();
+  }
+  function sauter(posMs) { var lisait = P.lecture; if (lisait) arreter(); P.posBase = Math.max(0, posMs); if (lisait) demarrer(); else dessiner(); }
+
+  // ---------------------------------------------------------------- écoute limitée
+  function cleAnon() { var e = S.d && S.d.emission; return 'phpc-ecoute-' + (P.replay ? 'r' + P.replay.id : e ? e.id : 0); }
+  function compterEcoute() {
+    var t = Date.now(), dt = Math.min(2, (t - P.dernierTic) / 1000); P.dernierTic = t;
+    if (!P.lecture || role() === 'premium' || !enParole()) return;
+    var lim = S.d && S.d.ecoute ? S.d.ecoute.limite_s : 0;
+    if (role() === 'visiteur') {
+      var n = Number(LS.get(cleAnon()) || 0) + dt; LS.set(cleAnon(), String(n));
+      if (lim && n >= lim) { arreter(); fenetre('compte'); dessiner(); }
+    } else if (role() === 'gratuit') {
+      P.ecouteS += dt;
+      if (P.ecouteS >= 30) {
+        var s = Math.round(P.ecouteS); P.ecouteS = 0;
+        var em = P.replay ? P.replay.id : S.d.emission && S.d.emission.id;
+        api('ecoute', { emission_id: em, s: s }).then(function (r) { if (r && r.bloque) { arreter(); S.d.ecoute.bloque = true; fenetre('premium'); recharger(); } });
+      }
+    }
+  }
+  function enParole() { var now = maintenant(); return P.segs.some(function (s) { if (s.fond || !s.debut) return false; var d = Date.parse(s.debut); return now >= d && now < d + Number(s.duree || 0) && s.url; }); }
+  function segmentCourant() {
+    var now = maintenant(), cur = null;
+    P.segs.forEach(function (s) { if (s.fond || !s.debut) return; var d = Date.parse(s.debut); if (now >= d && now < d + Number(s.duree || 0) + 250) cur = s; });
+    return cur;
+  }
+  function rieurs() { var now = maintenant(); return P.segs.filter(function (s) { if (!s.fond || !s.debut) return false; var d = Date.parse(s.debut); return now >= d && now < d + Number(s.duree || 0); }).map(function (s) { return s.voix; }); }
+
+  // ---------------------------------------------------------------- fenêtres (verrous, abonnement, Grand Manitou)
+  function fenetre(type) {
+    S.fenetre = type;
+    var f = sh.querySelector('.pc-voile'); if (f) f.parentNode.removeChild(f);
+    if (!type) return;
+    var h = '';
+    if (type === 'compte') h = '<p class="pc-kicker">Écoute gratuite</p><h2 class="pc-h2">On vous garde la suite</h2><p>Créez votre compte gratuit Posthumain pour continuer d’écouter l’émission.</p>' +
+      '<a class="pc-btn" href="#/portal/signup" data-portal="signup">Créer mon compte gratuit</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">J’ai déjà un compte : me connecter</a>';
+    if (type === 'premium') h = '<p class="pc-kicker">Abonnés premium</p><h2 class="pc-h2">La suite et la conclusion vous attendent</h2><p>Pour écouter l’émission en entier, la conclusion comprise, et poser vos questions en direct au plateau, passez premium.</p>' +
+      (role() === 'visiteur' ? '<a class="pc-btn" href="#/portal/signup" data-portal="signup" data-payant>Passer premium</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Déjà abonné ? Me connecter</a>' : '<a class="pc-btn" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>');
+    if (type === 'conclusion') h = '<p class="pc-kicker">🔒 Conclusion</p><h2 class="pc-h2">Le verdict du plateau est réservé aux abonnés premium</h2><p>Chaque IA tranche, la réponse de chercheur la plus forte, et parfois le Grand Manitou. C’est la partie que l’abonnement débloque.</p>' +
+      (role() === 'visiteur' ? '<a class="pc-btn" href="#/portal/signup" data-portal="signup" data-payant>Passer premium</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Déjà abonné ? Me connecter</a>' : '<a class="pc-btn" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>');
+    if (type === 'manitou') h = '<p class="pc-kicker">🔮 Invocation</p><h2 class="pc-h2">Invoquer le Grand Manitou</h2><p class="pc-gris">Il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
+      '<div class="pc-form"><label for="pc-manitou-q">Votre question (facultative)</label><textarea id="pc-manitou-q" maxlength="280" placeholder="Sans question, il tranchera le débat en cours."></textarea></div>' +
+      '<button type="button" class="pc-btn" data-act="manitou-go">Invoquer</button>';
+    var v = document.createElement('div'); v.className = 'pc-voile'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
+    v.innerHTML = '<div class="pc-fenetre"><button type="button" class="pc-x" data-act="fermer" aria-label="Fermer">✕</button>' + h + '</div>';
+    coque.appendChild(v);
+  }
+
+  // ---------------------------------------------------------------- rendu
+  function compteHTML() {
+    var r = role();
+    if (r === 'premium') return '<a class="pc-statut" href="#/portal/account" data-portal="account">Premium</a>';
+    if (r === 'gratuit') return '<a class="pc-btn-mini" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>';
+    return '<a class="pc-btn-mini" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Connexion</a>';
+  }
+  function ongletsHTML() {
+    return ONGLETS.map(function (o) { return '<button type="button" role="tab" class="pc-onglet' + (S.onglet === o[0] ? ' on' : '') + '" aria-selected="' + (S.onglet === o[0]) + '" data-onglet="' + o[0] + '"><span class="i" aria-hidden="true">' + o[1] + '</span><span>' + o[2] + '</span>' + (o[0] === 'questions' && S.nouvellesQ ? '<span class="pt"></span>' : '') + '</button>'; }).join('');
+  }
+  function plateauHTML(classe) {
+    var cur = segmentCourant(), rs = rieurs();
+    var l = ((S.d && S.d.plateau) || []).slice();
+    if (cur && cur.voix === 'jonathan' && !l.some(function (p) { return p.id === 'jonathan'; })) l.push(perso('jonathan'));
+    return '<div class="pc-plateau ' + (classe || '') + '">' + l.map(function (p) {
+      var parle = cur && cur.voix === p.id;
+      return '<div class="pc-av' + (parle ? ' parle' : '') + (rs.indexOf(p.id) >= 0 ? ' rit' : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond">' + esc(p.emoji || '🤖') + '</div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
+    }).join('') + '</div>';
+  }
+  function sommaireHTML(e) {
+    var cur = segmentCourant(), bloc = cur ? cur.bloc : -1;
+    var debutBloc = {};
+    if (P.replay) P.segs.forEach(function (s) { if (!s.fond && s.debut && debutBloc[s.bloc] == null) debutBloc[s.bloc] = Date.parse(s.debut) - P.replay.t0; });
+    return '<ol class="pc-sommaire">' + (e.sommaire || []).map(function (b, i) {
+      var cl = b.bloc === bloc ? 'cours' : (bloc >= 0 && b.bloc < bloc ? 'fait' : '');
+      var corps = '<span class="n">' + String(i + 1).padStart(2, '0') + '</span><span>' + esc(b.titre) + '</span>' + (b.verrou ? '<span class="cad">🔒 premium</span>' : '');
+      if (P.replay && debutBloc[b.bloc] != null && !b.verrou) return '<li class="' + cl + '"><button type="button" class="saut" data-act="chapitre" data-pos="' + debutBloc[b.bloc] + '">' + corps + '</button></li>';
+      return '<li class="' + cl + (b.verrou ? ' verrou' : '') + '">' + corps + '</li>';
+    }).join('') + '</ol>';
+  }
+  function sousTitreHTML() {
+    var cur = segmentCourant();
+    if (!P.lecture) return '<div class="pc-sous-titre vide">Touchez « Écouter » pour rejoindre le plateau.</div>';
+    if (!cur) return '<div class="pc-sous-titre vide">…</div>';
+    var p = perso(cur.voix);
+    if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">🔒</span>' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</div>';
+    return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.emoji || '') + ' ' + esc(p.nom) + (cur.refus ? ' · bloqué' : '') + '</span>' + esc(cur.texte || '…') + '</div>';
+  }
+  function gestesHTML() {
+    var r = role(), d = S.d || {}, e = d.emission;
+    if (!e || e.statut !== 'direct' || P.replay) return '';
+    if (r !== 'premium') return '<div class="pc-gestes"><a class="pc-geste" href="#/portal/' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-portal="' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-payant>💬 Poser une question au plateau</a></div><p class="pc-astuce">Les questions en direct, l’invocation du Grand Manitou et le vote « on veut Jonathan » sont réservés aux abonnés premium.</p>';
+    var reste = d.regles ? d.regles.manitou_restant : 0;
+    return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">💬 Poser une question</button>' +
+      (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>🔮 ' + (reste ? 'Invoquer le Grand Manitou' : 'Manitou déjà invoqué') + '</button>' : '') +
+      '<button type="button" class="pc-geste" data-act="vote-jonathan">🧑‍💻 On veut Jonathan !</button></div>';
+  }
+  function vueDirect() {
+    var d = S.d || {}, e = d.emission;
+    if (P.replay) {
+      var r = P.replay, pos = Math.min(r.total, maintenant() - r.t0);
+      return '<section class="pc-carte"><p class="pc-kicker">Replay · ' + esc(dateTxt(r.date + 'T12:00:00')) + '</p><h1 class="pc-h1">' + esc(r.titre || d.nom) + '</h1>' +
+        plateauHTML() + sousTitreHTML() +
+        '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '⏸ Pause' : '▶ Écouter') + ' <span class="pc-petit">' + duree(pos) + ' / ' + duree(r.total) + '</span></button>' +
+        sommaireHTML(r) + '<p class="pc-astuce"><button type="button" class="pc-btn secondaire" data-act="quitter-replay" style="min-height:40px">← Revenir au direct</button></p></section>';
+    }
+    if (!e || e.statut !== 'direct') {
+      var pr = d.prochaine;
+      return '<section class="pc-carte"><p class="pc-kicker">' + esc(d.nom || 'L’émission') + '</p><h1 class="pc-h1">' + esc(d.sous_titre || '') + '</h1>' +
+        (pr ? '<p class="pc-gris" style="margin:10px 0 0">Prochaine émission : <b>' + esc(dateTxt(pr.debut)) + ' à ' + esc(heureTxt(pr.debut)) + '</b></p><div class="pc-compte" id="pc-compte-rebours"></div>' + (e && e.statut !== 'direct' ? '<p class="pc-petit">Le plateau se prépare…</p>' : '')
+          : '<p class="pc-gris" style="margin:10px 0 0">Pas d’émission prévue pour l’instant. Réécoutez les précédentes dans « Émissions ».</p>') +
+        plateauHTML() + '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
+        '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">💬 Écrire au plateau</button></section>';
+    }
+    return '<section class="pc-carte"><p class="pc-direct">EN DIRECT</p><h1 class="pc-h1" style="margin-top:8px">' + esc(e.titre || d.nom) + '</h1>' +
+      plateauHTML() + sousTitreHTML() +
+      '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '🔇 Couper le son' : '▶ Écouter le direct') + '</button>' +
+      (role() !== 'premium' && d.ecoute && d.ecoute.bloque ? '<p class="pc-astuce">🔒 Votre écoute gratuite est terminée pour cette émission.</p>' : '') +
+      gestesHTML() + sommaireHTML(e) + '<p class="pc-astuce">Gardez cette page ouverte : sur téléphone, verrouiller l’écran peut couper le son.</p></section>';
+  }
+  function vueQuestions() {
+    var d = S.d || {}, r = role(), e = d.emission;
+    var h = '<section class="pc-carte"><h2 class="pc-h2">' + (e && e.statut === 'direct' ? 'Posez votre question au plateau' : 'Posez votre question pour la prochaine émission') + '</h2>';
+    if (r === 'premium') {
+      h += '<div class="pc-form"><label for="pc-pseudo">Votre prénom ou pseudo (lu à l’antenne)</label><input id="pc-pseudo" maxlength="24" autocomplete="nickname" value="' + esc(S.pseudo || d.pseudo || '') + '">' +
+        '<label for="pc-q">Votre question</label><textarea id="pc-q" maxlength="' + ((d.regles && d.regles.longueur_max) || 280) + '" placeholder="Une question sur un article de la veille, une objection, une vanne pour une IA…">' + esc(S.texte) + '</textarea>' +
+        '<div class="ligne"><span class="pc-petit" id="pc-compteur">' + S.texte.length + ' / ' + ((d.regles && d.regles.longueur_max) || 280) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
+        '<p class="pc-astuce">Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.</p></div>';
+    } else h += '<p class="pc-gris">Les questions au plateau sont réservées aux abonnés premium. Vous pouvez aussi écrire au bot Telegram de l’émission, ouvert à tous.</p>' +
+      '<a class="pc-btn" href="#/portal/' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-portal="' + (r === 'gratuit' ? 'account/plans' : 'signup') + '" data-payant>Passer premium</a>';
+    if (d.telegram && d.telegram.bot) h += '<p class="pc-astuce">Aussi sur Telegram : <a href="https://t.me/' + esc(d.telegram.bot) + '" target="_blank" rel="noopener" style="color:inherit">@' + esc(d.telegram.bot) + '</a>' + (r !== 'visiteur' ? ' · <button type="button" class="pc-btn secondaire" data-act="relier-telegram" style="min-height:34px;padding:0 12px;font-size:14px">Relier mon compte</button>' : '') + '</p>';
+    h += '</section><section class="pc-carte"><h2 class="pc-h2">La file</h2>';
+    var qs = d.questions || [];
+    if (!qs.length) h += '<p class="pc-gris">Aucune question pour l’instant.</p>';
+    else h += '<ul class="pc-file">' + qs.slice().reverse().map(function (q) {
+      var biffee = q.statut === 'ecartee' || q.statut === 'troll';
+      var pas = { attente: ['en vérification', ''], acceptee: ['dans la file', 'ok'], antenne: ['à l’antenne', 'antenne'], repondue: ['répondue', 'ok'], ecartee: ['écartée', ''], troll: ['troll repéré', ''] }[q.statut] || [q.statut, ''];
+      return '<li class="pc-q' + (biffee ? ' biffee' : '') + (q.moi ? ' moi' : '') + '"><div class="h"><b>' + esc(q.pseudo) + '</b>' + (q.source === 'telegram' ? '<span class="pc-pastille">Telegram</span>' : '') + (q.premium ? '<span class="pc-pastille prem">premium</span>' : '') + '<span class="pc-pastille ' + pas[1] + '">' + esc(pas[0]) + '</span></div>' +
+        '<div class="t">' + (q.texte ? esc(q.texte) : '<i>question masquée</i>') + '</div>' + (biffee ? '<div class="raison">' + esc(q.statut === 'troll' ? 'Tentative de troll repérée par les deux IA' : 'Écartée : ' + (q.raison || 'modération')) + '</div>' : '') + '</li>';
+    }).join('') + '</ul>';
+    return h + '</section>';
+  }
+  function vueEmissions() {
+    if (!S.emissions) { chargerEmissions(); return '<section class="pc-carte"><div class="pc-squelette"></div><div class="pc-squelette" style="width:60%"></div></section>'; }
+    if (!S.emissions.length) return '<section class="pc-carte"><h2 class="pc-h2">Les émissions</h2><p class="pc-gris">Les replays apparaîtront ici après la première émission.</p></section>';
+    return '<section><p class="pc-kicker">Replays</p><div class="pc-liste">' + S.emissions.map(function (e) {
+      return '<button type="button" class="pc-em" data-act="replay" data-id="' + e.id + '"><span class="play">▶</span><span><span class="d">' + esc(dateTxt(e.date + 'T12:00:00')) + (e.duree_ms ? ' · ' + Math.round(e.duree_ms / 60000) + ' min' : '') + '</span><span class="ti" style="display:block">' + esc(e.titre || 'Émission') + '</span>' +
+        '<span class="pc-petit">' + esc((e.sommaire || []).filter(function (b) { return !b.conclusion; }).map(function (b) { return b.titre; }).slice(0, 3).join(' · ')) + '</span></span></button>';
+    }).join('') + '</div></section>';
+  }
+  function vuePlateau() {
+    var d = S.d || {};
+    return '<section class="pc-carte"><p class="pc-kicker">Le plateau</p><h1 class="pc-h1">' + esc(d.nom || '') + '</h1><p class="pc-gris">' + esc(d.sous_titre || '') + '. Chaque voix est jouée par le vrai modèle qu’elle représente : quand une IA se bloque, c’est un vrai blocage.</p></section>' +
+      ((d.plateau || []).map(function (p) {
+        return '<section class="pc-carte pc-perso" style="--c:' + esc(p.couleur || '#00f170') + '"><div class="rond">' + esc(p.emoji) + '</div><div><div class="nm">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque) + (p.role === 'maitre' ? ' · maître de cérémonie' : p.role === 'manitou' ? ' · invoqué rarement' : '') + '</div><p>' + esc(p.caractere) + '</p><p class="df">Son défaut : ' + esc(p.defaut) + '</p></div></section>';
+      }).join('')) +
+      '<section class="pc-carte"><h2 class="pc-h2">Les règles du jeu</h2><p>L’émission parle des articles publiés la veille sur posthumain.com. Les IA se charrient, se coupent la parole et traitent le fond sérieusement. Sans compte, vous écoutez le début ; avec un compte gratuit, une bonne partie ; la conclusion et les questions en direct sont réservées aux abonnés premium.</p>' +
+      (d.jours ? '<p class="pc-gris">Diffusion : ' + esc(d.jours.map(function (j) { return JOURS[j]; }).join(' et ')) + ' à ' + esc(String(d.heure || '').replace(':', ' h ')) + '.</p>' : '') + '</section>';
+  }
+  function dessiner() {
+    var z = sh.getElementById('pc-compte'); if (z) z.innerHTML = compteHTML();
+    nav.innerHTML = ongletsHTML();
+    var ae = sh.activeElement;
+    if (ae && (ae.id === 'pc-q' || ae.id === 'pc-pseudo' || ae.id === 'pc-manitou-q')) { majCompteur(); return; } // jamais sous les doigts
+    root.innerHTML = S.onglet === 'questions' ? vueQuestions() : S.onglet === 'emissions' ? vueEmissions() : S.onglet === 'plateau' ? vuePlateau() : vueDirect();
+    majRebours();
+  }
+  function majVivant() { // toutes les 300 ms : avatars, sous-titres, sommaire (sans redessiner les formulaires)
+    if (S.onglet !== 'direct') return;
+    var pl = root.querySelector('.pc-plateau'), st = root.querySelector('.pc-sous-titre'), so = root.querySelector('.pc-sommaire'), bt = root.querySelector('.pc-ecouter .pc-petit');
+    var tmp = document.createElement('div');
+    if (pl) { tmp.innerHTML = plateauHTML(); if (tmp.firstChild && pl.innerHTML !== tmp.firstChild.innerHTML) pl.innerHTML = tmp.firstChild.innerHTML; }
+    if (st) { tmp.innerHTML = sousTitreHTML(); var n = tmp.firstChild; if (n && (st.innerHTML !== n.innerHTML || st.className !== n.className)) { st.innerHTML = n.innerHTML; st.className = n.className; st.setAttribute('style', n.getAttribute('style') || ''); } }
+    if (so) { tmp.innerHTML = sommaireHTML(P.replay || (S.d && S.d.emission) || {}); if (tmp.firstChild && so.innerHTML !== tmp.firstChild.innerHTML) so.innerHTML = tmp.firstChild.innerHTML; }
+    if (bt && P.replay) bt.textContent = duree(Math.min(P.replay.total, maintenant() - P.replay.t0)) + ' / ' + duree(P.replay.total);
+  }
+  function majRebours() {
+    var el = root.querySelector('#pc-compte-rebours'), pr = S.d && S.d.prochaine; if (!el || !pr) return;
+    var ms = Date.parse(pr.debut) - (Date.now() + P.decalage);
+    if (ms <= 0) { el.textContent = 'ça commence…'; return; }
+    var s = Math.floor(ms / 1000), j = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+    el.textContent = (j ? j + ' j ' : '') + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+  }
+  function majCompteur() { var t = sh.getElementById('pc-q'), c = sh.getElementById('pc-compteur'), b = root.querySelector('[data-act="envoyer"]'); if (t && c) c.textContent = t.value.length + ' / ' + t.maxLength; if (t && b) b.disabled = t.value.trim().length < 8; }
+
+  // ---------------------------------------------------------------- chargement et rafraîchissement
+  var enCharge = false;
+  function fusionner(liste) { var m = {}; P.segs.forEach(function (s) { m[s.id] = s; }); liste.forEach(function (s) { m[s.id] = s; }); P.segs = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return Date.parse(a.debut) - Date.parse(b.debut); }); var lim = maintenant() - 300000; P.segs = P.segs.filter(function (s) { return Date.parse(s.debut) + Number(s.duree || 0) > lim; }); }
+  function recharger() {
+    if (enCharge) return Promise.resolve(); enCharge = true;
+    var depuis = P.segs.length && !P.replay ? Date.now() + P.decalage - 20000 : null;
+    return api('etat', depuis ? { depuis: depuis } : {}).then(function (r) {
+      enCharge = false;
+      if (!r || !r.ok) { if (!S.d) root.innerHTML = '<section class="pc-carte"><p>' + esc((r && r.why) || 'Chargement impossible.') + '</p><button type="button" class="pc-btn" data-act="recharger">Réessayer</button></section>'; return; }
+      P.decalage = Date.parse(r.serveur) - Date.now();
+      var avant = S.d, nbAvant = avant ? (avant.questions || []).length : 0;
+      var emChange = !avant || !avant.emission || !r.emission || avant.emission.id !== r.emission.id || avant.emission.statut !== r.emission.statut;
+      S.d = r;
+      if (!P.replay) { if (emChange) P.segs = []; fusionner(r.segments || []); }
+      if (S.onglet !== 'questions' && (r.questions || []).length > nbAvant && avant) S.nouvellesQ += (r.questions.length - nbAvant);
+      var e = r.emission, cur = segmentCourant();
+      if (P.lecture && cur && cur.verrou && cur.conclusion && !P.conclusionVue) { P.conclusionVue = true; fenetre('conclusion'); }
+      if (P.lecture && r.ecoute && r.ecoute.bloque && role() === 'gratuit' && S.fenetre !== 'premium') { arreter(); fenetre('premium'); }
+      if (emChange || !P.lecture || S.onglet !== 'direct') dessiner(); else { nav.innerHTML = ongletsHTML(); var z = sh.getElementById('pc-compte'); if (z) z.innerHTML = compteHTML(); var g = root.querySelector('.pc-gestes'); if (g) { var tmp = document.createElement('div'); tmp.innerHTML = gestesHTML(); if (tmp.firstChild) g.innerHTML = tmp.firstChild.innerHTML; } }
+      if (P.lecture) planifier();
+      void e;
+    });
+  }
+  function chargerEmissions() { if (S.emChargement) return; S.emChargement = true; api('emissions').then(function (r) { S.emChargement = false; S.emissions = r && r.ok ? r.emissions : []; if (S.onglet === 'emissions') dessiner(); }); }
+  function ouvrirReplay(id, btn) {
+    occupe(btn, true);
+    api('replay', { id: id }).then(function (r) {
+      occupe(btn, false);
+      if (!r || !r.ok) { toast((r && r.why) || 'Replay indisponible.', true); return; }
+      arreter();
+      var segs = (r.segments || []).slice().sort(function (a, b) { return Date.parse(a.debut) - Date.parse(b.debut); });
+      if (!segs.length) { toast('Ce replay est vide.', true); return; }
+      var t0 = Date.parse(segs[0].debut), fin = segs.reduce(function (m, s) { return Math.max(m, Date.parse(s.debut) + Number(s.duree || 0)); }, t0);
+      P.replay = { id: id, t0: t0, total: fin - t0, titre: r.emission.titre, date: r.emission.date, sommaire: r.emission.sommaire };
+      P.segs = segs; P.posBase = 0; P.conclusionVue = false;
+      S.d.ecoute = r.ecoute;
+      S.onglet = 'direct'; location.hash = 'direct'; dessiner();
+    });
+  }
+
+  // ---------------------------------------------------------------- interactions
+  var payantPose = false;
+  sh.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('a[data-portal]');
+    if (a) { ev.preventDefault(); fenetre(null); if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } } location.hash = '#/portal/' + a.getAttribute('data-portal'); return; }
+    var o = ev.target.closest && ev.target.closest('[data-onglet]');
+    if (o) { S.onglet = o.getAttribute('data-onglet'); if (S.onglet === 'questions') S.nouvellesQ = 0; history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
+    var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
+    var act = b.getAttribute('data-act');
+    if (act === 'mode') { if (window.PHTheme) window.PHTheme.toggle(); else majMode(MODE === 'light' ? 'dark' : 'light'); return; }
+    if (act === 'fermer') { fenetre(null); return; }
+    if (act === 'recharger') { recharger(); return; }
+    if (act === 'lecture') {
+      if (P.lecture) { arreter(); dessiner(); return; }
+      if (role() === 'visiteur' && S.d && S.d.ecoute && Number(LS.get(cleAnon()) || 0) >= S.d.ecoute.limite_s) { fenetre('compte'); return; }
+      if (role() === 'gratuit' && S.d && S.d.ecoute && S.d.ecoute.bloque) { fenetre('premium'); return; }
+      demarrer(b); return;
+    }
+    if (act === 'chapitre') { sauter(Number(b.getAttribute('data-pos')) || 0); return; }
+    if (act === 'replay') { ouvrirReplay(Number(b.getAttribute('data-id')), b); return; }
+    if (act === 'quitter-replay') { arreter(); P.replay = null; P.segs = []; recharger(); return; }
+    if (act === 'aller-questions') { S.onglet = 'questions'; S.nouvellesQ = 0; history.replaceState(null, '', '#questions'); dessiner(); var t = sh.getElementById('pc-q'); if (t) t.focus(); return; }
+    if (act === 'envoyer') {
+      var q = sh.getElementById('pc-q'), ps = sh.getElementById('pc-pseudo');
+      S.texte = q ? q.value : ''; S.pseudo = ps ? ps.value.trim() : ''; LS.set('phpc-pseudo', S.pseudo);
+      occupe(b, true);
+      api('question', { texte: S.texte, pseudo: S.pseudo }).then(function (r) {
+        occupe(b, false);
+        if (!r || !r.ok) { toast(r && r.why === 'premium' ? 'Réservé aux abonnés premium.' : (r && r.why) || 'Envoi impossible.', true); return; }
+        S.texte = '';
+        toast(r.statut === 'acceptee' ? (r.direct ? '✅ Votre question est dans la file du direct.' : '✅ Gardée pour la prochaine émission.') : r.statut === 'troll' ? '👀 Le plateau a vu votre message…' : '❌ Écartée : ' + (r.raison || 'modération'), r.statut === 'ecartee');
+        var t2 = sh.getElementById('pc-q'); if (t2) t2.value = '';
+        if (sh.activeElement && sh.activeElement.blur) sh.activeElement.blur();
+        recharger();
+      });
+      return;
+    }
+    if (act === 'manitou') { fenetre('manitou'); return; }
+    if (act === 'manitou-go') {
+      var mq = sh.getElementById('pc-manitou-q'); occupe(b, true);
+      api('manitou', { texte: mq ? mq.value : '', pseudo: S.pseudo || (S.d && S.d.pseudo) || '' }).then(function (r) {
+        occupe(b, false); fenetre(null);
+        toast(r && r.ok ? (r.statut === 'acceptee' ? '🔮 Le Grand Manitou a été invoqué. Écoutez bien…' : '❌ Invocation écartée : ' + (r.raison || 'modération')) : (r && r.why) || 'Invocation impossible.', !(r && r.ok && r.statut === 'acceptee'));
+        recharger();
+      });
+      return;
+    }
+    if (act === 'vote-jonathan') {
+      occupe(b, true);
+      api('vote_jonathan').then(function (r) { occupe(b, false); toast(r && r.ok ? (r.deja ? 'Vous avez déjà voté. ' : '🧑‍💻 Vote compté ! ') + r.votes + ' / ' + r.seuil + ' pour appeler Jonathan.' : (r && r.why) || 'Vote impossible.', !(r && r.ok)); });
+      return;
+    }
+    if (act === 'relier-telegram') {
+      occupe(b, true);
+      api('telegram_code').then(function (r) { occupe(b, false); if (r && r.ok) { window.open(r.lien, '_blank', 'noopener'); toast('Ouvrez Telegram et touchez « Démarrer ».'); } else toast((r && r.why) || 'Impossible pour l’instant.', true); });
+    }
+  });
+  sh.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'pc-q') { S.texte = ev.target.value; majCompteur(); } if (ev.target && ev.target.id === 'pc-pseudo') S.pseudo = ev.target.value; });
+  sh.addEventListener('focusout', function () { setTimeout(function () { var ae = sh.activeElement; if (!ae || (ae.id !== 'pc-q' && ae.id !== 'pc-pseudo')) nav.innerHTML = ongletsHTML(); }, 50); });
+  window.addEventListener('hashchange', function () {
+    if (payantPose && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; recharger(); }
+  });
+  sh.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.fenetre) fenetre(null); });
+
+  // ---------------------------------------------------------------- horloges
+  setInterval(function () { if (P.lecture) { planifier(); compterEcoute(); } majVivant(); majRebours(); }, 300);
+  (function boucle() {
+    var e = S.d && S.d.emission, direct = e && e.statut === 'direct';
+    var delai = P.replay ? 30000 : direct ? 5000 : (document.hidden ? 120000 : 30000);
+    setTimeout(function () { (P.replay ? Promise.resolve() : recharger()).then(boucle, boucle); }, delai);
+  })();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });
+  recharger();
+})();

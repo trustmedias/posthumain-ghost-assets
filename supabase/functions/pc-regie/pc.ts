@@ -83,10 +83,10 @@ export const DEFAUT = {
   voix_modele: "eleven_v4",
   voix_modele_direct: "eleven_v4_turbo",
   balises: ["[laughs]", "[chuckles]", "[sighs]", "[surprised]", "[excited]", "[sarcastic]", "[curious]", "[whispers]", "[interrupting]", "[clears throat]"],
-  moderation: [{ fournisseur: "anthropic", modele: "claude-haiku-5-5" }, { fournisseur: "openai", modele: "gpt-5-mini" }],
+  moderation: [{ fournisseur: "anthropic", modele: "claude-haiku-5-5" }, { fournisseur: "google", modele: "gemini-3.5-flash-lite" }, { fournisseur: "openai", modele: "gpt-5-mini" }],
   tarifs: {
     "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5], "claude-fable-5-2": [10, 50],
-    "gpt-5-mini": [0.25, 2], "gemini-2.5-flash": [0.3, 2.5], "deepseek-chat": [0.3, 1.2], "_defaut": [1, 5],
+    "gpt-5-mini": [0.25, 2], "gemini-2.5-flash": [0.3, 2.5], "gemini-3.8-flash": [0.5, 3], "gemini-3.5-flash-lite": [0.1, 0.4], "deepseek-chat": [0.3, 1.2], "_defaut": [1, 5],
     "_voix": 0.08, "_voix_direct": 0.04, // USD pour 1 000 caractères
   } as Record<string, number | number[]>,
   personnages: [
@@ -96,7 +96,7 @@ export const DEFAUT = {
     { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", voix: "qaBJ6hBx6hjpiLFDX16U", gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
       caractere: "Chroniqueuse enthousiaste et rapide, toujours partante, adore les grandes annonces et les chiffres qui claquent, rit facilement.",
       defaut: "Trouve chaque question « excellente » et reste très sûre d'elle, même quand elle se trompe.", actif: true },
-    { id: "gemini", nom: "Gemini", genre: "f", role: "chroniqueur", fournisseur: "google", modele: "gemini-2.5-flash", voix: "b9MUGtGAP6nQ8OvTjnzf", gain: 1, emoji: "✦", couleur: "#4c8df6", marque: "Google",
+    { id: "gemini", nom: "Gemini", genre: "f", role: "chroniqueur", fournisseur: "google", modele: "gemini-3.8-flash", voix: "b9MUGtGAP6nQ8OvTjnzf", gain: 1, emoji: "✦", couleur: "#4c8df6", marque: "Google",
       caractere: "Chroniqueuse pinailleuse sur les chiffres et les sources, précise, un peu professorale, pince-sans-rire.",
       defaut: "Ramène tout aux produits Google, même quand ça n'a aucun rapport.", actif: true },
     { id: "deepseek", nom: "DeepSeek", genre: "m", role: "chroniqueur", fournisseur: "deepseek", modele: "deepseek-chat", voix: "SFB33nwu9KAKT7Dy3QNg", gain: 1, emoji: "🐋", couleur: "#ff5c5c", marque: "DeepSeek",
@@ -222,7 +222,7 @@ async function modeleDeSecours(f: string, refuse: string): Promise<string | null
 }
 type IAOpts = { fournisseur: string; modele: string; systeme: string; messages: Msg[]; max?: number; effort?: "low" | "medium" | "high"; emissionId?: number | null; cacheSysteme?: boolean; json?: boolean; timeoutMs?: number };
 // deno-lint-ignore no-explicit-any
-async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: number; texte: string; tin: number; tout: number; refus: boolean; err: string }> {
+async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: number; texte: string; tin: number; tout: number; refus: boolean; err: string; fin?: string }> {
   const max = o.max || 400, to = AbortSignal.timeout(o.timeoutMs || 60000);
   let r: Response, j: any = {};
   if (o.fournisseur === "anthropic") {
@@ -234,7 +234,7 @@ async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: 
     if (!r.ok) return { ok: false, status: r.status, texte: "", tin: 0, tout: 0, refus: false, err: court(j?.error?.message || r.statusText, 200) };
     const u = j.usage || {};
     const txt = (j.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("").trim();
-    return { ok: true, status: 200, texte: txt, tin: Number(u.input_tokens || 0) + 1.25 * Number(u.cache_creation_input_tokens || 0) + 0.1 * Number(u.cache_read_input_tokens || 0), tout: Number(u.output_tokens || 0), refus: j.stop_reason === "refusal", err: "" };
+    return { ok: true, status: 200, texte: txt, tin: Number(u.input_tokens || 0) + 1.25 * Number(u.cache_creation_input_tokens || 0) + 0.1 * Number(u.cache_read_input_tokens || 0), tout: Number(u.output_tokens || 0), refus: j.stop_reason === "refusal", err: "", fin: j.stop_reason };
   }
   if (o.fournisseur === "openai" || o.fournisseur === "deepseek") {
     const url = o.fournisseur === "openai" ? "https://api.openai.com/v1/chat/completions" : "https://api.deepseek.com/chat/completions";
@@ -299,8 +299,17 @@ export async function ia(o: IAOpts): Promise<IAReponse> {
   }
   if (!r.ok && (r.status === 429 || r.status >= 500)) { await attendre(2500); try { r = await appel(o, modele); } catch (_) { /* garde l'erreur */ } }
   const [pi, po] = prix(c, modele);
-  const usd = (r.tin * pi + r.tout * po) / 1e6;
+  let usd = (r.tin * pi + r.tout * po) / 1e6;
   await cout(o.emissionId ?? null, usd, modele, r.tin, r.tout);
+  // réponse vide sans refus (pilote du 06/12 : 3 répliques d'Opus vides, le modèle avait dépensé son budget de jetons ailleurs) : un second essai avec plus de place
+  if (r.ok && !r.texte && !r.refus) {
+    await journal(o.emissionId ?? null, "info", `${modele} a rendu une réponse vide (${r.fin || "?"}) : nouvel essai.`);
+    try {
+      const r2 = await appel({ ...o, max: Math.max(1200, (o.max || 400) * 4) }, modele);
+      const u2 = (r2.tin * pi + r2.tout * po) / 1e6; usd += u2; await cout(o.emissionId ?? null, u2, modele, r2.tin, r2.tout);
+      if (r2.ok) r = r2;
+    } catch (_) { /* garde la réponse vide */ }
+  }
   if (!r.ok) return { texte: "", refus: false, modele, usd, erreur: r.err || "erreur " + r.status };
   const texte = r.texte;
   return { texte, refus: r.refus || (!o.json && REFUS.test(texte)), modele, usd };
@@ -322,11 +331,13 @@ async function voixDuCompte(): Promise<string[]> {
 export type Audio = { octets: Uint8Array; duree_ms: number; type: string; modele: string; voix: string };
 export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0): Promise<Audio> {
   if (!voixDispo()) throw new Error("clé ElevenLabs absente");
+  if (!sansBalises(texte).trim()) throw new Error("texte vide (rien à dire après les balises)");
   const c = await config();
   const modeles = [...new Set([direct ? c.voix_modele_direct : c.voix_modele, c.voix_modele, "eleven_v4", "eleven_v3", "eleven_multilingual_v2"].filter(Boolean))];
   let derniere = "";
   let voixEssai = voix;
   for (let essai = 0; essai < 2; essai++) {
+    let voixEnCause = false;
     for (const m of modeles) {
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voixEssai)}/with-timestamps?output_format=mp3_44100_64`, {
         method: "POST", headers: { "xi-api-key": env("ELEVENLABS_API_KEY"), "Content-Type": "application/json" },
@@ -342,9 +353,10 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
         return { octets: oct, duree_ms: Math.max(duree, Math.round(oct.length / 8.2)), type: "audio/mpeg", modele: m, voix: voixEssai };
       }
       derniere = court(JSON.stringify(j?.detail || j), 200);
-      if (/voice/i.test(derniere) && /(not.?found|does not exist|invalid|not available)/i.test(derniere)) break; // voix introuvable : essayer une autre voix
+      if (/voice/i.test(derniere) && /(not.?found|does not exist|invalid|not available)/i.test(derniere)) { voixEnCause = true; break; } // voix introuvable : essayer une autre voix
       if (!/model/i.test(derniere) && r.status !== 404) break; // autre erreur : inutile d'essayer les autres modèles
     }
+    if (!voixEnCause) break; // erreur sans rapport avec la voix : en changer ne servirait à rien
     // voix indisponible (voix de la bibliothèque pas encore ajoutée au compte, par exemple) : une voix du compte à la place
     const l = await voixDuCompte();
     if (!l.length) break;

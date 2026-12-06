@@ -191,7 +191,7 @@ Deno.serve(async (req) => {
       const wh = await fetch(`https://api.telegram.org/bot${tok}/setWebhook`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: FONCTIONS + "/pc-telegram", secret_token: await secret("podcast_telegram_secret"), allowed_updates: ["message"], drop_pending_updates: true }) }).then((r) => r.json());
       if (!me?.ok || !wh?.ok) return json({ ok: false, why: "Telegram : " + court(me?.description || wh?.description || "réponse inattendue", 160) }, 502, h);
-      const cfg = await sauverConfig({ telegram: { bot: me.result.username, chaine: b.chaine != null ? String(b.chaine) : c.telegram.chaine, lien_groupe: b.lien_groupe != null ? String(b.lien_groupe) : c.telegram.lien_groupe } });
+      const cfg = await sauverConfig({ telegram: { actif: true, bot: me.result.username, chaine: b.chaine != null ? String(b.chaine) : c.telegram.chaine, lien_groupe: b.lien_groupe != null ? String(b.lien_groupe) : c.telegram.lien_groupe } });
       return json({ ok: true, bot: me.result.username, config: cfg }, 200, h);
     }
     if (action === "mail_test") return json(await realisateur({ action: "mail_test" }), 200, h);

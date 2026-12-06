@@ -89,7 +89,7 @@ RÈGLES DE L'ÉMISSION
 FORMAT DE TA RÉPONSE
 - Uniquement la réplique que tu dis à voix haute, en français parlé, sans ton nom devant, sans guillemets, sans markdown, sans emoji, sans didascalie.
 - 15 à 70 mots, phrases courtes, comme dans un vrai podcast entre amis : relances, réactions à ce qui vient d'être dit, hésitations rares mais naturelles. Tu peux t'adresser aux autres par leur nom.
-- Tu peux glisser au plus deux balises d'émotion, exactement parmi : ${c.balises.join(" ")}.
+- Tu peux glisser au plus deux balises d'émotion, exactement parmi : ${c.balises.filter((b) => b !== "[interrupting]").join(" ")}. [interrupting] seulement quand la régie te dit que tu coupes la parole, jamais sinon.
 
 DOSSIER DE L'ÉMISSION (articles publiés sur posthumain.com)
 ${resumeDossier(e.dossier)}`;
@@ -199,7 +199,7 @@ async function dire(e: Em, s: Seg, texte: string, c: Config, direct: boolean) {
   }
 }
 // Rires de chaque voix : quelques variantes fabriquées une fois puis réutilisées (pas de coût à chaque émission)
-const RIRES = ["[laughs]", "[chuckles]", "[laughs] Ha ha !"];
+const RIRES = ["[laughs] Ha ha ha !", "[chuckles] Hé hé…", "[laughs] Ha ha !"]; // ElevenLabs refuse un texte fait seulement de balises
 async function rire(e: Em, c: Config, persoId: string): Promise<{ url: string; duree_ms: number } | null> {
   const p = c.personnages.find((x) => x.id === persoId); if (!p) return null;
   const tous = (await reglage("rires")) as Record<string, { url: string; duree_ms: number }[]>;
@@ -219,6 +219,10 @@ async function produire(e: Em, s: Seg, c: Config, direct: boolean) {
     if (!w) { await db.from("pc_segments").update({ statut: "coupe", meta: { ...(s.meta || {}), raison: "réplique impossible" } }).eq("id", s.id); return; }
     const p = c.personnages.find((x) => x.id === s.voix);
     let texte = w.texte;
+    if (!sansBalises(texte).trim() && p?.fournisseur !== "deepseek") {
+      await journal(e.id, "alerte", `${p?.nom || s.voix} n'a rien écrit pour sa réplique : réplique sautée.`);
+      await db.from("pc_segments").update({ statut: "coupe", meta: { ...(s.meta || {}), raison: "réplique vide" } }).eq("id", s.id); return;
+    }
     if (w.refus && p?.fournisseur === "deepseek") {
       const vrai = !!texte && texte.length > 3;
       if (!vrai) texte = "[sighs] … Hum.";
@@ -447,6 +451,12 @@ async function demarrer(e: Em, c: Config, segs: Seg[]) {
   if (e.mode !== "pilote") await annoncer(e, c);
 }
 async function assemblerReplay(e: Em, c: Config) {
+  // une seule fabrication même si deux passages se croisent : on réserve la place (replay_pret) avant de travailler
+  const { data: pris } = await db.from("pc_emissions").update({ replay_pret: true }).eq("id", e.id).eq("replay_pret", false).select("id");
+  if (!pris?.length) return;
+  try { await fabriquerReplay(e, c); } catch (err) { await db.from("pc_emissions").update({ replay_pret: false }).eq("id", e.id); throw err; }
+}
+async function fabriquerReplay(e: Em, c: Config) {
   const segs = (await segments(e)).filter((s) => (s.statut === "joue" || s.statut === "pret") && s.audio_url);
   const morceaux: Uint8Array[] = []; const chapitres: { bloc: number; titre: string; debut_ms: number; conclusion: boolean }[] = [];
   let pos = 0, blocCourant = -1; const lignes: string[] = [];
@@ -456,7 +466,7 @@ async function assemblerReplay(e: Em, c: Config) {
     try { const r = await fetch(s.audio_url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) continue; morceaux.push(new Uint8Array(await r.arrayBuffer())); pos += Number(s.duree_ms || 0); } catch (_) { continue; }
     if (s.texte && s.origine !== "jingle") lignes.push(`${nomVoix(c, s.voix)} : ${sansBalises(s.texte)}`);
   }
-  if (!morceaux.length) return;
+  if (!morceaux.length) { await db.from("pc_emissions").update({ replay_pret: false }).eq("id", e.id); return; }
   const total = morceaux.reduce((a, b) => a + b.length, 0); const tout = new Uint8Array(total); let o = 0; for (const m of morceaux) { tout.set(m, o); o += m.length; }
   const url = await deposer(nomFichier("e" + e.id + "/replay"), tout, "audio/mpeg");
   await db.from("pc_emissions").update({ replay_url: url, replay_pret: true, chapitres, transcription: lignes.join("\n").slice(0, 200000), fin: e.fin || new Date().toISOString() }).eq("id", e.id);

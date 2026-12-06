@@ -551,6 +551,14 @@
       "aide": "Les sujets proposés et votés par le public sur posthumain.com/vote.",
       "actions": ["Voir les sujets votés", "Écarter ou remettre un sujet"],
       "acces": "tous"
+    },
+    {
+      "id": "studio",
+      "nom": "Le Studio (émission IA)",
+      "emoji": "🎙️",
+      "aide": "L'aile Studio, derrière la flèche gauche du couloir (rédacteur en chef) : la régie de « Le Plateau », l'émission où des IA rivales débattent des articles de la veille.",
+      "actions": ["🔴 Antenne : lancer un pilote ou un direct, suivre la timeline, couper une réplique, passer au bloc suivant, aller à la conclusion, rendre une IA muette", "🎙️ Micro : intervenir à l'antenne avec sa vraie voix (transcrite pour que les IA répondent) ; votes « on veut Jonathan » des abonnés premium", "💬 Questions : file des auditeurs (site, Telegram), verdicts des deux IA juges, accepter ou écarter", "🗂️ Sujets : articles de la veille et déroulé de l'émission", "🤖 Plateau : modèles, voix ElevenLabs, échantillons, présence de chaque IA", "💰 Coûts, 📜 Journal, ⚙️ Paramètres : jours, heure, budget, écoute limitée, push, mail promo, Telegram, page /podcast"],
+      "acces": "chef"
     }
   ],
   "onboarding": {
