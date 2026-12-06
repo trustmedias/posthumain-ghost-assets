@@ -1,0 +1,192 @@
+// Posthumain — l'émission IA : ce que lit et envoie la page publique posthumain.com/podcast (06/12/2026).
+// Identité vérifiée côté serveur : jeton d'identité du membre Ghost (signé, clés publiques du site) + statut lu dans Ghost.
+// Écoute limitée (décision de Jonathan) : sans compte 3 min (compteur du navigateur), compte gratuit 10 min (compteur du serveur),
+// premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
+// Questions, vote « on veut Jonathan » et invocation du Grand Manitou : abonnés premium seulement, double modération IA.
+import {
+  config, cors, court, db, emailDuJeton, estChef, json, jourZurich, limite, membreGhost, moderer, plateau, propre, sansBalises, sha, zurich,
+  type Config,
+} from "./pc.ts";
+
+// deno-lint-ignore no-explicit-any
+type Row = any;
+const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
+
+async function emissionCourante(): Promise<Row | null> {
+  const { data } = await db.from("pc_emissions").select("*").eq("test", false).in("statut", ["direct", "prete", "preparation"]).order("id", { ascending: false }).limit(1);
+  return data?.[0] || null;
+}
+function prochaine(c: Config, e: Row | null) {
+  if (e && e.debut && (e.statut === "prete" || e.statut === "preparation")) return { debut: e.debut, titre: e.titre || null };
+  if (!c.actif) return null;
+  const [h, m] = String(c.heure || "20:00").split(":").map(Number);
+  for (let k = 0; k < 8; k++) {
+    const j = jourZurich(new Date(Date.now() + k * 86400e3));
+    if (!c.jours.includes(j.wd)) continue;
+    const d = zurich(j.y, j.m, j.j, h || 20, m || 0);
+    if (d.getTime() > Date.now() - 10 * 60_000) return { debut: d.toISOString(), titre: null };
+  }
+  return null;
+}
+function publicPlateau(c: Config, e: Row | null) {
+  const ids: string[] = e?.deroule?.presents || [];
+  const l = plateau(c).filter((p) => !ids.length || ids.includes(p.id) || p.role === "manitou");
+  return l.map((p) => ({ id: p.id, nom: p.nom, genre: p.genre, role: p.role, marque: p.marque, emoji: p.emoji, couleur: p.couleur, caractere: p.caractere, defaut: p.defaut }));
+}
+function sommaire(e: Row, premium: boolean) {
+  const blocs = (e?.deroule?.blocs || []) as Row[];
+  return blocs.map((b, i) => ({ bloc: i, titre: b.titre, conclusion: !!b.conclusion, verrou: !!b.conclusion && !premium }));
+}
+async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: number | null, toutes: boolean) {
+  let q = db.from("pc_segments").select("id,ordre,bloc,conclusion,voix,origine,texte,meta,statut,audio_url,duree_ms,debut_prevu").eq("emission_id", e.id).not("debut_prevu", "is", null).in("statut", ["pret", "joue"]).order("debut_prevu").limit(1500);
+  if (depuis && !toutes) q = q.gte("debut_prevu", new Date(depuis - 120_000).toISOString());
+  const { data } = await q;
+  const premium = role === "premium";
+  return (data || []).filter((s: Row) => toutes || !depuis || Date.parse(s.debut_prevu) + Number(s.duree_ms || 0) >= depuis - 5000).map((s: Row) => {
+    const verrou = (s.conclusion && !premium) || (bloque && !premium);
+    return {
+      id: s.id, bloc: s.bloc, conclusion: s.conclusion, voix: s.voix, fond: s.origine === "fond", debut: s.debut_prevu, duree: s.duree_ms,
+      volume: s.origine === "fond" ? Number(s.meta?.volume || 0.28) : 1, gain: Number(s.meta?.gain || 1),
+      url: verrou ? null : s.audio_url, texte: verrou || s.origine === "fond" || s.origine === "jingle" ? null : sansBalises(s.texte || "").slice(0, 900),
+      verrou, refus: !!s.meta?.refus, origine: s.origine,
+    };
+  });
+}
+async function questionsPubliques(e: Row | null, c: Config, email: string | null) {
+  let q = db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,created_at,traitee_at").in("source", ["site", "telegram"]).order("created_at", { ascending: false }).limit(60);
+  q = e ? q.or(`emission_id.eq.${e.id},emission_id.is.null`) : q.is("emission_id", null);
+  const { data } = await q;
+  const l = (data || []).reverse();
+  const traites = l.filter((x: Row) => x.statut !== "attente" && x.statut !== "acceptee");
+  const n = c.questions.evaporation;
+  return l.filter((x: Row) => {
+    if (x.statut !== "ecartee" && x.statut !== "troll") return true;
+    const apres = traites.filter((y: Row) => Date.parse(y.created_at) > Date.parse(x.created_at)).length;
+    return apres < n; // biffée en rouge, puis évaporée après N questions suivantes
+  }).slice(-40).map((x: Row) => ({
+    id: x.id, source: x.source, pseudo: x.auteur_nom || (x.source === "telegram" ? "Auditeur Telegram" : "Auditeur"), premium: x.premium,
+    texte: x.statut === "ecartee" && /non publiable|consigne/.test(x.raison || "") ? null : x.texte, statut: x.statut, raison: x.raison, moi: !!email && x.auteur_email === email,
+  }));
+}
+async function ecouteDe(eId: number, email: string): Promise<number> {
+  const { data } = await db.from("pc_ecoutes").select("secondes").eq("emission_id", eId).eq("cle", email).limit(1);
+  return Number(data?.[0]?.secondes || 0);
+}
+
+Deno.serve(async (req) => {
+  const origin = req.headers.get("origin") || "";
+  const h = cors(origin);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+  if (req.method !== "POST") return json({ ok: false, why: "method" }, 405, h);
+  // deno-lint-ignore no-explicit-any
+  let b: any = {};
+  try { b = JSON.parse((await req.text()).slice(0, 8192) || "{}"); } catch { return json({ ok: false, why: "bad_json" }, 400, h); }
+  const action = String(b.action || "etat");
+  try {
+    const c = await config();
+
+    // Usine (serveur à serveur, sans donnée privée) : la push du jour est-elle réservée à l'émission ? (jamais deux pushs le même jour)
+    if (action === "push_reservee") {
+      const j = jourZurich();
+      let reservee = !!(c.actif && c.push.actif && (c.push.jours || []).includes(j.wd));
+      if (reservee) { const { data } = await db.from("pc_emissions").select("statut").eq("date_emission", j.iso).eq("test", false).limit(1); if (data?.[0]?.statut === "annulee" || data?.[0]?.statut === "erreur") reservee = false; }
+      return json({ ok: true, reservee }, 200, h);
+    }
+    if (!ORIGINES.includes(origin)) return json({ ok: false, why: "origin_not_allowed" }, 403, h);
+
+    const email = await emailDuJeton(String(b.token || req.headers.get("authorization") || ""));
+    let premium = false, nomMembre = "";
+    if (email) {
+      try { const m = await membreGhost(email); premium = m.premium; nomMembre = m.nom; } catch (_) { /* Ghost lent : traité comme gratuit */ }
+      if (!premium && await estChef(email)) premium = true;
+    }
+    const role = !email ? "visiteur" : premium ? "premium" : "gratuit";
+    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "";
+    const cleIp = "ip:" + (await sha("podcast|" + ip)).slice(0, 24);
+
+    if (action === "etat" || action === "replay") {
+      let e: Row | null = null;
+      if (action === "replay") {
+        const { data } = await db.from("pc_emissions").select("*").eq("id", Number(b.id)).eq("statut", "terminee").limit(1);
+        e = data?.[0] || null;
+        if (!e || (e.test && !(await estChef(email)))) return json({ ok: false, why: "émission introuvable" }, 404, h);
+      } else e = await emissionCourante();
+      const limiteS = role === "gratuit" ? c.ecoute.gratuit_s : role === "visiteur" ? c.ecoute.anonyme_s : 0;
+      let deja = 0;
+      if (e && role === "gratuit") deja = await ecouteDe(e.id, email!);
+      const bloque = role === "gratuit" && deja >= limiteS;
+      const enDirect = e?.statut === "direct";
+      const segs = e && (enDirect || action === "replay") ? await segmentsPublics(e, role, bloque, b.depuis ? Number(b.depuis) : null, action === "replay") : [];
+      return json({
+        ok: true, role, serveur: new Date().toISOString(), nom: c.nom, sous_titre: c.sous_titre, jours: c.jours, heure: c.heure,
+        pseudo: nomMembre ? nomMembre.split(/\s+/)[0] : "",
+        emission: e ? { id: e.id, titre: e.titre, statut: e.statut, debut: e.debut, debut_reel: e.debut_reel, fin: e.fin, sommaire: sommaire(e, premium), date: e.date_emission } : null,
+        segments: segs, prochaine: action === "etat" ? prochaine(c, e) : null,
+        ecoute: { limite_s: limiteS, deja_s: deja, bloque },
+        questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
+        plateau: publicPlateau(c, e), telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "" } : null,
+        regles: { questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
+      }, 200, h);
+    }
+
+    if (action === "emissions") {
+      const { data } = await db.from("pc_emissions").select("id,titre,date_emission,deroule,debut_reel,fin,chapitres").eq("statut", "terminee").eq("test", false).order("date_emission", { ascending: false }).limit(30);
+      return json({ ok: true, role, emissions: (data || []).map((e: Row) => ({ id: e.id, titre: e.titre, date: e.date_emission, sommaire: sommaire(e, premium), duree_ms: e.fin && e.debut_reel ? Date.parse(e.fin) - Date.parse(e.debut_reel) : null })) }, 200, h);
+    }
+
+    if (action === "ecoute") {
+      if (role !== "gratuit") return json({ ok: true, bloque: false }, 200, h);
+      const eId = Number(b.emission_id), s = Math.max(0, Math.min(45, Math.round(Number(b.s) || 0)));
+      if (!eId) return json({ ok: false, why: "émission ?" }, 400, h);
+      const deja = await ecouteDe(eId, email!);
+      const total = deja + s;
+      await db.from("pc_ecoutes").upsert({ emission_id: eId, cle: email, secondes: total, updated_at: new Date().toISOString() }, { onConflict: "emission_id,cle" });
+      return json({ ok: true, deja_s: total, limite_s: c.ecoute.gratuit_s, bloque: total >= c.ecoute.gratuit_s }, 200, h);
+    }
+
+    // ---------- tout ce qui suit : abonnés premium
+    if (action === "question" || action === "manitou" || action === "vote_jonathan") {
+      if (role !== "premium") return json({ ok: false, why: role === "visiteur" ? "connexion" : "premium" }, 403, h);
+      const e = await emissionCourante();
+      const pseudo = propre(b.pseudo || (nomMembre ? nomMembre.split(/\s+/)[0] : ""), 24) || "Un abonné";
+      if (action === "vote_jonathan") {
+        if (!e || e.statut !== "direct") return json({ ok: false, why: "Le vote n'est ouvert que pendant le direct." }, 409, h);
+        const { error } = await db.from("pc_votes").insert({ emission_id: e.id, email, type: "jonathan" });
+        const { count } = await db.from("pc_votes").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("type", "jonathan");
+        return json({ ok: true, deja: !!error, votes: count || 0, seuil: c.jonathan.seuil_votes }, 200, h);
+      }
+      const texte = propre(b.texte, c.questions.longueur_max);
+      if (action === "question" && texte.length < 8) return json({ ok: false, why: "Votre question est trop courte." }, 400, h);
+      if (await limite("m:" + email, action, action === "manitou" ? 3 : 12, 60) || await limite(cleIp, action, 30, 60)) return json({ ok: false, why: "Trop d'essais : réessayez plus tard." }, 429, h);
+      if (action === "manitou") {
+        if (!c.manitou.invocation_premium) return json({ ok: false, why: "L'invocation du Grand Manitou est fermée." }, 409, h);
+        if (!e || e.statut !== "direct") return json({ ok: false, why: "Le Grand Manitou ne s'invoque que pendant le direct." }, 409, h);
+        if (Number(e.manitou_utilise || 0) >= c.manitou.interventions_max) return json({ ok: false, why: "Le Grand Manitou s'est déjà exprimé ce soir." }, 409, h);
+        const { count } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("source", "manitou").neq("statut", "ecartee");
+        if ((count || 0) >= c.manitou.interventions_max) return json({ ok: false, why: "Un abonné a déjà invoqué le Grand Manitou ce soir." }, 409, h);
+      }
+      if (action === "question" && e) {
+        const { count } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("auteur_email", email);
+        if ((count || 0) >= c.questions.max_par_auditeur) return json({ ok: false, why: `${c.questions.max_par_auditeur} questions par émission au plus.` }, 429, h);
+      }
+      const mod = texte ? await moderer(texte, c, e?.id ?? null) : { statut: "acceptee", raison: "", verdicts: [] };
+      const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
+      const { data, error } = await db.from("pc_questions").insert({ emission_id: e && (e.statut === "direct" || action === "manitou") ? e.id : null, source: action === "manitou" ? "manitou" : "site",
+        auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2 }).select("id").limit(1);
+      if (error) return json({ ok: false, why: "Enregistrement impossible, réessayez." }, 500, h);
+      return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: e?.statut === "direct" }, 200, h);
+    }
+
+    if (action === "telegram_code") {
+      if (!email) return json({ ok: false, why: "connexion" }, 403, h);
+      if (!c.telegram.actif || !c.telegram.bot) return json({ ok: false, why: "Telegram n'est pas encore ouvert." }, 409, h);
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(9))).map((x) => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join("");
+      await db.from("pc_telegram_codes").insert({ code, email, expire: new Date(Date.now() + 15 * 60_000).toISOString() });
+      return json({ ok: true, lien: `https://t.me/${c.telegram.bot}?start=${code}` }, 200, h);
+    }
+    return json({ ok: false, why: "action inconnue" }, 400, h);
+  } catch (e) {
+    console.error(e);
+    return json({ ok: false, why: "Erreur du serveur : " + court((e as Error)?.message || e, 120) }, 500, h);
+  }
+});

@@ -1,0 +1,208 @@
+// Posthumain — l'émission IA : la RÉGIE (aile « Studio » du Writinglab), 06/12/2026.
+// Réservée au rédacteur en chef (jeton du membre Ghost vérifié + rôle « chef » dans wl_equipe), vérifié ici, côté serveur.
+// Antenne (lancer, couper, aller à la conclusion, terminer, rendre muet), micro de Jonathan (sa vraie voix, transcrite pour les IA),
+// file et modération, sujets, coûts, plateau (modèles, voix, échantillons), journal, paramètres, page /podcast, Telegram, mail promo.
+import {
+  config, cors, court, coutMois, db, deposer, dispo, egal, emailDuJeton, estChef, FONCTIONS, ghost, journal, jourZurich, json, listerModeles,
+  nomFichier, parler, plateau, propre, reglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich,
+} from "./pc.ts";
+
+// deno-lint-ignore no-explicit-any
+type Row = any;
+const MAX_CORPS = 12 * 1024 * 1024; // le micro envoie l'enregistrement en base64
+
+async function realisateur(corps: Record<string, unknown>) {
+  const s = await secret("podcast_cron_secret");
+  return fetch(FONCTIONS + "/pc-realisateur", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...corps, secret: s }), signal: AbortSignal.timeout(15000) })
+    .then((r) => r.json()).catch((e) => ({ ok: false, why: String(e) }));
+}
+async function couperSi(emissionId: number, filtre: (s: Row) => boolean, raison: string) {
+  const { data } = await db.from("pc_segments").select("id,statut,debut_prevu,origine,meta,conclusion,bloc,voix").eq("emission_id", emissionId).in("statut", ["a_ecrire", "a_dire", "pret"]).limit(3000);
+  const now = Date.now() + 2500;
+  const ids = (data || []).filter((s: Row) => !(s.debut_prevu && Date.parse(s.debut_prevu) <= now) && filtre(s)).map((s: Row) => s.id);
+  // les rires de fond accrochés aux répliques coupées partent avec elles
+  const fonds = (data || []).filter((s: Row) => s.origine === "fond" && ids.includes(Number(s.meta?.parent))).map((s: Row) => s.id);
+  const tous = [...new Set([...ids, ...fonds])];
+  for (let k = 0; k < tous.length; k += 300) await db.from("pc_segments").update({ statut: "coupe", meta: { raison } }).in("id", tous.slice(k, k + 300));
+  return tous.length;
+}
+async function emissionVisee(id?: number): Promise<Row | null> {
+  if (id) { const { data } = await db.from("pc_emissions").select("*").eq("id", id).limit(1); return data?.[0] || null; }
+  const { data } = await db.from("pc_emissions").select("*").in("statut", ["direct", "prete", "preparation"]).order("id", { ascending: false }).limit(1);
+  if (data?.[0]) return data[0];
+  const { data: d2 } = await db.from("pc_emissions").select("*").order("id", { ascending: false }).limit(1);
+  return d2?.[0] || null;
+}
+const nettoyerPatch = (p: Row) => {
+  // seules les clés de la configuration de l'émission sont acceptées
+  const ok = ["actif", "nom", "sous_titre", "jours", "heure", "duree_min", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
+  const o: Row = {}; for (const k of ok) if (p && p[k] !== undefined) o[k] = p[k];
+  if (o.jours) o.jours = (Array.isArray(o.jours) ? o.jours : []).map(Number).filter((d: number) => d >= 0 && d <= 6);
+  if (o.heure && !/^\d{1,2}:\d{2}$/.test(String(o.heure))) delete o.heure;
+  if (o.duree_min) o.duree_min = Math.max(5, Math.min(60, Number(o.duree_min) || 20));
+  return o;
+};
+async function publierPage() {
+  const repo = "trustmedias/posthumain-ghost-assets";
+  const c = await fetch(`https://api.github.com/repos/${repo}/commits/main`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "posthumain-podcast" } });
+  if (!c.ok) throw new Error("GitHub " + c.status);
+  const commit = String((await c.json()).sha || "").slice(0, 12);
+  const [h, t] = await Promise.all(["podcast/page.html", "podcast/head.html"].map((f) => fetch(`https://raw.githubusercontent.com/${repo}/${commit}/${f}`)));
+  if (!h.ok) throw new Error("page.html introuvable (" + h.status + ")");
+  const html = (await h.text()).replaceAll("{{COMMIT}}", commit);
+  const tete = t.ok ? await t.text() : "";
+  const lexical = JSON.stringify({ root: { children: [{ type: "html", version: 1, html }], direction: null, format: "", indent: 0, type: "root", version: 1 } });
+  const cfg = await config();
+  const page = { title: cfg.nom + " — l'émission où des IA débattent de l'actu", slug: "podcast", lexical, status: "published", visibility: "public", codeinjection_head: tete,
+    custom_excerpt: cfg.sous_titre + ", en direct, avec vos questions.", meta_title: cfg.nom + " — l'émission IA de Posthumain", meta_description: cfg.sous_titre + ". Écoutez le direct et posez vos questions." };
+  let ex = null;
+  try { ex = (await ghost(`/pages/slug/podcast/?fields=id,updated_at`))?.pages?.[0] || null; } catch (_) { ex = null; }
+  const out = ex ? await ghost(`/pages/${ex.id}/`, { method: "PUT", body: JSON.stringify({ pages: [{ ...page, updated_at: ex.updated_at }] }) })
+    : await ghost(`/pages/`, { method: "POST", body: JSON.stringify({ pages: [page] }) });
+  const p = out?.pages?.[0];
+  return { ok: true, commit, url: p ? String(p.url || "").replace("https://the-last-journal.ghost.io", SITE) : null, cree: !ex };
+}
+
+Deno.serve(async (req) => {
+  const h = cors(req.headers.get("origin") || "");
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+  if (req.method !== "POST") return json({ ok: false, why: "method" }, 405, h);
+  // deno-lint-ignore no-explicit-any
+  let b: any = {};
+  try { const t = await req.text(); if (t.length > MAX_CORPS) return json({ ok: false, why: "enregistrement trop long" }, 413, h); b = JSON.parse(t || "{}"); } catch { return json({ ok: false, why: "bad_json" }, 400, h); }
+  const action = String(b.action || "etat");
+  // contrôle sans jeton (secret du cron) : liste des modèles disponibles chez chaque fournisseur, pour le diagnostic
+  let autorise = false;
+  if (b.secret) { const s = await secret("podcast_cron_secret"); autorise = s.length >= 32 && egal(String(b.secret), s); }
+  if (!autorise) {
+    const email = await emailDuJeton(String(b.token || req.headers.get("authorization") || ""));
+    if (!(await estChef(email))) return json({ ok: false, why: "Réservé au rédacteur en chef." }, 403, h);
+  }
+  try {
+    const c = await config();
+
+    if (action === "etat") {
+      const e = await emissionVisee(b.id ? Number(b.id) : undefined);
+      const [segs, qs, jr, ems, mois, parModele, resolus] = await Promise.all([
+        e ? db.from("pc_segments").select("id,ordre,bloc,conclusion,voix,origine,consigne,texte,meta,statut,audio_url,duree_ms,debut_prevu,question_id").eq("emission_id", e.id).order("ordre").limit(2000) : Promise.resolve({ data: [] }),
+        db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,verdicts,priorite,created_at,traitee_at").or(e ? `emission_id.eq.${e.id},emission_id.is.null` : "emission_id.is.null").order("created_at", { ascending: false }).limit(100),
+        db.from("pc_journal").select("id,emission_id,niveau,texte,created_at").order("id", { ascending: false }).limit(80),
+        db.from("pc_emissions").select("id,date_emission,statut,mode,test,titre,cout_usd,debut,debut_reel,fin,replay_url").order("id", { ascending: false }).limit(20),
+        coutMois(),
+        db.from("wl_couts").select("modele,cout_eur").eq("usage", "podcast").gte("created_at", new Date(Date.now() - 31 * 86400e3).toISOString()).limit(20000),
+        reglage("modeles_resolus"),
+      ]);
+      const agg: Record<string, number> = {};
+      for (const r of (parModele.data || []) as Row[]) agg[r.modele || "?"] = (agg[r.modele || "?"] || 0) + Number(r.cout_eur || 0) / 0.92;
+      const { count: votes } = e ? await db.from("pc_votes").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("type", "jonathan") : { count: 0 };
+      return json({
+        ok: true, serveur: new Date().toISOString(), config: c, modeles_resolus: resolus,
+        sante: { anthropic: dispo("anthropic"), openai: dispo("openai"), google: dispo("google"), deepseek: dispo("deepseek"), elevenlabs: voixDispo(), bunny: stockageBunny(), telegram: !!env("TELEGRAM_PODCAST_BOT_TOKEN"), webpushr: !!env("WEBPUSHR_KEY") },
+        plateau: plateau(c).map((p) => p.id),
+        emission: e, segments: (segs as Row).data || [], questions: qs.data || [], journal: jr.data || [], emissions: ems.data || [], votes_jonathan: votes || 0,
+        couts: { emission: e ? Number(e.cout_usd || 0) : 0, mois, par_modele: Object.entries(agg).map(([modele, usd]) => ({ modele, usd: Math.round(usd * 100) / 100 })).sort((a, b) => b.usd - a.usd) },
+      }, 200, h);
+    }
+    if (action === "reglages") { const cfg = await sauverConfig(nettoyerPatch(b.patch || {})); await journal(null, "info", "Réglages de l'émission modifiés."); return json({ ok: true, config: cfg }, 200, h); }
+
+    if (action === "lancer") {
+      const mode = b.mode === "pilote" ? "pilote" : "direct";
+      const { data: enCours } = await db.from("pc_emissions").select("id").in("statut", ["preparation", "prete", "direct"]).limit(1);
+      if (enCours?.length) return json({ ok: false, why: "Une émission est déjà en préparation ou en direct." }, 409, h);
+      const dans = Math.max(0, Math.min(240, Number(b.dans_min) || 0));
+      const debut = new Date(Date.now() + dans * 60_000);
+      const j = jourZurich(debut);
+      const test = b.test !== false; // lancé à la main = émission d'essai par défaut (n'apparaît pas dans les replays publics)
+      const { data, error } = await db.from("pc_emissions").insert({ date_emission: j.iso, statut: "preparation", etape: "dossier", mode, test, debut: debut.toISOString(),
+        duree_min: Math.max(3, Math.min(60, Number(b.duree_min) || (mode === "pilote" ? 5 : c.duree_min))) }).select().limit(1);
+      if (error) return json({ ok: false, why: /pc_emissions_jour/.test(error.message) ? "Une émission existe déjà aujourd'hui : lancez-la en essai." : error.message }, 409, h);
+      await journal(data[0].id, "info", mode === "pilote" ? "Pilote lancé depuis la régie." : `Émission ${test ? "d'essai " : ""}lancée depuis la régie (direct ${dans ? "dans " + dans + " min" : "dès que prête"}).`);
+      await realisateur({ action: "passage", id: data[0].id });
+      return json({ ok: true, emission: data[0] }, 200, h);
+    }
+    if (action === "relancer") { const e = await emissionVisee(Number(b.id)); if (e) await realisateur({ action: "passage", id: e.id }); return json({ ok: true }, 200, h); }
+
+    const e = await emissionVisee(b.id ? Number(b.id) : undefined);
+    if (["annuler", "couper", "suivant", "aller_conclusion", "terminer", "muet"].includes(action)) {
+      if (!e) return json({ ok: false, why: "aucune émission" }, 404, h);
+      let n = 0;
+      if (action === "annuler") {
+        n = await couperSi(e.id, () => true, "annulée par la régie");
+        await db.from("pc_emissions").update({ statut: e.statut === "direct" ? "direct" : "annulee", erreur: "annulée par la régie" }).eq("id", e.id);
+      }
+      if (action === "couper") n = await couperSi(e.id, (s) => s.id === Number(b.segment_id), "coupé par la régie");
+      if (action === "muet") n = await couperSi(e.id, (s) => s.voix === String(b.voix), "voix rendue muette par la régie");
+      if (action === "aller_conclusion") n = await couperSi(e.id, (s) => !s.conclusion && s.origine === "deroule", "la régie file vers la conclusion");
+      if (action === "terminer") n = await couperSi(e.id, () => true, "terminée par la régie");
+      if (action === "suivant") {
+        const { data: cur } = await db.from("pc_segments").select("bloc,debut_prevu,duree_ms").eq("emission_id", e.id).lte("debut_prevu", new Date().toISOString()).order("debut_prevu", { ascending: false }).limit(1);
+        const bloc = cur?.[0]?.bloc;
+        if (bloc != null) n = await couperSi(e.id, (s) => s.bloc === bloc && s.origine === "deroule", "la régie passe au bloc suivant");
+      }
+      await journal(e.id, "info", `Régie : ${action} (${n} segment${n > 1 ? "s" : ""}).`);
+      await realisateur({ action: "passage", id: e.id });
+      return json({ ok: true, coupes: n }, 200, h);
+    }
+    if (action === "manitou" || action === "question_ajouter") {
+      if (!e || e.statut !== "direct") return json({ ok: false, why: "Seulement pendant le direct." }, 409, h);
+      await db.from("pc_questions").insert({ emission_id: e.id, source: action === "manitou" ? "manitou" : "regie", auteur_nom: action === "manitou" ? "La régie" : propre(b.pseudo, 24) || "La régie",
+        texte: propre(b.texte, 400), statut: "acceptee", priorite: action === "manitou" ? 9 : 5, premium: true });
+      await realisateur({ action: "passage", id: e.id });
+      return json({ ok: true }, 200, h);
+    }
+    if (action === "question_forcer") {
+      const st = b.statut === "acceptee" ? "acceptee" : "ecartee";
+      await db.from("pc_questions").update({ statut: st, raison: st === "ecartee" ? "écartée par la régie" : null }).eq("id", Number(b.question_id));
+      return json({ ok: true }, 200, h);
+    }
+    if (action === "micro") {
+      if (!e || e.statut !== "direct") return json({ ok: false, why: "Le micro ne s'ouvre que pendant le direct." }, 409, h);
+      const mime = String(b.mime || "audio/webm").slice(0, 60);
+      const bin = atob(String(b.audio || "")); const oct = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
+      if (oct.length < 2000) return json({ ok: false, why: "Enregistrement vide." }, 400, h);
+      const ext = /mp4|m4a|aac/.test(mime) ? "m4a" : /mpeg|mp3/.test(mime) ? "mp3" : /ogg/.test(mime) ? "ogg" : "webm";
+      const url = await deposer(nomFichier("e" + e.id + "/jonathan", ext), oct, mime.split(";")[0]);
+      let texte = "";
+      try { texte = await transcrire(oct, mime); } catch (err) { await journal(e.id, "alerte", "Transcription du micro impossible : " + court((err as Error)?.message || err, 160)); }
+      await db.from("pc_questions").insert({ emission_id: e.id, source: "jonathan", auteur_nom: "Jonathan", texte: texte || "(intervention de Jonathan, transcription indisponible)", statut: "acceptee", priorite: 10,
+        audio_url: url, audio_type: ext === "mp3" ? "mp3" : ext, duree_ms: Math.max(1000, Math.min(180000, Number(b.duree_ms) || 15000)), premium: true });
+      await realisateur({ action: "passage", id: e.id });
+      return json({ ok: true, texte }, 200, h);
+    }
+    if (action === "modeles") { const f = String(b.fournisseur || ""); return json({ ok: true, fournisseur: f, modeles: dispo(f) ? await listerModeles(f) : [] }, 200, h); }
+    if (action === "voix_liste") {
+      const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(15000) });
+      const j = await r.json().catch(() => ({}));
+      return json({ ok: r.ok, voix: (j.voices || []).map((v: Row) => ({ id: v.voice_id, nom: v.name, genre: v.labels?.gender || "", accent: v.labels?.accent || "", apercu: v.preview_url || "" })) }, 200, h);
+    }
+    if (action === "voix_echantillon") {
+      const p = c.personnages.find((x) => x.id === String(b.perso));
+      if (!p) return json({ ok: false, why: "personnage inconnu" }, 404, h);
+      const phrase = propre(b.texte, 300) || `[chuckles] Bonsoir, ici ${p.nom}. ${p.defaut.split(".")[0]}… mais ça, on en reparlera à l'antenne.`;
+      const a = await parler(phrase, p.voix, false, null);
+      const url = await deposer(nomFichier("echantillons"), a.octets, a.type);
+      return json({ ok: true, url, voix: a.voix, modele: a.modele }, 200, h);
+    }
+    if (action === "publier_page") return json(await publierPage(), 200, h);
+    if (action === "telegram_brancher") {
+      const tok = env("TELEGRAM_PODCAST_BOT_TOKEN");
+      if (!tok) return json({ ok: false, why: "Ajoutez d'abord le secret Supabase TELEGRAM_PODCAST_BOT_TOKEN (jeton de @BotFather)." }, 409, h);
+      const me = await fetch(`https://api.telegram.org/bot${tok}/getMe`).then((r) => r.json());
+      const wh = await fetch(`https://api.telegram.org/bot${tok}/setWebhook`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: FONCTIONS + "/pc-telegram", secret_token: await secret("podcast_telegram_secret"), allowed_updates: ["message"], drop_pending_updates: true }) }).then((r) => r.json());
+      if (!me?.ok || !wh?.ok) return json({ ok: false, why: "Telegram : " + court(me?.description || wh?.description || "réponse inattendue", 160) }, 502, h);
+      const cfg = await sauverConfig({ telegram: { actif: true, bot: me.result.username, chaine: b.chaine != null ? String(b.chaine) : c.telegram.chaine, lien_groupe: b.lien_groupe != null ? String(b.lien_groupe) : c.telegram.lien_groupe } });
+      return json({ ok: true, bot: me.result.username, config: cfg }, 200, h);
+    }
+    if (action === "mail_test") return json(await realisateur({ action: "mail_test" }), 200, h);
+    if (action === "prochaine") {
+      const [hh, mm] = String(c.heure || "20:00").split(":").map(Number);
+      for (let k = 0; k < 8; k++) { const j = jourZurich(new Date(Date.now() + k * 86400e3)); if (c.jours.includes(j.wd)) { const d = zurich(j.y, j.m, j.j, hh || 20, mm || 0); if (d.getTime() > Date.now()) return json({ ok: true, debut: d.toISOString() }, 200, h); } }
+      return json({ ok: true, debut: null }, 200, h);
+    }
+    return json({ ok: false, why: "action inconnue" }, 400, h);
+  } catch (err) {
+    console.error(err);
+    return json({ ok: false, why: court((err as Error)?.message || err, 200) }, 500, h);
+  }
+});

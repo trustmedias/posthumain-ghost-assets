@@ -116,7 +116,7 @@ const ag = cat.aiguillage || {};
 if (!ag.contacts_interview) ko("« aiguillage.contacts_interview » manquant (poste qui écrit aux contacts d'interview)");
 else { const pc = postes.find((x) => x.id === ag.contacts_interview); if (!pc) ko("aiguillage.contacts_interview : poste inexistant « " + ag.contacts_interview + " »"); else if (pc.mail) ko("aiguillage.contacts_interview : « " + pc.id + " » est un poste de courrier"); }
 // --- stations et bureaux humains du plan (aide ⓘ) ---
-const STATIONS_PLAN = ["chef", "journaliste", "courrier", "marbre", "radar", "votes"];
+const STATIONS_PLAN = ["chef", "journaliste", "courrier", "marbre", "radar", "votes", "studio"];
 const stations = Array.isArray(cat.stations) ? cat.stations : (ko("« stations » doit être une liste (bureaux humains et stations du plan, pour l'aide ⓘ)"), []);
 for (const st of stations) {
   const n = "station « " + (st.id || "?") + " »";
