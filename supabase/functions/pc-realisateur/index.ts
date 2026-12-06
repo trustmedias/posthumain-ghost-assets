@@ -291,7 +291,7 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
   // 🧪 laboratoire (émissions de test seulement) : panne ou retard simulé d'une IA, pour entendre le filet à l'œuvre
   if (e.test && c.labo?.panne === p.id && !s.meta?.filet && Math.random() < Number(c.labo.taux ?? 0.5)) {
     await journal(e.id, "info", `🧪 Laboratoire : ${p.nom} ${c.labo.type === "retard" ? "en retard" : "en panne"} (simulé).`);
-    if (c.labo.type === "retard" && limite) await attendre(Math.max(0, limite - Date.now() + 500));
+    if (c.labo.type === "retard" && limite && e.statut === "direct") await attendre(Math.max(0, limite - Date.now() + 500)); // en préparation, un retard ne coûte rien : simple panne
     return null;
   }
   const hist = await contexte(e, s.ordre);
