@@ -576,3 +576,20 @@ button { font: inherit; color: inherit; }
 .ap-soutien p { font-size: 16px; line-height: 1.6; }
 .ap-merci { font-family: var(--mono); font-size: 14px !important; color: var(--signal); }
 .ap-merci::before { content: "> "; opacity: .7; }
+/* question vocale (06/12/2026) */
+.pc-micro-btn { width: 100%; gap: 10px; }
+.pc-micro-btn svg { flex: none; }
+.pc-vocal { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px; margin: 0 0 10px; border: 1px solid rgba(var(--signal-rgb), .3); background: rgba(0, 0, 0, .3); }
+:host([data-mode="light"]) .pc-vocal { background: #fff; }
+.pc-vocal.rec { border-color: var(--rouge); box-shadow: 0 0 18px rgba(255, 90, 74, .25); }
+.pc-vocal.rec .pc-btn { margin-left: auto; min-height: 42px; background: var(--rouge); color: #fff; box-shadow: none; }
+.pc-rec-pt { width: 12px; height: 12px; background: var(--rouge); box-shadow: 0 0 10px var(--rouge); animation: scClic 1s steps(1) infinite; }
+.pc-rec-t { font-family: var(--mono); font-size: 14px; color: var(--fort); min-width: 92px; }
+.pc-rec-niv { flex: 1 1 80px; height: 8px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.pc-rec-niv i { display: block; height: 100%; width: 0; background: var(--signal); box-shadow: 0 0 8px var(--signal); transition: width .05s; }
+.pc-rec-attente { width: 16px; height: 16px; border: 2px solid var(--signal); border-right-color: transparent; border-radius: 50%; animation: pc-tourne .8s linear infinite; }
+.pc-vocal.ok { flex-direction: column; align-items: stretch; }
+.pc-vocal audio { width: 100%; height: 40px; }
+.pc-vocal .ligne { display: flex; gap: 16px; flex-wrap: wrap; }
+.pc-vocal .pc-lien { border: 0; background: none; padding: 2px 0; cursor: pointer; text-decoration: underline; font-size: 13.5px; }
+.pc-astuce.err { color: var(--ambre); }

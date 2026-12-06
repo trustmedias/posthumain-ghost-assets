@@ -4,7 +4,7 @@
 // premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
 // Questions (sur un article choisi), vote « on veut Jonathan » et invocation de Fable : abonnés premium seulement, double modération IA.
 import {
-  config, cors, court, db, emailDuJeton, estChef, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, sansBalises, sha, zurich,
+  config, cors, court, db, deposer, emailDuJeton, estChef, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, sansBalises, secret, sha, transcrire, zurich,
   type Config,
 } from "./pc.ts";
 
@@ -133,12 +133,12 @@ async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: nu
       id: s.id, bloc: s.bloc, conclusion: s.conclusion, voix: s.voix, fond: s.origine === "fond", reaction: s.origine === "fond" ? String(s.meta?.type || "rire") : undefined, debut: s.debut_prevu, duree: s.duree_ms,
       volume: s.origine === "fond" ? Number(s.meta?.volume || 0.28) : 1, gain: Number(s.meta?.gain || 1),
       url: verrou ? null : s.audio_url, texte: verrou || s.origine === "fond" || s.origine === "jingle" ? null : sansBalises(s.texte || "").slice(0, 900),
-      verrou, refus: !!s.meta?.refus, origine: s.origine,
+      verrou, refus: !!s.meta?.refus, origine: s.origine, qui: s.origine === "auditeur" ? (s.meta?.nom || null) : undefined,
     };
   });
 }
 async function questionsPubliques(e: Row | null, c: Config, email: string | null) {
-  let q = db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,created_at,traitee_at,article_titre").in("source", ["site", "telegram"]).order("created_at", { ascending: false }).limit(60);
+  let q = db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,created_at,traitee_at,article_titre,audio_url,voix_antenne").in("source", ["site", "telegram"]).order("created_at", { ascending: false }).limit(60);
   q = e ? q.or(`emission_id.eq.${e.id},emission_id.is.null`) : q.is("emission_id", null);
   const { data } = await q;
   const l = (data || []).reverse();
@@ -150,7 +150,7 @@ async function questionsPubliques(e: Row | null, c: Config, email: string | null
     return apres < n; // biffée en rouge, puis évaporée après N questions suivantes
   }).slice(-40).map((x: Row) => ({
     id: x.id, source: x.source, pseudo: x.auteur_nom || (x.source === "telegram" ? "Auditeur Telegram" : x.premium ? "Abonné anonyme" : "Auditeur"), premium: x.premium,
-    texte: x.statut === "ecartee" && /non publiable|consigne/.test(x.raison || "") ? null : x.texte, statut: x.statut, raison: x.raison, article: x.article_titre || null, moi: !!email && x.auteur_email === email,
+    texte: x.statut === "ecartee" && /non publiable|consigne/.test(x.raison || "") ? null : x.texte, statut: x.statut, raison: x.raison, article: x.article_titre || null, moi: !!email && x.auteur_email === email, vocal: !!x.audio_url, voix: !!x.voix_antenne,
   }));
 }
 async function ecouteDe(eId: number, email: string): Promise<number> {
@@ -165,7 +165,11 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, why: "method" }, 405, h);
   // deno-lint-ignore no-explicit-any
   let b: any = {};
-  try { b = JSON.parse((await req.text()).slice(0, 8192) || "{}"); } catch { return json({ ok: false, why: "bad_json" }, 400, h); }
+  // une question vocale arrive en base64 (40 s ≈ 0,3 à 0,6 Mo) : seule l'action « vocal » a droit à un gros corps
+  const brut = await req.text();
+  if (brut.length > 2_400_000) return json({ ok: false, why: "Enregistrement trop lourd." }, 413, h);
+  try { b = JSON.parse(brut || "{}"); } catch { return json({ ok: false, why: "bad_json" }, 400, h); }
+  if (b.action !== "vocal" && brut.length > 16_000) return json({ ok: false, why: "bad_json" }, 400, h);
   const action = String(b.action || "etat");
   try {
     const c = await config();
@@ -247,6 +251,30 @@ Deno.serve(async (req) => {
       return json({ ok: true, deja_s: total, limite_s: c.ecoute.gratuit_s, bloque: total >= c.ecoute.gratuit_s }, 200, h);
     }
 
+    // ---------- question VOCALE (06/12/2026, Jonathan) : abonnés premium seulement. L'audio est gardé tel quel (il pourra passer à
+    // l'antenne si la personne coche la case) et transcrit SANS remise en forme (ElevenLabs Scribe, comme le micro de la régie) :
+    // le texte brut revient dans le champ, la personne peut le corriger avant d'envoyer. Un jeton signé relie l'audio à son auteur.
+    if (action === "vocal") {
+      if (role !== "premium") return json({ ok: false, why: role === "visiteur" ? "connexion" : "premium" }, 403, h);
+      if (await limite("v:" + email, "vocal", 8, 60) || await limite(cleIp, "vocal", 20, 60)) return json({ ok: false, why: "Trop d'enregistrements : réessayez dans un moment." }, 429, h);
+      const maxMs = (Number((c.questions as Row).vocal_max_s) || 40) * 1000 + 2500, duree = Math.round(Number(b.duree_ms) || 0);
+      if (duree < 1500 || duree > maxMs) return json({ ok: false, why: "Enregistrement trop court ou trop long." }, 400, h);
+      const mime = String(b.mime || "audio/webm").slice(0, 60);
+      if (!/^audio\/(webm|mp4|ogg|mpeg|aac|x-m4a)/.test(mime)) return json({ ok: false, why: "Format audio non pris en charge." }, 400, h);
+      let oct: Uint8Array;
+      try { oct = Uint8Array.from(atob(String(b.audio || "")), (x) => x.charCodeAt(0)); } catch { return json({ ok: false, why: "Enregistrement illisible." }, 400, h); }
+      if (oct.length < 2000 || oct.length > 1_700_000) return json({ ok: false, why: "Enregistrement vide ou trop lourd." }, 400, h);
+      const ext = /mp4|aac|m4a/.test(mime) ? "mp4" : /ogg/.test(mime) ? "ogg" : /mpeg/.test(mime) ? "mp3" : "webm";
+      const url = await deposer(`auditeurs/${jourZurich().iso}/${(await sha(String(email) + Date.now() + Math.random())).slice(0, 24)}.${ext}`, oct, mime.split(";")[0]);
+      let texte = "";
+      try { texte = await transcrire(oct, mime); } catch (_) { texte = ""; }
+      // voix audible : le navigateur mesure la voix dans la bande de la parole (300–3400 Hz) ; le serveur exige aussi des mots reconnus
+      const voixS = Number(b.mesure?.voix_s) || 0, audible = voixS >= 1 && texte.replace(/[^\p{L}]/gu, "").length >= 6;
+      const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
+      const jeton = await sha(`${url}|${email}|${duree}|${audible ? 1 : 0}|${gain}|${await secret("podcast_cron_secret")}`);
+      return json({ ok: true, url, type: ext, duree_ms: duree, texte: propre(texte, c.questions.longueur_max), audible, gain, jeton }, 200, h);
+    }
+
     // ---------- tout ce qui suit : abonnés premium
     if (action === "question" || action === "manitou" || action === "vote_jonathan") {
       if (role !== "premium") return json({ ok: false, why: role === "visiteur" ? "connexion" : "premium" }, 403, h);
@@ -285,7 +313,16 @@ Deno.serve(async (req) => {
         }
         return json({ ok: false, why: ferme ? "trop_tard" : "article", message: ferme ? "Trop tard pour ce direct : l’émission se termine, les questions sont closes. Votre texte est gardé : choisissez un article de la prochaine émission si vous voulez l’y envoyer." : "Cet article n’est plus proposé. Choisissez-en un dans la liste." }, 409, h);
       }
-      const mod = texte ? await moderer(texte, c, e?.id ?? null) : { statut: "acceptee", raison: "", verdicts: [] };
+      // question vocale : jeton vérifié (l'audio vient bien de cet abonné, avec ces mesures) ; si sa voix doit passer à l'antenne,
+      // la transcription est modérée avec le texte (c'est ce que les auditeurs entendront)
+      let vocal: Row = null;
+      if (action === "question" && b.vocal && b.vocal.url) {
+        const v = b.vocal, attendu = await sha(`${v.url}|${email}|${Math.round(Number(v.duree_ms) || 0)}|${v.audible ? 1 : 0}|${v.gain}|${await secret("podcast_cron_secret")}`);
+        if (attendu === String(v.jeton || "")) vocal = { url: String(v.url), type: String(v.type || "webm").slice(0, 8), duree_ms: Math.round(Number(v.duree_ms)), audible: !!v.audible, gain: Number(v.gain) || 1, transcription: propre(String(v.transcription || ""), 600) };
+      }
+      const voixAntenne = !!vocal && vocal.audible && b.voix_antenne === true;
+      const aModerer = voixAntenne && vocal.transcription && vocal.transcription !== texte ? `${texte}\n[ce qui sera entendu à l'antenne] ${vocal.transcription}` : texte;
+      const mod = texte ? await moderer(aModerer, c, e?.id ?? null) : { statut: "acceptee", raison: "", verdicts: [] };
       const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
       // l'article choisi dans l'onglet Questions (seulement un des articles proposés)
       let art: Row = null;
@@ -293,7 +330,8 @@ Deno.serve(async (req) => {
       // la question va à l'émission visée (direct s'il lui reste assez de temps, émission préparée, sinon la prochaine : emission_id vide)
       const cible = action === "manitou" ? e?.id ?? null : aq?.emission_id ?? null;
       const { data, error } = await db.from("pc_questions").insert({ emission_id: cible, source: action === "manitou" ? "manitou" : "site",
-        auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2, article_id: art?.id || null, article_titre: art?.titre || null }).select("id").limit(1);
+        auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2, article_id: art?.id || null, article_titre: art?.titre || null,
+        ...(vocal ? { audio_url: vocal.url, audio_type: vocal.type, duree_ms: vocal.duree_ms, transcription: vocal.transcription || null, voix_antenne: voixAntenne, audio_gain: vocal.gain } : {}) }).select("id").limit(1);
       if (error) return json({ ok: false, why: "Enregistrement impossible, réessayez." }, 500, h);
       return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: !!e && e.statut === "direct" && cible === e.id }, 200, h);
     }

@@ -35,7 +35,7 @@ async function emissionVisee(id?: number): Promise<Row | null> {
 }
 const nettoyerPatch = (p: Row) => {
   // seules les clés de la configuration de l'émission sont acceptées
-  const ok = ["actif", "mode_test", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
+  const ok = ["actif", "mode_test", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
   const o: Row = {}; for (const k of ok) if (p && p[k] !== undefined) o[k] = p[k];
   if (o.jours) o.jours = (Array.isArray(o.jours) ? o.jours : []).map(Number).filter((d: number) => d >= 0 && d <= 6);
   if (o.heure && !/^\d{1,2}:\d{2}$/.test(String(o.heure))) delete o.heure;
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       const e = await emissionVisee(b.id ? Number(b.id) : undefined);
       const [segs, qs, jr, ems, mois, parModele, resolus] = await Promise.all([
         e ? db.from("pc_segments").select("id,ordre,bloc,conclusion,voix,origine,consigne,texte,meta,statut,audio_url,duree_ms,debut_prevu,question_id").eq("emission_id", e.id).order("ordre").limit(2000) : Promise.resolve({ data: [] }),
-        db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,verdicts,priorite,created_at,traitee_at").or(e ? `emission_id.eq.${e.id},emission_id.is.null` : "emission_id.is.null").order("created_at", { ascending: false }).limit(100),
+        db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,verdicts,priorite,created_at,traitee_at,audio_url,voix_antenne,transcription,article_titre").or(e ? `emission_id.eq.${e.id},emission_id.is.null` : "emission_id.is.null").order("created_at", { ascending: false }).limit(100),
         db.from("pc_journal").select("id,emission_id,niveau,texte,created_at").order("id", { ascending: false }).limit(80),
         db.from("pc_emissions").select("id,date_emission,statut,mode,test,titre,cout_usd,debut,debut_reel,fin,replay_url").order("id", { ascending: false }).limit(20),
         coutMois(),
