@@ -487,14 +487,17 @@
   function chargerArticles(force) {
     if (S.artsCharge || (!force && S.arts && Date.now() - S.arts.at < 300000)) return;
     S.artsCharge = true;
-    api('articles').then(function (r) { S.artsCharge = false; if (r && r.ok) { S.arts = { at: Date.now(), l: r.articles || [], pour: r.pour, prochaine: r.prochaine }; S.offre = r.offre || S.offre; if (S.artChoisi && !S.arts.l.some(function (x) { return x.id === S.artChoisi; })) S.artChoisi = ''; if (S.onglet === 'questions') dessiner(); } });
+    api('articles').then(function (r) { S.artsCharge = false; if (r && r.ok) { S.arts = { at: Date.now(), l: r.articles || [], pour: r.pour, prochaine: r.prochaine };
+      // bascule automatique : quelques minutes avant la fin du direct, les questions passent à la prochaine émission (articles du jour)
+      clearTimeout(S.artsBascule); if (r.bascule_ms) S.artsBascule = setTimeout(function () { chargerArticles(true); }, Math.min(r.bascule_ms + 1500, 2147483000)); S.offre = r.offre || S.offre; if (S.artChoisi && !S.arts.l.some(function (x) { return x.id === S.artChoisi; })) S.artChoisi = ''; if (S.onglet === 'questions') dessiner(); } });
   }
   function vignette(u) { return u ? String(u).replace(/\/content\/images\/(?!size\/)/, '/content/images/size/w300/') : ''; }
   function vueQuestions() {
     var d = S.d || {}, r = role(), e = d.emission, A = S.arts;
     if (!A) chargerArticles();
-    var direct = A ? A.pour === 'direct' : !!(e && e.statut === 'direct');
-    var h = '<section class="pc-carte"><h2 class="pc-h2">Posez votre question au plateau</h2><p class="pc-gris" style="margin-top:4px">' + (direct ? 'Sur un des articles débattus en ce moment : la question passe à l’antenne pendant le direct.' : 'Sur un des articles du jour : les IA y répondront à la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + '.') + '</p>';
+    if (A && A.pour === 'direct' && !(e && e.statut === 'direct')) chargerArticles(true); // le direct vient de finir
+    var direct = A ? A.pour === 'direct' : !!(e && e.statut === 'direct'), finit = !direct && !!(e && e.statut === 'direct');
+    var h = '<section class="pc-carte"><h2 class="pc-h2">Posez votre question au plateau</h2><p class="pc-gris" style="margin-top:4px">' + (direct ? 'Sur un des articles débattus en ce moment : la question passe à l’antenne pendant le direct.' : finit ? 'L’émission se termine : votre question est gardée pour la prochaine' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + ', sur les articles du jour.' : 'Sur un des articles du jour : les IA y répondront à la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + '.') + '</p>';
     h += '<p class="pc-etape"><span>1</span>Choisissez l’article</p>';
     if (!A) h += '<div class="pc-squelette"></div><div class="pc-squelette" style="width:80%"></div>';
     else if (!A.l.length) h += '<p class="pc-gris">Pas encore d’article à commenter.</p>';

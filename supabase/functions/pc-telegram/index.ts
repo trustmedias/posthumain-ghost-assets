@@ -49,8 +49,10 @@ async function traiter(u: Row) {
   const { data: lien } = await db.from("pc_telegram").select("email").eq("telegram_id", tid).limit(1);
   let premium = false;
   if (lien?.[0]?.email) { try { premium = (await membreGhost(lien[0].email)).premium; } catch (_) { /* gratuit par défaut */ } }
-  const { data: em } = await db.from("pc_emissions").select("id,statut").eq("test", false).eq("statut", "direct").limit(1);
-  const e = em?.[0] || null;
+  const { data: em } = await db.from("pc_emissions").select("id,statut,debut,debut_reel,duree_min").eq("test", false).eq("statut", "direct").limit(1);
+  // dans les dernières minutes du direct (« questions.fin_direct_min »), la question va à la prochaine émission (comme sur le site)
+  const fin = em?.[0] ? Date.parse(em[0].debut_reel || em[0].debut) + Number(em[0].duree_min || 20) * 60_000 : 0;
+  const e = em?.[0] && fin - Date.now() > Number((c.questions as { fin_direct_min?: number }).fin_direct_min ?? 5) * 60_000 ? em[0] : null;
   const mod = await moderer(texte, c, e?.id ?? null);
   await db.from("pc_questions").insert({ emission_id: e ? e.id : null, source: "telegram", telegram_id: tid, auteur_email: lien?.[0]?.email || null, auteur_nom: propre(m.from.first_name, 24) || "Auditeur Telegram",
     premium, texte, statut: mod.statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: premium ? 2 : 1 });

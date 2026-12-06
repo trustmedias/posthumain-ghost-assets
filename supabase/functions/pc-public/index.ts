@@ -21,26 +21,44 @@ async function emissionCourante(redaction = false): Promise<Row | null> {
   const l = data || [];
   return l.find((e: Row) => e.statut === "direct") || l[0] || null; // le direct d'abord (une émission de test peut se préparer en même temps)
 }
-// Onglet Questions (06/12/2026, Jonathan) : on choisit d'abord l'article, puis on pose sa question. Articles = ceux de l'émission en
-// cours, sinon les articles publiés depuis hier (débattus à la prochaine émission). Gardés 5 min en mémoire (pas d'appel Ghost par visiteur).
-let cacheArticles: { v: Row; exp: number } | null = null;
+// Onglet Questions (06/12/2026, Jonathan) : on choisit d'abord l'article, puis on pose sa question.
+// À QUELLE ÉMISSION VA LA QUESTION (bascule automatique, Jonathan 06/12) :
+//  - un direct en cours avec plus de « questions.fin_direct_min » minutes devant lui (5 par défaut) → ce direct, articles de son dossier ;
+//  - une émission préparée qui n'a pas encore commencé → elle, articles de son dossier ;
+//  - sinon (dernières minutes du direct, émission finie, rien de prévu) → la prochaine émission, avec les articles PAS ENCORE DÉBATTUS :
+//    publiés depuis le jour de la dernière émission (ceux de la veille, déjà débattus, ne sont plus proposés).
+let cacheArticles: { cle: string; v: Row; exp: number } | null = null;
 const urlSite = (u: string) => String(u || "").replace("https://the-last-journal.ghost.io", SITE);
-async function articlesQuestions(e: Row | null): Promise<Row> {
-  const da = (e?.dossier?.articles || []) as Row[];
-  if (e && da.length && ["direct", "prete", "preparation"].includes(e.statut)) {
-    return { pour: e.statut === "direct" ? "direct" : "prochaine", emission_id: e.id, articles: da.map((a) => ({ id: a.id, titre: a.titre, url: a.url, image: a.image || null, premium: !!a.premium })) };
+const deDossier = (e: Row) => ((e?.dossier?.articles || []) as Row[]).map((a) => ({ id: a.id, titre: a.titre, url: a.url, image: a.image || null, premium: !!a.premium }));
+function finPrevue(e: Row): number { return Date.parse(e.debut_reel || e.debut) + Number(e.duree_min || 20) * 60_000; }
+async function cibleQuestions(e: Row | null, c: Config): Promise<{ pour: "direct" | "prochaine"; emission: Row | null; bascule_ms?: number }> {
+  const marge = Number((c.questions as Row).fin_direct_min ?? 5) * 60_000;
+  if (e && e.statut === "direct") {
+    const reste = finPrevue(e) - Date.now();
+    if (reste > marge) return { pour: "direct", emission: e, bascule_ms: reste - marge };
+    return { pour: "prochaine", emission: null };
   }
-  if (cacheArticles && cacheArticles.exp > Date.now()) return cacheArticles.v;
+  if (e && (e.statut === "prete" || e.statut === "preparation")) return { pour: "prochaine", emission: e };
+  return { pour: "prochaine", emission: null };
+}
+async function articlesQuestions(e: Row | null, c: Config): Promise<Row> {
+  const ci = await cibleQuestions(e, c);
+  if (ci.emission && deDossier(ci.emission).length) return { pour: ci.pour, emission_id: ci.emission.id, bascule_ms: ci.bascule_ms, articles: deDossier(ci.emission) };
+  // articles pas encore débattus : depuis le jour de la dernière émission (aujourd'hui si elle a eu lieu aujourd'hui), au plus tôt hier
+  const { data: der } = await db.from("pc_emissions").select("date_emission").eq("test", false).in("statut", ["direct", "terminee"]).order("date_emission", { ascending: false }).limit(1);
+  const hier = jourZurich(new Date(Date.now() - 86400e3)).iso, jour = der?.[0]?.date_emission && der[0].date_emission > hier ? der[0].date_emission : hier;
+  const cle = jour;
+  if (cacheArticles && cacheArticles.cle === cle && cacheArticles.exp > Date.now()) return { ...cacheArticles.v, emission_id: ci.emission?.id };
   let posts: Row[] = [];
   try {
-    const v = jourZurich(new Date(Date.now() - 86400e3)), de = zurich(v.y, v.m, v.j, 0, 0).toISOString().slice(0, 19).replace("T", " ");
+    const [y, m, j] = jour.split("-").map(Number), de = zurich(y, m, j, 0, 0).toISOString().slice(0, 19).replace("T", " ");
     const champs = "fields=id,title,url,feature_image,visibility,email_only";
     posts = ((await ghost(`/posts/?filter=${encodeURIComponent(`status:published+published_at:>='${de}'`)}&limit=8&order=published_at%20desc&${champs}`))?.posts || []).filter((p: Row) => !p.email_only);
     if (!posts.length) posts = ((await ghost(`/posts/?filter=${encodeURIComponent("status:published")}&limit=6&order=published_at%20desc&${champs}`))?.posts || []).filter((p: Row) => !p.email_only).slice(0, 3);
   } catch (_) { posts = []; }
   const out = { pour: "prochaine", articles: posts.slice(0, 5).map((p) => ({ id: p.id, titre: p.title, url: urlSite(p.url), image: p.feature_image ? urlSite(p.feature_image) : null, premium: p.visibility === "paid" || p.visibility === "tiers" })) };
-  cacheArticles = { v: out, exp: Date.now() + 300_000 };
-  return out;
+  cacheArticles = { cle, v: out, exp: Date.now() + 300_000 };
+  return { ...out, emission_id: ci.emission?.id };
 }
 // l'offre premium, exactement comme la page de vote (mêmes avantages, mêmes prix) : la même fenêtre d'abonnement partout
 let cacheOffre: { v: Row; exp: number } | null = null;
@@ -69,8 +87,9 @@ async function photoJonathan(c: Config): Promise<string | null> {
   cachePhoto = { v, exp: Date.now() + 6 * 3600_000 };
   return v;
 }
-function prochaine(c: Config, e: Row | null) {
+function prochaine(c: Config, e: Row | null, apresFin = false) {
   if (e && e.debut && (e.statut === "prete" || e.statut === "preparation")) return { debut: e.debut, titre: e.titre || null, test: !!e.test };
+  if (apresFin) return prochaineApres(c, Date.now() + 3600_000); // l'émission du jour se termine : la suivante
   if (!c.actif || c.mode_test) return null; // en mode test, rien n'est annoncé au public
   const [h, m] = String(c.heure || "20:00").split(":").map(Number);
   for (let k = 0; k < 8; k++) {
@@ -78,6 +97,17 @@ function prochaine(c: Config, e: Row | null) {
     if (!c.jours.includes(j.wd)) continue;
     const d = zurich(j.y, j.m, j.j, h || 20, m || 0);
     if (d.getTime() > Date.now() - 10 * 60_000) return { debut: d.toISOString(), titre: null };
+  }
+  return null;
+}
+function prochaineApres(c: Config, t: number) {
+  if (!c.actif || c.mode_test) return null;
+  const [h, m] = String(c.heure || "20:00").split(":").map(Number);
+  for (let k = 0; k < 9; k++) {
+    const j = jourZurich(new Date(t + k * 86400e3));
+    if (!c.jours.includes(j.wd)) continue;
+    const d = zurich(j.y, j.m, j.j, h || 20, m || 0);
+    if (d.getTime() > t) return { debut: d.toISOString(), titre: null };
   }
   return null;
 }
@@ -194,8 +224,9 @@ Deno.serve(async (req) => {
 
     if (action === "articles") {
       const e = await emissionCourante(redaction);
-      const [a, o] = await Promise.all([articlesQuestions(e), offre()]);
-      return json({ ok: true, role, ...a, prochaine: prochaine(c, e), offre: o }, 200, h);
+      const [a, o] = await Promise.all([articlesQuestions(e, c), offre()]);
+      // pour la prochaine émission : on n'annonce pas celle qui est en train de finir
+      return json({ ok: true, role, ...a, prochaine: a.pour === "prochaine" && e?.statut === "direct" ? prochaine(c, null, true) : prochaine(c, e), offre: o }, 200, h);
     }
     if (action === "emissions") {
       let q = db.from("pc_emissions").select("id,titre,date_emission,deroule,debut_reel,fin,chapitres,test").eq("statut", "terminee");
@@ -245,11 +276,14 @@ Deno.serve(async (req) => {
       const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
       // l'article choisi dans l'onglet Questions (seulement un des articles proposés)
       let art: Row = null;
-      if (action === "question" && b.article_id) art = ((await articlesQuestions(e)).articles || []).find((a: Row) => a.id === String(b.article_id)) || null;
-      const { data, error } = await db.from("pc_questions").insert({ emission_id: e && (e.statut === "direct" || action === "manitou") ? e.id : null, source: action === "manitou" ? "manitou" : "site",
+      const aq = action === "question" ? await articlesQuestions(e, c) : null;
+      if (aq && b.article_id) art = (aq.articles || []).find((a: Row) => a.id === String(b.article_id)) || null;
+      // la question va à l'émission visée (direct s'il lui reste assez de temps, émission préparée, sinon la prochaine : emission_id vide)
+      const cible = action === "manitou" ? e?.id ?? null : aq?.emission_id ?? null;
+      const { data, error } = await db.from("pc_questions").insert({ emission_id: cible, source: action === "manitou" ? "manitou" : "site",
         auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2, article_id: art?.id || null, article_titre: art?.titre || null }).select("id").limit(1);
       if (error) return json({ ok: false, why: "Enregistrement impossible, réessayez." }, 500, h);
-      return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: e?.statut === "direct" }, 200, h);
+      return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: !!e && e.statut === "direct" && cible === e.id }, 200, h);
     }
 
     if (action === "telegram_code") {
