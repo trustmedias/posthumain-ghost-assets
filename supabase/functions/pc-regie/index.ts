@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
       const cfg = await sauverConfig({ telegram: { actif: true, bot: me.result.username, chaine: b.chaine != null ? String(b.chaine) : c.telegram.chaine, lien_groupe: b.lien_groupe != null ? String(b.lien_groupe) : c.telegram.lien_groupe } });
       return json({ ok: true, bot: me.result.username, config: cfg }, 200, h);
     }
-    if (action === "mail_test") return json(await realisateur({ action: "mail_test" }), 200, h);
+    if (action === "mail_recap" || action === "mail_lancement") return json(await realisateur({ action }), 200, h);
     if (action === "prochaine") {
       const [hh, mm] = String(c.heure || "20:00").split(":").map(Number);
       for (let k = 0; k < 8; k++) { const j = jourZurich(new Date(Date.now() + k * 86400e3)); if (c.jours.includes(j.wd)) { const d = zurich(j.y, j.m, j.j, hh || 20, mm || 0); if (d.getTime() > Date.now()) return json({ ok: true, debut: d.toISOString() }, 200, h); } }

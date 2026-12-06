@@ -78,7 +78,9 @@ export const DEFAUT = {
   manitou: { mots_max: 40, interventions_max: 2, invocation_premium: true },
   jonathan: { seuil_votes: 5, attente_min: 5 },
   push: { actif: false, jours: [3, 6] },
-  mail: { actif: false, frequence: "hebdo", jour: 4, cible: "status:free", newsletter: "", dernier: "" },
+  // récap de l'émission : jour (0 = dimanche) et heure ; mode « brouillon » (relu puis envoyé à la main) ou « envoi » (part tout seul) ;
+  // eviter : pas le jour du Grand Format ni du best-of du mois
+  mail: { actif: false, jour: 0, heure: "10:00", mode: "brouillon", eviter: true, newsletter: "", dernier: "", derniere_emission: 0 },
   telegram: { actif: false, chaine: "", bot: "", lien_groupe: "" },
   // Dynamique du plateau (reprise des leçons du Brenda Cole Show, 06/12/2026) : on se coupe la parole, on rit derrière.
   dynamique: { interruptions_pct: 12, chevauchements_pct: 10, rires_pct: 20, chevauche_ms: [300, 450], interruption_ms: [150, 280], pause_ms: 100, rires_volume: 0.28 },
