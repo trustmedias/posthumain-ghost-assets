@@ -511,3 +511,68 @@ button { font: inherit; color: inherit; }
 .pc-art.ferme { cursor: not-allowed; opacity: .45; filter: grayscale(1); min-height: 48px; }
 .pc-art.ferme img, .pc-art.ferme .pc-art-ph { width: 36px; height: 36px; flex-basis: 36px; }
 .pc-art.ferme .t { text-decoration: line-through; text-decoration-color: var(--sourd); font-weight: 500; }
+/* FAQ (06/12/2026) */
+.pc-faq { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.pc-faq-q { border: 1px solid rgba(var(--signal-rgb), .18); background: rgba(0, 0, 0, .22); }
+:host([data-mode="light"]) .pc-faq-q { background: #fff; }
+.pc-faq-q[open] { border-color: rgba(var(--signal-rgb), .45); box-shadow: inset 2px 0 0 var(--signal); }
+.pc-faq-q summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 13px 14px; font-weight: 700; color: var(--fort); font-size: 15.5px; line-height: 1.35; }
+.pc-faq-q summary::-webkit-details-marker { display: none; }
+.pc-faq-q summary::after { content: "+"; margin-left: auto; font-family: var(--mono); color: var(--signal); font-size: 18px; line-height: 1; }
+.pc-faq-q[open] summary::after { content: "−"; }
+.pc-faq-q summary .n { flex: none; font-family: var(--mono); font-size: 11.5px; color: var(--signal); letter-spacing: .06em; }
+.pc-faq-r { padding: 0 14px 12px 40px; font-size: 15px; line-height: 1.6; color: var(--texte); }
+.pc-faq-r p { margin: 0 0 10px; }
+.pc-merci { margin: 16px 0 0; font-family: var(--mono); font-size: 13px; color: var(--signal); letter-spacing: .02em; }
+.pc-merci::before { content: "> "; opacity: .7; }
+/* cinq onglets sur téléphone */
+@media (max-width: 859px) { .pc-onglets { grid-template-columns: repeat(5, 1fr); } .pc-onglet { font-size: 9px; letter-spacing: .06em; padding: 6px 0; } }
+/* ======================================================================================================
+   PAGE « À PROPOS » (06/12/2026) — la page de présentation du Plateau (posthumain.com/podcast/#apropos), reprise par la newsletter de
+   lancement et envoyée aux médias : ouverture avec le plateau en direct, l'idée de Jonathan, comment ça marche, le casting, l'avertissement,
+   le coût et les abonnés, la FAQ.
+   ====================================================================================================== */
+.ap .pc-carte { padding: 22px 18px; }
+@media (min-width: 640px) { .ap .pc-carte { padding: 30px 28px; } }
+.ap-titre { font-family: var(--mono); font-size: 29px; line-height: 1.12; font-weight: 700; letter-spacing: -.02em; color: var(--fort); margin: 4px 0 14px; text-shadow: 0 0 26px rgba(var(--signal-rgb), .2); }
+.ap-titre em { font-style: normal; color: var(--signal); text-shadow: 0 0 18px rgba(var(--signal-rgb), .55); }
+@media (min-width: 640px) { .ap-titre { font-size: 44px; } }
+:host([data-mode="light"]) .ap-titre, :host([data-mode="light"]) .ap-titre em { text-shadow: none; }
+.ap-chapo { font-size: 17.5px; line-height: 1.55; color: var(--texte); margin: 0 0 18px; max-width: 640px; }
+.ap-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.ap-cta .pc-btn { flex: 1 1 200px; }
+.ap-idee > p.ap-devise, .ap-devise { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--mono); font-size: 30px; font-weight: 700; letter-spacing: -.01em; margin: 6px 0 14px; color: var(--fort); }
+.ap-devise span:nth-child(2) { color: var(--signal); text-shadow: 0 0 16px rgba(var(--signal-rgb), .5); }
+@media (min-width: 640px) { .ap-idee > p.ap-devise { font-size: 40px; } }
+.ap-idee > p { font-size: 16.5px; line-height: 1.6; }
+.ap-frise { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; margin: 20px 0; background: rgba(var(--signal-rgb), .2); border: 1px solid rgba(var(--signal-rgb), .2); }
+@media (min-width: 640px) { .ap-frise { grid-template-columns: repeat(4, 1fr); } }
+.ap-frise div { position: relative; padding: 14px 26px 12px 12px; background: var(--plaque); }
+.ap-frise div::before { content: "▲"; position: absolute; top: 12px; right: 12px; font-size: 10px; color: var(--signal); }
+.ap-frise b { display: block; font-family: var(--mono); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--signal); margin-bottom: 4px; }
+.ap-frise span { font-size: 14px; color: var(--gris); }
+.ap-citation { margin: 6px 0 0; padding: 18px 18px 16px; border-left: 2px solid var(--signal); background: rgba(var(--signal-rgb), .06); }
+.ap-citation p { margin: 0 0 14px; font-size: 18px; line-height: 1.55; color: var(--fort); font-style: italic; }
+.ap-citation footer { display: flex; align-items: center; gap: 12px; }
+.ap-citation img { width: 44px; height: 44px; object-fit: cover; border: 1px solid var(--signal); box-shadow: 0 0 12px rgba(var(--signal-rgb), .35); }
+.ap-citation footer span { display: flex; flex-direction: column; font-size: 13px; color: var(--gris); line-height: 1.3; }
+.ap-citation footer b { font-family: var(--mono); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--fort); }
+.ap-etapes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+@media (min-width: 640px) { .ap-etapes { grid-template-columns: repeat(2, 1fr); } }
+.ap-etapes li { position: relative; padding: 16px 16px 14px 56px; border: 1px solid rgba(var(--signal-rgb), .18); background: rgba(0, 0, 0, .2); }
+:host([data-mode="light"]) .ap-etapes li { background: #fff; }
+.ap-etapes .n { position: absolute; left: 14px; top: 14px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--signal); border: 1px solid var(--signal); box-shadow: 0 0 10px rgba(var(--signal-rgb), .3); }
+.ap-etapes b { font-family: var(--mono); font-size: 13.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--fort); }
+.ap-etapes p { margin: 4px 0 0; font-size: 15px; color: var(--texte); line-height: 1.5; }
+.ap-casting { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.ap-perso { position: relative; padding: 14px; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-top: 2px solid var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 70%); }
+.ap-mono { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--c); border: 1px solid var(--c); margin-bottom: 10px; text-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); }
+:host([data-mode="light"]) .ap-mono { color: color-mix(in srgb, var(--c) 70%, #000); text-shadow: none; }
+.ap-perso b { display: block; font-family: var(--mono); font-size: 14px; letter-spacing: .05em; text-transform: uppercase; color: var(--fort); }
+.ap-perso small { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--sourd); margin: 2px 0 8px; }
+.ap-perso p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--gris); }
+.ap-alerte { margin: 0 0 16px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--ambre) 55%, transparent); border-left: 3px solid var(--ambre); background: rgba(255, 176, 32, .07); font-size: 15px; line-height: 1.5; color: var(--texte); }
+.ap-alerte b { font-family: var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ambre); margin-right: 4px; }
+.ap-soutien p { font-size: 16px; line-height: 1.6; }
+.ap-merci { font-family: var(--mono); font-size: 14px !important; color: var(--signal); }
+.ap-merci::before { content: "> "; opacity: .7; }
