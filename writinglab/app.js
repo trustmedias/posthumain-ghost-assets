@@ -7238,10 +7238,16 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       return '<div class="st-em"><div style="flex:1;min-width:0"><a href="' + esc(a.url) + '" target="_blank" rel="noopener" data-stop="1"><b>' + esc(a.titre) + '</b></a> ' + (a.premium ? pcTag('premium', 'g') : '') + (a.actu_premium ? pcTag('actu premium', 'g') : '') + '<br><span class="st-small">' + esc(f.resume || a.chapo || '') + '</span>' +
         (secs.length ? '<details style="margin-top:6px"><summary class="st-small">Fiche : ' + secs.length + ' section' + pl(secs.length) + ' résumée' + pl(secs.length) + ' (ce que lisent les IA)</summary>' + secs.map(function (s) { return '<div class="st-q"><b>a' + (i + 1) + esc(s.id) + ' · ' + esc(s.titre) + '</b><div class="st-small">' + esc(s.resume) + '</div>' + ((s.citations || []).length ? '<div class="st-small"><i>' + esc(s.citations.join(' ')) + '</i></div>' : '') + '</div>'; }).join('') + '</details>' : '') + '</div></div>';
     }).join('') || '<p class="muted">Dossier en préparation…</p>';
+    if (d.vote) {
+      var vt = d.vote.tour || {}, vd = d.vote.dernier;
+      h += '<h2>Vote des abonnés (évoqué une ou deux fois au plus)</h2>' + (vt.mois ? '<p class="st-small">' + esc(vt.phase || '') + ' · ' + (vt.jours_restants || 0) + ' jour(s) restants · ' + (vt.votants || 0) + ' votant(s)' + (d.vote.premium ? ' sur plus de ' + d.vote.premium + ' abonnés premium' : '') + '</p>' : '') +
+        ((vt.candidats || []).map(function (c) { return '<div class="st-q">' + esc(c.titre) + ' <span class="st-small">' + (c.proposant ? 'proposé par ' + esc(c.proposant) + ' · ' : '') + c.votes + ' vote' + pl(c.votes) + '</span></div>'; }).join('')) +
+        (vd ? '<p class="st-small">Dernier gagnant (' + esc(vd.mois) + ') : « ' + esc(vd.titre) + ' »' + (vd.publie ? ', publié' : ', en préparation') + '</p>' : '');
+    }
     if ((d.questions_avance || []).length) h += '<h2>Questions reçues d’avance</h2>' + d.questions_avance.map(function (q) { return '<div class="st-q"><b>' + esc(q.auteur_nom || 'Auditeur') + '</b> : ' + esc(q.texte) + '</div>'; }).join('');
     if (dr.blocs) {
       h += '<h2>Déroulé</h2>' + (dr.sommaire && dr.sommaire.length ? '<p class="st-small">Sommaire annoncé : ' + esc(dr.sommaire.join(' · ')) + '</p>' : '');
-      h += dr.blocs.map(function (b, i) { return '<div class="st-q"><b>' + (i + 1) + '. ' + esc(b.titre) + '</b>' + (b.conclusion ? ' ' + pcTag('🔒 conclusion premium', 'a') : '') + '<div class="st-small">' + ((b.tours || []).map(function (t) { var p = pcPerso(t.voix); return esc(p.emoji + ' ' + (t.intention || '')) + ((t.sections || []).length ? ' <span style="opacity:.6">[' + esc(t.sections.join(', ')) + ']</span>' : ''); }).join('<br>')) + '</div></div>'; }).join('');
+      h += dr.blocs.map(function (b, i) { return '<div class="st-q"><b>' + (i + 1) + '. ' + esc(b.titre) + '</b>' + (b.conclusion ? ' ' + pcTag('🔒 conclusion premium', 'a') : '') + '<div class="st-small">' + ((b.tours || []).map(function (t) { var p = pcPerso(t.voix); return esc(p.emoji + ' ' + (t.intention || '')) + (t.vote ? ' 🗳️' : '') + ((t.sections || []).length ? ' <span style="opacity:.6">[' + esc(t.sections.join(', ')) + ']</span>' : ''); }).join('<br>')) + '</div></div>'; }).join('');
     }
     return h;
   }
