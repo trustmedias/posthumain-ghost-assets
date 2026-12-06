@@ -505,3 +505,9 @@ button { font: inherit; color: inherit; }
 :host([data-mode="light"]) .pc-toast { background: #fff; color: #00602e; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
 .pc-test { font-family: var(--mono); font-size: 12.5px; letter-spacing: .02em; }
 @media (prefers-reduced-motion: reduce) { .pc-ecouter::after, .pc-sous-titre::after { animation: none; } }
+/* fin du direct : articles du direct grisés, questions closes (06/12/2026) */
+.pc-closes { margin: 4px 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.pc-etape.ferme { color: var(--sourd); } .pc-etape.ferme span { border-color: var(--trait); color: var(--sourd); background: transparent; }
+.pc-art.ferme { cursor: not-allowed; opacity: .45; filter: grayscale(1); min-height: 48px; }
+.pc-art.ferme img, .pc-art.ferme .pc-art-ph { width: 36px; height: 36px; flex-basis: 36px; }
+.pc-art.ferme .t { text-decoration: line-through; text-decoration-color: var(--sourd); font-weight: 500; }
