@@ -55,7 +55,12 @@ async function dossier(e: Em, c: Config) {
     posts = ((await ghost(`/posts/?filter=${encodeURIComponent("status:published")}&limit=6&order=published_at%20desc&${champs}`))?.posts || []).filter((p: { email_only: boolean }) => !p.email_only).slice(0, e.mode === "pilote" ? 2 : 4);
     source = "derniers";
   }
-  const { data: qs } = await db.from("pc_questions").select("id,auteur_nom,texte,premium,article_titre").is("emission_id", null).eq("statut", "acceptee").in("source", ["site", "telegram"]).order("priorite", { ascending: false }).order("created_at").limit(6);
+  const { data: qs } = await db.from("pc_questions").select("id,auteur_nom,texte,premium,article_titre,article_id").is("emission_id", null).eq("statut", "acceptee").in("source", ["site", "telegram"]).order("priorite", { ascending: false }).order("created_at").limit(6);
+  // une question posée sur un article qui n'est pas dans la sélection (publié un autre jour) : on ajoute cet article au dossier
+  const manquants = [...new Set((qs || []).map((q: Em) => q.article_id).filter((id: string) => id && !posts.some((p) => p.id === id)))].slice(0, 2);
+  const ajoutes: Em[] = [];
+  for (const id of manquants) { try { const p = (await ghost(`/posts/${id}/?${champs.replace("fields=", "fields=status,")}`))?.posts?.[0]; if (p && p.status === "published" && !p.email_only) ajoutes.push(p); } catch (_) { /* article introuvable : la question reste, sans fiche */ } }
+  if (ajoutes.length) posts = [...posts.slice(0, 5 - ajoutes.length), ...ajoutes];
   // chaque article : sa fiche section par section (faite une fois, gardée), à la place du texte complet
   const articles = await Promise.all(posts.slice(0, 5).map(async (p) => {
     const a: Em = articleDuPost(p);
@@ -703,7 +708,8 @@ async function jingleHumain(e: Em, c: Config) {
 }
 async function questionsEnAttente(e: Em) {
   // émission de test : seulement les questions posées pendant elle (jamais celles du public gardées pour la vraie émission)
-  const { data } = await db.from("pc_questions").select("*").or(e.test ? `emission_id.eq.${e.id}` : `emission_id.eq.${e.id},emission_id.is.null`).in("statut", ["acceptee", "troll"]).order("priorite", { ascending: false }).order("created_at").limit(20);
+  // seulement les questions adressées à CETTE émission : celles posées dans ses dernières minutes (emission_id vide) vont à la suivante
+  const { data } = await db.from("pc_questions").select("*").eq("emission_id", e.id).in("statut", ["acceptee", "troll"]).order("priorite", { ascending: false }).order("created_at").limit(20);
   return data || [];
 }
 async function derniereInsertion(e: Em): Promise<number> {

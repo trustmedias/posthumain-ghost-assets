@@ -72,7 +72,7 @@ export const DEFAUT = {
   duree_min: 20,
   preparation_min: 60,
   paliers: { actif: false, seuils: [{ premium: 0, soirs: 2 }, { premium: 150, soirs: 3 }, { premium: 300, soirs: 5 }], ordre: [3, 6, 5, 2, 4] },
-  questions: { max_par_auditeur: 3, longueur_max: 280, evaporation: 3, trolls_charries_max: 1, intervalle_s: 60 },
+  questions: { max_par_auditeur: 3, longueur_max: 280, evaporation: 3, trolls_charries_max: 1, intervalle_s: 60, fin_direct_min: 5 }, // fin_direct_min : dans les dernières minutes du direct, les questions vont à l'émission suivante
   ecoute: { anonyme_s: 180, gratuit_s: 600 },
   budget: { par_emission_usd: 6, mensuel_usd: 60 },
   manitou: { mots_max: 40, interventions_max: 2, invocation_premium: true },
