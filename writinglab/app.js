@@ -505,6 +505,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     "#wl .st-tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}#wl .st-tot>div{padding:10px 12px;border-radius:12px;background:#f3ead6;border:1px solid #d8cfbd;display:flex;flex-direction:column;gap:2px}#wl .st-tot b{font-size:22px;color:#1f1a12}#wl .st-tot span{font-size:12.5px;color:#6b6152}" +
     "#wl .st-bar{position:relative;display:flex;justify-content:space-between;padding:7px 10px;margin:4px 0;border-radius:8px;background:#efe6d0;overflow:hidden;font-size:14px}#wl .st-bar i{position:absolute;left:0;top:0;bottom:0;background:rgba(10,122,69,.18)}#wl .st-bar span,#wl .st-bar b{position:relative}" +
     "#wl .st-j>div{font:13px/1.45 ui-monospace,monospace;padding:6px 0;border-top:1px solid #e3dac8;color:#1f1a12}#wl .st-j>div span{display:block;color:#7a6e58;font-size:11.5px}#wl .st-j .alerte{color:#7a4b00}#wl .st-j .erreur{color:#9b1c33}" +
+    "#wl .st-int{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:12px;margin:0 0 14px;font-size:15px;color:#1f1a12}#wl .st-int.test{background:#fff6e0;border:1px dashed #e0a020}#wl .st-int.public{background:#e6f6ec;border:1px solid #7cc79a}#wl .st-int>div{flex:1 1 220px}" +
     "#wl .st-mic{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}#wl .st-micb{width:220px;max-width:100%;min-height:64px;border-radius:999px;border:0;background:#1f1a12;color:#fff;font:700 17px Inter,sans-serif;cursor:pointer}#wl .st-micb.on{background:#d42a44;animation:stmic 1.2s ease-in-out infinite}@keyframes stmic{50%{box-shadow:0 0 0 10px rgba(212,42,68,.18)}}#wl .st-micb.ld{opacity:.6}";
   var CSS_CLAIR_MAIN = "#wl.wl-clair .floor svg rect[fill=\"#0a0806\"]{fill:#ddd5c6}\n#wl.wl-clair .floor svg rect[fill=\"#100d09\"]{fill:#e9e2d5}\n#wl.wl-clair .floor svg rect[fill=\"#16110b\"]{fill:#f7f0e4}\n#wl.wl-clair .floor svg rect[fill=\"#0b1216\"]{fill:#ebf2f6}\n#wl.wl-clair .floor svg rect[fill=\"#120e19\"]{fill:#f1ecf7}\n#wl.wl-clair .floor svg rect[fill=\"#0c1414\"]{fill:#e9f4f3}\n#wl.wl-clair .floor svg rect[fill=\"#0f140c\"]{fill:#eff5e9}\n#wl.wl-clair .floor svg rect[fill=\"#0c0f16\"]{fill:#ebeef7}\n#wl.wl-clair .floor svg rect[fill=\"#0a0d0b\"]{fill:#eef2ef}\n#wl.wl-clair .floor svg rect[fill=\"#16100c\"]{fill:#f8efe7}\n#wl.wl-clair .floor svg rect[fill=\"#110d07\"]{fill:#f5efe3}\n#wl.wl-clair .floor svg rect[fill=\"#08120f\"]{fill:#e7f4ef}\n#wl.wl-clair .floor svg rect[stroke=\"rgba(243,236,224,.16)\"]{stroke:rgba(31,26,18,.2)}\n#wl.wl-clair .floor svg path[stroke=\"rgba(0,0,0,.6)\"]{stroke:rgba(60,45,20,.1)}\n#wl.wl-clair .floor svg path[stroke=\"rgba(255,190,90,.18)\"]{stroke:rgba(150,100,30,.38)}\n#wl.wl-clair .floor svg pattern path[stroke=\"rgba(255,255,255,.035)\"]{stroke:rgba(31,26,18,.06)}\n#wl.wl-clair .floor svg pattern path[stroke=\"rgba(255,190,90,.05)\"]{stroke:rgba(150,100,30,.12)}\n#wl.wl-clair .tip,#wl.wl-clair .paper{box-shadow:0 12px 40px rgba(60,45,20,.22)}\n#wl.wl-clair :where(p,li,b,strong,em,i,figcaption,code,pre){color:inherit!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair :where(h1,h2,h3,h4,h5,h6){color:rgba(31,26,18,.82)!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair a:not(.btn):not(.chip){color:#0a7a45!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair p.muted,#wl.wl-clair p.hint,#wl.wl-clair p.cz-s{color:rgba(31,26,18,.68)!important;-webkit-text-fill-color:currentColor!important}\n#wl.wl-clair .mls-btn,#wl.wl-clair .mls-av{color:#fff!important;-webkit-text-fill-color:#fff!important}";
   CSS_CLAIR_MAIN += "\n#wl.wl-clair .ml .ml-save{background:linear-gradient(180deg,transparent,rgba(247,240,228,.96) 30%)}\n#wl.wl-clair .ml label.ml-l{color:rgba(31,26,18,.85)}\n#wl.wl-clair .ml .ml-b,#wl.wl-clair .ml .ml-col{border-color:rgba(31,26,18,.15)}"; // ✉️ Mails marketing en mode clair
@@ -7087,7 +7088,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     salles.forEach(function (x) { s += '<rect x="' + x.x + '" y="' + x.y + '" width="' + x.w + '" height="' + x.h + '" rx="10" fill="' + x.f + '"/><rect x="' + x.x + '" y="' + x.y + '" width="' + x.w + '" height="' + x.h + '" rx="10" fill="url(#stmousse)"/><rect x="' + x.x + '" y="' + x.y + '" width="' + x.w + '" height="' + x.h + '" rx="10" fill="none" stroke="rgba(243,236,224,.16)" stroke-width="5"/><text class="roomname" x="' + (x.x + 16) + '" y="' + (x.y + 26) + '">' + esc(x.n) + '</text>'; });
     [[520, 530], [1345, 335], [1345, 530]].forEach(function (p) { s += '<rect x="' + (p[0] - 30) + '" y="' + (p[1] - 4) + '" width="60" height="8" fill="#0a0806"/>'; });
     // ON AIR
-    s += '<g data-act="studio-doc" data-id="antenne" class="st-el" transform="translate(800,52)"><title>Antenne : lancer, suivre et piloter l’émission</title><rect width="170" height="44" rx="8" fill="' + (direct ? '#7a0f1f' : '#2a1d22') + '" stroke="' + (direct ? '#ff3d5a' : 'rgba(255,255,255,.12)') + '" stroke-width="2"' + (direct ? ' filter="url(#sglow)"' : '') + '/><text x="85" y="23" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace,monospace" font-weight="800" font-size="20" letter-spacing="3" fill="' + (direct ? '#ffd5dc' : 'rgba(243,236,224,.35)') + '">' + (direct ? '● ON AIR' : prep ? 'PRÉPARATION' : 'OFF AIR') + '</text></g>';
+    s += '<g data-act="studio-doc" data-id="antenne" class="st-el" transform="translate(800,52)"><title>Antenne : lancer, suivre et piloter l’émission</title><rect width="170" height="44" rx="8" fill="' + (direct ? (e.test ? '#5a3d05' : '#7a0f1f') : '#2a1d22') + '" stroke="' + (direct ? (e.test ? '#ffb020' : '#ff3d5a') : 'rgba(255,255,255,.12)') + '" stroke-width="2"' + (direct ? ' filter="url(#sglow)"' : '') + '/><text x="85" y="23" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace,monospace" font-weight="800" font-size="20" letter-spacing="3" fill="' + (direct ? (e.test ? '#ffe2a8' : '#ffd5dc') : 'rgba(243,236,224,.35)') + '">' + (direct ? (e.test ? '● TEST' : '● ON AIR') : prep ? 'PRÉPARATION' : 'OFF AIR') + '</text></g>' +
+      (cfg.mode_test ? '<text x="885" y="112" text-anchor="middle" class="lbl2" style="font-size:12px;fill:#ffb020">🧪 mode test : privé</text>' : '');
     // la table ronde et les sièges
     var cx = 520, cy = 250, R = 95, RX = 230;
     s += '<g data-act="studio-doc" data-id="sujets" class="st-el"><title>Sujets : les articles de la veille et le déroulé</title><ellipse cx="' + cx + '" cy="' + cy + '" rx="' + RX + '" ry="' + R + '" fill="#2a2030" stroke="rgba(255,255,255,.1)" stroke-width="3"/><ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (RX - 26) + '" ry="' + (R - 22) + '" fill="none" stroke="rgba(192,139,255,.14)" stroke-width="2" stroke-dasharray="6 8"/>' +
@@ -7125,7 +7127,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function studioCartes() {
     var r = pcR(), e = pcEm();
     var info = {
-      antenne: e ? (PC_ST[e.statut] || [e.statut])[0] + (e.titre ? ' · ' + e.titre : '') : 'aucune émission : lancez un pilote',
+      antenne: (r && r.config.mode_test ? '🧪 mode test · ' : '📣 public · ') + (e ? (PC_ST[e.statut] || [e.statut])[0] + (e.titre ? ' · ' + e.titre : '') : 'aucune émission en cours'),
       micro: e && e.statut === 'direct' ? 'ouvert pendant le direct' + (r.votes_jonathan ? ' · ' + r.votes_jonathan + ' vote' + pl(r.votes_jonathan) + ' « on veut Jonathan »' : '') : 's’ouvre pendant le direct',
       file: r ? ((r.questions || []).filter(function (q) { return q.statut === 'acceptee' || q.statut === 'attente'; }).length + ' en attente · ' + (r.questions || []).filter(function (q) { return q.statut === 'troll' || q.statut === 'ecartee'; }).length + ' écartées') : '…',
       sujets: e && e.dossier ? ((e.dossier.articles || []).length + ' article' + pl((e.dossier.articles || []).length) + (e.deroule ? ' · ' + (e.deroule.blocs || []).length + ' blocs' : '')) : 'articles de la veille et déroulé',
@@ -7160,9 +7162,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var e = r.emission, h = '', vif = e && ['preparation', 'prete', 'direct'].indexOf(e.statut) >= 0;
     var sante = r.sante || {}, manque = [['anthropic', 'Anthropic (Opus, le Manitou)'], ['openai', 'OpenAI (GPT)'], ['google', 'Google (Gemini)'], ['deepseek', 'DeepSeek'], ['elevenlabs', 'ElevenLabs (voix)']].filter(function (k) { return !sante[k[0]]; });
     if (manque.length) h += '<div class="lead">🔑 Clés absentes : ' + manque.map(function (k) { return k[1]; }).join(', ') + '. Les IA concernées restent hors du plateau.</div>';
+    h += pcInterrupteur(r.config);
     if (e) {
       var st = PC_ST[e.statut] || [e.statut, ''];
-      h += '<div class="kick">' + (e.mode === 'pilote' ? 'Pilote' : 'Émission') + (e.test ? ' d’essai' : '') + ' n° ' + e.id + ' · ' + esc(pcHeure(e.debut)) + '</div><h1>' + esc(e.titre || 'Titre en préparation…') + '</h1>';
+      h += '<div class="kick">' + (e.mode === 'pilote' ? 'Pilote' : e.test ? '🧪 Émission de test' : '📣 Émission publique') + ' n° ' + e.id + ' · ' + esc(pcHeure(e.debut)) + '</div><h1>' + esc(e.titre || 'Titre en préparation…') + '</h1>';
       h += '<p class="meta">' + pcTag(st[0], st[1]) + (e.statut === 'preparation' ? ' étape : ' + esc(e.etape || '') : '') + ' · coût ' + pcTag('$' + Number(e.cout_usd || 0).toFixed(2)) + (e.budget_atteint ? ' ' + pcTag('budget atteint', 'r') : '') + '</p>';
       if (e.erreur) h += '<div class="warn">⚠️ ' + esc(e.erreur) + '</div>';
       if (vif) {
@@ -7171,7 +7174,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         if (e.statut === 'direct') h += '<h2>Faire intervenir</h2><div class="st-form"><input class="in" id="pc-inj" maxlength="400" placeholder="Une question de la régie, ou une consigne pour le Grand Manitou"><div class="st-row"><button class="btn small go" data-act="pc-inj" data-id="question_ajouter">💬 Poser au plateau</button><button class="btn small" data-act="pc-inj" data-id="manitou">🔮 Invoquer le Grand Manitou</button></div></div>';
       }
       if (e.replay_url) h += '<h2>Écouter</h2><audio controls preload="none" src="' + esc(e.replay_url) + '" style="width:100%"></audio>';
-      else if (e.statut === 'direct') h += '<p><a class="btn small" href="/podcast/" target="_blank" rel="noopener" data-stop="1">🎧 Écouter le direct sur /podcast</a></p>';
+      else if (e.statut === 'direct') h += '<p><a class="btn small" href="/podcast/" target="_blank" rel="noopener" data-stop="1">🎧 Écouter le direct sur /podcast' + (e.test ? ' (visible par vous seul)' : '') + '</a></p>';
       var segs = (r.segments || []).filter(function (s) { return s.origine !== 'fond'; }), cur = pcCourant(), now = pcNow();
       if (segs.length) {
         h += '<h2>Timeline · ' + segs.filter(function (s) { return s.statut === 'pret' || s.statut === 'joue'; }).length + ' / ' + segs.length + ' répliques prêtes</h2><div class="st-tl">';
@@ -7188,14 +7191,20 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       }
     }
     if (!vif) {
-      h += '<h2>Lancer</h2><p class="st-small">Le pilote prépare une émission complète sur les derniers articles sans la diffuser : à écouter ici. Le direct d’essai passe sur /podcast mais n’entre pas dans les replays publics.</p>' +
-        '<div class="st-grid"><label>Type<select class="in" id="pcl-mode"><option value="pilote">🧪 Pilote (pas diffusé)</option><option value="essai">🔴 Direct d’essai</option><option value="public">📣 Direct public</option></select></label>' +
+      h += '<h2>Lancer</h2><p class="st-small">' + (r.config.mode_test ? '🧪 Mode test : le direct passe sur /podcast <b>pour vous seul</b> (connecté avec votre compte de rédacteur en chef), sans push, sans Telegram, sans replay public.' : '📣 Mode public : le direct passe sur /podcast <b>pour tout le monde</b>, avec la push et Telegram si vous les avez activés.') + ' Le pilote prépare l’émission sans direct, à écouter ici.</p>' +
+        '<div class="st-grid"><label>Type<select class="in" id="pcl-mode"><option value="direct">🔴 Direct' + (r.config.mode_test ? ' (test, privé)' : ' (public)') + '</option><option value="pilote">🎧 Pilote (préparé, pas de direct)</option></select></label>' +
         '<label>Durée (min)<input class="in" id="pcl-duree" type="number" min="3" max="60" value="5" inputmode="numeric"></label><label>Dans (min)<input class="in" id="pcl-dans" type="number" min="0" max="240" value="0" inputmode="numeric"></label></div>' +
         '<button class="btn go" data-act="pc-lancer">🚀 Lancer</button>';
     }
     var ems = (r.emissions || []).filter(function (x) { return !e || x.id !== e.id; });
-    if (ems.length) h += '<h2>Émissions précédentes</h2>' + ems.slice(0, 10).map(function (x) { var st = PC_ST[x.statut] || [x.statut, '']; return '<div class="st-em"><div><b>' + esc(x.titre || 'Sans titre') + '</b><br><span class="st-small">' + esc(pcHeure(x.debut_reel || x.debut)) + ' · ' + (x.mode === 'pilote' ? 'pilote' : x.test ? 'essai' : 'public') + ' · $' + Number(x.cout_usd || 0).toFixed(2) + '</span> ' + pcTag(st[0], st[1]) + '</div>' + (x.replay_url ? '<audio controls preload="none" src="' + esc(x.replay_url) + '"></audio>' : '') + '</div>'; }).join('');
+    // (les émissions de test portent 🧪 dans la liste)
+    if (ems.length) h += '<h2>Émissions précédentes</h2>' + ems.slice(0, 10).map(function (x) { var st = PC_ST[x.statut] || [x.statut, '']; return '<div class="st-em"><div><b>' + esc(x.titre || 'Sans titre') + '</b><br><span class="st-small">' + esc(pcHeure(x.debut_reel || x.debut)) + ' · ' + (x.mode === 'pilote' ? 'pilote' : x.test ? '🧪 test' : '📣 public') + ' · $' + Number(x.cout_usd || 0).toFixed(2) + '</span> ' + pcTag(st[0], st[1]) + '</div>' + (x.replay_url ? '<audio controls preload="none" src="' + esc(x.replay_url) + '"></audio>' : '') + '</div>'; }).join('');
     return h;
+  }
+  function pcInterrupteur(c) {
+    // 🧪 l'interrupteur unique (06/12/2026) : même moteur, même page ; il décide seulement qui voit l'émission
+    return '<div class="st-int ' + (c.mode_test ? 'test' : 'public') + '"><div><b>' + (c.mode_test ? '🧪 Mode test' : '📣 Mode public') + '</b><br><span class="st-small">' + (c.mode_test ? 'Les émissions (automatiques ou lancées ici) ne sont visibles et audibles que par vous sur /podcast. Pas de push, pas de Telegram, pas de replay public.' : 'Les émissions sont diffusées à tous sur /podcast, avec la push et Telegram si activés.') + '</span></div>' +
+      '<button class="btn small' + (c.mode_test ? ' go' : '') + '" data-act="pc-test">' + (c.mode_test ? '📣 Passer en public' : '🧪 Repasser en test') + '</button></div>';
   }
   function pcMicro(r) {
     var e = r.emission, cfg = r.config, ouvert = e && e.statut === 'direct';
@@ -7261,7 +7270,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function pcParametres(r) {
     var c = r.config, d = c.dynamique || {}, sante = r.sante || {};
     var n = function (id, lab, v, min, max, step) { return '<label>' + lab + '<input class="in" id="' + id + '" type="number" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + esc(String(v)) + '" inputmode="decimal"></label>'; };
-    var h = '<label class="st-sw big"><input type="checkbox" id="pcp-actif"' + (c.actif ? ' checked' : '') + '> Émissions automatiques actives</label><p class="st-small">Désactivé : rien ne part tout seul, vous pouvez toujours lancer un pilote ou un direct d’essai depuis l’Antenne. Pas d’émission sans article publié la veille.</p>';
+    var h = pcInterrupteur(c) + '<label class="st-sw big"><input type="checkbox" id="pcp-actif"' + (c.actif ? ' checked' : '') + '> Émissions automatiques actives</label><p class="st-small">Désactivé : rien ne part tout seul, vous pouvez toujours lancer un pilote ou un direct d’essai depuis l’Antenne. Pas d’émission sans article publié la veille.</p>';
     h += '<h2>Quand</h2>' + pcJoursHTML('pcp-j', c.jours) + '<div class="st-grid"><label>Heure du direct<input class="in" id="pcp-heure" type="time" value="' + esc(c.heure) + '"></label>' + n('pcp-duree', 'Durée (min)', c.duree_min, 5, 60) + n('pcp-prep', 'Préparation avant (min)', c.preparation_min, 20, 180) + '</div>';
     h += '<label class="st-sw"><input type="checkbox" id="pcp-pal"' + (c.paliers && c.paliers.actif ? ' checked' : '') + '> Plus d’émissions par semaine quand le nombre d’abonnés premium augmente (paliers)</label>';
     h += '<h2>Nom</h2><div class="st-grid"><label>Nom de l’émission<input class="in" id="pcp-nom" maxlength="40" value="' + esc(c.nom) + '"></label><label>Sous-titre<input class="in" id="pcp-sous" maxlength="120" value="' + esc(c.sous_titre) + '"></label></div>';
@@ -7274,6 +7283,13 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       '<div class="st-row"><button class="btn small" data-act="pc-mail-test">✉️ M’envoyer un mail test</button></div>' + (c.mail.dernier ? '<p class="st-small">Dernier envoi : ' + esc(c.mail.dernier) + '</p>' : '');
     h += '<h2>Telegram</h2><label class="st-sw"><input type="checkbox" id="pcp-tg"' + (c.telegram.actif ? ' checked' : '') + '> Bot de questions et annonce sur la chaîne</label><div class="st-grid"><label>Chaîne d’annonce (@nom ou id)<input class="in" id="pcp-tgch" value="' + esc(c.telegram.chaine || '') + '"></label><label>Lien du groupe (facultatif)<input class="in" id="pcp-tggr" value="' + esc(c.telegram.lien_groupe || '') + '"></label></div>' +
       '<div class="st-row"><button class="btn small" data-act="pc-telegram">🤖 ' + (c.telegram.bot ? 'Rebrancher @' + esc(c.telegram.bot) : 'Brancher le bot') + '</button>' + (sante.telegram ? '' : '<span class="st-small">⚠️ Ajoutez d’abord le secret Supabase TELEGRAM_PODCAST_BOT_TOKEN.</span>') + '</div>';
+    if (c.mode_test) {
+      var lb = c.labo || {};
+      h += '<h2>🧪 Laboratoire</h2><p class="st-small">Seulement dans les émissions de test : simule la panne d’une IA pour entendre comment le plateau s’en sort (il charrie le retard, saute la réplique et continue).</p><div class="st-grid">' +
+        '<label>IA à faire tomber<select class="in" id="pcp-lpanne"><option value="">Aucune</option>' + (c.personnages || []).map(function (p) { return '<option value="' + esc(p.id) + '"' + (lb.panne === p.id ? ' selected' : '') + '>' + esc(p.emoji + ' ' + p.nom) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Type<select class="in" id="pcp-ltype"><option value="panne"' + (lb.type !== 'retard' ? ' selected' : '') + '>Ne répond pas</option><option value="retard"' + (lb.type === 'retard' ? ' selected' : '') + '>Trop lente pour le direct</option></select></label>' +
+        n('pcp-ltaux', 'Une réplique sur… (%)', Math.round((lb.taux == null ? 0.5 : lb.taux) * 100), 10, 100, 10) + '</div>';
+    }
     h += '<h2>Page /podcast</h2><div class="st-row"><button class="btn small" data-act="pc-publier">🌐 Publier ou mettre à jour la page</button><a class="btn small" href="/podcast/" target="_blank" rel="noopener" data-stop="1">Ouvrir</a></div>';
     return h + '<div class="st-save"><button class="btn go" data-act="pc-sauver">💾 Enregistrer les paramètres</button></div>';
   }
@@ -7292,6 +7308,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       push: { actif: coche('pcp-push'), jours: jours('pcp-pj') },
       mail: { actif: coche('pcp-mail'), frequence: val('pcp-mfreq') || 'hebdo', jour: Number(val('pcp-mjour')), cible: val('pcp-mcible') || 'status:free' },
       telegram: { actif: coche('pcp-tg'), chaine: val('pcp-tgch').trim(), lien_groupe: val('pcp-tggr').trim() },
+      labo: q('pcp-lpanne') ? { panne: val('pcp-lpanne'), type: val('pcp-ltype') || 'panne', taux: Math.max(0.1, Math.min(1, num('pcp-ltaux', 50) / 100)) } : c.labo,
     };
   }
   function pcMicroBasculer() {
@@ -7335,7 +7352,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'studio-doc': if (!S.doc || S.doc.kind !== 'studio') openDoc('studio', id); else { S.doc.id = id; paintDoc(); S.root.querySelector('.doc').scrollTop = 0; } if (!S.pc || Date.now() - (S.pc.at || 0) > 4000) pcCharger(); return true;
       case 'pc-lancer': {
         var mode = val('pcl-mode');
-        pcSimple({ action: 'lancer', mode: mode === 'pilote' ? 'pilote' : 'direct', test: mode !== 'public', duree_min: Number(val('pcl-duree')) || 5, dans_min: Number(val('pcl-dans')) || 0 }, mode === 'pilote' ? '🧪 Pilote lancé : comptez 2 à 4 minutes.' : '🚀 Émission lancée : préparation en cours.');
+        pcSimple({ action: 'lancer', mode: mode === 'pilote' ? 'pilote' : 'direct', duree_min: Number(val('pcl-duree')) || 5, dans_min: Number(val('pcl-dans')) || 0 }, mode === 'pilote' ? '🎧 Pilote lancé : comptez 2 à 4 minutes.' : (pcR().config.mode_test ? '🧪 Direct de test lancé : ouvrez /podcast dans 2 à 4 minutes.' : '🚀 Émission publique lancée : préparation en cours.'));
         return true;
       }
       case 'pc-cmd': {
@@ -7357,6 +7374,11 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'pc-plateau-sauver': {
         var ps = (pcR().config.personnages || []).map(function (p, i) { var o = Object.assign({}, p), q = S.root.querySelector('#pcpe-actif-' + i); o.actif = !!(q && q.checked); o.modele = val('pcpe-mod-' + i).trim() || p.modele; o.voix = val('pcpe-voix-' + i).trim() || p.voix; o.gain = Math.max(0.5, Math.min(1.5, Number(String(val('pcpe-gain-' + i)).replace(',', '.')) || 1)); return o; });
         pcSimple({ action: 'reglages', patch: { personnages: ps } }, '💾 Plateau enregistré.'); return true;
+      }
+      case 'pc-test': {
+        var on = !pcR().config.mode_test, goT = function () { S.clicking = ck; pcSimple({ action: 'reglages', patch: { mode_test: on } }, on ? '🧪 Mode test : les émissions restent privées.' : '📣 Mode public : les prochaines émissions sont diffusées à tous.'); };
+        if (!on) confirmer('Passer en mode public ?\n\nLes prochaines émissions seront visibles par tout le monde sur /podcast, avec la push et Telegram si vous les avez activés, et leurs replays seront publics. Une émission de test déjà lancée reste privée.').then(function (ok) { if (ok) goT(); }); else goT();
+        return true;
       }
       case 'pc-sauver': pcSimple({ action: 'reglages', patch: pcLireParametres() }, '💾 Paramètres enregistrés.'); return true;
       case 'pc-mail-test': pcSimple({ action: 'mail_test' }, function (r) { return '✉️ Mail test ' + (r.sujet ? '« ' + r.sujet + ' » ' : '') + 'envoyé.'; }); return true;

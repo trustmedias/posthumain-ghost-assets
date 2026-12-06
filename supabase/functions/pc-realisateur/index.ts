@@ -7,7 +7,7 @@
 // Le travail se fait en tâche de fond (la réponse part tout de suite) ; un verrou par émission empêche deux passages en même temps.
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
 import {
-  alerte, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS,
+  alerte, attendre, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS,
   nomFichier, parler, plateau, prevenirChefs, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
   type Config, type Perso,
 } from "./pc.ts";
@@ -157,9 +157,15 @@ async function contexte(e: Em, avant: number, n = 14) {
   return (data || []).reverse();
 }
 const nomVoix = (c: Config, v: string) => v === "jonathan" ? "Jonathan (le rédacteur en chef, un humain)" : (c.personnages.find((p) => p.id === v)?.nom || v);
-async function ecrire(e: Em, s: Seg, c: Config): Promise<{ texte: string; refus: boolean } | null> {
+async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ texte: string; refus: boolean } | null> {
   const p = c.personnages.find((x) => x.id === s.voix);
   if (!p) return null;
+  // 🧪 laboratoire (émissions de test seulement) : panne ou retard simulé d'une IA, pour entendre le filet à l'œuvre
+  if (e.test && c.labo?.panne === p.id && !s.meta?.filet && Math.random() < Number(c.labo.taux ?? 0.5)) {
+    await journal(e.id, "info", `🧪 Laboratoire : ${p.nom} ${c.labo.type === "retard" ? "en retard" : "en panne"} (simulé).`);
+    if (c.labo.type === "retard" && limite) await attendre(Math.max(0, limite - Date.now() + 500));
+    return null;
+  }
   const hist = await contexte(e, s.ordre);
   const bloc = (e.deroule?.blocs || [])[s.bloc];
   const transcription = hist.length ? hist.map((h: Em) => `${nomVoix(c, h.voix)} : ${sansBalises(h.texte)}`).join("\n") : "(début de l'émission)";
@@ -172,20 +178,22 @@ async function ecrire(e: Em, s: Seg, c: Config): Promise<{ texte: string; refus:
   if (suivant?.meta?.interrompt) jeu += `\n${nomVoix(c, suivant.voix)} va te couper la parole : arrête ta réplique net au milieu d'une phrase, sur un tiret cadratin (—), comme quand on est interrompu.`;
   const user = `Transcription récente de l'émission :\n${transcription}\n\n— À toi, ${p.nom}.${bloc ? ` Bloc en cours : « ${bloc.titre} »${bloc.conclusion ? " (CONCLUSION de l'émission)" : ""}.` : ""}\nConsigne de la régie pour ta réplique : ${s.consigne || "réagis naturellement à ce qui vient d'être dit"}${jeu}`;
   const max = p.role === "manitou" ? Math.max(60, Math.round(c.manitou.mots_max * 2.2)) : 260;
-  const r = await ia({ fournisseur: p.fournisseur, modele: p.modele, systeme: systemePerso(p, e, c), messages: [{ role: "user", content: user }], max, emissionId: e.id, cacheSysteme: true, effort: p.role === "manitou" ? "low" : undefined, timeoutMs: 45000 });
+  const r = await ia({ fournisseur: p.fournisseur, modele: p.modele, systeme: systemePerso(p, e, c), messages: [{ role: "user", content: user }], max, emissionId: e.id, cacheSysteme: true, effort: p.role === "manitou" ? "low" : undefined, timeoutMs: 45000, limite });
   if (r.erreur && !r.refus) { await journal(e.id, "erreur", `${p.nom} n'a pas pu écrire sa réplique : ${r.erreur}`); return null; }
   let texte = nettoyerReplique(r.texte, p, p.role === "manitou" ? c.manitou.mots_max * 9 : 900);
   if (p.role === "manitou") texte = texte.split(/\s+/).slice(0, c.manitou.mots_max).join(" ");
   return { texte, refus: r.refus || !texte };
 }
-async function dire(e: Em, s: Seg, texte: string, c: Config, direct: boolean) {
+async function dire(e: Em, s: Seg, texte: string, c: Config, direct: boolean, limite?: number) {
   const p = c.personnages.find((x) => x.id === s.voix);
-  const a = await parler(texte, p?.voix || c.personnages[0].voix, direct, e.id, Math.round(Number(s.ordre) || 0));
+  const a = await parler(texte, p?.voix || c.personnages[0].voix, direct, e.id, Math.round(Number(s.ordre) || 0), limite);
   const url = await deposer(nomFichier("e" + e.id), a.octets, a.type);
   const dy = c.dynamique, entre = (r: number[]) => Math.round(r[0] + Math.random() * (r[1] - r[0]));
   const meta = { ...(s.meta || {}), modele_voix: a.modele, voix_utilisee: a.voix, gain: Number(p?.gain || 1),
     chevauche_ms: s.meta?.interrompt ? entre(dy.interruption_ms) : s.meta?.chevauche ? entre(dy.chevauche_ms) : 0 };
-  await db.from("pc_segments").update({ texte, audio_url: url, audio_type: "mp3", duree_ms: a.duree_ms, statut: "pret", meta }).eq("id", s.id);
+  // jamais sur une réplique que le filet a déjà sautée entre-temps (elle a été remplacée à l'antenne)
+  const { data: ok } = await db.from("pc_segments").update({ texte, audio_url: url, audio_type: "mp3", duree_ms: a.duree_ms, statut: "pret", meta }).eq("id", s.id).neq("statut", "coupe").select("id");
+  if (!ok?.length) return;
   // rires en fond, moins forts : une couche à part, posée pendant la réplique (jamais par-dessus le début)
   const rieurs: string[] = (s.meta?.rires || []).filter((v: string) => v !== s.voix && presentsDe(e, c).some((x) => x.id === v));
   for (let k = 0; k < rieurs.length; k++) {
@@ -213,16 +221,24 @@ async function rire(e: Em, c: Config, persoId: string): Promise<{ url: string; d
   return l[Math.floor(Math.random() * l.length)];
 }
 // Une réplique du déroulé (ou insérée) : écrite par son modèle, puis dite. Blocage de DeepSeek = vraie réaction du plateau.
+// Jonathan (06/12/2026) : « il ne faut jamais qu'une erreur soit bloquante ». Une réplique qui ne vient pas (panne, réponse vide,
+// retard, voix muette, plantage) n'arrête jamais l'émission : elle est sautée et le plateau s'en amuse (secourir), le direct continue.
 async function produire(e: Em, s: Seg, c: Config, direct: boolean) {
+  try { await produireUne(e, s, c, direct); }
+  catch (err) {
+    const n = Number(s.meta?.echecs || 0) + 1;
+    await journal(e.id, "alerte", `Réplique n° ${s.id} : ${court((err as Error)?.message || err, 160)}${n >= 2 ? " (sautée)" : " (nouvel essai)"}`);
+    if (n >= 2) await secourir(e, s, c, direct, "panne");
+    else await db.from("pc_segments").update({ meta: { ...(s.meta || {}), echecs: n } }).eq("id", s.id).neq("statut", "coupe");
+  }
+}
+async function produireUne(e: Em, s: Seg, c: Config, direct: boolean) {
+  const limite = direct ? await heureLimite(e, s) : undefined;
   if (s.statut === "a_ecrire") {
-    const w = await ecrire(e, s, c);
-    if (!w) { await db.from("pc_segments").update({ statut: "coupe", meta: { ...(s.meta || {}), raison: "réplique impossible" } }).eq("id", s.id); return; }
+    const w = await ecrire(e, s, c, limite);
     const p = c.personnages.find((x) => x.id === s.voix);
+    if (!w || (!sansBalises(w.texte).trim() && p?.fournisseur !== "deepseek")) { await secourir(e, s, c, direct, w ? "vide" : "panne"); return; }
     let texte = w.texte;
-    if (!sansBalises(texte).trim() && p?.fournisseur !== "deepseek") {
-      await journal(e.id, "alerte", `${p?.nom || s.voix} n'a rien écrit pour sa réplique : réplique sautée.`);
-      await db.from("pc_segments").update({ statut: "coupe", meta: { ...(s.meta || {}), raison: "réplique vide" } }).eq("id", s.id); return;
-    }
     if (w.refus && p?.fournisseur === "deepseek") {
       const vrai = !!texte && texte.length > 3;
       if (!vrai) texte = "[sighs] … Hum.";
@@ -230,12 +246,13 @@ async function produire(e: Em, s: Seg, c: Config, direct: boolean) {
       await journal(e.id, "info", `${p.nom} s'est bloqué${vrai ? " : « " + court(texte, 120) + " »" : " (silence)"}`);
       await inserer(e, [{ voix: autreVoix(e, c, [p.id], true), origine: "reaction", consigne: `${p.nom} vient de se bloquer${vrai ? " avec une formule toute faite" : " : silence total"} (sujet sans doute sensible pour Pékin). Charrie-le avec humour en une phrase (« bon, il a encore planté… »), explique en une demi-phrase pourquoi ces modèles sont bridés, puis relance le débat.` }], s.ordre);
     }
-    await db.from("pc_segments").update({ texte, statut: "a_dire", meta: s.meta || {} }).eq("id", s.id);
+    const { data: ok } = await db.from("pc_segments").update({ texte, statut: "a_dire", meta: s.meta || {} }).eq("id", s.id).neq("statut", "coupe").select("id");
+    if (!ok?.length) return; // sautée par le filet pendant qu'elle s'écrivait
     s.texte = texte; s.statut = "a_dire";
   }
   if (s.statut === "a_dire") {
-    try { await dire(e, s, s.texte, c, direct); }
-    catch (err) { await journal(e.id, "erreur", "Voix : " + court((err as Error)?.message || err, 200)); await db.from("pc_segments").update({ statut: "erreur" }).eq("id", s.id); }
+    try { await dire(e, s, s.texte, c, direct, limite ?? (direct ? await heureLimite(e, s) : undefined)); }
+    catch (err) { await journal(e.id, "alerte", "Voix : " + court((err as Error)?.message || err, 200)); await secourir(e, s, c, direct, "micro"); }
   }
 }
 function autreVoix(e: Em, c: Config, exclure: string[], maitreDabord = false): string {
@@ -310,6 +327,148 @@ async function inserer(e: Em, items: { voix: string; origine: string; consigne?:
   return (data || []) as Seg[];
 }
 
+// ============================================================================ le filet : aucune erreur ne coupe l'émission (06/12/2026)
+// Jonathan : « si une IA n'arrive pas à générer à temps son texte, sa voix… ça doit être détecté et ironisé (« DeepSeek ne répond
+// encore plus, toujours en retard »), pas transformer une erreur en blocage ». Trois mécanismes, tous dans le même moteur :
+//  1. chaque réplique du direct a une heure limite (heureLimite) : l'IA et la voix sont coupées si elles dépassent ;
+//  2. une réplique qui échoue est sautée et remplacée par une réaction du plateau qui charrie le défaut (secourir) ;
+//  3. le filet anti-silence (filet) : si la suite n'est pas prête quelques secondes avant la fin de ce qui passe, une phrase
+//     enregistrée d'avance meuble (« Gemini vérifie encore ses sources… ») ; toujours rien 25 s plus tard → la réplique saute.
+// Seule une panne générale (plus de voix du tout, base injoignable) peut encore arrêter l'émission.
+const SEUIL_SILENCE_MS = 7000, ATTENTE_MAX_MS = 25000, FILETS_V = 1;
+const FILET_TEXTES: Record<string, Record<string, string>> = {
+  retard: {
+    deepseek: "[chuckles] Bon… {nom} ne répond toujours pas. Il attend sûrement le feu vert de Pékin. On lui laisse une seconde.",
+    gpt: "[sighs] {nom} réfléchit encore… elle cherche sûrement une nouvelle façon de dire « excellente question ».",
+    gemini: "[chuckles] {nom} prend son temps… elle vérifie ses sources deux fois. Ou elle cherche un produit Google à caser.",
+    opus: "[laughs] {nom} pèse chaque mot… et il va sûrement s'excuser en arrivant.",
+    manitou: "[whispers] {nom} se fait désirer… à ce prix-là, il peut se le permettre.",
+    _: "[chuckles] {nom} met un peu de temps à répondre… petit souci technique sur le plateau. On lui laisse une seconde.",
+  },
+  panne: {
+    deepseek: "[sighs] Et voilà, {nom} a encore décroché. Un grand classique. On continue sans lui, il nous rejoindra peut-être.",
+    gpt: "[sighs] On a perdu {nom}… sans doute partie rédiger un plan en douze points. On avance.",
+    gemini: "[chuckles] {nom} ne répond plus… elle a dû se perdre dans des résultats sponsorisés. On enchaîne.",
+    opus: "[clears throat] Bon, {nom} a un petit trou… je prends le relais, il nous rejoindra.",
+    manitou: "[whispers] {nom} est resté dans les nuages. Trop cher pour descendre aujourd'hui.",
+    _: "[sighs] {nom} ne répond plus… On ne va pas l'attendre toute la soirée : on avance.",
+  },
+  micro: { _: "[surprised] Oh, on dirait que le micro de {nom} a lâché… On lui rend la parole dès que ça revient." },
+};
+async function garde<T>(id: number, nom: string, f: () => Promise<T>): Promise<T | null> {
+  try { return await f(); } catch (err) { await journal(id, "alerte", `${nom} : ${court((err as Error)?.message || err, 160)} (l'émission continue)`).catch(() => {}); return null; }
+}
+// fin de l'audio déjà calé à l'antenne
+function finCalee(segs: Seg[]): number {
+  return segs.filter((s) => !estFond(s) && s.debut_prevu && (s.statut === "pret" || s.statut === "joue")).reduce((m, s) => Math.max(m, Date.parse(s.debut_prevu) + Number(s.duree_ms || 0)), 0);
+}
+// heure à laquelle une réplique doit être prête : un peu avant la fin de ce qui passe (entre 12 s et 60 s de travail)
+async function heureLimite(e: Em, s: Seg): Promise<number> {
+  const segs = (await segments(e)).filter((x) => Number(x.ordre) < Number(s.ordre));
+  const fin = finCalee(segs) || Date.now() + 60_000;
+  return Math.min(Date.now() + 60_000, Math.max(Date.now() + 12_000, fin - 1500));
+}
+// un ordre libre entre deux segments (rires de fond compris), pour glisser une phrase juste avant ou juste après une réplique
+function ordreEntre(tous: Seg[], s: Seg, cote: "avant" | "apres"): number {
+  const o = Number(s.ordre);
+  if (cote === "avant") { const prev = tous.filter((x) => Number(x.ordre) < o).reduce((m, x) => Math.max(m, Number(x.ordre)), o - 1); return (prev + o) / 2; }
+  const apres = tous.filter((x) => Number(x.ordre) > o && !(estFond(x) && Number(x.meta?.parent) === s.id)).reduce((m, x) => Math.min(m, Number(x.ordre)), o + 1);
+  const fonds = tous.filter((x) => estFond(x) && Number(x.meta?.parent) === s.id).reduce((m, x) => Math.max(m, Number(x.ordre)), o);
+  return (Math.max(o, fonds) + apres) / 2;
+}
+// phrase de filet enregistrée une fois pour toutes (par voix qui parle, IA visée, type), servie tout de suite
+async function clipSecours(e: Em, c: Config, parleurId: string, cibleId: string, type: "retard" | "panne" | "micro"): Promise<{ url: string; duree_ms: number; texte: string } | null> {
+  const parleur = c.personnages.find((p) => p.id === parleurId), cible = c.personnages.find((p) => p.id === cibleId);
+  if (!parleur) return null;
+  const nom = cible?.nom || (cibleId === "jonathan" ? "Jonathan" : cibleId);
+  const texte = (FILET_TEXTES[type][cibleId] || FILET_TEXTES[type]._).replaceAll("{nom}", nom);
+  const cle = `v${FILETS_V}|${parleur.voix}|${type}|${cibleId}|${nom}`;
+  const cache = (await reglage("filets")) as Record<string, { url: string; duree_ms: number; texte: string }>;
+  if (cache[cle]?.url) return cache[cle];
+  try {
+    const a = await parler(texte, parleur.voix, true, e.id, 0, Date.now() + 15000);
+    const url = await deposer(nomFichier("filets"), a.octets, a.type);
+    const frais = (await reglage("filets")) as Record<string, { url: string; duree_ms: number; texte: string }>;
+    frais[cle] = { url, duree_ms: a.duree_ms, texte };
+    await sauverReglage("filets", frais);
+    return frais[cle];
+  } catch (err) { await journal(e.id, "info", "Phrase de filet impossible : " + court((err as Error)?.message || err, 120)); return null; }
+}
+// préparation : les phrases de filet de chaque IA du plateau, enregistrées d'avance (une seule fois, gardées d'une émission à l'autre)
+async function prechauffer(e: Em, c: Config) {
+  const pr = presentsDe(e, c);
+  await Promise.allSettled(pr.flatMap((p) => { const parleur = autreVoix(e, c, [p.id], true); return (["retard", "panne"] as const).map((t) => clipSecours(e, c, parleur, p.id, t)); }));
+}
+async function secourir(e: Em, s: Seg, c: Config, direct: boolean, raison: "panne" | "vide" | "micro" | "retard") {
+  // une seule fois par réplique, même si le filet et le passage la lâchent en même temps
+  const { data: pris } = await db.from("pc_segments").update({ statut: "coupe", meta: { ...(s.meta || {}), raison: "filet : " + raison } }).eq("id", s.id).neq("statut", "coupe").select("id");
+  if (!pris?.length) return;
+  await db.from("pc_segments").update({ statut: "coupe" }).eq("emission_id", e.id).eq("origine", "fond").filter("meta->>parent", "eq", String(s.id));
+  const p = c.personnages.find((x) => x.id === s.voix), nom = p?.nom || s.voix;
+  const LIB = { panne: "ne répond pas", vide: "réponse vide", micro: "voix indisponible", retard: "trop lente pour le direct" };
+  await journal(e.id, "alerte", `${nom} : réplique sautée (${LIB[raison]}), le plateau enchaîne.`);
+  if (s.voix === "jonathan" || s.origine === "jingle") return;
+  const tous = await segments(e);
+  const parleur = autreVoix(e, c, [s.voix], true);
+  const base = { emission_id: e.id, ordre: ordreEntre(tous, s, "apres"), bloc: s.bloc, conclusion: s.conclusion, voix: parleur, origine: "reaction" };
+  const marge = direct ? finCalee(tous) - Date.now() : Infinity;
+  // pas le temps d'écrire (ou c'était déjà un filet) : la phrase enregistrée d'avance, tout de suite
+  if (marge < 20000 || s.meta?.filet || raison === "retard") {
+    const clip = await clipSecours(e, c, parleur, s.voix, raison === "micro" ? "micro" : "panne");
+    if (clip) await db.from("pc_segments").insert({ ...base, texte: clip.texte, statut: "pret", audio_url: clip.url, audio_type: "mp3", duree_ms: clip.duree_ms, meta: { filet: true, secours: raison } });
+    return;
+  }
+  // sinon une vraie réaction, écrite par une autre IA, qui reprend ce que la réplique perdue devait faire
+  const quoi = raison === "micro" ? "a un problème de micro (sa voix ne passe pas)" : "ne répond pas (vrai souci technique : sa réplique est perdue)";
+  await db.from("pc_segments").insert({ ...base, statut: "a_ecrire", meta: { filet: true, secours: raison },
+    consigne: `${nom} ${quoi}. Charrie-le en une phrase drôle sur un défaut typique de ${p?.marque || "son modèle"} (${p?.defaut || "toujours en retard"}), sans méchanceté, puis fais toi-même ce qu'il devait faire : « ${s.consigne || "réagir au débat"} ».` });
+}
+// filet anti-silence : appelé à chaque passage du direct, et par le tic même quand un passage est occupé
+async function filet(e: Em, c: Config) {
+  if (e.statut !== "direct" || !e.debut_reel) return;
+  const tous = await segments(e);
+  const segs = tous.filter((s) => !estFond(s) && s.statut !== "coupe" && s.statut !== "erreur");
+  let bloquant: Seg | null = null;
+  for (const s of segs) { if ((s.statut === "pret" || s.statut === "joue") && s.debut_prevu) continue; if (s.statut !== "pret") bloquant = s; break; } // prête mais pas calée : replanifier s'en charge
+  const fin = finCalee(tous);
+  if (!bloquant || !fin || fin - Date.now() > SEUIL_SILENCE_MS) return;
+  const p = c.personnages.find((x) => x.id === bloquant!.voix), nom = p?.nom || bloquant.voix;
+  const depuis = Number(bloquant.meta?.attente_at || 0);
+  if (!depuis) {
+    const { data: pris } = await db.from("pc_segments").update({ meta: { ...(bloquant.meta || {}), attente_at: Date.now() } }).eq("id", bloquant.id).filter("meta->>attente_at", "is", null).select("id");
+    if (!pris?.length) return;
+    const parleur = autreVoix(e, c, [bloquant.voix], true);
+    const clip = bloquant.voix === "jonathan" ? null : await clipSecours(e, c, parleur, bloquant.voix, "retard");
+    if (clip) {
+      await db.from("pc_segments").insert({ emission_id: e.id, ordre: ordreEntre(tous, bloquant, "avant"), bloc: bloquant.bloc, conclusion: bloquant.conclusion, voix: parleur, origine: "reaction",
+        texte: clip.texte, statut: "pret", audio_url: clip.url, audio_type: "mp3", duree_ms: clip.duree_ms, meta: { filet: true, secours: "retard" } });
+      await journal(e.id, "info", `${nom} en retard : le plateau meuble.`);
+    }
+  } else if (Date.now() - depuis > ATTENTE_MAX_MS) {
+    await secourir(e, bloquant, c, true, "retard");
+  } else return;
+  await replanifier(await relire(e.id), c);
+}
+// déroulé de secours, sans IA : si le maître de cérémonie n'arrive pas à écrire le déroulé deux fois de suite, l'émission a lieu quand même
+function derouleSecours(e: Em, c: Config) {
+  const pr = presentsDe(e, c).filter((p) => p.role !== "manitou");
+  if (!pr.length) throw new Error("aucune IA disponible sur le plateau");
+  const m = pr.find((p) => p.role === "maitre") || pr[0], ch = pr.filter((p) => p.id !== m.id);
+  const v = (k: number) => (ch.length ? ch[k % ch.length].id : m.id);
+  const arts: Em[] = (e.dossier?.articles || []).slice(0, 4);
+  const t = (voix: string, intention: string) => ({ voix, intention, interrompt: false, chevauche: false, rires: [] as string[] });
+  const blocs = [{ titre: "Ouverture", article: null, conclusion: false, tours: [t(m.id, "Ouvre l'émission : accueil, présente le plateau en une phrase chacun, puis annonce le sommaire (un sujet par article, et le verdict du plateau en conclusion).")] }];
+  arts.forEach((a, i) => blocs.push({ titre: court(a.titre, 90), article: a.slug || null, conclusion: false, tours: [
+    t(m.id, `Présente l'article « ${court(a.titre, 140)} » en deux phrases et lance le débat.`),
+    t(v(i), "Donne ton avis tranché sur cet article, avec un exemple précis du dossier."),
+    t(ch.length > 1 ? v(i + 1) : m.id, "Contredis ou nuance l'avis précédent, avec une vanne sur un défaut de celui qui vient de parler."),
+    t(m.id === (ch.length > 1 ? v(i + 1) : m.id) ? v(i) : m.id, "Relance avec une question piquante, puis passe au sujet suivant."),
+  ] }));
+  blocs.push({ titre: "Le verdict du plateau", article: null, conclusion: true, tours: [...ch.map((p) => t(p.id, "Ton verdict sur l'ensemble des sujets, en une phrase qui tranche.")), t(m.id, "Clos l'émission : la prochaine émission, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast.")] });
+  blocs.forEach((b) => b.tours.forEach((x, k) => { if (k && b.tours[k - 1].voix === x.voix && ch.length) x.voix = x.voix === m.id ? v(k) : m.id; }));
+  return { titre: court(`${c.nom} : ${arts[0]?.titre || "l'actu de Posthumain"}`, 80), sommaire: [...arts.map((a) => court(a.titre, 120)), "Le verdict du plateau"], blocs, presents: presentsDe(e, c).map((p) => p.id) };
+}
+
 // ============================================================================ interventions en direct
 async function jingleHumain(e: Em, c: Config) {
   const j = (await reglage("jingles")) as Record<string, { url: string; duree_ms: number }>;
@@ -322,7 +481,8 @@ async function jingleHumain(e: Em, c: Config) {
   return j.humain;
 }
 async function questionsEnAttente(e: Em) {
-  const { data } = await db.from("pc_questions").select("*").or(`emission_id.eq.${e.id},emission_id.is.null`).in("statut", ["acceptee", "troll"]).order("priorite", { ascending: false }).order("created_at").limit(20);
+  // émission de test : seulement les questions posées pendant elle (jamais celles du public gardées pour la vraie émission)
+  const { data } = await db.from("pc_questions").select("*").or(e.test ? `emission_id.eq.${e.id}` : `emission_id.eq.${e.id},emission_id.is.null`).in("statut", ["acceptee", "troll"]).order("priorite", { ascending: false }).order("created_at").limit(20);
   return data || [];
 }
 async function derniereInsertion(e: Em): Promise<number> {
@@ -447,7 +607,7 @@ async function demarrer(e: Em, c: Config, segs: Seg[]) {
   const premier = segs.find((s) => !estFond(s) && s.statut === "pret");
   if (premier) await db.from("pc_segments").update({ debut_prevu: debut }).eq("id", premier.id);
   await replanifier({ ...e, debut_reel: debut }, c);
-  await journal(e.id, "info", e.mode === "pilote" ? "Pilote prêt : à écouter dans la régie." : "Le direct commence.");
+  await journal(e.id, "info", e.mode === "pilote" ? "Pilote prêt : à écouter dans la régie." : e.test ? "Le direct de test commence : seule la rédaction le voit et l'entend sur /podcast." : "Le direct commence.");
   if (e.mode !== "pilote") await annoncer(e, c);
 }
 async function assemblerReplay(e: Em, c: Config) {
@@ -475,30 +635,37 @@ async function fabriquerReplay(e: Em, c: Config) {
 
 // ============================================================================ un passage sur une émission
 async function verrouiller(id: number): Promise<boolean> {
-  const limite = new Date(Date.now() - 170_000).toISOString();
+  const limite = new Date(Date.now() - 155_000).toISOString(); // un passage tué par la limite des 150 s ne garde jamais le verrou longtemps
   const { data } = await db.from("pc_emissions").update({ verrou: new Date().toISOString() }).eq("id", id).or(`verrou.is.null,verrou.lt.${limite}`).select("id");
   return !!(data && data.length);
 }
 async function deverrouiller(id: number) { await db.from("pc_emissions").update({ verrou: null, updated_at: new Date().toISOString() }).eq("id", id); }
 async function relire(id: number): Promise<Em> { const { data } = await db.from("pc_emissions").select("*").eq("id", id).limit(1); return data?.[0]; }
 
-async function passage(id: number) {
+async function passage(id: number): Promise<boolean> {
   const fin = Date.now() + DUREE_TRAVAIL_MS;
-  if (!(await verrouiller(id))) return;
+  if (!(await verrouiller(id))) return false;
   try {
     const c = await config();
     let e = await relire(id);
     // ---- préparation : dossier, puis déroulé
     if (e.statut === "preparation" && e.etape === "dossier") {
       const d = await dossier(e);
-      if (!d.articles.length) { await db.from("pc_emissions").update({ statut: "annulee", erreur: "pas d'article publié la veille" }).eq("id", id); await journal(id, "info", "Pas d'article publié la veille : pas d'émission."); return; }
+      if (!d.articles.length) { await db.from("pc_emissions").update({ statut: "annulee", erreur: "pas d'article publié la veille" }).eq("id", id); await journal(id, "info", "Pas d'article publié la veille : pas d'émission."); return true; }
       await db.from("pc_emissions").update({ dossier: d, etape: "deroule" }).eq("id", id);
       if (d.questions_avance.length) await db.from("pc_questions").update({ emission_id: id }).in("id", d.questions_avance.map((q: Em) => q.id));
       await journal(id, "info", `Dossier : ${d.articles.length} article(s) (${d.source === "veille" ? "publiés la veille" : "derniers articles"}).`);
       e = await relire(id);
     }
     if (e.statut === "preparation" && e.etape === "deroule") {
-      const dr = await deroule(e, c);
+      let dr;
+      try { dr = await deroule(e, c); }
+      catch (err) {
+        const essais = Number(e.dossier?.essais_deroule || 0) + 1;
+        if (essais < 2) { await db.from("pc_emissions").update({ dossier: { ...(e.dossier || {}), essais_deroule: essais } }).eq("id", id); throw err; }
+        dr = derouleSecours(e, c);
+        await journal(id, "alerte", "Déroulé de l'IA impossible (" + court((err as Error)?.message || err, 120) + ") : déroulé de secours, l'émission a lieu.");
+      }
       let ordre = 0; const rows: Em[] = [];
       dr.blocs.forEach((b: Em, i: number) => b.tours.forEach((t: Em) => rows.push({ emission_id: id, ordre: ++ordre, bloc: i, conclusion: !!b.conclusion, voix: t.voix, origine: "deroule", consigne: t.intention, statut: "a_ecrire",
         meta: { interrompt: !!t.interrompt, chevauche: !!t.chevauche, rires: t.rires || [] } })));
@@ -506,20 +673,26 @@ async function passage(id: number) {
       await db.from("pc_emissions").update({ deroule: dr, titre: dr.titre, etape: "ecriture" }).eq("id", id);
       await journal(id, "info", `Déroulé : ${dr.blocs.length} blocs, ${rows.length} répliques, plateau : ${dr.presents.join(", ")}.`);
       e = await relire(id);
+      await garde(id, "Phrases de filet", () => prechauffer(e, c));
     }
     // ---- direct : interventions d'abord
     if (e.statut === "direct") {
-      await verifierBudget(e, c); e = await relire(id);
-      await verifierVotesJonathan(e, c); e = await relire(id);
-      await replanifier(e);
-      if (await intervenir(e, c)) e = await relire(id);
+      await garde(id, "Budget", () => verifierBudget(e, c)); e = await relire(id);
+      await garde(id, "Votes Jonathan", () => verifierVotesJonathan(e, c)); e = await relire(id);
+      await garde(id, "Calage", () => replanifier(e));
+      await garde(id, "Filet", () => filet(e, c));
+      if (await garde(id, "Interventions", () => intervenir(e, c))) e = await relire(id);
     }
     // ---- écrire et dire les répliques en attente, dans l'ordre, tant qu'il reste du temps
     while (Date.now() < fin && (e.statut === "preparation" || e.statut === "prete" || e.statut === "direct")) {
       const { data } = await db.from("pc_segments").select("*").eq("emission_id", id).in("statut", ["a_ecrire", "a_dire"]).order("ordre").limit(1);
       const s = data?.[0]; if (!s) break;
       await produire(e, s, c, e.statut === "direct");
-      if (e.statut === "direct") { await replanifier(e); if (Date.now() < fin - 20000 && (await intervenir(e, c))) e = await relire(id); }
+      if (e.statut === "direct") {
+        await garde(id, "Calage", () => replanifier(e));
+        await garde(id, "Filet", () => filet(e, c));
+        if (Date.now() < fin - 20000 && (await garde(id, "Interventions", () => intervenir(e, c)))) e = await relire(id);
+      }
     }
     e = await relire(id);
     const segs = await segments(e);
@@ -563,6 +736,7 @@ async function passage(id: number) {
       else await db.from("pc_emissions").update({ dossier: { ...(e.dossier || {}), essais: n } }).eq("id", id);
     }
   } finally { await deverrouiller(id); }
+  return true;
 }
 
 // ============================================================================ agenda : créer l'émission du jour, mail promo
@@ -594,11 +768,11 @@ async function agenda() {
       const debut = zurich(j.y, j.m, j.j, h || 20, m || 0);
       const now = Date.now();
       if (now >= debut.getTime() - c.preparation_min * 60_000 && now < debut.getTime() + 15 * 60_000) {
-        const { data: ex } = await db.from("pc_emissions").select("id").eq("date_emission", j.iso).eq("test", false).neq("statut", "annulee").limit(1);
+        const { data: ex } = await db.from("pc_emissions").select("id").eq("date_emission", j.iso).eq("test", !!c.mode_test).neq("statut", "annulee").limit(1);
         if (!ex?.length) {
           const mois = await coutMois();
           if (mois >= c.budget.mensuel_usd) { out.bloque = "plafond mensuel"; await alerte("mensuel", "plafond mensuel atteint", `Le plafond mensuel de l'émission (${c.budget.mensuel_usd} $) est atteint (${mois} $) : pas d'émission ce soir. Réglable dans la régie.`); }
-          else { const e = await creerEmission({ mode: "direct", test: false, debut }, c); out.cree = e?.id; await journal(e?.id, "info", `Émission du ${JOURS[j.wd]} créée, direct prévu à ${c.heure}.`); }
+          else { const e = await creerEmission({ mode: "direct", test: !!c.mode_test, debut }, c); out.cree = e?.id; await journal(e?.id, "info", `Émission ${c.mode_test ? "de test " : ""}du ${JOURS[j.wd]} créée, direct prévu à ${c.heure}${c.mode_test ? " (visible seulement par la rédaction)" : ""}.`); }
         }
       }
     }
@@ -651,7 +825,15 @@ async function mailPromoSiDu(c: Config) {
 // ============================================================================ serveur
 async function tic() {
   const { data } = await db.from("pc_emissions").select("id,statut,replay_pret").or("statut.in.(preparation,prete,direct),and(statut.eq.terminee,replay_pret.eq.false)").order("id").limit(3);
-  for (const e of data || []) await passage(e.id);
+  // en parallèle (une émission de test ne retarde jamais l'autre) ; passage occupé pendant un direct → le filet anti-silence passe quand même
+  await Promise.all((data || []).map(async (x: Em) => {
+    const fait = await passage(x.id).catch(() => true);
+    if (!fait && x.statut === "direct") {
+      const c = await config(); const e = await relire(x.id);
+      await garde(x.id, "Calage", () => replanifier(e, c));
+      await garde(x.id, "Filet", () => filet(e, c));
+    }
+  }));
   return { emissions: (data || []).map((e: Em) => e.id) };
 }
 Deno.serve(async (req) => {

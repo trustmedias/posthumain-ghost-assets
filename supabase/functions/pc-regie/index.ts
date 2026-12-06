@@ -35,7 +35,7 @@ async function emissionVisee(id?: number): Promise<Row | null> {
 }
 const nettoyerPatch = (p: Row) => {
   // seules les clés de la configuration de l'émission sont acceptées
-  const ok = ["actif", "nom", "sous_titre", "jours", "heure", "duree_min", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
+  const ok = ["actif", "mode_test", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
   const o: Row = {}; for (const k of ok) if (p && p[k] !== undefined) o[k] = p[k];
   if (o.jours) o.jours = (Array.isArray(o.jours) ? o.jours : []).map(Number).filter((d: number) => d >= 0 && d <= 6);
   if (o.heure && !/^\d{1,2}:\d{2}$/.test(String(o.heure))) delete o.heure;
@@ -112,11 +112,11 @@ Deno.serve(async (req) => {
       const dans = Math.max(0, Math.min(240, Number(b.dans_min) || 0));
       const debut = new Date(Date.now() + dans * 60_000);
       const j = jourZurich(debut);
-      const test = b.test !== false; // lancé à la main = émission d'essai par défaut (n'apparaît pas dans les replays publics)
+      const test = mode === "pilote" || !!c.mode_test; // 🧪 l'interrupteur du mode test décide : test = visible seulement par la rédaction sur /podcast
       const { data, error } = await db.from("pc_emissions").insert({ date_emission: j.iso, statut: "preparation", etape: "dossier", mode, test, debut: debut.toISOString(),
         duree_min: Math.max(3, Math.min(60, Number(b.duree_min) || (mode === "pilote" ? 5 : c.duree_min))) }).select().limit(1);
-      if (error) return json({ ok: false, why: /pc_emissions_jour/.test(error.message) ? "Une émission existe déjà aujourd'hui : lancez-la en essai." : error.message }, 409, h);
-      await journal(data[0].id, "info", mode === "pilote" ? "Pilote lancé depuis la régie." : `Émission ${test ? "d'essai " : ""}lancée depuis la régie (direct ${dans ? "dans " + dans + " min" : "dès que prête"}).`);
+      if (error) return json({ ok: false, why: /pc_emissions_jour/.test(error.message) ? "Une émission publique existe déjà aujourd'hui : passez en mode test pour en lancer une autre." : error.message }, 409, h);
+      await journal(data[0].id, "info", mode === "pilote" ? "Pilote lancé depuis la régie." : `Émission ${test ? "de test (visible seulement par la rédaction) " : "PUBLIQUE "}lancée depuis la régie (direct ${dans ? "dans " + dans + " min" : "dès que prête"}).`);
       await realisateur({ action: "passage", id: data[0].id });
       return json({ ok: true, emission: data[0] }, 200, h);
     }

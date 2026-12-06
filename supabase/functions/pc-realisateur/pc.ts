@@ -63,6 +63,8 @@ export type Perso = {
 };
 export const DEFAUT = {
   actif: false,                         // émissions automatiques (désactivées tant que le pilote n'est pas validé)
+  mode_test: true,
+  labo: { panne: "", type: "panne", taux: 0.5 },  // 🧪 laboratoire : panne simulée d'une IA, seulement dans les émissions de test (voir le filet à l'œuvre)                      // 🧪 interrupteur unique (06/12/2026) : émissions visibles seulement par la rédaction sur /podcast, sans push ni Telegram ni replay public
   nom: "Le Plateau",
   sous_titre: "Quatre IA rivales débattent de l'actu de Posthumain",
   jours: [3, 6],                        // 0 = dimanche … 6 = samedi : mercredi et samedi
@@ -220,10 +222,12 @@ async function modeleDeSecours(f: string, refuse: string): Promise<string | null
   for (const re of PREFS[f] || []) { const ok = l.filter((x) => re.test(x)).sort((a, b) => versionNum(b) - versionNum(a)); if (ok.length) return ok[0]; }
   return null;
 }
-type IAOpts = { fournisseur: string; modele: string; systeme: string; messages: Msg[]; max?: number; effort?: "low" | "medium" | "high"; emissionId?: number | null; cacheSysteme?: boolean; json?: boolean; timeoutMs?: number };
+type IAOpts = { fournisseur: string; modele: string; systeme: string; messages: Msg[]; max?: number; effort?: "low" | "medium" | "high"; emissionId?: number | null; cacheSysteme?: boolean; json?: boolean; timeoutMs?: number; limite?: number };
+// limite : heure (ms) à laquelle la réponse doit être là (direct) ; au-delà, pas de nouvel essai et l'appel est coupé
+const resteAvant = (limite?: number) => limite ? limite - Date.now() : Infinity;
 // deno-lint-ignore no-explicit-any
 async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: number; texte: string; tin: number; tout: number; refus: boolean; err: string; fin?: string }> {
-  const max = o.max || 400, to = AbortSignal.timeout(o.timeoutMs || 60000);
+  const max = o.max || 400, to = AbortSignal.timeout(Math.max(3000, Math.min(o.timeoutMs || 60000, resteAvant(o.limite) - 500)));
   let r: Response, j: any = {};
   if (o.fournisseur === "anthropic") {
     const sys = o.cacheSysteme ? [{ type: "text", text: o.systeme, cache_control: { type: "ephemeral" } }] : o.systeme;
@@ -299,12 +303,12 @@ export async function ia(o: IAOpts): Promise<IAReponse> {
       try { r = await appel(o, modele); } catch (e) { r = { ok: false, status: 0, texte: "", tin: 0, tout: 0, refus: false, err: court((e as Error)?.message || e, 200) }; }
     }
   }
-  if (!r.ok && (r.status === 429 || r.status >= 500)) { await attendre(2500); try { r = await appel(o, modele); } catch (_) { /* garde l'erreur */ } }
+  if (!r.ok && (r.status === 429 || r.status >= 500) && resteAvant(o.limite) > 9000) { await attendre(2500); try { r = await appel(o, modele); } catch (_) { /* garde l'erreur */ } }
   const [pi, po] = prix(c, modele);
   let usd = (r.tin * pi + r.tout * po) / 1e6;
   await cout(o.emissionId ?? null, usd, modele, r.tin, r.tout);
   // réponse vide sans refus (pilote du 06/12 : 3 répliques d'Opus vides, le modèle avait dépensé son budget de jetons ailleurs) : un second essai avec plus de place
-  if (r.ok && !r.texte && !r.refus) {
+  if (r.ok && !r.texte && !r.refus && resteAvant(o.limite) > 6000) {
     await journal(o.emissionId ?? null, "info", `${modele} a rendu une réponse vide (${r.fin || "?"}) : nouvel essai.`);
     try {
       const r2 = await appel({ ...o, max: Math.max(1200, (o.max || 400) * 4) }, modele);
@@ -331,7 +335,8 @@ async function voixDuCompte(): Promise<string[]> {
   return voixCompte!;
 }
 export type Audio = { octets: Uint8Array; duree_ms: number; type: string; modele: string; voix: string };
-export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0): Promise<Audio> {
+// limite : heure (ms) à laquelle la voix doit être prête (direct) ; au-delà, abandon (le réalisateur met un filet à la place)
+export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0, limite?: number): Promise<Audio> {
   if (!voixDispo()) throw new Error("clé ElevenLabs absente");
   if (!sansBalises(texte).trim()) throw new Error("texte vide (rien à dire après les balises)");
   const c = await config();
@@ -341,10 +346,11 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
   for (let essai = 0; essai < 2; essai++) {
     let voixEnCause = false;
     for (const m of modeles) {
+      if (resteAvant(limite) < 2500) throw new Error("ElevenLabs : délai dépassé" + (derniere ? " (" + derniere + ")" : ""));
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voixEssai)}/with-timestamps?output_format=mp3_44100_64`, {
         method: "POST", headers: { "xi-api-key": env("ELEVENLABS_API_KEY"), "Content-Type": "application/json" },
-        body: JSON.stringify({ text: texte, model_id: m, language_code: "fr" }), signal: AbortSignal.timeout(90000),
-      });
+        body: JSON.stringify({ text: texte, model_id: m, language_code: "fr" }), signal: AbortSignal.timeout(Math.max(2000, Math.min(90000, resteAvant(limite) - 500))),
+      }).catch((err) => new Response(JSON.stringify({ detail: { message: "réseau : " + court((err as Error)?.message || err, 80) } }), { status: 599 }));
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.audio_base64) {
         const bin = atob(j.audio_base64); const oct = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
@@ -356,7 +362,7 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
       }
       derniere = court(JSON.stringify(j?.detail || j), 200);
       if (/voice/i.test(derniere) && /(not.?found|does not exist|invalid|not available)/i.test(derniere)) { voixEnCause = true; break; } // voix introuvable : essayer une autre voix
-      if (!/model/i.test(derniere) && r.status !== 404) break; // autre erreur : inutile d'essayer les autres modèles
+      if (!/model/i.test(derniere) && r.status !== 404 && r.status < 500) break; // autre erreur : inutile d'essayer les autres modèles (panne 5xx : on essaie le suivant)
     }
     if (!voixEnCause) break; // erreur sans rapport avec la voix : en changer ne servirait à rien
     // voix indisponible (voix de la bibliothèque pas encore ajoutée au compte, par exemple) : une voix du compte à la place
@@ -384,11 +390,12 @@ export const stockageBunny = () => !!(env("BUNNY_STORAGE_ZONE") && env("BUNNY_ST
 export async function deposer(chemin: string, octets: Uint8Array, type: string): Promise<string> {
   if (stockageBunny()) {
     const hote = env("BUNNY_STORAGE_HOST") || "storage.bunnycdn.com";
-    const r = await fetch(`https://${hote}/${env("BUNNY_STORAGE_ZONE")}/podcast/${chemin}`, { method: "PUT", headers: { AccessKey: env("BUNNY_STORAGE_KEY"), "Content-Type": type }, body: octets as unknown as BodyInit, signal: AbortSignal.timeout(60000) });
-    if (!r.ok) throw new Error("Bunny " + r.status);
-    return env("BUNNY_CDN_URL").replace(/\/+$/, "") + "/podcast/" + chemin;
+    const r = await fetch(`https://${hote}/${env("BUNNY_STORAGE_ZONE")}/podcast/${chemin}`, { method: "PUT", headers: { AccessKey: env("BUNNY_STORAGE_KEY"), "Content-Type": type }, body: octets as unknown as BodyInit, signal: AbortSignal.timeout(30000) }).catch(() => null);
+    if (r && r.ok) return env("BUNNY_CDN_URL").replace(/\/+$/, "") + "/podcast/" + chemin;
+    console.error("Bunny " + (r ? r.status : "injoignable") + " : repli sur le stockage Supabase"); // jamais bloquant : le fichier part chez Supabase
   }
-  const up = await db.storage.from("podcast").upload(chemin, octets, { contentType: type, upsert: true, cacheControl: "31536000" });
+  let up = await db.storage.from("podcast").upload(chemin, octets, { contentType: type, upsert: true, cacheControl: "31536000" });
+  if (up.error) { await attendre(1200); up = await db.storage.from("podcast").upload(chemin, octets, { contentType: type, upsert: true, cacheControl: "31536000" }); } // un raté passager ne coupe pas une réplique
   if (up.error) throw new Error("stockage : " + up.error.message);
   return db.storage.from("podcast").getPublicUrl(chemin).data.publicUrl;
 }
