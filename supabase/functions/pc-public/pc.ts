@@ -598,6 +598,22 @@ export async function limite(cle: string, action: string, max: number, minutes: 
   return false;
 }
 
+// ---------------------------------------------------------------------------- fin d'émission : plus d'intervention de la régie
+// Le micro de Jonathan se ferme à l'approche de la conclusion (07/12/2026, Jonathan : « je ne dois pas pouvoir intervenir dans les
+// dernières minutes, comme les auditeurs »). Critère sur le déroulé, pas sur l'horloge (une émission dépasse souvent sa durée prévue) :
+// fermé dès que la conclusion a commencé, ou qu'il reste au plus MARGE_FIN répliques du débat à venir avant elle — sa voix met 10 à 30 s
+// à arriver à l'antenne, elle ne doit jamais tomber dans le verdict.
+export const MARGE_FIN = 2;
+// deno-lint-ignore no-explicit-any
+export function finProche(segs: Record<string, any>[], now = Date.now()): { conclusion: boolean; restantes: number; ferme: boolean } {
+  const l = segs.filter((s) => s.origine !== "fond" && s.statut !== "coupe" && s.statut !== "erreur");
+  const commence = (s: Record<string, unknown>) => !!s.debut_prevu && Date.parse(String(s.debut_prevu)) <= now;
+  const conclusion = l.some((s) => s.conclusion && commence(s));
+  const restantes = l.filter((s) => !s.conclusion && s.origine === "deroule" && !commence(s)).length;
+  const aConclusion = l.some((s) => s.conclusion);
+  return { conclusion, restantes, ferme: conclusion || (aConclusion && restantes <= MARGE_FIN) };
+}
+
 // ---------------------------------------------------------------------------- modération (double filtre)
 export type Verdict = { verdict: string; raison: string; danger: boolean; modele: string };
 const SYS_MODERATION = `Tu modères les questions envoyées par le public à une émission de radio francophone où des IA débattent de l'actualité tech, IA, sciences et société (média Posthumain).

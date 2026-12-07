@@ -5,7 +5,7 @@
 import {
   config, cors, court, coutMois, db, deposer, dispo, egal, emailDuJeton, estChef, FONCTIONS, ghost, journal, jourZurich, json, listerModeles,
   nomFichier, parler, plateau, propre, reglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich, telegramEnvoyer, messagesTelegram,
-  bunnyMalRegle, ia, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE,
+  bunnyMalRegle, ia, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE, finProche,
 } from "./pc.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -263,6 +263,10 @@ Deno.serve(async (req) => {
     }
     if (action === "micro") {
       if (!e || e.statut !== "direct") return json({ ok: false, why: "Le micro ne s'ouvre que pendant le direct." }, 409, h);
+      // l'émission arrive à sa conclusion : trop tard (la voix arriverait dans le verdict)
+      const { data: sf } = await db.from("pc_segments").select("origine,statut,conclusion,debut_prevu").eq("emission_id", e.id).limit(3000);
+      const fp = finProche(sf || []);
+      if (fp.ferme) return json({ ok: false, why: fp.conclusion ? "Trop tard : la conclusion a commencé, le micro est fermé jusqu'à la prochaine émission." : "Trop tard : l'émission arrive à sa conclusion, votre voix tomberait dans le verdict." }, 409, h);
       const mime = String(b.mime || "audio/webm").slice(0, 60);
       const bin = atob(String(b.audio || "")); const oct = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
       if (oct.length < 2000) return json({ ok: false, why: "Enregistrement vide." }, 400, h);
