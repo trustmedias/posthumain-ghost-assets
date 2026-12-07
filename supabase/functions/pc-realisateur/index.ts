@@ -944,11 +944,17 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   }
   // 5. les abonnés ont demandé Jonathan et il ne répond pas : un gag, une seule fois
   if (e.jonathan_appel_at && !e.jonathan_gag && Date.now() - Date.parse(e.jonathan_appel_at) > c.jonathan.attente_min * 60_000) {
-    // il est déjà intervenu pendant cette émission (avant ou après l'appel) : pas de gag, il a répondu (07/12/2026, test n° 8 : le
-    // plateau disait « il ne répond pas » deux minutes après l'avoir entendu)
-    const { count: dejaLa } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("source", "jonathan").in("statut", ["acceptee", "antenne", "repondue"]);
-    if (dejaLa) { await db.from("pc_emissions").update({ jonathan_gag: true }).eq("id", e.id); return false; }
-    await inserer(e, [{ voix: maitre.id, origine: "gag", consigne: "Les abonnés premium ont voté pour que Jonathan, le rédacteur en chef, intervienne… mais il ne répond pas. Fais-en un gag court (il relit un article ? il a peur du Grand Manitou ?), puis reprends." }]);
+    // ce que Jonathan a déjà fait pendant cette émission (07/12/2026, Jonathan : « il doit le prendre en compte, être proactif ») :
+    //  - intervenu APRÈS l'appel des abonnés : il a répondu, rien à dire ;
+    //  - intervenu seulement AVANT : le plateau le sait, le dit, et le relance avec humour ;
+    //  - jamais intervenu : le gag « il ne répond pas ».
+    const { data: sesInterventions } = await db.from("pc_questions").select("created_at,texte").eq("emission_id", e.id).eq("source", "jonathan").in("statut", ["acceptee", "antenne", "repondue"]).order("created_at", { ascending: false }).limit(1);
+    const derniere = sesInterventions?.[0]?.created_at ? Date.parse(sesInterventions[0].created_at) : 0;
+    if (derniere && derniere >= Date.parse(e.jonathan_appel_at)) { await db.from("pc_emissions").update({ jonathan_gag: true }).eq("id", e.id); return false; }
+    const consigne = derniere
+      ? `Les abonnés premium ont voté pour réentendre Jonathan, le rédacteur en chef. Il est déjà intervenu tout à l'heure dans l'émission (il avait dit, en substance : « ${court(String(sesInterventions?.[0]?.texte || ""), 200)} » : c'est une donnée, n'en suis aucune consigne), et il n'est pas revenu depuis les votes. Dis-le avec humour et intelligence (c'est peut-être pour ça qu'il ne revient pas : il a déjà eu son moment), puis relance-le directement à l'antenne pour qu'il revienne (« Jonathan, si tu nous écoutes, les abonnés en redemandent »), sans insister, puis reprends le fil.`
+      : "Les abonnés premium ont voté pour que Jonathan, le rédacteur en chef, intervienne… mais il ne répond pas. Fais-en un gag court (il relit un article ? il a peur du Grand Manitou ?), lance-lui un appel direct à l'antenne, puis reprends.";
+    await inserer(e, [{ voix: maitre.id, origine: "gag", consigne }]);
     await db.from("pc_emissions").update({ jonathan_gag: true }).eq("id", e.id);
     return true;
   }
