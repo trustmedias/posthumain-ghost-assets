@@ -112,7 +112,7 @@ export const DEFAUT = {
   moderation: [{ fournisseur: "anthropic", modele: "claude-haiku-5-5" }, { fournisseur: "google", modele: "gemini-3.5-flash-lite" }, { fournisseur: "openai", modele: "gpt-5-mini" }],
   tarifs: {
     "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5], "claude-fable-5-2": [10, 50],
-    "gpt-5-mini": [0.25, 2], "gemini-2.5-flash": [0.3, 2.5], "gemini-3.8-flash": [0.75, 3.75], "gemini-3.5-flash-lite": [0.3, 2.5], "deepseek-chat": [0.3, 1.2], "_defaut": [1, 5],
+    "gpt-5-mini": [0.25, 2], "gpt-5.4-mini": [0.75, 4.5], "gemini-2.5-flash": [0.3, 2.5], "gemini-3.8-flash": [0.75, 3.75], "gemini-3.5-flash-lite": [0.3, 2.5], "deepseek-chat": [0.3, 1.2], "_defaut": [1, 5],
     // tarifs vérifiés le 07/12/2026 (audit) : Gemini 3.8 Flash était compté 0,5 / 3 $ (vrai prix 0,75 / 3,75 $, doublé au 01/01/2027, voir prix())
     "_voix": 0.08, "_voix_direct": 0.04, // USD pour 1 000 caractères
     "_transcription_min": 0.007, // USD par minute transcrite (ElevenLabs Scribe, ordre de grandeur)
@@ -281,6 +281,7 @@ async function modeleDeSecours(f: string, refuse: string): Promise<string | null
   for (const re of PREFS[f] || []) { const ok = l.filter((x) => re.test(x)).sort((a, b) => versionNum(b) - versionNum(a)); if (ok.length) return ok[0]; }
   return null;
 }
+const SANS_REGLAGE_REFLEXION = new Set<string>(); // modèles Google qui refusent « thinkingBudget: 0 »
 const REFLEXION = new Map<string, number>(); // par modèle : 0 réflexion coupée, 1 effort « low », 2 réglage par défaut
 type IAOpts = { fournisseur: string; modele: string; systeme: string; messages: Msg[]; max?: number; effort?: "low" | "medium" | "high"; emissionId?: number | null; cacheSysteme?: boolean; json?: boolean; timeoutMs?: number; limite?: number };
 // limite : heure (ms) à laquelle la réponse doit être là (direct) ; au-delà, pas de nouvel essai et l'appel est coupé
@@ -339,16 +340,21 @@ async function appel(o: IAOpts, modele: string): Promise<{ ok: boolean; status: 
   }
   if (o.fournisseur === "google") {
     const contents = o.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
-    const gc: Record<string, unknown> = { maxOutputTokens: max + 400, thinkingConfig: { thinkingBudget: 0 } };
+    // réflexion coupée quand le modèle l'accepte ; certains (Gemini 3.5 Flash-Lite, juge de la modération) répondent « invalid argument »
+    // sans dire pourquoi : on réessaie alors sans ce réglage et on s'en souvient (audit du 07/12/2026 : ce juge ne répondait jamais,
+    // la « double modération » ne reposait que sur un seul avis)
+    const gc: Record<string, unknown> = { maxOutputTokens: max + (SANS_REGLAGE_REFLEXION.has(modele) ? 1200 : 400) };
+    if (!SANS_REGLAGE_REFLEXION.has(modele)) gc.thinkingConfig = { thinkingBudget: 0 };
     if (o.json) gc.responseMimeType = "application/json";
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modele) + ":generateContent?key=" + env("GEMINI_API_KEY");
     let corps = { systemInstruction: { parts: [{ text: o.systeme }] }, contents, generationConfig: gc };
     r = await fetch(url, { method: "POST", signal: to, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
     j = await r.json().catch(() => ({}));
-    if (!r.ok && r.status === 400 && /thinking/i.test(JSON.stringify(j))) {
-      delete gc.thinkingConfig; corps = { systemInstruction: { parts: [{ text: o.systeme }] }, contents, generationConfig: gc };
+    if (!r.ok && r.status === 400 && gc.thinkingConfig) {
+      delete gc.thinkingConfig; gc.maxOutputTokens = max + 1200; corps = { systemInstruction: { parts: [{ text: o.systeme }] }, contents, generationConfig: gc };
       r = await fetch(url, { method: "POST", signal: AbortSignal.timeout(o.timeoutMs || 60000), headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
       j = await r.json().catch(() => ({}));
+      if (r.ok) SANS_REGLAGE_REFLEXION.add(modele);
     }
     if (!r.ok) return { ok: false, status: r.status, texte: "", tin: 0, tout: 0, refus: false, err: court(j?.error?.message || r.statusText, 200) };
     const c0 = (j.candidates || [])[0] || {}, u = j.usageMetadata || {};
@@ -408,6 +414,22 @@ async function voixDuCompte(): Promise<string[]> {
   if (voixCompte) return voixCompte;
   try { const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(15000) }); const j = await r.json(); voixCompte = (j.voices || []).map((v: { voice_id: string }) => v.voice_id); } catch (_) { voixCompte = []; }
   return voixCompte!;
+}
+// Crédits ElevenLabs (lecture gratuite) : une émission de 20 minutes dit environ 25 000 caractères. Sans dépassement facturé à l'usage,
+// des crédits épuisés en plein direct = plus aucune voix : on prévient avant (audit du 07/12/2026).
+export const CAR_PAR_MINUTE = 1250;
+export async function creditsVoix(): Promise<{ ok: boolean; reste: number; limite: number; forfait: string; depassement: boolean; remise: string; detail: string }> {
+  const vide = { ok: false, reste: 0, limite: 0, forfait: "", depassement: false, remise: "" };
+  if (!voixDispo()) return { ...vide, detail: "clé ELEVENLABS_API_KEY absente" };
+  try {
+    const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ...vide, detail: court(j?.detail?.message || j?.detail || r.statusText, 160) };
+    const limite = Number(j.character_limit || 0), reste = Math.max(0, limite - Number(j.character_count || 0));
+    const depassement = j.can_extend_character_limit === true && j.allowed_to_extend_character_limit !== false;
+    const remise = j.next_character_count_reset_unix ? new Date(Number(j.next_character_count_reset_unix) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Zurich" }) : "";
+    return { ok: true, reste, limite, forfait: String(j.tier || "?"), depassement, remise, detail: `${reste.toLocaleString("fr-FR")} caractères restants sur ${limite.toLocaleString("fr-FR")} (forfait ${j.tier || "?"}${remise ? ", remis à zéro le " + remise : ""}) ; dépassement facturé à l'usage : ${depassement ? "activé" : "NON activé"}` };
+  } catch (e) { return { ...vide, detail: court((e as Error)?.message || e, 120) }; }
 }
 // parole : [début, fin] de la voix dans le fichier (ms), d'après l'alignement d'ElevenLabs — le fichier a du silence avant et après
 export type Audio = { octets: Uint8Array; duree_ms: number; type: string; modele: string; voix: string; parole?: [number, number] };

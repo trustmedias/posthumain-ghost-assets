@@ -8,7 +8,7 @@
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
 import {
   alerte, attendre, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS,
-  nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, soldeDeepseek, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
+  nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
   type Config, type Perso,
 } from "./pc.ts";
 
@@ -1071,6 +1071,16 @@ async function verifierVotesJonathan(e: Em, c: Config) {
 // ============================================================================ budget
 // DeepSeek est le seul fournisseur sans recharge automatique : à chaque préparation on lit son solde (appel gratuit) et on prévient
 // le rédacteur en chef avant qu'il tombe à zéro. Une émission lui coûte quelques centimes : sous 1 $, il reste de quoi faire, mais plus pour longtemps.
+// Les voix : assez de crédits ElevenLabs pour cette émission ? (sans dépassement facturé à l'usage, la voix s'arrête net quand ils sont épuisés)
+async function verifierVoix(e: Em) {
+  const v = await creditsVoix();
+  if (!v.ok) { await journal(e.id, "alerte", "Crédits ElevenLabs illisibles : " + v.detail); return; }
+  const besoin = Math.round(Number(e.duree_min || 20) * CAR_PAR_MINUTE * 1.3);
+  await journal(e.id, "info", `ElevenLabs : ${v.detail}. Cette émission en dira environ ${besoin.toLocaleString("fr-FR")}.`);
+  if (v.depassement) return;
+  if (v.reste < besoin) await alerte("elevenlabs-credits", "ElevenLabs : pas assez de crédits pour l'émission", `Il reste ${v.reste.toLocaleString("fr-FR")} caractères ElevenLabs et l'émission du ${e.date_emission} en demande environ ${besoin.toLocaleString("fr-FR")} : les voix risquent de s'arrêter en plein direct. À faire avant l'émission : activer le dépassement facturé à l'usage (elevenlabs.io → Subscription → usage-based billing) ou passer au forfait supérieur.`);
+  else if (v.reste < besoin * 3) await alerte("elevenlabs-credits", "ElevenLabs : crédits bientôt épuisés", `Il reste ${v.reste.toLocaleString("fr-FR")} caractères ElevenLabs, soit ${Math.floor(v.reste / besoin)} émission(s) comme celle-ci${v.remise ? " (remise à zéro le " + v.remise + ")" : ""}, et le dépassement facturé à l'usage n'est pas activé.`);
+}
 async function verifierDeepseek(e: Em, c: Config): Promise<boolean> {
   if (!plateau(c).some((p) => p.fournisseur === "deepseek")) return false;
   const s = await soldeDeepseek();
@@ -1171,6 +1181,7 @@ async function passage(id: number): Promise<boolean> {
       // questions dont la voix passera à l'antenne : rattachées à l'émission, jouées en direct
       if (d.questions_avance.length) await db.from("pc_questions").update({ emission_id: id, statut: "antenne", traitee_at: new Date().toISOString() }).in("id", d.questions_avance.map((q: Em) => q.id));
       if ((d.questions_vocales || []).length) await db.from("pc_questions").update({ emission_id: id }).in("id", d.questions_vocales);
+      await garde(id, "Crédits ElevenLabs", () => verifierVoix(e));
       if (await garde(id, "Solde DeepSeek", () => verifierDeepseek(e, c))) { d.absents = ["deepseek"]; await db.from("pc_emissions").update({ dossier: d }).eq("id", id); }
       await journal(id, "info", `Dossier : ${d.articles.length} article(s) (${d.source === "veille" ? "publiés la veille" : "derniers articles"}), fiches : ${d.articles.map((a: Em) => (a.fiche?.sections || []).length + " sections").join(", ")}.`);
       e = await relire(id);
