@@ -217,8 +217,9 @@ function sommaireDossier(d: Em): string {
 
 // ============================================================================ le vote des abonnés, pour le plateau (06/12/2026)
 // Jonathan : « ils peuvent renvoyer vers le vote des prochains sujets : un abonné a proposé ce sujet, il est en tête, on aura peut-être
-// la réponse dans une prochaine enquête premium avec des interviews de chercheurs… et s'il y a peu de votes : vous êtes plus de 230
-// abonnés premium et il n'y a que 5 votes, il reste 10 jours. Au maximum une ou deux fois par émission. » Lu dans Supabase (tables vote_*),
+// la réponse dans une prochaine enquête premium avec des interviews de chercheurs… et s'il y a peu de votes : vous êtes [des centaines
+// d'] abonnés premium et il n'y a que 5 votes, il reste 10 jours. Au maximum une ou deux fois par émission. » (le nombre exact est interdit
+// depuis le 07/12/2026 au soir : seulement un ordre de grandeur) Lu dans Supabase (tables vote_*),
 // rangé dans le dossier ; seuls les tours marqués « vote » par le déroulé le reçoivent. Jamais bloquant : sans vote, rien.
 function prenomPublic(nom: string): string {
   // « HERBELIN René » → « René » ; à l'antenne, jamais plus que le prénom d'un abonné
@@ -246,8 +247,10 @@ async function contexteVote(): Promise<Em | null> {
       votants: new Set((votes || []).map((v: Em) => v.membre)).size, candidats: cands };
   }
   if (clos) out.dernier = { mois: clos.mois, titre: court(clos.gagnant_titre, 160), votes: clos.gagnant_votes, publie: !!clos.article?.url, url: clos.article?.url || null };
+  // jamais le vrai nombre d'abonnés à l'antenne (07/12/2026, Jonathan : « des centaines, des milliers, mais jamais le vrai chiffre ») :
+  // les IA ne reçoivent qu'un ordre de grandeur, elles ne peuvent donc pas le dire, même si on le leur demande
   const premium = await nbPremium();
-  if (premium) out.premium = premium >= 20 ? Math.floor(premium / 10) * 10 : premium; // « plus de 230 »
+  if (premium >= 20) out.premium = premium >= 2000 ? "des milliers d'" : premium >= 200 ? "des centaines d'" : "des dizaines d'";
   return out;
 }
 function texteVote(v: Em | null | undefined): string {
@@ -255,7 +258,7 @@ function texteVote(v: Em | null | undefined): string {
   const l: string[] = [];
   if (v.tour) {
     const t = v.tour;
-    l.push(`Vote des abonnés premium pour choisir le sujet d'UNE des prochaines enquêtes premium (posthumain.com/vote) : ${t.phase}, ${t.jours_restants} jour(s) restants${t.phase.startsWith("propositions") ? `, propositions encore ${t.jours_propositions} jour(s)` : ""} ; ${t.votants} abonné(s) ont voté${v.premium ? ` sur plus de ${v.premium} abonnés premium` : ""}.`);
+    l.push(`Vote des abonnés premium pour choisir le sujet d'UNE des prochaines enquêtes premium (posthumain.com/vote) : ${t.phase}, ${t.jours_restants} jour(s) restants${t.phase.startsWith("propositions") ? `, propositions encore ${t.jours_propositions} jour(s)` : ""} ; ${t.votants} abonné(s) ont voté.${v.premium ? ` (Pour toi seulement, à ne pas annoncer d'office : les abonnés premium sont ${v.premium.replace(/ d'$/, "")}. Ne t'en sers que si c'est vraiment parlant, par exemple pour souligner qu'il y a très peu de votes, et jamais sous forme de nombre.)` : ""}`);
     if (t.candidats?.length) l.push("Sujets en lice : " + t.candidats.map((c: Em, i: number) => `${i + 1}) « ${c.titre} »${c.proposant ? ` proposé par ${c.proposant}` : ""} (${c.votes} vote${c.votes > 1 ? "s" : ""})`).join(" ; "));
   }
   if (v.dernier) l.push(`Dernier vote (${v.dernier.mois}) : « ${v.dernier.titre} » a gagné avec ${v.dernier.votes} votes${v.dernier.publie ? " ; l'enquête est publiée" : " ; l'enquête est en préparation, avec des interviews de chercheurs"}.`);
@@ -326,7 +329,7 @@ Contraintes :
 - Chaque "intention" dit précisément ce que la voix doit faire (défendre, contredire, vanner un défaut, poser une question à quelqu'un, citer un passage du dossier…), en une phrase de 30 mots au plus.
 - Chaque tour porte "sections" : 1 ou 2 identifiants de sections du dossier (ex. "a1s3") qui nourrissent ce tour ; la voix ne recevra QUE ces résumés. Ouverture et conclusion : [] (elles reçoivent le résumé de chaque article). Varie les sections pour couvrir l'essentiel de chaque article.
 - N'utilise jamais de guillemets droits dans les textes (utilise « »).${d?.vote ? `
-- VOTE DES ABONNÉS (données ci-dessous, après le dossier) : marque "vote": true sur ${e.duree_min >= 18 ? "un ou deux tours" : "un seul tour"} au plus, jamais dans l'ouverture. Le mieux : quand un article touche un sujet en lice, la voix le relève (« d'ailleurs, un abonné, [prénom], a proposé ce sujet dans le vote, et il est en tête : on aura peut-être la réponse dans une prochaine enquête premium, avec des interviews de chercheurs ») et les autres réagissent. Si peu d'abonnés ont voté, un rappel franc et drôle (« vous êtes plus de N abonnés premium et seulement V ont voté, il reste J jours »). Toujours « une des prochaines enquêtes », jamais « la prochaine ». Sans lien naturel ni intérêt : aucun tour "vote".` : ""}
+- VOTE DES ABONNÉS (données ci-dessous, après le dossier) : marque "vote": true sur ${e.duree_min >= 18 ? "un ou deux tours" : "un seul tour"} au plus, jamais dans l'ouverture. Le mieux : quand un article touche un sujet en lice, la voix le relève (« d'ailleurs, un abonné, [prénom], a proposé ce sujet dans le vote, et il est en tête : on aura peut-être la réponse dans une prochaine enquête premium, avec des interviews de chercheurs ») et les autres réagissent. Si très peu d'abonnés ont voté, un rappel franc et drôle (« seulement V votes pour l'instant, il reste J jours : à vous de jouer ») ; l'ordre de grandeur des abonnés (« vous êtes des centaines ») seulement si c'est vraiment ce qui rend le rappel parlant, pas à chaque fois, et jamais de nombre d'abonnés. Toujours « une des prochaines enquêtes », jamais « la prochaine ». Sans lien naturel ni intérêt : aucun tour "vote".` : ""}
 - FACILE À SUIVRE pour ${c.public_vise || "un grand public curieux"} : un fil rouge, chaque tour fait avancer une idée claire. De temps en temps (deux ou trois fois par émission au plus, jamais à intervalle régulier), le maître de cérémonie remet le débat à plat en une phrase simple, en variant les formules (« en clair… », « si je résume… », « donc, pour vous… ») : mets-le dans l'intention du tour concerné.
 - Prévois des désaccords réels et des vannes sur les défauts de chacun, sans méchanceté.
 - DYNAMIQUE D'UN VRAI PLATEAU (personne n'attend sagement son tour) :
