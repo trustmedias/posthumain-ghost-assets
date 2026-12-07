@@ -564,8 +564,10 @@ export function messagesTelegram(c: Config, e: Record<string, any>, memo?: Recor
   const page = `${SITE}/podcast/?ref=telegram`;
   const bot = c.telegram?.bot ? `https://t.me/${c.telegram.bot}?start=question` : "";
   const d = e.debut ? new Date(e.debut) : null;
-  const h = d ? Number(d.toLocaleString("fr-FR", { hour: "numeric", hour12: false, timeZone: "Europe/Zurich" })) : 20;
-  const mn = d ? d.toLocaleString("fr-FR", { minute: "2-digit", timeZone: "Europe/Zurich" }).padStart(2, "0") : "00";
+  // heure de Zurich par morceaux (toLocaleString « fr-FR » renvoie « 16 h », d'où le NaN du 07/12/2026)
+  const parts = d ? new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Zurich" }).formatToParts(d) : [];
+  const h = d ? Number(parts.find((x) => x.type === "hour")?.value || 20) % 24 : 20;
+  const mn = d ? String(parts.find((x) => x.type === "minute")?.value || "00").padStart(2, "0") : "00";
   const heure = `${h} h${mn !== "00" ? " " + mn : ""}`;
   const quand = h >= 17 ? "Ce soir" : "Aujourd'hui";
   const voix = c.personnages.filter((p) => p.actif !== false && p.role !== "manitou").map((p) => p.nom).join(", ");
