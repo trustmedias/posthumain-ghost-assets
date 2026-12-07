@@ -4,7 +4,7 @@
 // file et modération, sujets, coûts, plateau (modèles, voix, échantillons), journal, paramètres, page /podcast, Telegram, mail promo.
 import {
   config, cors, court, coutMois, db, deposer, dispo, egal, emailDuJeton, estChef, FONCTIONS, ghost, journal, jourZurich, json, listerModeles,
-  nomFichier, parler, plateau, propre, reglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich, telegramEnvoyer, messagesTelegram,
+  nomFichier, parler, plateau, propre, reglage, sauverReglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich, telegramEnvoyer, messagesTelegram,
   bunnyMalRegle, ia, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE, finProche,
 } from "./pc.ts";
 
@@ -34,12 +34,41 @@ async function emissionVisee(id?: number): Promise<Row | null> {
   const { data: d2 } = await db.from("pc_emissions").select("*").order("id", { ascending: false }).limit(1);
   return d2?.[0] || null;
 }
+// Habillage sonore (07/12/2026) : les deux génériques chantés de podcast/habillage/ (dépôt, dernière version de main) sont déposés dans le
+// stockage de l'émission (dossier habillage/, nom au contenu : un fichier changé prend une nouvelle adresse, jamais un vieux cache) et
+// leurs adresses et durées rangées dans le réglage « jingles », que lit le réalisateur. À relancer après tout changement de fichier.
+async function habillageMaj() {
+  const repo = "trustmedias/posthumain-ghost-assets";
+  const c = await fetch(`https://api.github.com/repos/${repo}/commits/main`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "posthumain-podcast" }, signal: AbortSignal.timeout(15000) });
+  if (!c.ok) throw new Error("GitHub " + c.status);
+  const commit = String((await c.json()).sha || "");
+  const base = `https://raw.githubusercontent.com/${repo}/${commit}/podcast/habillage/`;
+  const f = await fetch(base + "habillage.json", { signal: AbortSignal.timeout(15000) });
+  if (!f.ok) throw new Error("habillage.json introuvable (" + f.status + ")");
+  const fiche = await f.json() as Row;
+  const j = (await reglage("jingles")) as Row, out: Row = {};
+  for (const quoi of ["ouverture", "fin"]) {
+    const d = fiche[quoi];
+    if (!d?.fichier || !/^[\w.-]+\.mp3$/.test(String(d.fichier))) throw new Error(`habillage.json : fichier « ${quoi} » absent`);
+    const r = await fetch(base + d.fichier, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(`${d.fichier} introuvable (${r.status})`);
+    const octets = new Uint8Array(await r.arrayBuffer());
+    if (octets.length < 2000 || octets.length > 3_000_000) throw new Error(`${d.fichier} : taille inattendue (${octets.length} octets)`);
+    const emp = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", octets))).map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 12);
+    const url = await deposer(`habillage/${String(d.fichier).replace(/\.mp3$/, "")}-${emp}.mp3`, octets, "audio/mpeg");
+    j[quoi] = { url, duree_ms: Math.round(Number(d.duree_ms)), ...(d.fin_utile_ms ? { fin_utile_ms: Math.round(Number(d.fin_utile_ms)) } : {}), fichier: d.fichier, empreinte: emp, maj: new Date().toISOString() };
+    out[quoi] = j[quoi];
+  }
+  await sauverReglage("jingles", j);
+  return { ok: true, commit: commit.slice(0, 12), ...out };
+}
 const nettoyerPatch = (p: Row) => {
   // seules les clés de la configuration de l'émission sont acceptées
-  const ok = ["actif", "mode_test", "testeurs", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "chat", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
+  const ok = ["actif", "mode_test", "testeurs", "habillage", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "chat", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
   const o: Row = {}; for (const k of ok) if (p && p[k] !== undefined) o[k] = p[k];
   // comptes testeurs : adresses de comptes Posthumain, ou « tg:<id> » pour un compte Telegram non relié ; 12 au plus
   if (o.testeurs !== undefined) o.testeurs = [...new Set((Array.isArray(o.testeurs) ? o.testeurs : []).map((x: unknown) => String(x).trim().toLowerCase()).filter((x: string) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(x) || /^tg:\d{4,}$/.test(x)))].slice(0, 12);
+  if (o.habillage) o.habillage = { actif: o.habillage.actif !== false, volume: Math.max(0.1, Math.min(1.5, Number(o.habillage.volume) || 0.5)), ...(o.habillage.avance_ms != null ? { avance_ms: Math.max(0, Math.min(1500, Number(o.habillage.avance_ms) || 0)) } : {}) };
   if (o.jours) o.jours = (Array.isArray(o.jours) ? o.jours : []).map(Number).filter((d: number) => d >= 0 && d <= 6);
   if (o.heure && !/^\d{1,2}:\d{2}$/.test(String(o.heure))) delete o.heure;
   if (o.duree_min) o.duree_min = Math.max(5, Math.min(60, Number(o.duree_min) || 20));
@@ -145,6 +174,18 @@ async function diagnostic(c: Awaited<ReturnType<typeof config>>) {
     mesurer("budget", "Budget", async () => { const m = await coutMois(); return { ok: m < c.budget.mensuel_usd, detail: `${m.toFixed(2)} $ dépensés ce mois-ci sur ${c.budget.mensuel_usd} $ ; plafond par émission : ${c.budget.par_emission_usd} $` }; }),
   ]);
   tests.push({ cle: "push", nom: "Notification push (Webpushr)", ok: !!env("WEBPUSHR_KEY") && !!env("WEBPUSHR_TOKEN"), detail: env("WEBPUSHR_KEY") && env("WEBPUSHR_TOKEN") ? (c.push.actif ? "clés présentes, push activée" : "clés présentes (push de l'émission désactivée dans les paramètres)") : "clés absentes", info: true });
+  {
+    const hb = (c as Row).habillage || {}, j = (await reglage("jingles")) as Row;
+    if (hb.actif === false) tests.push({ cle: "habillage", nom: "Générique (ouverture et fin)", ok: true, info: true, detail: "coupé dans les paramètres" });
+    else {
+      const res = await Promise.all(["ouverture", "fin"].map(async (q) => {
+        if (!j?.[q]?.url) return `${q} : pas encore déposé`;
+        try { const r = await fetch(j[q].url, { method: "GET", headers: { Range: "bytes=0-1023" }, signal: AbortSignal.timeout(10000) }); await r.arrayBuffer(); return r.ok ? "" : `${q} : le fichier ne répond pas (${r.status})`; } catch { return `${q} : le fichier ne répond pas`; }
+      }));
+      const soucis = res.filter(Boolean);
+      tests.push({ cle: "habillage", nom: "Générique (ouverture et fin)", ok: !soucis.length, detail: soucis.length ? soucis.join(" ; ") + ". Paramètres → « Mettre à jour le générique »." : `les deux fichiers répondent ; volume ${Math.round((Number(hb.volume) || 0.5) * 100)} %` });
+    }
+  }
   tests.push({ cle: "mode", nom: "Mode", ok: true, info: true, detail: `${c.mode_test ? "🧪 mode test (émissions visibles seulement par la rédaction, ni push ni Telegram)" : "🔴 mode public"} · émissions automatiques ${c.actif ? "activées" : "désactivées"} · ${c.jours.map((j) => ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"][j]).join(", ")} à ${c.heure}` });
   const ordre = ["ia:", "juge:", "elevenlabs", "voix", "deepseek", "stockage", "telegram", "ghost", "budget", "push", "mode"];
   tests.sort((a, b) => ordre.findIndex((k) => a.cle.startsWith(k)) - ordre.findIndex((k) => b.cle.startsWith(k)));
@@ -314,6 +355,7 @@ Deno.serve(async (req) => {
     }
     if (action === "diagnostic") return json(await diagnostic(c), 200, h);
     if (action === "publier_page") return json(await publierPage(), 200, h);
+    if (action === "habillage_maj") return json(await habillageMaj(), 200, h);
     if (action === "telegram_brancher") {
       const tok = env("TELEGRAM_PODCAST_BOT_TOKEN");
       if (!tok) return json({ ok: false, why: "Ajoutez d'abord le secret Supabase TELEGRAM_PODCAST_BOT_TOKEN (jeton de @BotFather)." }, 409, h);
