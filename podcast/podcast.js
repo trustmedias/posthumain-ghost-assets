@@ -269,11 +269,14 @@
     var ticks = '';
     for (var i = 0; i < 72; i++) { var a = i / 72 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r1 = i % 6 ? 0.965 : 0.93; ticks += 'M' + (50 + 38 * c).toFixed(2) + ' ' + (72 + 13.5 * s).toFixed(2) + 'L' + (50 + 38 * r1 * c).toFixed(2) + ' ' + (72 + 13.5 * r1 * s).toFixed(2); }
     var barres = ''; for (var b = 0; b < 21; b++) barres += '<i style="--k:' + (0.25 + Math.abs(Math.sin(b * 1.7)) * 0.75).toFixed(2) + ';animation-delay:' + (-b * 0.11).toFixed(2) + 's"></i>';
-    var h = '<div class="sc" data-n="' + l.length + '" aria-label="Le plateau de l’émission">' +
+    var enOnde = !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay;
+    var h = '<div class="sc ' + (enOnde ? 'sc-direct' : 'sc-off') + '" data-n="' + l.length + '" aria-label="Le plateau de l’émission">' +
       '<canvas class="sc-pluie" aria-hidden="true"></canvas><div class="sc-sol"></div><div class="sc-horizon"></div>' +
       '<div class="sc-coin a"></div><div class="sc-coin b"></div><div class="sc-coin c"></div><div class="sc-coin d"></div>' +
-      '<div class="sc-hud" aria-hidden="true"><span class="sc-rec">REC</span><span class="sc-tc">00:00:00</span></div>' +
-      '<div class="sc-onair"><span>ON AIR</span></div>' +
+      '<div class="sc-hud" aria-hidden="true"><span class="sc-rec">' + (enOnde ? 'REC' : 'STANDBY') + '</span><span class="sc-tc">' + (enOnde ? '00:00:00' : '--:--:--') + '</span></div>' +
+      '<div class="sc-onair"><span>' + (enOnde ? 'ON AIR' : 'OFF AIR') + '</span></div>' +
+      // hors antenne : le compte à rebours de la prochaine émission, dans la fenêtre du plateau (07/12/2026, Jonathan)
+      '<div class="sc-attente" aria-live="off"><span class="sc-at-l">Prochaine émission</span><b class="sc-at-c" id="pc-compte-rebours">--:--:--</b><span class="sc-at-d"></span></div>' +
       '<div class="sc-lampe" aria-hidden="true"></div><div class="sc-projo" aria-hidden="true"></div><div class="sc-flaque" aria-hidden="true"></div>' +
       '<svg class="sc-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>' +
         '<linearGradient id="scrim" x1="0" x2="1">' + l.map(function (p, i) { return '<stop offset="' + (l.length > 1 ? i / (l.length - 1) : 0.5) + '" stop-color="' + esc(p.couleur) + '"/>'; }).join('') + '</linearGradient>' +
@@ -323,7 +326,10 @@
       var q = SC.pos && SC.pos[id], v = leve && SC.pos && SC.pos[leve];
       el.style.setProperty('--tourne', parle === id && q && v ? (v.x > q.x ? 14 : -14) + 'deg' : '0deg');
     });
-    sc.classList.toggle('sc-direct', !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay);
+    var enOnde = !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay;
+    sc.classList.toggle('sc-direct', enOnde); sc.classList.toggle('sc-off', !enOnde);
+    var oa = sc.querySelector('.sc-onair span'), oat = enOnde ? 'ON AIR' : 'OFF AIR'; if (oa && oa.textContent !== oat) oa.textContent = oat;
+    var rc = sc.querySelector('.sc-rec'), rct = enOnde ? 'REC' : 'STANDBY'; if (rc && rc.textContent !== rct) rc.textContent = rct;
     sc.classList.toggle('sc-son', !!(P.lecture && P.an)); // sinon le plateau « parle » sur une animation (aperçu muet)
     var p = parle ? pc(parle) : null; sc.style.setProperty('--pc', (p && p.couleur) || '#00f170');
     sc.classList.toggle('sc-parole', !!parle);
@@ -334,7 +340,7 @@
     if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); ca.classList.toggle('troll', !!cur && cur.origine === 'troll'); }
     // compteur de l'émission (coin du cadre)
     var tc = sc.querySelector('.sc-tc'), e = S.d && S.d.emission, t0 = P.replay ? P.replay.t0 : e && (e.debut_reel || e.debut) ? Date.parse(e.debut_reel || e.debut) : 0;
-    if (tc) { var ms = t0 ? Math.max(0, now - t0) : 0, s2 = Math.floor(ms / 1000); tc.textContent = String(Math.floor(s2 / 3600)).padStart(2, '0') + ':' + String(Math.floor(s2 / 60) % 60).padStart(2, '0') + ':' + String(s2 % 60).padStart(2, '0'); }
+    if (tc && enOnde) { var ms = t0 ? Math.max(0, now - t0) : 0, s2 = Math.floor(ms / 1000); tc.textContent = String(Math.floor(s2 / 3600)).padStart(2, '0') + ':' + String(Math.floor(s2 / 60) % 60).padStart(2, '0') + ':' + String(s2 % 60).padStart(2, '0'); }
     projecteur(sc, parle);
     // la parole passe : un flux de données de l'ancien orateur vers le nouveau
     var orateur = parle && parle !== 'jonathan' ? parle : null;
@@ -480,7 +486,7 @@
     if (!e || e.statut !== 'direct') {
       var pr = d.prochaine;
       return bandeauTest(e) + '<section class="pc-carte"><p class="pc-kicker">' + esc(d.nom || 'L’émission') + '</p><h1 class="pc-h1">' + esc(d.sous_titre || '') + '</h1>' +
-        (pr ? '<p class="pc-gris" style="margin:10px 0 0">Prochaine émission : <b>' + esc(dateTxt(pr.debut)) + ' à ' + esc(heureTxt(pr.debut)) + '</b></p><div class="pc-compte" id="pc-compte-rebours"></div>' + (e && e.statut !== 'direct' ? '<p class="pc-petit">Le plateau se prépare…</p>' : '')
+        (pr ? '<p class="pc-gris" style="margin:10px 0 0">Prochaine émission : <b>' + esc(dateTxt(pr.debut)) + ' à ' + esc(heureTxt(pr.debut)) + '</b></p>' + (pr.apercu ? '<p class="pc-petit pc-apercu">Aperçu rédaction : le public ne voit pas encore cette date (mode test ou émissions automatiques coupées).</p>' : '') + (e && e.statut !== 'direct' ? '<p class="pc-petit">Le plateau se prépare…</p>' : '')
           : '<p class="pc-gris" style="margin:10px 0 0">Pas d’émission prévue pour l’instant. Réécoutez les précédentes dans « Émissions ».</p>') +
         sceneHTML() + '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
         chatPlace() +
@@ -728,11 +734,21 @@
     if (bt && P.replay) bt.textContent = duree(Math.min(P.replay.total, maintenant() - P.replay.t0)) + ' / ' + duree(P.replay.total);
   }
   function majRebours() {
-    var el = root.querySelector('#pc-compte-rebours'), pr = S.d && S.d.prochaine; if (!el || !pr) return;
-    var ms = Date.parse(pr.debut) - (Date.now() + P.decalage);
-    if (ms <= 0) { el.textContent = 'ça commence…'; return; }
-    var s = Math.floor(ms / 1000), j = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
-    el.textContent = (j ? j + ' j ' : '') + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+    var el = root.querySelector('#pc-compte-rebours'); if (!el) return;
+    var pr = S.d && S.d.prochaine, sc = root.querySelector('.sc'), tc = sc && sc.querySelector('.sc-tc'), dt = sc && sc.querySelector('.sc-at-d'), txt, hud;
+    if (!pr) { txt = 'Bientôt'; hud = '--:--:--'; if (dt && !dt.textContent) dt.textContent = 'Date annoncée très bientôt'; }
+    else {
+      var ms = Date.parse(pr.debut) - (Date.now() + P.decalage);
+      if (dt) { var dq = new Date(pr.debut), dd = JOURS[dq.getDay()].slice(0, 3) + '. ' + dq.getDate() + ' ' + ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][dq.getMonth()] + ' · ' + String(dq.getHours()).padStart(2, '0') + ':' + String(dq.getMinutes()).padStart(2, '0'); if (dt.textContent !== dd) dt.textContent = dd; }
+      if (ms <= 0) { txt = 'Ça commence…'; hud = 'T-00:00:00'; }
+      else {
+        var s = Math.floor(ms / 1000), j = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+        var hms = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+        txt = (j ? j + ' j ' : '') + hms; hud = 'T-' + (j ? j + 'J ' : '') + hms;
+      }
+    }
+    if (el.textContent !== txt) el.textContent = txt;
+    void hud; // hors antenne, le coin du cadre ne montre que STANDBY : le compte à rebours est au centre
   }
   function majCompteur() { var t = sh.getElementById('pc-q'), c = sh.getElementById('pc-compteur'), b = root.querySelector('[data-act="envoyer"]'); if (t && c) c.textContent = t.value.length + ' / ' + t.maxLength; if (t && b) b.disabled = t.value.trim().length < 8; }
 
