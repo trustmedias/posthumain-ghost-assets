@@ -4,7 +4,7 @@
 // premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
 // Questions (sur un article choisi), vote « on veut Jonathan » et invocation de Fable : abonnés premium seulement, double modération IA.
 import {
-  config, cors, court, db, deposer, emailDuJeton, estChef, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, sansBalises, secret, sha, transcrire, zurich,
+  config, cors, court, db, deposer, emailDuJeton, estChef, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, chatRefus, sansBalises, secret, sha, transcrire, zurich,
   type Config,
 } from "./pc.ts";
 
@@ -158,6 +158,34 @@ async function ecouteDe(eId: number, email: string): Promise<number> {
   return Number(data?.[0]?.secondes || 0);
 }
 
+// ---------------------------------------------------------------------------- chat en direct (07/12/2026)
+// Ouvert quand l'émission est prête (salle d'attente) et pendant le direct. Pas d'invocation en plus : le chat voyage dans l'« etat »
+// que la page demande déjà toutes les 5 s (chat_depuis = dernier id reçu). Jamais d'e-mail renvoyé ; « moi » marque ses propres messages.
+const chatOuvert = (e: Row | null, c: Config) => !!(e && c.chat?.actif && (e.statut === "direct" || e.statut === "prete"));
+const versPublic = (m: Row, email: string | null) => ({ id: m.id, p: m.prenom || "Anonyme " + (m.code || "").toUpperCase(), prem: !!m.premium, t: m.texte, moi: !!email && m.membre === email ? true : undefined });
+async function chatPublic(e: Row | null, c: Config, email: string | null, depuis: number | null) {
+  if (!chatOuvert(e, c)) return { ouvert: false };
+  const mod = (e!.chat_moderation || {}) as Row;
+  const base = { ouvert: true, max: c.chat.longueur_max, reactions: c.chat.reactions, masques: ((mod.masques || []) as number[]).slice(-200) };
+  if (!depuis) {
+    // première visite : les 30 derniers messages (le reste se charge en remontant, action chat_avant)
+    const { data } = await db.from("pc_chat").select("id,membre,prenom,code,premium,texte").eq("emission_id", e!.id).eq("type", "message").eq("statut", "ok").order("id", { ascending: false }).limit(30);
+    const l = (data || []).reverse();
+    const { data: der } = await db.from("pc_chat").select("id").eq("emission_id", e!.id).order("id", { ascending: false }).limit(1);
+    return { ...base, messages: l.map((m: Row) => versPublic(m, email)), dernier: der?.[0]?.id || 0, plus: l.length === 30 };
+  }
+  const [m, r] = await Promise.all([
+    db.from("pc_chat").select("id,membre,prenom,code,premium,texte").eq("emission_id", e!.id).eq("type", "message").eq("statut", "ok").gt("id", depuis).order("id").limit(60),
+    db.from("pc_chat").select("id,membre,texte").eq("emission_id", e!.id).eq("type", "reaction").gt("id", depuis).order("id").limit(300),
+  ]);
+  const msgs = m.data || [], reacs = r.data || [];
+  const compte: Record<string, number> = {};
+  for (const x of reacs) if (!(email && x.membre === email)) compte[x.texte] = (compte[x.texte] || 0) + 1; // les siennes s'affichent déjà au clic
+  const dernier = Math.max(depuis, ...msgs.map((x: Row) => x.id), ...reacs.map((x: Row) => x.id));
+  // beaucoup de messages d'un coup : on renvoie les 60 premiers, la page redemande aussitôt la suite (« encore »)
+  return { ...base, messages: msgs.map((x: Row) => versPublic(x, email)), reactions_recues: compte, dernier, encore: msgs.length === 60 || reacs.length === 300 };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "";
   const h = cors(origin);
@@ -223,6 +251,7 @@ Deno.serve(async (req) => {
         segments: segs, prochaine: action === "etat" ? prochaine(c, e) : null,
         ecoute: { limite_s: limiteS, deja_s: deja, bloque },
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
+        chat: action === "etat" ? await chatPublic(e, c, email, b.chat_depuis ? Number(b.chat_depuis) : null) : undefined,
         plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "" } : null,
         regles: { questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
       }, 200, h);
@@ -273,6 +302,51 @@ Deno.serve(async (req) => {
       const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
       const jeton = await sha(`${url}|${email}|${duree}|${audible ? 1 : 0}|${gain}|${await secret("podcast_cron_secret")}`);
       return json({ ok: true, url, type: ext, duree_ms: duree, texte: propre(texte, c.questions.longueur_max), audible, gain, jeton }, 200, h);
+    }
+
+    // ---------- chat : tous les membres (gratuits compris) ; les visiteurs sont invités à s'inscrire gratuitement
+    if (action === "chat_avant") {
+      const e = await emissionCourante(redaction);
+      if (!chatOuvert(e, c)) return json({ ok: true, messages: [] }, 200, h);
+      const { data } = await db.from("pc_chat").select("id,membre,prenom,code,premium,texte").eq("emission_id", e!.id).eq("type", "message").eq("statut", "ok").lt("id", Number(b.avant) || 0).order("id", { ascending: false }).limit(40);
+      const l = (data || []).reverse();
+      return json({ ok: true, messages: l.map((m: Row) => versPublic(m, email)), plus: l.length === 40 }, 200, h);
+    }
+    if (action === "chat") {
+      if (!email) return json({ ok: false, why: "connexion" }, 403, h);
+      const e = await emissionCourante(redaction);
+      if (!chatOuvert(e, c)) return json({ ok: false, why: "Le chat ouvre quelques minutes avant l'émission." }, 409, h);
+      const code = (await sha("chat|" + e!.id + "|" + email)).slice(0, 3);
+      const mod = (e!.chat_moderation || {}) as Row;
+      if (((mod.bannis || []) as string[]).includes(code)) return json({ ok: false, why: "La régie a fermé le chat pour vous pendant cette émission." }, 403, h);
+      const reaction = b.type === "reaction";
+      // rythme, compté dans le chat lui-même (pas de table en plus) : un message toutes les N s, M par heure ; réactions plus rapides
+      const { data: der } = await db.from("pc_chat").select("created_at").eq("membre", email).eq("type", reaction ? "reaction" : "message").order("id", { ascending: false }).limit(1);
+      const ecart = der?.[0] ? Date.now() - Date.parse(der[0].created_at) : 1e9;
+      if (ecart < (reaction ? 1200 : c.chat.intervalle_s * 1000)) return json({ ok: false, why: reaction ? "doucement" : `Un message toutes les ${c.chat.intervalle_s} secondes.`, attente_s: reaction ? 1 : Math.ceil((c.chat.intervalle_s * 1000 - ecart) / 1000) }, 429, h);
+      const heure = new Date(Date.now() - 3600e3).toISOString();
+      const { count } = await db.from("pc_chat").select("id", { count: "exact", head: true }).eq("membre", email).eq("type", reaction ? "reaction" : "message").gte("created_at", heure);
+      if ((count || 0) >= (reaction ? 150 : c.chat.max_heure)) return json({ ok: false, why: reaction ? "doucement" : "Vous avez beaucoup écrit : le chat se rouvre pour vous dans quelques minutes." }, 429, h);
+      let texte = "";
+      if (reaction) {
+        texte = String(b.texte || "");
+        if (!c.chat.reactions.includes(texte)) return json({ ok: false, why: "réaction inconnue" }, 400, h);
+      } else {
+        if (await limite(cleIp, "chat", 150, 60)) return json({ ok: false, why: "Trop de messages depuis cette connexion." }, 429, h);
+        texte = propre(String(b.texte || "").replace(/\s+/g, " "), c.chat.longueur_max);
+        if (texte.length < 2) return json({ ok: false, why: "Message vide." }, 400, h);
+        // en majuscules : on baisse le ton plutôt que de refuser
+        if (texte.replace(/[^A-ZÀ-Ý]/g, "").length > 10 && texte === texte.toUpperCase()) texte = texte.charAt(0) + texte.slice(1).toLowerCase();
+        const refus = chatRefus(texte);
+        if (refus) return json({ ok: false, why: refus }, 400, h);
+        const { data: meme } = await db.from("pc_chat").select("texte").eq("membre", email).eq("type", "message").order("id", { ascending: false }).limit(3);
+        if ((meme || []).some((x: Row) => String(x.texte).toLowerCase() === texte.toLowerCase())) return json({ ok: false, why: "Vous venez d'écrire la même chose." }, 400, h);
+      }
+      // prénom seulement si la personne l'a voulu (même case que pour les questions) ; jamais nommée à l'antenne
+      const prenom = !reaction && b.citer_prenom === true && nomMembre ? (propre(nomMembre.split(/\s+/)[0], 24) || null) : null;
+      const { data, error } = await db.from("pc_chat").insert({ emission_id: e!.id, membre: email, prenom, code, premium, type: reaction ? "reaction" : "message", texte }).select("id").limit(1);
+      if (error) return json({ ok: false, why: "Message non envoyé, réessayez." }, 500, h);
+      return json({ ok: true, id: data?.[0]?.id, message: reaction ? undefined : versPublic({ id: data?.[0]?.id, membre: email, prenom, code, premium, texte }, email) }, 200, h);
     }
 
     // ---------- tout ce qui suit : abonnés premium
