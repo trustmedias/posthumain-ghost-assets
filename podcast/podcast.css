@@ -239,7 +239,7 @@ button { font: inherit; color: inherit; }
 /* les sièges : cadre carré, monogramme néon, micro, plaque */
 .sc-siege { position: absolute; z-index: 4; width: 86px; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%) scale(var(--s, 1)); perspective: 320px; }
 .sc-av { position: relative; width: 56px; height: 60px; display: block; overflow: visible;
-  transform: rotateY(var(--tourne, 0deg)); transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), filter .25s; animation: scSouffle 4.5s ease-in-out infinite; }
+  transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), filter .25s; animation: scSouffle 4.5s ease-in-out infinite; }
 /* la tête de robot (SVG au trait néon) */
 .sc-rb { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 1; transition: filter .25s; }
 .sc-rb-tete { fill: color-mix(in srgb, var(--c) 13%, #03100a); stroke: color-mix(in srgb, var(--c) 62%, transparent); stroke-width: 1.4; stroke-linejoin: miter; transition: fill .25s, stroke .25s; }
@@ -266,7 +266,7 @@ button { font: inherit; color: inherit; }
 .sc-mono.long { transform: translate(-50%, -50%) scale(.8, .86); letter-spacing: 0; }
 .sc-halo { position: absolute; inset: -12px; z-index: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 60%, transparent), transparent); opacity: 0; transition: opacity .2s; }
 .sc-balai { position: absolute; left: 22%; right: 22%; top: 34%; height: 1.5px; z-index: 2; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: 0; }
-.sc-siege.parle .sc-av { transform: rotateY(var(--tourne, 0deg)) scale(calc(1.07 + var(--niv) * .1)); animation: none; }
+.sc-siege.parle .sc-av { transform: scale(calc(1.07 + var(--niv) * .1)); animation: none; }
 .sc-siege.parle .sc-rb { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 75%, transparent)); }
 .sc-siege.parle .sc-rb-tete { fill: color-mix(in srgb, var(--c) 24%, #03100a); stroke: var(--c); }
 .sc-siege.parle .sc-rb-visiere { fill: color-mix(in srgb, var(--c) 16%, #010604); stroke: var(--c); }
@@ -728,3 +728,9 @@ button { font: inherit; color: inherit; }
 .sc-siege.parle[data-emo="chuchote"] .sc-av { animation: scChuchote 2.4s ease-in-out 1; }
 @keyframes scChuchote { 30%, 70% { scale: .93; translate: 0 2px; } }
 @media (prefers-reduced-motion: reduce) { .sc-siege .sc-av { animation: none !important; } .sc-siege.parle .sc-rb { translate: none; } }
+
+/* regard vers l'interlocuteur (07/12/2026) : pose 3/4 tenue tant qu'il parle (d = regarde à droite de l'écran, g = à gauche) */
+.sc-siege[data-pose] .p-face { opacity: 0; }
+.sc-siege[data-pose="d"] .p-d, .sc-siege[data-pose="g"] .p-g { opacity: 1; }
+.sc-siege[data-pose="d"] .sc-visage { transform: translateX(6px) scaleX(.78); } .sc-siege[data-pose="g"] .sc-visage { transform: translateX(-6px) scaleX(.78); }
+.sc-siege[data-pose="d"] .sc-mono { left: 60%; scale: .8 1; } .sc-siege[data-pose="g"] .sc-mono { left: 40%; scale: .8 1; }
