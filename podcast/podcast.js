@@ -884,9 +884,8 @@
     var st = S.d && S.d.emission && S.d.emission.statut;
     if (pr && Date.parse(pr.debut) <= Date.now() + P.decalage && (st === 'preparation' || st === 'prete')) {
       txt = st === 'prete' ? 'Ça commence…' : 'En préparation…';
-      // un clin d'œil vrai, sans rien dire de la fabrication (07/12/2026, Jonathan) ; une phrase toutes les 9 s
-      var ATT = ['Le plateau relit ses notes : début dans quelques minutes', 'Les IA s’échauffent la voix : début dans quelques minutes', 'Opus peaufine ses précautions oratoires : début dans quelques minutes', 'GPT trouve déjà vos questions excellentes : début dans quelques minutes'];
-      if (dt) { var dtx = ATT[Math.floor(Date.now() / 9000) % ATT.length]; if (dt.textContent !== dtx) dt.textContent = dtx; }
+      // un clin d'œil vrai, sans rien dire de la fabrication (phrase choisie par Jonathan le 07/12/2026)
+      if (dt) { var dtx = 'Le plateau relit ses notes : début dans quelques minutes'; if (dt.textContent !== dtx) dt.textContent = dtx; }
     }
     if (el.textContent !== txt) el.textContent = txt;
     void hud; // hors antenne, le coin du cadre ne montre que STANDBY : le compte à rebours est au centre
