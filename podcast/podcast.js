@@ -743,7 +743,7 @@
           '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Les questions au plateau sont réservées aux abonnés premium.') + '</p></div>';
       }
     }
-    if (d.telegram && d.telegram.bot) h += '<p class="pc-astuce">Aussi sur Telegram : <a href="https://t.me/' + esc(d.telegram.bot) + '" target="_blank" rel="noopener" style="color:inherit">@' + esc(d.telegram.bot) + '</a>' + (r !== 'visiteur' ? ' · <button type="button" class="pc-btn secondaire" data-act="relier-telegram" style="min-height:34px;padding:0 12px;font-size:14px">Relier mon compte</button>' : '') + '</p>';
+    if (d.telegram && d.telegram.bot) h += '<p class="pc-astuce">Aussi sur Telegram : <a href="https://t.me/' + esc(d.telegram.bot) + '" target="_blank" rel="noopener" style="color:inherit">@' + esc(d.telegram.bot) + '</a>' + (r === 'visiteur' ? '' : d.telegram.lie ? ' · <span class="pc-tg-ok">✓ compte relié</span>' + (r === 'premium' ? ' : vos questions envoyées au bot passent en priorité' : '') : ' · <button type="button" class="pc-btn secondaire" data-act="relier-telegram" style="min-height:34px;padding:0 12px;font-size:14px">Relier mon compte</button>') + '</p>';
     h += '</section><section class="pc-carte"><h2 class="pc-h2">La file</h2>';
     var qs = d.questions || [];
     if (!qs.length) h += '<p class="pc-gris">Aucune question pour l’instant.</p>';
