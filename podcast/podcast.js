@@ -523,6 +523,7 @@
         var n = Math.min(1, Math.sqrt(s / buf.length) * 4.2); SC.niv = SC.niv * 0.6 + n * 0.4;
         sc.style.setProperty('--niv', SC.niv.toFixed(3));
       }
+      if (P.lecture && S.onglet === 'direct') { var tt = Date.now(); if (!SC.stT || tt - SC.stT > 70) { SC.stT = tt; majSousTitre(); } } // le sous-titre s'écrit en douceur
       if (P.lecture) SC.raf = requestAnimationFrame(tour);
       else if (sc) sc.style.setProperty('--niv', '0');
     };
@@ -555,7 +556,18 @@
     var p = perso(cur.voix);
     if (cur.generique && !cur.verrou) return '<div class="pc-sous-titre"><span class="qui">♪ générique</span>' + esc((S.d && S.d.nom) || 'Le Plateau') + '</div>';
     if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">// accès premium</span>' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</div>';
-    return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.nom) + (cur.origine === 'auditeur' && cur.qui ? ' · ' + esc(cur.qui) : '') + (cur.refus ? ' · bloqué' : '') + '</span>' + esc(cur.texte || '…') + '</div>';
+    return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.nom) + (cur.origine === 'auditeur' && cur.qui ? ' · ' + esc(cur.qui) : '') + (cur.refus ? ' · bloqué' : '') + '</span><span class="st-t">' + esc(texteDit(cur)) + '</span></div>';
+  }
+  // Sous-titre qui s'écrit pendant que la voix parle (07/12/2026, Jonathan : « le texte apparaît d'un coup, on le lit avant qu'elle l'ait
+  // dit, ça casse le réalisme ») : il démarre 1 s après la voix et s'écrit à vitesse constante sur la durée de sa parole, donc il ne la
+  // devance jamais (une réplique longue s'écrit plus longtemps). Durée de parole mesurée par le serveur (parole), sinon celle du fichier.
+  function texteDit(s) {
+    var t = String(s.texte || ''); if (!t) return '…';
+    var p = Array.isArray(s.parole) && s.parole.length === 2 ? s.parole : [0, Math.max(500, Number(s.duree || 0) - 250)];
+    var dur = Math.max(800, Number(p[1]) - Number(p[0])), x = (maintenant() - Date.parse(s.debut) - Number(p[0]) - 1000) / dur;
+    if (x <= 0) return '\u00a0';
+    if (x >= 1) return t;
+    return t.slice(0, Math.max(1, Math.round(t.length * x)));
   }
   function gestesHTML() {
     var r = role(), d = S.d || {}, e = d.emission;
@@ -606,7 +618,12 @@
       return bandeauTest(e) + '<section class="pc-carte"><p class="pc-kicker">' + esc(d.nom || 'L’émission') + '</p><h1 class="pc-h1">' + esc(d.sous_titre || '') + '</h1>' +
         (pr ? '<p class="pc-gris" style="margin:10px 0 0">Prochaine émission : <b>' + esc(dateTxt(pr.debut)) + ' à ' + esc(heureTxt(pr.debut)) + '</b></p>' + (pr.apercu ? '<p class="pc-petit pc-apercu">Aperçu rédaction : le public ne voit pas encore cette date (mode test ou émissions automatiques coupées).</p>' : '') + (e && e.statut !== 'direct' ? '<p class="pc-petit">Le plateau se prépare…</p>' : '')
           : '<p class="pc-gris" style="margin:10px 0 0">Pas d’émission prévue pour l’instant. Réécoutez les précédentes dans « Émissions ».</p>') +
-        sceneHTML() + '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
+        sceneHTML() +
+        // Écouter AVANT le début (07/12/2026, Jonathan : « je n'ai pas entendu le générique, je n'avais pas pressé Écouter ») : pendant la
+        // préparation on peut déjà toucher Écouter ; le son part tout seul avec l'émission, générique compris
+        (e && (e.statut === 'preparation' || e.statut === 'prete') ? '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '<span class="ic">✓</span> Son prêt : il démarre avec l’émission' : '<span class="ic">▶</span> Écouter dès le début') + '</button>' +
+          '<p class="pc-petit">' + (P.lecture ? 'Gardez cette page ouverte : vous entendrez le générique. Touchez à nouveau pour couper.' : 'Touchez maintenant : le son démarrera tout seul, générique compris.') + '</p>' : '') +
+        '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
         chatPlace() +
         '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">Écrire au plateau</button></section>';
     }
@@ -855,13 +872,18 @@
     if (cqHaut) { var cq2 = root.querySelector('.pc-cote-q'); if (cq2) cq2.scrollTop = cqHaut; }
     majRebours();
   }
+  function majSousTitre(st, tmp) {
+    st = st || root.querySelector('.pc-sous-titre'); if (!st) return;
+    tmp = tmp || document.createElement('div'); tmp.innerHTML = sousTitreHTML(); var n = tmp.firstChild;
+    if (n && (st.innerHTML !== n.innerHTML || st.className !== n.className)) { st.innerHTML = n.innerHTML; st.className = n.className; st.setAttribute('style', n.getAttribute('style') || ''); }
+  }
   function majVivant() { // toutes les 300 ms : avatars, sous-titres, sommaire (sans redessiner les formulaires)
     if (S.onglet !== 'direct') return;
     majScene();
     var pl = root.querySelector('.pc-plateau'), st = root.querySelector('.pc-sous-titre'), so = root.querySelector('.pc-sommaire'), bt = root.querySelector('.pc-ecouter .pc-petit');
     var tmp = document.createElement('div');
     if (pl) { tmp.innerHTML = plateauHTML(); if (tmp.firstChild && pl.innerHTML !== tmp.firstChild.innerHTML) pl.innerHTML = tmp.firstChild.innerHTML; }
-    if (st) { tmp.innerHTML = sousTitreHTML(); var n = tmp.firstChild; if (n && (st.innerHTML !== n.innerHTML || st.className !== n.className)) { st.innerHTML = n.innerHTML; st.className = n.className; st.setAttribute('style', n.getAttribute('style') || ''); } }
+    if (st) majSousTitre(st, tmp);
     if (so) { tmp.innerHTML = sommaireHTML(P.replay || (S.d && S.d.emission) || {}); if (tmp.firstChild && so.innerHTML !== tmp.firstChild.innerHTML) so.innerHTML = tmp.firstChild.innerHTML; }
     if (bt && P.replay) bt.textContent = duree(Math.min(P.replay.total, maintenant() - P.replay.t0)) + ' / ' + duree(P.replay.total);
   }
@@ -1198,7 +1220,8 @@
     // hors antenne : toutes les 20 s à l'approche d'une émission, toutes les 60 s sinon (chaque appel est compté par l'hébergeur)
     var pr = S.d && S.d.prochaine, proche = (e && (e.statut === 'prete' || e.statut === 'preparation')) || (pr && pr.debut && Date.parse(pr.debut) - Date.now() < 30 * 60000);
     var rythme = Math.max(4, Math.min(20, Number(S.d && S.d.rythme_s) || 5)) * 1000;
-    var delai = !S.d ? 1500 : P.replay ? 30000 : direct ? (document.hidden && !P.lecture ? 20000 : rythme) : salle ? 8000 : document.hidden ? (proche ? 60000 : 180000) : (proche ? 20000 : 60000); // 1er état pas encore arrivé : on réessaie vite
+    var arme = !direct && P.lecture && e && (e.statut === 'prete' || e.statut === 'preparation'); // son prêt : on guette le début de près
+    var delai = !S.d ? 1500 : P.replay ? 30000 : arme ? 4000 : direct ? (document.hidden && !P.lecture ? 20000 : rythme) : salle ? 8000 : document.hidden ? (proche ? 60000 : 180000) : (proche ? 20000 : 60000); // 1er état pas encore arrivé : on réessaie vite
     setTimeout(function () { (P.replay ? Promise.resolve() : recharger()).then(boucle, boucle); }, delai);
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });
