@@ -164,6 +164,11 @@ async function ecouteDe(eId: number, email: string): Promise<number> {
   return Number(data?.[0]?.secondes || 0);
 }
 
+// compte Telegram déjà relié ? (07/12/2026, Jonathan : le bouton « Relier mon compte » restait affiché après coup)
+async function telegramLie(email: string): Promise<boolean> {
+  const { data } = await db.from("pc_telegram").select("telegram_id").eq("email", email).limit(1);
+  return !!data?.[0];
+}
 // ---------------------------------------------------------------------------- chat en direct (07/12/2026)
 // Ouvert quand l'émission est prête (salle d'attente) et pendant le direct. Pas d'invocation en plus : le chat voyage dans l'« etat »
 // que la page demande déjà toutes les 5 s (chat_depuis = dernier id reçu). Jamais d'e-mail renvoyé ; « moi » marque ses propres messages.
@@ -261,7 +266,7 @@ Deno.serve(async (req) => {
         ecoute: { limite_s: limiteS, deja_s: deja, bloque },
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
         chat: action === "etat" ? await chatPublic(e, c, email, b.chat_depuis ? Number(b.chat_depuis) : null) : undefined,
-        plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "" } : null,
+        plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "", lie: action === "etat" && email ? await telegramLie(email) : undefined } : null,
         regles: { questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
       }, 200, h);
     }

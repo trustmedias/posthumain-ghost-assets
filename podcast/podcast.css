@@ -779,3 +779,4 @@ button { font: inherit; color: inherit; }
 .pc-chat-astuce { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; padding: 8px 10px; border: 1px dashed var(--signal); background: var(--signal-doux); font-size: 13px; color: var(--texte); }
 .pc-chat-astuce[hidden] { display: none; }
 .pc-chat-astuce span { flex: 1 1 200px; }
+.pc-tg-ok { color: var(--signal); font-family: var(--mono); font-size: 13px; }
