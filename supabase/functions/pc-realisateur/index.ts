@@ -878,7 +878,13 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   if (ma && manitou && e.manitou_utilise < c.manitou.interventions_max) {
     const avant = Number(e.cout_usd || 0);
     const seg = await inserer(e, [
-      { voix: maitre.id, origine: "manitou", consigne: ma.texte ? `${ma.auteur_nom ? ma.auteur_nom + " (abonné premium)" : ma.source === "manitou" && ma.premium ? "Un abonné premium" : "La régie"} invoque ${manitou.nom} (votre « Grand Manitou ») avec cette question : « ${court(ma.texte, 280)} ». Annonce l'invocation avec solennité et humour (c'est hors de prix).` : `On invoque ${manitou.nom} (votre « Grand Manitou ») pour trancher le débat en cours. Annonce-le avec solennité et humour (c'est hors de prix).`, question_id: ma.id },
+      // qui l'a invoqué est toujours dit à l'antenne (07/12/2026, Jonathan : « sinon ils ne savent pas que c'est grâce à eux qu'il parle ») ;
+      // Fable ne parle que deux fois par émission au plus, ce n'est donc jamais répétitif. Le prénom seulement si l'abonné l'a accepté.
+      { voix: maitre.id, origine: "manitou", consigne: (() => {
+        const qui = ma.source === "manitou" ? (ma.auteur_nom ? `${ma.auteur_nom}, un abonné premium,` : "un abonné premium") : "";
+        const credit = qui ? `Dis clairement que c'est ${qui} qui vient d'invoquer ${manitou.nom} (votre « Grand Manitou ») depuis la page de l'émission : c'est grâce à lui qu'il parle, salue-le en une phrase, avec tes mots (ne reprends pas mot pour mot cette consigne).` : `La régie invoque ${manitou.nom} (votre « Grand Manitou »).`;
+        return ma.texte ? `${credit} Sa question : « ${court(ma.texte, 280)} ». Annonce l'invocation avec solennité et humour (c'est hors de prix).` : `${credit} Il doit trancher le débat en cours. Annonce l'invocation avec solennité et humour (c'est hors de prix).`;
+      })(), question_id: ma.id },
       { voix: manitou.id, origine: "manitou", consigne: ma.texte ? `Réponds en oracle à : « ${court(ma.texte, 280)} ». ${c.manitou.mots_max} mots maximum.` : `Tranche le débat en cours en une sentence. ${c.manitou.mots_max} mots maximum.`, question_id: ma.id },
     ]);
     for (const s of seg) await produire(e, s, c, true);
