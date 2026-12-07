@@ -751,8 +751,8 @@
     if (d.telegram && d.telegram.bot) {
       var tgBot = 'https://t.me/' + esc(d.telegram.bot) + '?start=question', tgCanal = d.telegram.canal ? 'https://t.me/' + esc(String(d.telegram.canal).replace(/^@/, '')) : '';
       h += '<div class="pc-tg"><img class="pc-tg-logo" src="https://telegram.org/img/t_logo.svg" width="40" height="40" alt="Telegram" loading="lazy" onerror="this.remove()">' +
-        '<div class="pc-tg-c"><b>Aussi sur Telegram</b><p>Posez votre question au bot' + (tgCanal ? ', et suivez la chaîne pour être prévenu de chaque émission' : '') + '.</p>' +
-        '<div class="pc-tg-b"><a class="pc-btn secondaire" href="' + tgBot + '" target="_blank" rel="noopener">Écrire au bot</a>' + (tgCanal ? '<a class="pc-btn secondaire" href="' + tgCanal + '" target="_blank" rel="noopener">Suivre la chaîne</a>' : '') +
+        '<div class="pc-tg-c"><b>Aussi sur Telegram</b><p>Posez votre question au bot' + (tgCanal ? ', et suivez le canal Posthumain pour être prévenu de chaque émission' : '') + '.</p>' +
+        '</div><div class="pc-tg-bas"><div class="pc-tg-b">' + (tgCanal ? '<a class="pc-btn pc-tg-canal" href="' + tgCanal + '" target="_blank" rel="noopener">Suivre le canal Posthumain</a>' : '') + '<a class="pc-btn secondaire" href="' + tgBot + '" target="_blank" rel="noopener">Écrire au bot</a>' +
         (r === 'visiteur' ? '' : d.telegram.lie ? '' : '<button type="button" class="pc-btn secondaire" data-act="relier-telegram">Relier mon compte</button>') + '</div>' +
         (r !== 'visiteur' && d.telegram.lie ? '<p class="pc-tg-ok">✓ compte relié' + (r === 'premium' ? ' : vos questions envoyées au bot passent en priorité' : '') + '</p>' : r === 'premium' ? '<p class="pc-petit">Reliez votre compte : vos questions envoyées au bot passeront en priorité.</p>' : '') +
         '</div></div>';

@@ -781,10 +781,15 @@ button { font: inherit; color: inherit; }
 .pc-chat-astuce span { flex: 1 1 200px; }
 .pc-tg-ok { color: var(--signal); font-family: var(--mono); font-size: 13px; margin: 10px 0 0; }
 /* bloc Telegram de l'onglet Questions : logo officiel bien visible, liseré bleu Telegram */
-.pc-tg { display: flex; gap: 14px; align-items: flex-start; margin: 18px 0 4px; padding: 14px; border: 1px solid rgba(42, 171, 238, .55); border-left: 4px solid #2aabee; background: rgba(42, 171, 238, .07); }
-.pc-tg-logo { flex: none; width: 40px; height: 40px; display: block; }
-.pc-tg-c { min-width: 0; flex: 1; }
+.pc-tg { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: start; margin: 18px 0 4px; padding: 14px; border: 1px solid rgba(42, 171, 238, .55); border-left: 4px solid #2aabee; background: rgba(42, 171, 238, .07); }
+.pc-tg-logo { grid-column: 1; width: 40px; height: 40px; display: block; }
+.pc-tg-c { grid-column: 2; min-width: 0; }
+/* les boutons sous le logo, sur toute la largeur : « Suivre le canal Posthumain » tient sur une ligne au téléphone */
+.pc-tg-bas { grid-column: 1 / -1; min-width: 0; }
 .pc-tg-c b { display: block; font-family: var(--mono); font-size: 15px; letter-spacing: .04em; text-transform: uppercase; }
 .pc-tg-c p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; }
 .pc-tg-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pc-tg-b .pc-btn { min-height: 38px; padding: 0 11px; font-size: 12.5px; letter-spacing: .04em; text-decoration: none; display: inline-flex; align-items: center; width: auto; }
+/* le canal : vert vif de la marque et texte noir dans les deux modes (07/12/2026, Jonathan : c'est le bouton qui doit donner envie) */
+.pc-tg-b .pc-btn.pc-tg-canal { background: #00f170; color: #04120a; box-shadow: 0 0 16px rgba(0, 241, 112, .35); min-height: 44px; padding: 0 14px; font-size: 13px; flex: 1 1 100%; text-align: center; }
+@media (min-width: 600px) { .pc-tg-b .pc-btn.pc-tg-canal { flex: 0 0 auto; padding: 0 20px; } }
