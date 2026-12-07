@@ -5,7 +5,7 @@
 import {
   config, cors, court, coutMois, db, deposer, dispo, egal, emailDuJeton, estChef, FONCTIONS, ghost, journal, jourZurich, json, listerModeles,
   nomFichier, parler, plateau, propre, reglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich, telegramEnvoyer, messagesTelegram,
-  bunnyMalRegle, ia, soldeDeepseek,
+  bunnyMalRegle, ia, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE,
 } from "./pc.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -87,20 +87,21 @@ async function diagnostic(c: Awaited<ReturnType<typeof config>>) {
     ...persos.map((p) => mesurer("ia:" + p.id, `${p.nom} (${p.marque}, ${p.modele})`, ping(p.fournisseur, p.modele))),
     ...juges.map((j) => mesurer("juge:" + j.modele, `Modération (${j.modele})`, ping(j.fournisseur, j.modele))),
     mesurer("elevenlabs", "ElevenLabs : compte et crédits", async () => {
-      if (!voixDispo()) return { ok: false, detail: "clé ELEVENLABS_API_KEY absente" };
-      const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(12000) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) return { ok: false, detail: court(j?.detail?.message || j?.detail || r.statusText, 160) };
-      const reste = Number(j.character_limit || 0) - Number(j.character_count || 0);
-      // une émission de 20 minutes ≈ 18 000 à 25 000 caractères
-      const assez = reste > 30000 || j.can_extend_character_limit === true;
-      return { ok: assez, detail: `${reste.toLocaleString("fr-FR")} caractères restants sur ${Number(j.character_limit || 0).toLocaleString("fr-FR")} (forfait ${j.tier || "?"}${j.status ? ", " + j.status : ""})${j.can_extend_character_limit ? ", dépassement facturé à l'usage activé" : ""}${assez ? "" : " : moins d'une émission et demie d'avance"}` };
+      const v = await creditsVoix();
+      if (!v.ok) return { ok: false, detail: v.detail };
+      const besoin = Math.round(c.duree_min * CAR_PAR_MINUTE * 1.3), nb = Math.floor(v.reste / besoin);
+      return { ok: v.depassement || nb >= 2, detail: `${v.detail}. Une émission de ${c.duree_min} min en dit environ ${besoin.toLocaleString("fr-FR")} : ${v.depassement ? "pas de risque de coupure" : nb >= 1 ? `de quoi faire ${nb} émission${nb > 1 ? "s" : ""}, puis les voix s'arrêtent` : "pas assez pour une émission entière"}` };
     }),
+    // un vrai essai de chaque voix, l'un après l'autre (quelques caractères) : une voix de la bibliothèque marche sans être dans « Mes voix »
     mesurer("voix", "ElevenLabs : les voix du plateau", async () => {
       if (!voixDispo()) return { ok: false, detail: "clé absente" };
       const manque: string[] = [];
-      await Promise.all(persos.map(async (p) => { const r = await fetch("https://api.elevenlabs.io/v1/voices/" + encodeURIComponent(p.voix), { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(12000) }).catch(() => null); if (!r || !r.ok) manque.push(`${p.nom} (${p.voix})`); else await r.body?.cancel(); }));
-      return { ok: !manque.length, detail: manque.length ? "voix introuvable(s) sur le compte : " + manque.join(", ") + " — une autre voix du compte serait prise à la place" : `${persos.length} voix trouvées sur le compte` };
+      for (const p of persos) {
+        const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(p.voix)}?output_format=mp3_44100_64`, { method: "POST", headers: { "xi-api-key": env("ELEVENLABS_API_KEY"), "Content-Type": "application/json" },
+          body: JSON.stringify({ text: "Essai.", model_id: c.voix_modele, language_code: "fr" }), signal: AbortSignal.timeout(20000) }).catch(() => null);
+        if (!r || !r.ok) { const j = r ? await r.json().catch(() => ({})) : {}; manque.push(`${p.nom} (${p.voix} : ${court(j?.detail?.message || j?.detail?.status || (r ? r.status : "injoignable"), 80)})`); } else await r.body?.cancel();
+      }
+      return { ok: !manque.length, detail: manque.length ? "voix en échec : " + manque.join(", ") : `${persos.length} voix essayées avec ${c.voix_modele} : toutes parlent` };
     }),
     mesurer("deepseek", "DeepSeek : solde (pas de recharge automatique)", async () => {
       const s = await soldeDeepseek();
