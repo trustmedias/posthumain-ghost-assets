@@ -399,7 +399,7 @@
     P.segs.forEach(function (s) { if (s.fond || !s.debut || s === cur) return; var d = Date.parse(s.debut); if (d > now - 100 && (!suiv || d < Date.parse(suiv.debut))) suiv = s; });
     var finCur = cur ? Date.parse(cur.debut) + Number(cur.duree || 0) : 0, dSuiv = suiv ? Date.parse(suiv.debut) - now : 1e9;
     var leve = suiv && suiv.voix !== (cur && cur.voix) && dSuiv < 2600 ? suiv.voix : null, coupe = leve && cur && Date.parse(suiv.debut) < finCur - 120;
-    var parle = cur && !cur.verrou ? cur.voix : null;
+    var parle = cur && !cur.verrou && !cur.generique ? cur.voix : null; // pendant le générique, personne ne parle
     [].forEach.call(sc.querySelectorAll('.sc-siege'), function (el) {
       var id = el.getAttribute('data-perso');
       el.classList.toggle('parle', parle === id);
@@ -435,7 +435,7 @@
     var rg = sc.querySelector('.sc-regie'); rg.classList.toggle('on', parle === 'jonathan'); rg.classList.toggle('leve', leve === 'jonathan');
     var st = rg.querySelector('.sc-regie-st'), stt = parle === 'jonathan' ? 'en direct de la régie' : leve === 'jonathan' ? 'prend la parole…' : 'régie · en veille';
     if (st.textContent !== stt) st.textContent = stt;
-    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : cur && cur.origine === 'chat' ? 'L’animateur lit le chat' : cur && cur.origine === 'auditeur' ? 'Auditeur en ligne' + (cur.qui ? ' · ' + cur.qui : '') : '';
+    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.generique && !cur.verrou ? '♪ Générique' : cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : cur && cur.origine === 'chat' ? 'L’animateur lit le chat' : cur && cur.origine === 'auditeur' ? 'Auditeur en ligne' + (cur.qui ? ' · ' + cur.qui : '') : '';
     if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); ca.classList.toggle('troll', !!cur && cur.origine === 'troll'); }
     // compteur de l'émission (coin du cadre)
     var tc = sc.querySelector('.sc-tc'), e = S.d && S.d.emission, t0 = P.replay ? P.replay.t0 : e && (e.debut_reel || e.debut) ? Date.parse(e.debut_reel || e.debut) : 0;
@@ -533,7 +533,7 @@
     var l = ((S.d && S.d.plateau) || []).slice();
     if (cur && cur.voix === 'jonathan' && !l.some(function (p) { return p.id === 'jonathan'; })) l.push(perso('jonathan'));
     return '<div class="pc-plateau ' + (classe || '') + '">' + l.map(function (p) {
-      var parle = cur && cur.voix === p.id;
+      var parle = cur && cur.voix === p.id && !cur.generique;
       return '<div class="pc-av' + (parle ? ' parle' : '') + (rs[p.id] ? ' rit r-' + rs[p.id] : '') + (p.role === 'manitou' ? ' manitou' : '') + '" style="--c:' + esc(p.couleur || '#00f170') + '" data-perso="' + esc(p.id) + '"><div class="rond">' + (p.id === 'jonathan' && photoJonathan() ? '<img src="' + esc(photoJonathan()) + '" alt="" width="62" height="62">' : '<b>' + esc(monogramme(p)) + '</b>') + '</div><div class="nom">' + esc(p.nom) + '</div><div class="mq">' + esc(p.marque || '') + '</div><span class="pc-ondes"><i></i><i></i><i></i><i></i></span></div>';
     }).join('') + '</div>';
   }
@@ -553,6 +553,7 @@
     if (!P.lecture) return '<div class="pc-sous-titre vide">Touchez « Écouter » pour rejoindre le plateau.</div>';
     if (!cur) return '<div class="pc-sous-titre vide">…</div>';
     var p = perso(cur.voix);
+    if (cur.generique && !cur.verrou) return '<div class="pc-sous-titre"><span class="qui">♪ générique</span>' + esc((S.d && S.d.nom) || 'Le Plateau') + '</div>';
     if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">// accès premium</span>' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</div>';
     return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.nom) + (cur.origine === 'auditeur' && cur.qui ? ' · ' + esc(cur.qui) : '') + (cur.refus ? ' · bloqué' : '') + '</span>' + esc(cur.texte || '…') + '</div>';
   }

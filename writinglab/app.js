@@ -7349,6 +7349,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += '<h2>Chat en direct</h2><p class="st-small">Tous les membres (gratuits compris) écrivent pendant l’émission, 140 caractères, sans lien ; filtre de mots automatique, et vous masquez ce qui reste dans « File des questions ». L’animateur lit le chat de temps en temps (un résumé, jamais de prénom).</p>' +
       '<label class="st-sw"><input type="checkbox" id="pcp-chat"' + (ct.actif !== false ? ' checked' : '') + '> Chat ouvert</label><div class="st-grid">' + n('pcp-chint', 'Un message toutes les (s)', ct.intervalle_s || 8, 3, 60) + n('pcp-chmax', 'Messages par heure et par membre', ct.max_heure || 40, 5, 200) + '</div>' +
       '<label class="st-sw"><input type="checkbox" id="pcp-chan"' + (an.actif !== false ? ' checked' : '') + '> L’animateur lit le chat</label><div class="st-grid">' + n('pcp-chtous', 'Au plus toutes les (min)', Math.round((an.toutes_s || 120) / 60), 1, 15) + n('pcp-chmin', 'S’il y a au moins (nouveaux messages)', an.min_messages || 5, 1, 50) + n('pcp-chfois', 'Fois par émission, au plus', an.max_par_emission || 6, 0, 20) + '</div>';
+    var hb = c.habillage || {};
+    h += '<h2>Générique</h2><label class="st-sw"><input type="checkbox" id="pcp-hab"' + (hb.actif !== false ? ' checked' : '') + '> Générique chanté au début et à la fin de l’émission</label><div class="st-grid">' + n('pcp-habvol', 'Volume du générique (%)', Math.round((hb.volume || 0.5) * 100), 10, 150, 5) + '</div>' +
+      '<div class="st-row"><button class="btn small" data-act="pc-habillage">🎵 Mettre à jour le générique</button></div><p class="st-small">L’animateur prend l’antenne sur les dernières notes du générique d’ouverture ; le générique de fin part après sa dernière phrase. Les deux fichiers viennent du dépôt (podcast/habillage/) : après un changement de fichier, touchez « Mettre à jour le générique ».</p>';
     h += '<h2>Telegram</h2><label class="st-sw"><input type="checkbox" id="pcp-tg"' + (c.telegram.actif ? ' checked' : '') + '> Bot de questions et annonce sur la chaîne</label><div class="st-grid"><label>Chaîne d’annonce (@nom ou id)<input class="in" id="pcp-tgch" value="' + esc(c.telegram.chaine || '') + '"></label><label>Lien du groupe (facultatif)<input class="in" id="pcp-tggr" value="' + esc(c.telegram.lien_groupe || '') + '"></label></div>' +
       '<div class="st-row"><button class="btn small" data-act="pc-telegram">🤖 ' + (c.telegram.bot ? 'Rebrancher @' + esc(c.telegram.bot) : 'Brancher le bot') + '</button>' + (c.telegram.bot ? '<button class="btn small" data-act="pc-tg-apercu">👀 Aperçu Telegram</button>' : '') + (sante.telegram ? '' : '<span class="st-small">⚠️ Ajoutez d’abord le secret Supabase TELEGRAM_PODCAST_BOT_TOKEN.</span>') + '</div>';
     if (c.mode_test) {
@@ -7379,6 +7382,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       mail: { actif: coche('pcp-mail'), jour: Number(val('pcp-mjour')), heure: val('pcp-mheure') || '10:00', mode: val('pcp-mmode') || 'brouillon', eviter: coche('pcp-meviter') },
       telegram: { actif: coche('pcp-tg'), chaine: val('pcp-tgch').trim(), lien_groupe: val('pcp-tggr').trim() },
       chat: { actif: coche('pcp-chat'), intervalle_s: num('pcp-chint', 8), max_heure: num('pcp-chmax', 40), animateur: { actif: coche('pcp-chan'), toutes_s: Math.round(num('pcp-chtous', 2) * 60), min_messages: num('pcp-chmin', 5), max_par_emission: num('pcp-chfois', 6) } },
+      habillage: q('pcp-hab') ? { actif: coche('pcp-hab'), volume: Math.max(0.1, Math.min(1.5, num('pcp-habvol', 50) / 100)) } : c.habillage,
       testeurs: q('pcp-testeurs') ? val('pcp-testeurs').split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean) : c.testeurs,
       labo: q('pcp-lpanne') ? { panne: val('pcp-lpanne'), type: val('pcp-ltype') || 'panne', taux: Math.max(0.1, Math.min(1, num('pcp-ltaux', 50) / 100)) } : c.labo,
     };
@@ -7497,6 +7501,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         }); return true;
       case 'pc-tg-apercu': pcSimple({ action: 'telegram_apercu' }, function (r) { return '👀 ' + r.envoyes + ' messages d’aperçu envoyés dans votre conversation avec le bot.'; }); return true;
       case 'pc-telegram': pcSimple({ action: 'telegram_brancher', chaine: val('pcp-tgch').trim(), lien_groupe: val('pcp-tggr').trim() }, function (r) { return '🤖 Bot @' + r.bot + ' branché.'; }); return true;
+      case 'pc-habillage': pcSimple({ action: 'habillage_maj' }, function (r) { return '🎵 Générique déposé (ouverture ' + Math.round(((r.ouverture || {}).duree_ms || 0) / 1000) + ' s, fin ' + Math.round(((r.fin || {}).duree_ms || 0) / 1000) + ' s).'; }); return true;
       case 'pc-publier': pcSimple({ action: 'publier_page' }, function (r) { return '🌐 Page /podcast ' + (r.cree ? 'créée' : 'mise à jour') + ' (commit ' + r.commit + ').'; }); return true;
     }
     return false;

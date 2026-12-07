@@ -1,0 +1,5 @@
+{
+  "_lisezmoi": "Habillage sonore du Plateau (décisions de Jonathan du 07/12/2026). Fichiers d'origine, jamais retouchés. duree_ms : durée du fichier ; fin_utile_ms : fin des dernières notes fortes (mesurée : le chant s'arrête vers 7,1 s, la résonance s'éteint ensuite), c'est là que l'animateur prend l'antenne. Après un changement : Studio → Paramètres → « Mettre à jour le générique ».",
+  "ouverture": { "fichier": "plateau-intro.mp3", "duree_ms": 10032, "fin_utile_ms": 7500 },
+  "fin": { "fichier": "plateau-outro.mp3", "duree_ms": 7032 }
+}
