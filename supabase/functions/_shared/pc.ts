@@ -103,7 +103,7 @@ export const DEFAUT = {
   ecoute: { anonyme_s: 180, gratuit_s: 600 },
   budget: { par_emission_usd: 6, mensuel_usd: 60 },
   manitou: { mots_max: 40, interventions_max: 2, invocation_premium: true },
-  jonathan: { seuil_votes: 5, attente_min: 5 },
+  jonathan: { seuil_votes: 5, attente_min: 2 }, // attente après les votes avant que le plateau réagisse (2 min au plus : Jonathan, 07/12/2026)
   push: { actif: false, jours: [3, 6] },
   // récap de l'émission : jour (0 = dimanche) et heure ; mode « brouillon » (relu puis envoyé à la main) ou « envoi » (part tout seul) ;
   // eviter : pas le jour du Grand Format ni du best-of du mois
