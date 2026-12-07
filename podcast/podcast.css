@@ -334,7 +334,15 @@ button { font: inherit; color: inherit; }
 .sc-siege.r-hesitation .sc-av { animation: scPenche 1.4s ease-in-out 1; }
 .sc-siege.r-agacement .sc-av { animation: scNon .7s ease-in-out 1; filter: saturate(.6); }
 .sc-siege.r-colere .sc-av { animation: scTrepigne .14s linear 8; filter: drop-shadow(0 0 7px rgba(255, 59, 48, .8)); }
-@keyframes scNon { 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+/* « non » de la tête (07/12/2026) : vraie fausse 3D — la tête pivote sur son axe vertical (rotation Y, perspective du siège : elle
+   s'écrase du côté qui s'éloigne) et le visage (visière, yeux, monogramme, bouche) glisse vers le côté où elle se tourne, plus que le
+   contour : la profondeur se lit comme sur une vraie tête. Avant : une inclinaison dans le plan, qui faisait métronome. */
+@keyframes scNon { 0%, 100% { rotate: y 0deg; } 25% { rotate: y 34deg; } 75% { rotate: y -34deg; } }
+@keyframes scNonVisage { 0%, 100% { translate: 0 0; } 25% { translate: -3.2px 0; } 75% { translate: 3.2px 0; } }
+@keyframes scNonMono { 0%, 100% { margin-left: 0; } 25% { margin-left: -5%; } 75% { margin-left: 5%; } }
+.sc-siege.r-desaccord :is(.sc-rb-visiere, .sc-rb-reflet, .sc-yeux, .sc-rb-bouche) { animation: scNonVisage .5s ease-in-out 2; }
+.sc-siege.r-agacement :is(.sc-rb-visiere, .sc-rb-reflet, .sc-yeux, .sc-rb-bouche) { animation: scNonVisage .7s ease-in-out 1; }
+.sc-siege.r-desaccord .sc-mono { animation: scNonMono .5s ease-in-out 2; } .sc-siege.r-agacement .sc-mono { animation: scNonMono .7s ease-in-out 1; }
 @keyframes scTrepigne { 50% { translate: 0 -3px; } }
 @keyframes scOui { 50% { translate: 0 4px; } }
 @keyframes scSursaut { 30% { scale: 1.12; translate: 0 -6px; } }
