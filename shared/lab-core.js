@@ -396,6 +396,14 @@
       "§ .paper .acts button:active{transform:translateY(1px)}",
       "§ .paper .acts button.go{background:linear-gradient(180deg,#17b465,#0a8a4c)!important;border-color:#0a7a45!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 20px -8px rgba(10,122,69,.6)!important}",
       "§ .paper .acts button.go:hover{filter:brightness(1.05)}",
+      // boutons .btn sur la feuille papier (07/12/2026) : la feuille est claire dans les deux modes, or « § .btn » leur donnait le texte
+      // clair du mode sombre (gris sur blanc, illisible dans le Studio). Même dessin que « .paper .acts button », texte foncé.
+      "§ .paper .btn{background:linear-gradient(180deg,#fff,#f8f5ef)!important;border:1px solid #d6ccb8!important;color:#1f1a12!important;-webkit-text-fill-color:#1f1a12!important;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(60,40,10,.08)!important}",
+      "§ .paper .btn:hover{background:linear-gradient(180deg,#fff,#f3eee4)!important;border-color:#b9ad92!important}",
+      "§ .paper .btn.go{background:linear-gradient(180deg,#17b465,#0a8a4c)!important;border-color:#0a7a45!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 20px -8px rgba(10,122,69,.6)!important}",
+      "§ .paper .btn.go:hover{filter:brightness(1.05)}",
+      "§ .paper .btn.amber{background:#fff4dc!important;border-color:#e8c98a!important;color:#7a4b00!important;-webkit-text-fill-color:#7a4b00!important}",
+      "§ .paper .btn.red{background:#fff3f5!important;border-color:#e6b8c0!important;color:#a3122a!important;-webkit-text-fill-color:#a3122a!important}",
       "§ .paper .prop,§ .paper .wl-trb-box,§ .paper .cc-pop{border-radius:14px!important}",
       "§ .paper .tag{border-radius:6px!important}",
       "§ .prep,§ .cs,§ .rl,§ .cfm{background:linear-gradient(180deg,var(--x-bg3),var(--x-bg2))!important;border:1px solid var(--x-l2)!important;border-radius:22px!important;box-shadow:var(--x-sh3)!important}",
