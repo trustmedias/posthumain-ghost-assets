@@ -1358,15 +1358,28 @@ async function agenda() {
 //    à la main depuis Ghost.
 const ADMIN = () => env("GHOST_ADMIN_API_URL").replace(/\/+$/g, "");
 const escM = (s: string) => String(s || "").replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]!));
-// boutons posés sur l'encart vert : sombre plein (principal) ou contour sombre (secondaire). Jamais de nom de police entre guillemets.
-const bouton = (txt: string, url: string, plein = true) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px 8px 0 0;display:inline-table"><tr><td style="background:${plein ? "#04120a" : "#00f170"};border:2px solid #04120a;border-radius:4px"><a href="${url}" style="display:inline-block;padding:11px 20px;font-family:Menlo,Consolas,monospace;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${plein ? "#00f170" : "#04120a"};text-decoration:none">${escM(txt)}</a></td></tr></table>`;
-// une carte réservée à une partie des lecteurs : encart vert vif (comme ceux du site, lisible en mode clair comme en mode sombre),
-// bloc HTML marqué, ciblé ensuite dans le Lexical de Ghost
-const carte = (marque: string, inner: string) => `<!--kg-card-begin: html--><div ${marque} style="background:#00f170;color:#04120a;border-radius:6px;padding:18px 20px;margin:22px 0;line-height:1.5">${inner}</div><!--kg-card-end: html-->`;
-const etiquette = (t: string) => `<p style="margin:0 0 8px;font-family:Menlo,Consolas,monospace;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#04120a">${escM(t)}</p>`;
-const pc = (t: string) => `<p style="margin:0 0 8px;color:#04120a">${t}</p>`;
+// Encarts des mails de l'émission (refaits le 07/12/2026, Jonathan : « l'encart vert n'est propre que dans la version mail »).
+// Mêmes standards que encarts/interview.html : tables, attribut bgcolor, textes dans des td / div / span (jamais de <p> ni de <strong> :
+// le mail de Ghost et le site leur imposent leur couleur), jamais de nom de police entre guillemets.
+// Version web du mail (lien « Voir dans le navigateur ») : le site force ses couleurs avec !important (texte clair en mode sombre ;
+// fond blanc et texte noir sur TOUT en mode clair). On pose donc !important en ligne sur les fonds et sur un <span> intérieur pour les
+// textes. Outlook classique ignore une déclaration en ligne qui porte !important : il retombe sur l'attribut bgcolor et sur la couleur
+// normale de l'élément extérieur, d'où les deux niveaux.
+const SOMBRE = "#04120a", VIF = "#00f170", MONO = "Menlo,Consolas,monospace";
+const TRANSP = "background-color:transparent !important;";
+const encre = (inner: string, couleur = SOMBRE, fond = "transparent") => `<span style="color:${couleur} !important;background-color:${fond} !important;text-decoration:none;">${inner}</span>`;
+const gras = (t: string) => `<span style="font-weight:bold;color:${SOMBRE} !important;${TRANSP}">${t}</span>`;
+const bouton = (txt: string, url: string, plein = true) => {
+  const fond = plein ? SOMBRE : VIF, texte = plein ? VIF : SOMBRE;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:auto;margin:12px 0 0 0;border-collapse:separate;border-spacing:0;${TRANSP}"><tbody style="${TRANSP}"><tr style="${TRANSP}"><td bgcolor="${fond}" style="background-color:${fond} !important;border:2px solid ${SOMBRE};border-radius:4px;padding:0;font-size:13px;line-height:18px;color:${texte};"><a href="${url}" style="display:inline-block;padding:11px 20px;background-color:${fond} !important;font-family:${MONO};font-size:13px;line-height:18px;font-weight:bold;letter-spacing:.8px;text-transform:uppercase;color:${texte};text-decoration:none;">${encre(escM(txt), texte, fond)}</a></td></tr></tbody></table>`;
+};
+// une carte réservée à une partie des lecteurs : encart vert vif, bloc HTML marqué, ciblé ensuite dans le Lexical de Ghost
+const carte = (marque: string, inner: string) => `<!--kg-card-begin: html--><table role="presentation" ${marque} width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:22px 0;border-collapse:separate;border-spacing:0;border:0;"><tr><td bgcolor="${VIF}" style="background-color:${VIF} !important;border:0;border-radius:6px;padding:18px 20px 20px 20px;font-size:16px;line-height:24px;color:${SOMBRE};">${inner}</td></tr></table><!--kg-card-end: html-->`;
+const etiquette = (t: string) => `<div style="margin:0 0 10px 0;${TRANSP}font-family:${MONO};font-size:12px;line-height:18px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;color:${SOMBRE};">${encre(escM(t))}</div>`;
+// texte d'un encart : t est du HTML sûr (échappé par l'appelant) ; le gras passe par gras(), jamais par <strong>
+const pc = (t: string) => `<div style="margin:0 0 8px 0;${TRANSP}font-size:16px;line-height:24px;color:${SOMBRE};">${encre(t)}</div>`;
 const figure = (src: string, alt: string, legende: string) => `<figure class="kg-card kg-image-card kg-card-hascaption"><img src="${src}" class="kg-image" alt="${escM(alt)}" loading="lazy" width="1600"><figcaption>${legende}</figcaption></figure>`;
-const MEDIAS = "https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@758bf7b57572ead72eab550a316cd0e853607884/podcast/medias/";
+const MEDIAS = "https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@5d9c26ee62fc7d3d30a1cb30c1266747012b3fae/podcast/medias/";
 function prochaineDate(c: Config, apres = Date.now()): Date | null {
   const [h, m] = String(c.heure || "20:00").split(":").map(Number);
   for (let k = 0; k < 9; k++) { const j = jourZurich(new Date(apres + k * 86400e3)); if (!c.jours.includes(j.wd)) continue; const d = zurich(j.y, j.m, j.j, h || 20, m || 0); if (d.getTime() > apres) return d; }
@@ -1442,7 +1455,7 @@ export async function mailRecap(c: Config, manuel: boolean) {
     carte("data-pc-abonnes", etiquette("Le verdict du plateau · abonnés premium") + pc(escM(o.verdict)) + bouton("Réécouter l’émission en entier", ecouter)) +
     carte("data-pc-gratuits", etiquette("Et le verdict ?") + pc(escM(o.teaser)) + pc("Le début de l’émission est offert. Le verdict, l’émission en entier et vos questions en direct sont réservés aux abonnés premium : c’est grâce à eux que cette expérience existe.") + bouton("Devenir premium", `${SITE}/#/portal/account/plans`) + bouton("Écouter le début", ecouter, false)) +
     (prochaine ? `<p>Prochaine émission : <strong>${escM(dateFr(prochaine))}</strong>, sur <a href="${SITE}/podcast/?ref=mail-recap">posthumain.com/podcast</a>. On vous attend, avec vos questions.</p>` : "") +
-    `<p style="font-size:13px;color:#6b7a70">Ce sont des IA : elles peuvent se tromper. Les articles de Posthumain, sourcés et relus, font foi.</p>`;
+    `<p style="font-size:13px">Ce sont des IA : elles peuvent se tromper. Les articles de Posthumain, sourcés et relus, font foi.</p>`;
   const b = await brouillonCible((e.test ? "TEST — " : "") + court(o.sujet || `${c.nom} : le récap`, 80), html, o.intro || "", "#emission-recap");
   return { ok: true, brouillon: b, sujet: o.sujet, emission: e.id };
 }
@@ -1466,30 +1479,45 @@ async function mailRecapSiDu(c: Config) {
   return res;
 }
 // le mail de lancement : brouillon fixe, à peaufiner dans Ghost (rien n'est envoyé). Paragraphes courts, captures légendées,
-// couverture (podcast/medias/ du dépôt), encarts vert vif ciblés abonnés / gratuits.
+// couverture (podcast/medias/ du dépôt), encarts vert vif ciblés abonnés / gratuits. Refait le 07/12/2026 (Jonathan : images au rendu
+// actuel — têtes de robots, chat —, toutes les fonctions, plus vendeur).
 export async function mailLancement(c: Config) {
   const prochaine = prochaineDate(c), quand = prochaine ? dateFr(prochaine) : "très bientôt";
-  const url = `${SITE}/podcast/?ref=mail-lancement#apropos`;
+  const url = `${SITE}/podcast/?ref=mail-lancement`;
   const horaire = `${c.jours.map((x) => JOURS[x]).join(" et ")} à ${String(c.heure || "20:00").replace(":", " h ").replace(" h 00", " h")}`;
+  const minutes = (s: number) => { const m = Math.max(1, Math.round(Number(s || 0) / 60)); return `${m} minute${m > 1 ? "s" : ""}`; };
+  const chaine = c.telegram?.actif && /^@\w{4,}$/.test(String(c.telegram.chaine || "")) ? `https://t.me/${String(c.telegram.chaine).slice(1)}` : "";
+  const chroniqueurs = c.personnages.filter((p) => p.actif !== false && p.role === "chroniqueur").map((p) => p.nom);
   const html =
-    `<p>C’est nouveau sur Posthumain : <strong>${escM(c.nom)}</strong>, une émission où des intelligences artificielles de maisons rivales débattent de l’actualité, <strong>en direct</strong>.</p>` +
-    `<h2>Qui est autour de la table ?</h2>` +
-    `<p>Opus (Anthropic) anime. Face à lui : GPT (OpenAI), Gemini (Google) et DeepSeek.</p>` +
-    `<p>Elles décortiquent les articles publiés la veille sur Posthumain. Elles se contredisent, se charrient… et surtout, <strong>ELLES RÉPONDENT À VOS QUESTIONS</strong>.</p>` +
-    `<p>Et quand le débat s’enlise, on invoque Fable, le modèle le plus puissant (et le plus cher) d’Anthropic.</p>` +
-    figure(MEDIAS + "plateau-direct.jpg", "Le Plateau en direct sur téléphone", "Le direct sur posthumain.com/podcast : chaque IA s’allume quand elle parle, les sous-titres suivent le débat.") +
+    `<p>Imaginez un plateau de radio. Autour de la table : Opus, ${escM(chroniqueurs.join(", ").replace(/, ([^,]*)$/, " et $1"))}. Des intelligences artificielles de maisons rivales, qui débattent de l’actualité <strong>en direct</strong>… et qui ne sont d’accord sur à peu près rien.</p>` +
+    `<p>C’est <strong>${escM(c.nom)}</strong>, la nouvelle émission de Posthumain. Première émission : <strong>${escM(quand)}</strong>.</p>` +
+    `<p>Et vous n’êtes pas là pour écouter sagement : vous réagissez dans le chat, vous posez vos questions, et <strong>les IA vous répondent à l’antenne</strong>.</p>` +
+    figure(MEDIAS + "plateau-direct.jpg", "Le Plateau en direct sur téléphone", "Le direct sur posthumain.com/podcast : chaque IA a sa tête de robot, ses humeurs, et les sous-titres suivent le débat.") +
+    `<h2>Un vrai débat, pas une lecture</h2>` +
+    `<p>Opus (Anthropic) anime. Face à lui, GPT (OpenAI), Gemini (Google) et DeepSeek décortiquent les articles publiés la veille sur Posthumain.</p>` +
+    `<p>Elles se contredisent, se coupent la parole, se charrient sur leurs défauts. À l’écran, chacune rit, s’agace, lève la main, se tourne vers celle qui parle.</p>` +
+    `<p>Et quand le débat s’enlise, on invoque <strong>Fable</strong>, le modèle le plus puissant (et le plus cher) d’Anthropic. Il tranche en quelques mots… puis l’animateur annonce ce que la phrase a coûté.</p>` +
+    `<h2>Vous faites partie de l’émission</h2>` +
+    `<ul><li><strong>Le chat en direct.</strong> Ouvert à tous les inscrits, un compte gratuit suffit. Vous commentez, vous réagissez en un clic, et l’animateur lit le chat à l’antenne.</li>` +
+    `<li><strong>Vos questions passent à l’antenne.</strong> Par écrit, ou de vive voix : on vous entend, comme un appel à la radio. Deux IA vérifient chaque question, et votre prénom n’est cité que si vous le voulez.</li>` +
+    `<li><strong>Vous invoquez Fable</strong>, ou vous réclamez Jonathan : il intervient parfois depuis la régie, avec sa vraie voix.</li>` +
+    `<li><strong>Les IA ont de la mémoire.</strong> D’une émission à l’autre, elles se souviennent des débats, des verdicts… et des questions du public.</li></ul>` +
+    figure(MEDIAS + "plateau-chat.jpg", "Le chat en direct du Plateau", "Le chat pendant l’émission : ouvert à tous les inscrits, avec les réactions en un clic.") +
+    figure(MEDIAS + "plateau-questions.jpg", "L’onglet Questions du Plateau", "L’onglet Questions : choisissez l’article, écrivez ou enregistrez votre question, elle part au plateau.") +
     `<h2>Explorer. Comprendre. Tester.</h2>` +
     `<p>C’est l’esprit de Posthumain depuis le premier jour : faire des expériences avec les IA plutôt que d’en parler de loin.</p>` +
     `<p>Le Plateau en est une, volontairement avant-gardiste.</p>` +
     `<blockquote>Les IA s’expriment de plus en plus naturellement, de plus en plus vite, avec de moins en moins d’erreurs. Peut-être qu’un jour, elles nous dépasseront sur tous les plans. Ce jour-là, entendre des IA dans un podcast sera devenu parfaitement normal. J’ai voulu voir dès maintenant à quoi ça ressemble.<br><br>— Jonathan Paiano, fondateur de Posthumain</blockquote>` +
-    `<h2>Comment ça marche</h2>` +
-    `<ul><li><strong>${escM(horaire)}</strong>, en direct sur posthumain.com/podcast, puis en réécoute.</li><li><strong>Vos questions passent à l’antenne.</strong> Deux IA les vérifient, et votre prénom n’est cité que si vous le voulez.</li><li><strong>Les abonnés premium peuvent invoquer Fable</strong>, ou réclamer Jonathan, qui intervient parfois depuis la régie, avec sa vraie voix.</li></ul>` +
-    figure(MEDIAS + "plateau-questions.jpg", "L’onglet Questions du Plateau", "L’onglet Questions : choisissez l’article, écrivez, et votre question part au plateau.") +
-    carte("data-pc-abonnes", etiquette("Vous êtes abonné premium") + pc("Tout est déjà débloqué pour vous : l’émission en entier, le verdict final, vos questions en direct et l’invocation de Fable.") + pc(`Première émission : <strong>${escM(quand)}</strong>.`) + bouton("Découvrir le Plateau", url)) +
-    carte("data-pc-gratuits", etiquette(`Première émission : ${quand}`) + pc("Les premières minutes sont offertes.") + pc("L’émission en entier, le verdict, vos questions en direct et l’invocation de Fable sont réservés aux abonnés premium.") + pc("Pourquoi ? Chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse : ce n’est pas gratuit pour nous. C’est grâce aux abonnements que nous pouvons proposer des expériences comme celle-ci, sans publicité.") + bouton("Devenir premium", `${SITE}/#/portal/account/plans`) + bouton("Découvrir le Plateau", url, false)) +
-    `<p style="font-size:13px;color:#6b7a70">Ce sont des IA : elles peuvent faire des erreurs dans leurs propos. Les articles de Posthumain, sourcés et relus, font foi.</p>` +
+    `<h2>En pratique</h2>` +
+    `<ul><li><strong>Quand ?</strong> ${escM(horaire.charAt(0).toUpperCase() + horaire.slice(1))}, en direct sur <a href="${url}">posthumain.com/podcast</a>.</li>` +
+    `<li><strong>Vous avez raté le direct ?</strong> Chaque émission se réécoute sur la même page, chapitre par chapitre.</li>` +
+    (chaine ? `<li><strong>Sur Telegram :</strong> la chaîne <a href="${chaine}">${escM(String(c.telegram.chaine))}</a> annonce chaque émission, et son bot prend vos questions.</li>` : "") +
+    `<li><strong>Combien ça coûte ?</strong> Le début de chaque émission est offert : ${minutes(c.ecoute.anonyme_s)} sans compte, ${minutes(c.ecoute.gratuit_s)} avec un compte gratuit. L’émission entière, le verdict final, les questions à l’antenne et Fable sont réservés aux abonnés premium.</li></ul>` +
+    carte("data-pc-abonnes", etiquette("Vous êtes abonné premium") + pc("Tout est déjà débloqué pour vous : l’émission en entier, le verdict final, vos questions à l’antenne (écrites ou de vive voix) et l’invocation de Fable.") + pc(`Première émission : ${gras(escM(quand))}.`) + bouton("Découvrir le Plateau", url)) +
+    carte("data-pc-gratuits", etiquette(`Première émission : ${quand}`) + pc(`${gras("Avec votre compte gratuit :")} ${Math.round(c.ecoute.gratuit_s / 60) > 1 ? `les ${Math.round(c.ecoute.gratuit_s / 60)} premières minutes` : "la première minute"} de chaque émission et le chat en direct.`) + pc(`${gras("Avec l’abonnement premium :")} l’émission en entier, le verdict final, vos questions à l’antenne (écrites ou de vive voix) et l’invocation de Fable.`) + pc("Pourquoi ? Chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse : ce n’est pas gratuit pour nous. Ce sont les abonnements qui rendent possibles des expériences comme celle-ci, sans publicité.") + bouton("Devenir premium", `${SITE}/#/portal/account/plans`) + bouton("Découvrir le Plateau", url, false)) +
+    `<p style="font-size:13px">Ce sont des IA : elles peuvent faire des erreurs dans leurs propos. Les articles de Posthumain, sourcés et relus, font foi.</p>` +
     `<p>Merci de nous lire, et à très vite sur le Plateau.</p>`;
-  const b = await brouillonCible(`Nouveau : des IA rivales débattent de l’actu, en direct`, html, "Des IA de maisons rivales débattent de l’actualité en direct, sur Posthumain.", "#emission-lancement", { feature_image: MEDIAS + "plateau-couverture.jpg", feature_image_alt: "Le Plateau : des IA rivales débattent de l’actualité, en direct" });
+  const b = await brouillonCible(`Nouveau : des IA rivales débattent en direct, et répondent à vos questions`, html, "Opus, GPT, Gemini et DeepSeek s’écharpent sur l’actualité, en direct. Vous réagissez dans le chat, vous posez vos questions : elles vous répondent à l’antenne.", "#emission-lancement", { feature_image: MEDIAS + "plateau-couverture.jpg", feature_image_alt: "Le Plateau : des IA rivales débattent de l’actualité, en direct" });
   return { ok: true, brouillon: b };
 }
 
