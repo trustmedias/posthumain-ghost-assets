@@ -392,7 +392,7 @@ async function dire(e: Em, s: Seg, texte: string, c: Config, direct: boolean, li
   const a = await parler(texte, p?.voix || c.personnages[0].voix, direct, e.id, Math.round(Number(s.ordre) || 0), limite);
   const url = await deposer(nomFichier("e" + e.id), a.octets, a.type);
   const dy = c.dynamique, entre = (r: number[]) => Math.round(r[0] + Math.random() * (r[1] - r[0]));
-  const meta = { ...(s.meta || {}), modele_voix: a.modele, voix_utilisee: a.voix, gain: Number(p?.gain || 1),
+  const meta = { ...(s.meta || {}), modele_voix: a.modele, voix_utilisee: a.voix, gain: Number(p?.gain || 1), parole: a.parole || null,
     chevauche_ms: s.meta?.interrompt ? entre(dy.interruption_ms) : s.meta?.chevauche ? entre(dy.chevauche_ms) : 0 };
   // jamais sur une réplique que le filet a déjà sautée entre-temps (elle a été remplacée à l'antenne)
   const { data: ok } = await db.from("pc_segments").update({ texte, audio_url: url, audio_type: "mp3", duree_ms: a.duree_ms, statut: "pret", meta }).eq("id", s.id).neq("statut", "coupe").select("id");
@@ -505,28 +505,39 @@ async function segments(e: Em): Promise<Seg[]> {
 // Recalcule l'heure de passage des segments pas encore commencés, à la suite les uns des autres, en s'arrêtant au premier qui n'est
 // pas prêt (l'ordre compte). Marque « joué » ce qui est fini.
 const estFond = (s: Seg) => s.origine === "fond" || s.meta?.couche === "fond";
-// Heure de départ d'une réplique : un petit silence après la précédente, ou un peu AVANT sa fin si elle coupe la parole / chevauche
-function departApres(finPrec: number, s: Seg, pauseMs: number) { const ch = Number(s.meta?.chevauche_ms || 0); return ch > 0 ? finPrec - ch : finPrec + pauseMs; }
+// Heure de départ d'une réplique : un petit silence après la précédente, ou AVANT sa fin si elle coupe la parole / chevauche.
+// Chevauchements comptés sur la VOIX, pas sur le fichier (07/12/2026, Jonathan : « il y a toujours un mini délai, je n'ai jamais
+// entendu de chevauchement ») : le fichier d'ElevenLabs a du silence au début et à la fin (+250 ms ajoutés), qui mangeait les 300 ms
+// de chevauchement. Désormais : chevauche = l'autre démarre sur le dernier mot (150–400 ms de voix superposée) ; interrompt = il parle
+// par-dessus la fin de la phrase (550–950 ms) et la page baisse la voix coupée.
+function departApres(finPrec: number, s: Seg, pauseMs: number, finParolePrec?: number) {
+  const ch = Number(s.meta?.chevauche_ms || 0);
+  if (ch <= 0) return finPrec + pauseMs;
+  const p = s.meta?.parole;
+  if (finParolePrec && Array.isArray(p)) return finParolePrec - ch - Number(p[0] || 0);
+  return finPrec - ch - 250; // réplique sans alignement : au moins le silence ajouté à la fin du fichier
+}
+const finParole = (s: Seg, debut: number) => debut + (Array.isArray(s.meta?.parole) ? Number(s.meta.parole[1]) : Math.max(0, Number(s.duree_ms || 0) - 250));
 async function replanifier(e: Em, c?: Config) {
   if (!e.debut_reel) return;
   const pause = (c || (await config())).dynamique.pause_ms;
   const now = Date.now(), tous = await segments(e);
   const segs = tous.filter((s) => !estFond(s));
-  let fin = Date.parse(e.debut_reel), premier = true;
+  let fin = Date.parse(e.debut_reel), premier = true, finVoix = 0;
   const heures = new Map<number, number>();
   for (const s of segs) {
     if (s.statut === "coupe" || s.statut === "erreur") continue;
     const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0;
     if (dp && dp <= now + 1500) { // déjà commencé (ou sur le point de l'être) : on ne touche plus à son heure
-      fin = Math.max(fin, dp + Number(s.duree_ms || 0)); premier = false; heures.set(s.id, dp);
+      fin = Math.max(fin, dp + Number(s.duree_ms || 0)); finVoix = finParole(s, dp); premier = false; heures.set(s.id, dp);
       if (s.statut === "pret" && dp + Number(s.duree_ms || 0) < now) await db.from("pc_segments").update({ statut: "joue" }).eq("id", s.id);
       continue;
     }
     if (s.statut !== "pret") break;
-    const t = premier ? fin : departApres(fin, s, pause);
+    const t = premier ? fin : departApres(fin, s, pause, finVoix || undefined);
     const nouv = new Date(Math.max(t, now + 2000)).toISOString();
     if (s.debut_prevu !== nouv) await db.from("pc_segments").update({ debut_prevu: nouv }).eq("id", s.id);
-    heures.set(s.id, Date.parse(nouv)); premier = false;
+    heures.set(s.id, Date.parse(nouv)); premier = false; finVoix = finParole(s, Date.parse(nouv));
     fin = Math.max(fin, Date.parse(nouv) + Number(s.duree_ms || 0));
   }
   // couche de fond (rires) : calée sur sa réplique

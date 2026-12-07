@@ -102,7 +102,7 @@ export const DEFAUT = {
   chat: { actif: true, longueur_max: 140, intervalle_s: 8, max_heure: 40, reactions: ["😂", "🔥", "🤯", "👏", "🤔", "👎"],
     animateur: { actif: true, toutes_s: 120, min_messages: 5, max_par_emission: 6 } },
   // Dynamique du plateau (reprise des leçons du Brenda Cole Show, 06/12/2026) : on se coupe la parole, on rit derrière.
-  dynamique: { interruptions_pct: 12, chevauchements_pct: 10, rires_pct: 20, chevauche_ms: [300, 450], interruption_ms: [150, 280], pause_ms: 100, rires_volume: 0.28 },
+  dynamique: { interruptions_pct: 12, chevauchements_pct: 10, rires_pct: 20, chevauche_ms: [150, 400], interruption_ms: [550, 950], pause_ms: 100, rires_volume: 0.28 },
   voix_modele: "eleven_v4",
   voix_modele_direct: "eleven_v4_turbo",
   balises: ["[laughs]", "[chuckles]", "[sighs]", "[surprised]", "[excited]", "[sarcastic]", "[curious]", "[whispers]", "[interrupting]", "[clears throat]"],
@@ -369,7 +369,8 @@ async function voixDuCompte(): Promise<string[]> {
   try { const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(15000) }); const j = await r.json(); voixCompte = (j.voices || []).map((v: { voice_id: string }) => v.voice_id); } catch (_) { voixCompte = []; }
   return voixCompte!;
 }
-export type Audio = { octets: Uint8Array; duree_ms: number; type: string; modele: string; voix: string };
+// parole : [début, fin] de la voix dans le fichier (ms), d'après l'alignement d'ElevenLabs — le fichier a du silence avant et après
+export type Audio = { octets: Uint8Array; duree_ms: number; type: string; modele: string; voix: string; parole?: [number, number] };
 // limite : heure (ms) à laquelle la voix doit être prête (direct) ; au-delà, abandon (le réalisateur met un filet à la place)
 export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0, limite?: number): Promise<Audio> {
   if (!voixDispo()) throw new Error("clé ElevenLabs absente");
@@ -391,10 +392,14 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
       if (r.ok && j.audio_base64) {
         const bin = atob(j.audio_base64); const oct = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
         const fins = ((j.alignment || {}).character_end_times_seconds || []) as number[];
+        const debs = ((j.alignment || {}).character_start_times_seconds || []) as number[], car = ((j.alignment || {}).characters || []) as string[];
+        let i0 = 0; while (i0 < debs.length - 1 && !String(car[i0] || "x").trim()) i0++;
         const duree = fins.length ? Math.round(fins[fins.length - 1] * 1000) + 250 : Math.round(oct.length / 8);
         const tarif = Number(m === c.voix_modele_direct ? c.tarifs._voix_direct : c.tarifs._voix) || 0.08;
         await cout(emissionId, (texte.length / 1000) * tarif, m + " (voix)", texte.length, 0);
-        return { octets: oct, duree_ms: Math.max(duree, Math.round(oct.length / 8.2)), type: "audio/mpeg", modele: m, voix: voixEssai };
+        const total = Math.max(duree, Math.round(oct.length / 8.2));
+        const parole: [number, number] | undefined = fins.length && debs.length ? [Math.max(0, Math.round(debs[i0] * 1000)), Math.min(total, Math.round(fins[fins.length - 1] * 1000))] : undefined;
+        return { octets: oct, duree_ms: total, type: "audio/mpeg", modele: m, voix: voixEssai, parole };
       }
       derniere = court(JSON.stringify(j?.detail || j), 200);
       // trop de voix en même temps (limite de requêtes simultanées du forfait) : on patiente et on réessaie le même modèle (test du 06/12)

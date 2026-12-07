@@ -136,7 +136,7 @@ async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: nu
       id: s.id, bloc: s.bloc, conclusion: s.conclusion, voix: s.voix, fond: s.origine === "fond", reaction: s.origine === "fond" ? String(s.meta?.type || "rire") : undefined, debut: s.debut_prevu, duree: s.duree_ms,
       volume: s.origine === "fond" ? Number(s.meta?.volume || 0.28) : 1, gain: Number(s.meta?.gain || 1),
       url: verrou ? null : s.audio_url, texte: verrou || s.origine === "fond" || s.origine === "jingle" ? null : sansBalises(s.texte || "").slice(0, 900),
-      verrou, refus: !!s.meta?.refus, origine: s.origine, qui: s.origine === "auditeur" ? (s.meta?.nom || null) : undefined,
+      verrou, refus: !!s.meta?.refus, origine: s.origine, coupe: s.meta?.interrompt && Number(s.meta?.chevauche_ms) > 0 ? true : undefined, qui: s.origine === "auditeur" ? (s.meta?.nom || null) : undefined,
     };
   });
 }
