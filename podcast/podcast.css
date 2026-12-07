@@ -238,23 +238,43 @@ button { font: inherit; color: inherit; }
 
 /* les sièges : cadre carré, monogramme néon, micro, plaque */
 .sc-siege { position: absolute; z-index: 4; width: 86px; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%) scale(var(--s, 1)); perspective: 320px; }
-.sc-av { position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; overflow: visible;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 16%, #06120b), #020704 75%); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
-  transform: rotateY(var(--tourne, 0deg)); transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), border-color .25s, box-shadow .25s, background .25s; animation: scSouffle 4.5s ease-in-out infinite; }
-.sc-av::before, .sc-av::after { content: ""; position: absolute; width: 9px; height: 9px; border: 0 solid var(--c); z-index: 3; }
-.sc-av::before { top: -4px; left: -4px; border-top-width: 2px; border-left-width: 2px; }
-.sc-av::after { bottom: -4px; right: -4px; border-bottom-width: 2px; border-right-width: 2px; }
-:host([data-mode="light"]) .sc-av { background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--c) 14%, #eef3ef)); }
+.sc-av { position: relative; width: 56px; height: 60px; display: block; overflow: visible;
+  transform: rotateY(var(--tourne, 0deg)); transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), filter .25s; animation: scSouffle 4.5s ease-in-out infinite; }
+/* la tête de robot (SVG au trait néon) */
+.sc-rb { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 1; transition: filter .25s; }
+.sc-rb-tete { fill: color-mix(in srgb, var(--c) 13%, #03100a); stroke: color-mix(in srgb, var(--c) 62%, transparent); stroke-width: 1.4; stroke-linejoin: miter; transition: fill .25s, stroke .25s; }
+.sc-rb-visiere { fill: #010604; stroke: color-mix(in srgb, var(--c) 80%, transparent); stroke-width: 1; transition: fill .25s; }
+.sc-rb-reflet { stroke: color-mix(in srgb, var(--c) 35%, transparent); stroke-width: .8; }
+.sc-rb-oreille, .sc-rb-cou { fill: color-mix(in srgb, var(--c) 9%, #020a06); stroke: color-mix(in srgb, var(--c) 45%, transparent); stroke-width: 1; }
+.sc-rb-circuit { fill: none; stroke: color-mix(in srgb, var(--c) 38%, transparent); stroke-width: .7; }
+.sc-rb-nd { fill: color-mix(in srgb, var(--c) 70%, transparent); }
+.sc-rb-ant { fill: none; stroke: color-mix(in srgb, var(--c) 72%, transparent); stroke-width: 1.3; stroke-linecap: square; }
+.sc-rb-crete { fill: color-mix(in srgb, var(--c) 16%, #03100a); stroke: color-mix(in srgb, var(--c) 70%, transparent); stroke-width: 1.2; stroke-linejoin: miter; }
+.sc-rb-aureole { fill: none; stroke: color-mix(in srgb, var(--c) 55%, transparent); stroke-width: .8; stroke-dasharray: 2 2; animation: scAureole 9s linear infinite; }
+@keyframes scAureole { to { stroke-dashoffset: -40; } }
+.sc-rb-pointe { fill: var(--c); animation: scClic 1.8s steps(1) infinite; }
+.sc-rb-pointe.d { animation-delay: -.9s; }
+.sc-rb-bouche rect { fill: color-mix(in srgb, var(--c) 45%, transparent); transform-box: fill-box; transform-origin: center; transform: scaleY(.3); transition: transform .08s; }
+:host([data-mode="light"]) .sc-rb-tete { fill: color-mix(in srgb, var(--c) 9%, #ffffff); stroke: color-mix(in srgb, var(--c) 75%, #000); }
+:host([data-mode="light"]) .sc-rb-visiere { fill: #0d1a13; }
+:host([data-mode="light"]) .sc-rb-oreille, :host([data-mode="light"]) .sc-rb-cou, :host([data-mode="light"]) .sc-rb-crete { fill: #f4f7f5; stroke: color-mix(in srgb, var(--c) 70%, #000); }
+:host([data-mode="light"]) .sc-rb-ant { stroke: color-mix(in srgb, var(--c) 75%, #000); }
 .sc-siege:nth-child(odd) .sc-av { animation-delay: -2.1s; }
 @keyframes scSouffle { 50% { translate: 0 -1.5px; } }
-.sc-mono { position: relative; z-index: 2; font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: .02em; color: var(--c); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
-:host([data-mode="light"]) .sc-mono { color: color-mix(in srgb, var(--c) 70%, #000); text-shadow: none; }
+.sc-mono { position: absolute; z-index: 2; left: 50%; top: 44.5%; transform: translate(-50%, -50%); line-height: 1; font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--c); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
+:host([data-mode="light"]) .sc-mono { color: color-mix(in srgb, var(--c) 55%, #fff); text-shadow: none; }
+.sc-mono.long { transform: translate(-50%, -50%) scale(.8, .86); letter-spacing: 0; }
 .sc-halo { position: absolute; inset: -12px; z-index: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 60%, transparent), transparent); opacity: 0; transition: opacity .2s; }
-.sc-balai { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 2; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: 0; }
-.sc-siege.parle .sc-av { border-color: var(--c); background: linear-gradient(160deg, color-mix(in srgb, var(--c) 30%, #06120b), #03100a 80%);
-  box-shadow: 0 0 0 1px var(--c), 0 0 22px color-mix(in srgb, var(--c) 70%, transparent), inset 0 0 16px color-mix(in srgb, var(--c) 35%, transparent);
-  transform: rotateY(var(--tourne, 0deg)) scale(calc(1.07 + var(--niv) * .1)); animation: none; }
-:host([data-mode="light"]) .sc-siege.parle .sc-av { background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--c) 26%, #fff)); box-shadow: 0 0 0 1px var(--c), 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }
+.sc-balai { position: absolute; left: 22%; right: 22%; top: 34%; height: 1.5px; z-index: 2; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: 0; }
+.sc-siege.parle .sc-av { transform: rotateY(var(--tourne, 0deg)) scale(calc(1.07 + var(--niv) * .1)); animation: none; }
+.sc-siege.parle .sc-rb { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 75%, transparent)); }
+.sc-siege.parle .sc-rb-tete { fill: color-mix(in srgb, var(--c) 24%, #03100a); stroke: var(--c); }
+.sc-siege.parle .sc-rb-visiere { fill: color-mix(in srgb, var(--c) 16%, #010604); stroke: var(--c); }
+.sc-siege.parle .sc-rb-bouche rect { fill: var(--c); transform: scaleY(calc(.35 + var(--niv) * 1.7)); }
+.sc:not(.sc-son) .sc-siege.parle .sc-rb-bouche rect { animation: scBouche .26s ease-in-out infinite alternate; }
+@keyframes scBouche { from { transform: scaleY(.3); } to { transform: scaleY(1.25); } }
+:host([data-mode="light"]) .sc-siege.parle .sc-rb { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 50%, transparent)); }
+:host([data-mode="light"]) .sc-siege.parle .sc-rb-tete { fill: color-mix(in srgb, var(--c) 18%, #fff); stroke: color-mix(in srgb, var(--c) 80%, #000); }
 .sc-siege.parle .sc-halo { opacity: calc(.35 + var(--niv) * .6); transform: scale(calc(1 + var(--niv) * .4)); }
 .sc-siege.parle .sc-balai { opacity: .8; animation: scBalai 1.4s linear infinite; }
 @keyframes scBalai { from { top: 0; } to { top: calc(100% - 2px); } }
@@ -287,7 +307,7 @@ button { font: inherit; color: inherit; }
 .sc-siege.leve .sc-main { opacity: 1; transform: translateY(0) scale(1) rotate(0); animation: scSalut .9s ease-in-out .3s infinite; }
 .sc-siege.coupe .sc-main { animation-duration: .35s; } .sc-siege.coupe .sc-main svg { stroke: var(--ambre); filter: drop-shadow(0 0 6px var(--ambre)); }
 @keyframes scSalut { 0%, 100% { rotate: 0deg; } 30% { rotate: 14deg; } 60% { rotate: -8deg; } }
-.sc-siege.leve .sc-av { border-color: var(--c); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 50%, transparent); }
+.sc-siege.leve .sc-rb { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 55%, transparent)); } .sc-siege.leve .sc-rb-tete { stroke: var(--c); }
 .sc-bulle { --b: var(--c); position: absolute; top: -18px; left: -14px; z-index: 6; padding: 3px 6px 2px; white-space: nowrap; font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .1em;
   color: var(--b); background: var(--sc-plaque); border: 1px solid var(--b); box-shadow: 0 0 10px color-mix(in srgb, var(--b) 45%, transparent); text-shadow: 0 0 6px color-mix(in srgb, var(--b) 60%, transparent);
   opacity: 0; transform: scale(.4) translateY(8px); transform-origin: 20% 100%; transition: opacity .2s, transform .3s cubic-bezier(.3, 1.7, .5, 1); }
@@ -304,13 +324,13 @@ button { font: inherit; color: inherit; }
 .sc-siege.r-surprise .sc-av { animation: scSursaut .5s cubic-bezier(.3, 1.6, .5, 1) 1; }
 .sc-siege.r-hesitation .sc-av { animation: scPenche 1.4s ease-in-out 1; }
 .sc-siege.r-agacement .sc-av { animation: scNon .7s ease-in-out 1; filter: saturate(.6); }
-.sc-siege.r-colere .sc-av { animation: scTrepigne .14s linear 8; box-shadow: 0 0 0 1px #ff3b30, 0 0 22px rgba(255, 59, 48, .55); }
+.sc-siege.r-colere .sc-av { animation: scTrepigne .14s linear 8; filter: drop-shadow(0 0 7px rgba(255, 59, 48, .8)); }
 @keyframes scNon { 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
 @keyframes scTrepigne { 50% { translate: 0 -3px; } }
 @keyframes scOui { 50% { translate: 0 4px; } }
 @keyframes scSursaut { 30% { scale: 1.12; translate: 0 -6px; } }
 @keyframes scPenche { 40%, 70% { rotate: -12deg; } }
-.sc-siege.bloque .sc-av { animation: scBug .18s steps(2) infinite; filter: grayscale(.9) contrast(1.3); border-color: #888; box-shadow: none; }
+.sc-siege.bloque .sc-av { animation: scBug .18s steps(2) infinite; filter: grayscale(.9) contrast(1.3); }
 @keyframes scBug { 0% { translate: -2px 0; } 50% { translate: 2px 1px; } 100% { translate: 0 -1px; } }
 
 /* Jonathan en régie, carte d'événement (question, troll, invocation) */
@@ -359,8 +379,8 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .sc *, .sc { animation: none !important; transition: none !important; } }
 @media (max-width: 520px) {
   .sc-siege { width: 70px; }
-  .sc-av { width: 44px; height: 44px; }
-  .sc-mono { font-size: 14px; }
+  .sc-av { width: 44px; height: 47px; }
+  .sc-mono { font-size: 11px; }
   .sc-plaque { min-width: 54px; padding: 2px 5px 3px; margin-top: 7px; }
   .sc-plaque b { font-size: 9px; letter-spacing: .05em; }
   .sc-plaque small { font-size: 6.5px; }
@@ -370,8 +390,8 @@ button { font: inherit; color: inherit; }
   .sc-hud { font-size: 8.5px; left: 24px; gap: 7px; }
   .sc-carte { top: 26px; font-size: 9.5px; }
 }
-@media (max-width: 520px) { .sc[data-n="5"] .sc-siege { width: 62px; } .sc[data-n="5"] .sc-av { width: 40px; height: 40px; } .sc[data-n="5"] .sc-mono { font-size: 13px; } .sc[data-n="5"] .sc-plaque { min-width: 0; padding: 2px 4px 3px; } .sc[data-n="5"] .sc-plaque b { font-size: 8.5px; letter-spacing: .03em; } .sc[data-n="5"] .sc-plaque small { font-size: 6px; letter-spacing: .06em; } }
-@media (min-width: 640px) { .sc-siege { width: 110px; } .sc-av { width: 70px; height: 70px; } .sc-mono { font-size: 22px; } .sc-micro { width: 12px; height: 19px; } .sc-plaque { min-width: 86px; padding: 4px 10px 5px; } .sc-plaque b { font-size: 12px; } .sc-plaque small { font-size: 9px; } .sc-main { width: 26px; height: 26px; top: -24px; } .sc-bulle { font-size: 10.5px; padding: 4px 8px 3px; top: -22px; } }
+@media (max-width: 520px) { .sc[data-n="5"] .sc-siege { width: 62px; } .sc[data-n="5"] .sc-av { width: 40px; height: 43px; } .sc[data-n="5"] .sc-mono { font-size: 10px; } .sc[data-n="5"] .sc-plaque { min-width: 0; padding: 2px 4px 3px; } .sc[data-n="5"] .sc-plaque b { font-size: 8.5px; letter-spacing: .03em; } .sc[data-n="5"] .sc-plaque small { font-size: 6px; letter-spacing: .06em; } }
+@media (min-width: 640px) { .sc-siege { width: 110px; } .sc-av { width: 78px; height: 83px; } .sc-mono { font-size: 18px; } .sc-micro { width: 12px; height: 19px; } .sc-plaque { min-width: 86px; padding: 4px 10px 5px; } .sc-plaque b { font-size: 12px; } .sc-plaque small { font-size: 9px; } .sc-main { width: 26px; height: 26px; top: -24px; } .sc-bulle { font-size: 10.5px; padding: 4px 8px 3px; top: -22px; } }
 
 /* onglet Questions : choisir l'article, puis écrire (06/12/2026) */
 .pc-etape { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-family: var(--mono); font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
