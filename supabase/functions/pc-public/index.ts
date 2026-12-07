@@ -421,7 +421,7 @@ Deno.serve(async (req) => {
       }
       const voixAntenne = !!vocal && vocal.audible && b.voix_antenne === true;
       const aModerer = voixAntenne && vocal.transcription && vocal.transcription !== texte ? `${texte}\n[ce qui sera entendu à l'antenne] ${vocal.transcription}` : texte;
-      const mod = texte ? await moderer(aModerer, c, e?.id ?? null) : { statut: "acceptee", raison: "", verdicts: [] };
+      const mod = texte ? await moderer(aModerer, c, e?.id ?? null, action === "manitou" ? "manitou" : "question") : { statut: "acceptee", raison: "", verdicts: [] };
       const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
       // l'article choisi dans l'onglet Questions (seulement un des articles proposés)
       let art: Row = null;
