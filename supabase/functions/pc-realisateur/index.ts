@@ -1380,6 +1380,8 @@ Deno.serve(async (req) => {
   const action = String(b.action || "tic");
   if (action === "tic") { waitUntil(tic().catch((e) => journal(null, "erreur", "tic : " + court(e?.message || e)))); return json({ ok: true }, 200, h); }
   if (action === "agenda") { waitUntil(agenda().catch((e) => journal(null, "erreur", "agenda : " + court(e?.message || e)))); return json({ ok: true }, 200, h); }
+  // diagnostic gratuit (sauf un résumé Haiku manquant) : la mémoire que verrait l'émission suivante
+  if (action === "memoire") { const c = await config(); const { data } = await db.from("pc_emissions").select("id,test").order("id", { ascending: false }).limit(1); const e = { id: Number(data?.[0]?.id || 0) + 1, test: b.test !== false }; return json({ ok: true, memoire: await memoirePlateau(e, c), record: await recordAudience(e) }, 200, h); }
   if (action === "passage" && b.id) { waitUntil(passage(Number(b.id))); return json({ ok: true }, 200, h); }
   // brouillons Ghost à la demande (bouton du Studio) : rien n'est envoyé, le rédacteur en chef relit et envoie depuis Ghost
   if (action === "mail_recap") { try { if (b.remplacer) { try { await ghost(`/posts/${encodeURIComponent(String(b.remplacer))}/`, { method: "DELETE" }); } catch (_) { /* déjà supprimé */ } } return json(await mailRecap(await config(), true), 200, h); } catch (e) { return json({ ok: false, why: court((e as Error)?.message || e) }, 500, h); } }
