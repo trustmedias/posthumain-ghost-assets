@@ -511,7 +511,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     "#wl .st-bar{position:relative;display:flex;justify-content:space-between;padding:7px 10px;margin:4px 0;border-radius:8px;background:#efe6d0;overflow:hidden;font-size:14px}#wl .st-bar i{position:absolute;left:0;top:0;bottom:0;background:rgba(10,122,69,.18)}#wl .st-bar span,#wl .st-bar b{position:relative}" +
     "#wl .st-j>div{font:13px/1.45 ui-monospace,monospace;padding:6px 0;border-top:1px solid #e3dac8;color:#1f1a12}#wl .st-j>div span{display:block;color:#7a6e58;font-size:11.5px}#wl .st-j .alerte{color:#7a4b00}#wl .st-j .erreur{color:#9b1c33}" +
     "#wl .st-int{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:12px;margin:0 0 14px;font-size:15px;color:#1f1a12}#wl .st-int.test{background:#fff6e0;border:1px dashed #e0a020}#wl .st-int.public{background:#e6f6ec;border:1px solid #7cc79a}#wl .st-int>div{flex:1 1 220px}" +
-    "#wl .st-mic{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}#wl .paper .st-micb{width:220px;max-width:100%;min-height:64px;border-radius:999px!important;border:0!important;background:#1f1a12!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:700 17px Inter,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer}#wl .paper .st-micb.on{background:#d42a44!important;animation:stmic 1.2s ease-in-out infinite}@keyframes stmic{50%{box-shadow:0 0 0 10px rgba(212,42,68,.18)}}#wl .st-micb.ld{opacity:.6}";
+    "#wl .st-mic{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}#wl .st-mic-test,#wl .st-mic{width:100%}#wl .st-mic-tete{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%}#wl .st-mic-tete b{font:800 12px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#1f1a12}#wl .st-mic-etat{margin-left:auto;font:600 13.5px Inter,sans-serif;color:#6b6152}#wl .st-mic-etat.ok{color:#0a7a45}#wl .st-mic-etat.moyen{color:#9a6400}#wl .st-mic-etat.ko{color:#a3122a}#wl .st-onde{display:block;width:100%;height:64px;background:#fff;border:1px solid #d8cfbd;border-radius:8px}#wl .st-mic-sel{display:flex;align-items:center;gap:8px;width:100%;font:600 13px Inter,sans-serif;color:#4a4236}#wl .st-mic-sel select{flex:1;min-width:0}#wl .paper .st-micb{width:220px;max-width:100%;min-height:64px;border-radius:999px!important;border:0!important;background:#1f1a12!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:700 17px Inter,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer}#wl .paper .st-micb.on{background:#d42a44!important;animation:stmic 1.2s ease-in-out infinite}@keyframes stmic{50%{box-shadow:0 0 0 10px rgba(212,42,68,.18)}}#wl .st-micb.ld{opacity:.6}";
   var CSS_CLAIR_MAIN = "#wl.wl-clair .floor svg rect[fill=\"#0a0806\"]{fill:#ddd5c6}\n#wl.wl-clair .floor svg rect[fill=\"#100d09\"]{fill:#e9e2d5}\n#wl.wl-clair .floor svg rect[fill=\"#16110b\"]{fill:#f7f0e4}\n#wl.wl-clair .floor svg rect[fill=\"#0b1216\"]{fill:#ebf2f6}\n#wl.wl-clair .floor svg rect[fill=\"#120e19\"]{fill:#f1ecf7}\n#wl.wl-clair .floor svg rect[fill=\"#0c1414\"]{fill:#e9f4f3}\n#wl.wl-clair .floor svg rect[fill=\"#0f140c\"]{fill:#eff5e9}\n#wl.wl-clair .floor svg rect[fill=\"#0c0f16\"]{fill:#ebeef7}\n#wl.wl-clair .floor svg rect[fill=\"#0a0d0b\"]{fill:#eef2ef}\n#wl.wl-clair .floor svg rect[fill=\"#16100c\"]{fill:#f8efe7}\n#wl.wl-clair .floor svg rect[fill=\"#110d07\"]{fill:#f5efe3}\n#wl.wl-clair .floor svg rect[fill=\"#08120f\"]{fill:#e7f4ef}\n#wl.wl-clair .floor svg rect[stroke=\"rgba(243,236,224,.16)\"]{stroke:rgba(31,26,18,.2)}\n#wl.wl-clair .floor svg path[stroke=\"rgba(0,0,0,.6)\"]{stroke:rgba(60,45,20,.1)}\n#wl.wl-clair .floor svg path[stroke=\"rgba(255,190,90,.18)\"]{stroke:rgba(150,100,30,.38)}\n#wl.wl-clair .floor svg pattern path[stroke=\"rgba(255,255,255,.035)\"]{stroke:rgba(31,26,18,.06)}\n#wl.wl-clair .floor svg pattern path[stroke=\"rgba(255,190,90,.05)\"]{stroke:rgba(150,100,30,.12)}\n#wl.wl-clair .tip,#wl.wl-clair .paper{box-shadow:0 12px 40px rgba(60,45,20,.22)}\n#wl.wl-clair :where(p,li,b,strong,em,i,figcaption,code,pre){color:inherit!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair :where(h1,h2,h3,h4,h5,h6){color:rgba(31,26,18,.82)!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair a:not(.btn):not(.chip){color:#0a7a45!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair p.muted,#wl.wl-clair p.hint,#wl.wl-clair p.cz-s{color:rgba(31,26,18,.68)!important;-webkit-text-fill-color:currentColor!important}\n#wl.wl-clair .mls-btn,#wl.wl-clair .mls-av{color:#fff!important;-webkit-text-fill-color:#fff!important}";
   CSS_CLAIR_MAIN += "\n#wl.wl-clair .ml .ml-save{background:linear-gradient(180deg,transparent,rgba(247,240,228,.96) 30%)}\n#wl.wl-clair .ml label.ml-l{color:rgba(31,26,18,.85)}\n#wl.wl-clair .ml .ml-b,#wl.wl-clair .ml .ml-col{border-color:rgba(31,26,18,.15)}"; // ✉️ Mails marketing en mode clair
   CSS_CLAIR_MAIN += "\n#wl.wl-clair .rl-d del{background:rgba(200,30,60,.12)!important;color:#9b1c33!important;-webkit-text-fill-color:currentColor!important;text-decoration-color:rgba(155,28,51,.7)!important}#wl.wl-clair .rl-d ins{background:rgba(10,122,69,.14)!important;color:#08552f!important;-webkit-text-fill-color:currentColor!important}"; // 🖍️ Correcteur : barré/ajouté lisibles sur le papier
@@ -7065,6 +7065,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   }
   function pcRepeindre() {
     if (enStudio() && S.tab === 'bureau') { var f = S.root && S.root.querySelector('.floor'); if (f) f.innerHTML = studioSVG(); var g = S.root && S.root.querySelector('.st-cards'); if (g) g.innerHTML = studioCartes(); }
+    var foc = document.activeElement; if (foc && foc.id === 'st-mic-sel') return; // liste des micros ouverte : on ne la referme pas
     if (S.doc && S.doc.kind === 'studio' && PC_FIGES.indexOf(S.doc.id) < 0) paintDoc();
   }
   (function pcBoucle() {
@@ -7118,7 +7119,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     s += '<g data-act="studio-doc" data-id="antenne" class="st-el" transform="translate(1070,90)"><title>La console : antenne, timeline, coupures</title><rect width="330" height="80" rx="10" fill="url(#stwood)" stroke="rgba(0,0,0,.4)"/>';
     for (var k = 0; k < 10; k++) s += '<rect x="' + (18 + k * 30) + '" y="14" width="10" height="38" rx="3" fill="#0d0b09"/><rect x="' + (14 + k * 30) + '" y="' + (20 + ((k * 7) % 22)) + '" width="18" height="9" rx="2" fill="' + (direct && k % 3 === 0 ? '#00ff77' : '#c9bda4') + '"/>';
     s += '<text x="165" y="98" text-anchor="middle" class="lbl2">console</text></g>';
-    s += '<g data-act="studio-doc" data-id="micro" class="st-el" transform="translate(1480,128)"><title>Le micro de Jonathan : intervenir à l’antenne avec sa vraie voix</title><circle r="48" fill="' + (S.pcMic ? 'rgba(255,61,90,.18)' : 'rgba(255,176,32,.08)') + '"/><rect x="-14" y="-38" width="28" height="48" rx="14" fill="' + (S.pcMic ? '#ff3d5a' : '#d8cfbd') + '"/><path d="M-22 0a22 22 0 0 0 44 0M0 22v18M-14 40h28" stroke="#d8cfbd" stroke-width="4" fill="none" stroke-linecap="round"/><text y="70" text-anchor="middle" class="lbl2">' + (S.pcMic ? '● enregistrement' : 'micro de Jonathan') + '</text>' + (r && r.votes_jonathan ? '<text x="40" y="-34" class="lbl2" style="font-size:13px;fill:#ffb020">🗳️ ' + r.votes_jonathan + '</text>' : '') + '</g>';
+    s += '<g data-act="studio-doc" data-id="micro" class="st-el" transform="translate(1480,128)"><title>Le micro de Jonathan : intervenir à l’antenne avec sa vraie voix</title><circle r="48" fill="' + (S.pcMic ? 'rgba(255,61,90,.18)' : 'rgba(255,176,32,.08)') + '"/><rect x="-14" y="-38" width="28" height="48" rx="14" fill="' + (S.pcMic ? '#ff3d5a' : '#d8cfbd') + '"/><path d="M-22 0a22 22 0 0 0 44 0M0 22v18M-14 40h28" stroke="#d8cfbd" stroke-width="4" fill="none" stroke-linecap="round"/><text y="70" text-anchor="middle" class="lbl2">' + (S.pcMic && S.pcMic.etat === 'enreg' ? '● enregistrement' : S.pcMic ? 'test du micro' : 'micro de Jonathan') + '</text>' + (r && r.votes_jonathan ? '<text x="40" y="-34" class="lbl2" style="font-size:13px;fill:#ffb020">🗳️ ' + r.votes_jonathan + '</text>' : '') + '</g>';
     s += '<g data-act="studio-doc" data-id="journal" class="st-el" transform="translate(1070,210)"><title>Le journal de l’émission</title><rect width="250" height="76" rx="6" fill="#06100b" stroke="#1f6b45"/>' +
       (((r && r.journal) || []).slice(0, 3).map(function (j, i) { var tx = String(j.texte || ''); return '<text x="10" y="' + (20 + i * 20) + '" font-family="ui-monospace,monospace" font-size="11" fill="' + (j.niveau === 'erreur' ? '#ff8c9e' : j.niveau === 'alerte' ? '#ffd27a' : '#7dffb8') + '">' + esc(tx.length > 36 ? tx.slice(0, 35) + '…' : tx) + '</text>'; }).join('')) + '</g>';
     // coulisses : file, caisse, armoire
@@ -7222,7 +7223,14 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += pcMicroContexte(r);
     if (fin.ferme && !m) return h + '<div class="warn">🔒 ' + (fin.conclusion ? 'La conclusion a commencé : le micro est fermé jusqu’à la prochaine émission.' : 'L’émission arrive à sa conclusion : le micro est fermé (votre voix tomberait dans le verdict).') + '</div>';
     if (fin.ferme && m) h += '<div class="warn">⚠️ L’émission arrive à sa conclusion : envoyez tout de suite, sinon votre voix ne passera pas.</div>';
-    h += '<div class="st-mic"><button class="st-micb' + (m ? ' on' : '') + '" data-act="pc-micro" aria-pressed="' + !!m + '">' + (m ? '⏹️ Envoyer à l’antenne' : '🎙️ Prendre la parole') + '</button>' + (m ? '<div class="st-small">● Enregistrement… ' + pcDuree(Date.now() - m.t0) + ' (3 min au plus)</div><button class="btn small" data-act="pc-micro-annuler">Annuler sans envoyer</button>' : '<div class="st-small">Touchez, parlez 10 à 30 secondes, touchez à nouveau. Votre voix passe à l’antenne 10 à 30 secondes après l’envoi (transcription, puis fin de la réplique en cours).' + (fin.restantes != null && fin.restantes <= 8 ? ' Il reste ' + fin.restantes + ' répliques avant la conclusion : le micro se ferme à 2.' : '') + '</div>') + '</div>';
+    // test du micro avant de prendre la parole (07/12/2026, Jonathan : « je veux la même chose que la page ») : choix du micro, onde,
+    // « on vous entend » ; puis l'enregistrement sur le même micro, onde toujours visible
+    var mt = m && m.etat === 'test', men = m && m.etat === 'enreg';
+    if (m && m.etat === 'ouverture') h += '<div class="st-mic"><div class="st-small">Ouverture du micro… (autorisez-le si le navigateur le demande)</div></div>';
+    else if (mt) h += '<div class="st-mic st-mic-test"><div class="st-mic-tete"><b>Test du micro</b><span class="st-mic-etat" id="st-mic-etat">Parlez pour tester…</span></div><canvas class="st-onde" id="st-onde" width="640" height="84" aria-hidden="true"></canvas>' + pcMicsHTML(m) +
+      '<div class="st-row"><button class="st-micb on" data-act="pc-micro-enreg">● Enregistrer</button><button class="btn small" data-act="pc-micro-annuler">Annuler</button></div>' + '<div class="st-small">Touchez, parlez 10 à 30 secondes, touchez à nouveau. Votre voix passe à l’antenne 10 à 30 secondes après l’envoi (transcription, puis fin de la réplique en cours).' + (fin.restantes != null && fin.restantes <= 8 ? ' Il reste ' + fin.restantes + ' répliques avant la conclusion : le micro se ferme à 2.' : '') + '</div>' + '</div>';
+    else if (men) h += '<div class="st-mic"><button class="st-micb on" data-act="pc-micro" aria-pressed="true">⏹️ Envoyer à l’antenne</button><div class="st-mic-tete"><span class="st-small" id="st-mic-t">● Enregistrement… ' + pcDuree(Date.now() - m.t0) + ' (3 min au plus)</span><span class="st-mic-etat" id="st-mic-etat"></span></div><canvas class="st-onde" id="st-onde" width="640" height="84" aria-hidden="true"></canvas><button class="btn small" data-act="pc-micro-annuler">Annuler sans envoyer</button></div>';
+    else h += '<div class="st-mic"><button class="st-micb" data-act="pc-micro" aria-pressed="false">🎙️ Prendre la parole</button><div class="st-small">Un test du micro s’ouvre d’abord : vous vérifiez qu’on vous entend, puis vous enregistrez.</div></div>';
     var faites = (r.questions || []).filter(function (q) { return q.source === 'jonathan'; });
     if (faites.length) h += '<h2>Vos interventions</h2>' + faites.map(function (q) { return '<div class="st-q"><div class="st-qh">' + pcTag((PC_Q[q.statut] || [q.statut])[0], (PC_Q[q.statut] || [])[1]) + ' <span class="st-small">' + esc(when(q.created_at)) + '</span></div><div>' + esc(q.texte) + '</div></div>'; }).join('');
     return h;
@@ -7410,31 +7418,96 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var fin = enc.flush(); if (fin.length) parts.push(new Uint8Array(fin));
     return new Blob(parts, { type: 'audio/mpeg' });
   }
+  function pcMicsHTML(m) {
+    var l = m.micros || [];
+    if (l.length < 2) return l.length ? '<div class="st-small">Micro : ' + esc(l[0].label || 'micro par défaut') + '</div>' : '';
+    return '<label class="st-mic-sel">Micro <select class="in" id="st-mic-sel">' + l.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === m.micro ? ' selected' : '') + '>' + esc(d.label || ('Micro ' + (i + 1))) + '</option>'; }).join('') + '</select></label>';
+  }
+  function pcMicPeindre() { pcRepeindre(); if (S.doc && S.doc.kind === 'studio') paintDoc(); }
+  function pcMicFermer(m) {
+    if (!m) return; clearInterval(m.tic);
+    try { m.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* rien */ }
+    try { m.ctx.close(); } catch (e) { /* rien */ }
+  }
+  // bouton principal : « Prendre la parole » ouvre le test ; pendant l'enregistrement, « Envoyer à l'antenne »
   function pcMicroBasculer() {
     var m = S.pcMic;
-    if (m) { m.envoyer = true; try { m.rec.stop(); } catch (e) { /* déjà arrêté */ } return; }
-    if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Ce navigateur ne peut pas enregistrer le micro.', true); return; }
+    if (m && m.etat === 'enreg') { m.envoyer = true; try { m.rec.stop(); } catch (e) { /* déjà arrêté */ } return; }
+    if (!m) pcMicroOuvrir();
+  }
+  function pcMicroOuvrir(deviceId) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast('Ce navigateur ne peut pas enregistrer le micro.', true); return; }
     pcChargerLame();
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (flux) {
-      var mime = apMime(), rec = new MediaRecorder(flux, mime ? { mimeType: mime, audioBitsPerSecond: 96000 } : undefined), morceaux = [];
-      // son brut en parallèle, pour la conversion MP3 (nœud muet : aucun retour du micro dans les haut-parleurs)
-      var pcm = [], ctxA = null, frequence = 48000;
-      try {
-        var AC = window.AudioContext || window.webkitAudioContext; ctxA = new AC(); frequence = ctxA.sampleRate;
-        var src = ctxA.createMediaStreamSource(flux), proc = ctxA.createScriptProcessor(4096, 1, 1), muet = ctxA.createGain(); muet.gain.value = 0;
-        proc.onaudioprocess = function (ev) { if (S.pcMic) pcm.push(new Float32Array(ev.inputBuffer.getChannelData(0))); };
-        src.connect(proc); proc.connect(muet); muet.connect(ctxA.destination);
-      } catch (e) { ctxA = null; }
-      S.pcMic = { rec: rec, t0: Date.now(), envoyer: false, flux: flux };
-      rec.ondataavailable = function (e) { if (e.data && e.data.size) morceaux.push(e.data); };
-      rec.onstop = function () {
-        var mm = S.pcMic; S.pcMic = null; clearInterval(mm && mm.tic); flux.getTracks().forEach(function (t) { t.stop(); }); if (ctxA) { try { ctxA.close(); } catch (e) { /* rien */ } }
-        pcRepeindre(); if (S.doc && S.doc.kind === 'studio') paintDoc();
-        if (!mm || !mm.envoyer) return;
-        var type = rec.mimeType || mime || 'audio/webm', blob = new Blob(morceaux, { type: type }), duree = Date.now() - mm.t0;
-        if (blob.size < 2000) { toast('Enregistrement trop court.', true); return; }
-        pcChargerLame().then(function (lame) {
-        if (lame && pcm.length) { try { blob = pcVersMp3(pcm, frequence); type = 'audio/mpeg'; } catch (e) { /* on garde l'enregistrement du navigateur */ } }
+    pcMicFermer(S.pcMic);
+    var voulu = deviceId || LS.get('wl-pc-micro') || '';
+    S.pcMic = { etat: 'ouverture' }; pcMicPeindre();
+    var cont = function (id) { return { audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: true, noiseSuppression: true } }; };
+    navigator.mediaDevices.getUserMedia(cont(voulu)).catch(function (err) {
+      if (voulu && err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) { LS.set('wl-pc-micro', null); return navigator.mediaDevices.getUserMedia(cont('')); } // micro retenu débranché
+      throw err;
+    }).then(function (flux) {
+      var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), an = ctx.createAnalyser(); an.fftSize = 1024;
+      var src = ctx.createMediaStreamSource(flux); src.connect(an); try { ctx.resume(); } catch (e) { /* rien */ }
+      var piste = flux.getAudioTracks()[0], rg = piste && piste.getSettings ? piste.getSettings() : {};
+      var m = S.pcMic = { etat: 'test', flux: flux, ctx: ctx, an: an, src: src, micro: rg.deviceId || voulu || '', micros: [], ouvert: Date.now(), hist: [], frequence: ctx.sampleRate, pcm: [] };
+      navigator.mediaDevices.enumerateDevices().then(function (ds) { if (S.pcMic !== m) return; m.micros = ds.filter(function (d) { return d.kind === 'audioinput' && d.deviceId !== 'communications'; }); pcMicPeindre(); }).catch(function () { /* rien */ });
+      var td = new Float32Array(an.fftSize), fd = new Uint8Array(an.frequencyBinCount), hz = ctx.sampleRate / an.fftSize, b0 = Math.floor(300 / hz), b1 = Math.ceil(3400 / hz);
+      m.tic = setInterval(function () {
+        if (S.pcMic !== m) return;
+        an.getFloatTimeDomainData(td); var s2 = 0; for (var i = 0; i < td.length; i++) s2 += td[i] * td[i]; var rms = Math.sqrt(s2 / td.length);
+        an.getByteFrequencyData(fd); var tot = 0, bande = 0; for (var k = 1; k < fd.length; k++) { tot += fd[k]; if (k >= b0 && k <= b1) bande += fd[k]; }
+        var voix = rms > 0.012 && tot > 0 && bande / tot > 0.45, now = Date.now();
+        if (rms > 0.004) m.son = now; if (voix) m.vu = now;
+        m.hist.push([rms, voix]); if (m.hist.length > 120) m.hist.shift();
+        pcOnde(m);
+        var st = document.getElementById('st-mic-etat');
+        if (st) {
+          var txt, cl;
+          if (m.vu && now - m.vu < 1200) { txt = '✓ On vous entend'; cl = 'ok'; }
+          else if (m.son && now - m.son < 1200) { txt = 'Son capté : parlez un peu plus près'; cl = 'moyen'; }
+          else if (now - (m.etat === 'enreg' ? m.t0 : m.ouvert) > 3000) { txt = 'Aucun son : choisissez un autre micro ou vérifiez qu’il n’est pas coupé'; cl = 'ko'; }
+          else { txt = m.etat === 'enreg' ? '' : 'Parlez pour tester…'; cl = ''; }
+          if (st.textContent !== txt) { st.textContent = txt; st.className = 'st-mic-etat ' + cl; }
+        }
+        if (m.etat === 'enreg') {
+          var t = document.getElementById('st-mic-t'); if (t) t.textContent = '● Enregistrement… ' + pcDuree(now - m.t0) + ' (3 min au plus)';
+          if (now - m.t0 > 180000) pcMicroBasculer();
+        }
+      }, 50);
+      pcMicPeindre();
+    }).catch(function () { pcMicFermer(S.pcMic); S.pcMic = null; pcMicPeindre(); toast('Micro refusé ou introuvable : autorisez-le dans le navigateur.', true); });
+  }
+  // onde qui défile (6 dernières secondes) : verte = une voix, ambre = un son trop faible ; redessinée à chaque tic, même après un repaint
+  function pcOnde(m) {
+    var cv = document.getElementById('st-onde'); if (!cv) return;
+    var c = cv.getContext('2d'), w = cv.width, h = cv.height, bw = w / 120; c.clearRect(0, 0, w, h);
+    c.fillStyle = 'rgba(31,26,18,.18)'; c.fillRect(0, h / 2 - 0.5, w, 1);
+    for (var k = 0; k < m.hist.length; k++) {
+      var v = m.hist[k], a = Math.min(1, Math.sqrt(v[0]) * 3.2), bh = Math.max(1.5, a * (h - 6)), x = w - (m.hist.length - k) * bw;
+      c.fillStyle = v[1] ? '#0a8a4c' : (v[0] > 0.004 ? '#c98a12' : '#b9ad92');
+      c.fillRect(x + 1, (h - bh) / 2, Math.max(1, bw - 2), bh);
+    }
+  }
+  function pcMicroEnreg() {
+    var m = S.pcMic; if (!m || m.etat !== 'test') return;
+    if (m.micro) LS.set('wl-pc-micro', m.micro);
+    var mime = apMime(), rec = new MediaRecorder(m.flux, mime ? { mimeType: mime, audioBitsPerSecond: 96000 } : undefined), morceaux = [];
+    // son brut en parallèle, pour la conversion MP3 (nœud muet : aucun retour du micro dans les haut-parleurs)
+    try {
+      var proc = m.ctx.createScriptProcessor(4096, 1, 1), muet = m.ctx.createGain(); muet.gain.value = 0;
+      proc.onaudioprocess = function (ev) { if (S.pcMic === m && m.etat === 'enreg') m.pcm.push(new Float32Array(ev.inputBuffer.getChannelData(0))); };
+      m.src.connect(proc); proc.connect(muet); muet.connect(m.ctx.destination);
+    } catch (e) { /* MP3 impossible : on garde l'enregistrement du navigateur */ }
+    m.rec = rec; m.etat = 'enreg'; m.t0 = Date.now(); m.envoyer = false; m.vu = 0; m.pcm = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) morceaux.push(e.data); };
+    rec.onstop = function () {
+      pcMicFermer(m); if (S.pcMic === m) S.pcMic = null;
+      pcMicPeindre();
+      if (!m.envoyer) return;
+      var type = rec.mimeType || mime || 'audio/webm', blob = new Blob(morceaux, { type: type }), duree = Date.now() - m.t0;
+      if (blob.size < 2000) { toast('Enregistrement trop court.', true); return; }
+      pcChargerLame().then(function (lame) {
+        if (lame && m.pcm.length) { try { blob = pcVersMp3(m.pcm, m.frequence); type = 'audio/mpeg'; } catch (e) { /* on garde l'enregistrement du navigateur */ } }
         var rd = new FileReader();
         rd.onload = function () {
           toast('📡 Envoi à l’antenne…');
@@ -7442,12 +7515,15 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
           p.then(function (r) { if (r && r.ok) { toast('🎙️ À l’antenne juste après la réplique en cours.' + (r.texte ? ' Les IA ont compris : « ' + r.texte.slice(0, 80) + ' »' : '')); pcCharger(); } else toast('⚠️ ' + ((r && r.why) || 'Envoi impossible.'), true); });
         };
         rd.readAsDataURL(blob);
-        });
-      };
-      rec.start(1000);
-      S.pcMic.tic = setInterval(function () { if (!S.pcMic) return; if (Date.now() - S.pcMic.t0 > 180000) { pcMicroBasculer(); return; } if (S.doc && S.doc.kind === 'studio' && S.doc.id === 'micro') paintDoc(); }, 1000);
-      pcRepeindre(); if (S.doc && S.doc.kind === 'studio') paintDoc();
-    }, function () { toast('Micro refusé : autorisez-le dans le navigateur.', true); });
+      });
+    };
+    rec.start(1000);
+    pcMicPeindre();
+  }
+  function pcMicroAnnuler() {
+    var m = S.pcMic; if (!m) return;
+    if (m.etat === 'enreg') { m.envoyer = false; try { m.rec.stop(); } catch (e) { pcMicFermer(m); S.pcMic = null; pcMicPeindre(); } return; }
+    pcMicFermer(m); S.pcMic = null; pcMicPeindre();
   }
   function pcSimple(b, ok) {
     return pcApi(b).then(function (r) { if (r && r.ok) { if (ok) toast(typeof ok === 'function' ? ok(r) : ok); pcCharger(); } else toast('⚠️ ' + ((r && r.why) || 'Impossible pour l’instant.'), true); return r; });
@@ -7480,7 +7556,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'pc-q': pcSimple({ action: 'question_forcer', question_id: Number(id), statut: t.getAttribute('data-i') === '1' ? 'acceptee' : 'ecartee' }, 'Décision enregistrée.'); return true;
       case 'pc-ecoute': { try { if (S.pcAudio) S.pcAudio.pause(); S.pcAudio = new Audio(id); S.pcAudio.play(); } catch (e) { toast('Lecture impossible.', true); } return true; }
       case 'pc-micro': pcMicroBasculer(); return true;
-      case 'pc-micro-annuler': if (S.pcMic) { S.pcMic.envoyer = false; try { S.pcMic.rec.stop(); } catch (e) { /* rien */ } } return true;
+      case 'pc-micro-annuler': pcMicroAnnuler(); return true;
+      case 'pc-micro-enreg': pcMicroEnreg(); return true;
       case 'pc-echantillon': pcApi({ action: 'voix_echantillon', perso: id }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'Échantillon impossible.'), true); return; } try { if (S.pcAudio) S.pcAudio.pause(); S.pcAudio = new Audio(r.url); S.pcAudio.play(); } catch (e) { /* rien */ } toast('🔊 ' + pcPerso(id).nom + (r.voix ? ' · voix ' + r.voix : '')); }); return true;
       case 'pc-modeles': pcApi({ action: 'modeles', fournisseur: id }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'Liste impossible.'), true); return; } S.pcModeles = S.pcModeles || {}; S.pcModeles[id] = r.modeles || []; pcGarderPlateau(); toast('📋 ' + (r.modeles || []).length + ' modèles ' + id + ' : choisissez dans le champ Modèle.'); }); return true;
       case 'pc-diagnostic': if (S.pcDiagEnCours) return true; S.pcDiagEnCours = true; pcGarderPlateau(); toast('🩺 Vérification en cours : un vrai appel à chaque IA, 20 à 40 secondes…'); pcApi({ action: 'diagnostic' }).then(function (r) { S.pcDiagEnCours = false; if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'Vérification impossible.'), true); pcGarderPlateau(); return; } r.at = new Date().toISOString(); S.pcDiag = r; pcGarderPlateau(); toast(r.tout_ok ? '✅ Tout est prêt pour l’émission.' : '❌ Des points à corriger : voir la liste.', !r.tout_ok); }); return true;
@@ -7714,6 +7791,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       });
     });
     r.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'st-mic-sel') { LS.set('wl-pc-micro', e.target.value); pcMicroOuvrir(e.target.value); return; } // autre micro : le test repart dessus
       if (!e.target || e.target.id !== 'wl-pj' || !e.target.files || !e.target.files[0]) return;
       var f = e.target.files[0]; e.target.value = '';
       if (f.size > 10 * 1024 * 1024) { toast('Fichier trop lourd : 10 Mo au plus.', true); return; }
