@@ -690,6 +690,9 @@ button { font: inherit; color: inherit; }
 .sc-at-l { font-size: 9px; letter-spacing: .26em; text-transform: uppercase; color: rgba(0, 241, 112, .75); }
 .sc-at-c { font-size: clamp(20px, 6vw, 36px); font-weight: 700; line-height: 1.1; color: #00f170; letter-spacing: .04em; text-shadow: 0 0 14px rgba(0, 241, 112, .6); font-variant-numeric: tabular-nums; }
 .sc-at-d { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: #bfe9cf; }
+/* jamais plus large que l'écran (07/12/2026 : la phrase d'attente dépassait au téléphone) : le cadre se limite, la petite ligne passe à la ligne */
+.sc-attente { max-width: calc(100% - 24px); box-sizing: border-box; }
+.sc-at-d { white-space: normal; text-align: center; line-height: 1.35; max-width: 100%; }
 :host([data-mode="light"]) .sc-attente { background: rgba(255, 255, 255, .9); border-color: rgba(0, 129, 62, .6); box-shadow: 0 0 16px rgba(0, 129, 62, .15); }
 :host([data-mode="light"]) .sc-attente::before, :host([data-mode="light"]) .sc-attente::after { border-color: #00813e; }
 :host([data-mode="light"]) .sc-at-l { color: #00813e; } :host([data-mode="light"]) .sc-at-c { color: #006b33; text-shadow: none; } :host([data-mode="light"]) .sc-at-d { color: #3d4a42; }
