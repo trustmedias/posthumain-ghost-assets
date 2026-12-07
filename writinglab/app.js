@@ -7046,8 +7046,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function pcEm() { var r = pcR(); return r && r.emission; }
   function pcPerso(id) { var r = pcR(); var l = (r && r.config && r.config.personnages) || []; return l.filter(function (p) { return p.id === id; })[0] || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', emoji: '🧑‍💻', couleur: '#ffb020' } : { id: id, nom: id, emoji: '🤖', couleur: '#999' }); }
   function pcCourant() {
-    var r = pcR(); if (!r) return null; var now = pcNow(), cur = null;
-    (r.segments || []).forEach(function (s) { if (s.origine === 'fond' || !s.debut_prevu || !s.duree_ms) return; var d = Date.parse(s.debut_prevu); if (now >= d && now < d + s.duree_ms) cur = s; });
+    // seulement pendant le direct, et jamais une réplique coupée (07/12/2026 : après « Annuler », les IA continuaient de « parler » sur le
+    // plan, à l'heure prévue des répliques coupées)
+    var r = pcR(); if (!r || !r.emission || r.emission.statut !== 'direct') return null; var now = pcNow(), cur = null;
+    (r.segments || []).forEach(function (s) { if (s.origine === 'fond' || !s.debut_prevu || !s.duree_ms || s.statut === 'coupe' || s.statut === 'erreur') return; var d = Date.parse(s.debut_prevu); if (now >= d && now < d + s.duree_ms) cur = s; });
     return cur;
   }
   function pcCharger() {
@@ -7084,7 +7086,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var r = pcR(), e = pcEm(), cfg = (r && r.config) || {}, WW = 1700, HH = 640, C = 585;
     var direct = e && e.statut === 'direct', prep = e && (e.statut === 'preparation' || e.statut === 'prete');
     var cur = pcCourant(), now = pcNow();
-    var rieurs = ((r && r.segments) || []).filter(function (s) { if (s.origine !== 'fond' || !s.debut_prevu) return false; var d = Date.parse(s.debut_prevu); return now >= d && now < d + (s.duree_ms || 0); }).map(function (s) { return s.voix; });
+    var rieurs = ((direct && r && r.segments) || []).filter(function (s) { if (s.origine !== 'fond' || !s.debut_prevu || s.statut === 'coupe' || s.statut === 'erreur') return false; var d = Date.parse(s.debut_prevu); return now >= d && now < d + (s.duree_ms || 0); }).map(function (s) { return s.voix; });
     var s = '<svg viewBox="0 0 ' + WW + ' ' + HH + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Le studio de l’émission vu de haut"><defs><filter id="sglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
       '<pattern id="stmousse" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 12h24M12 0v24" stroke="rgba(255,255,255,.035)"/></pattern><linearGradient id="stwood" x1="0" x2="1"><stop offset="0" stop-color="#3a2c1d"/><stop offset="1" stop-color="#2a2016"/></linearGradient></defs><rect width="' + WW + '" height="' + HH + '" fill="#0a0806"/>';
     s += '<rect x="20" y="' + (C - 22) + '" width="' + (WW - 40) + '" height="44" fill="#100d09"/><text class="roomname" x="40" y="' + (C - 9) + '" style="font-size:11px">couloir · vers la rédaction</text>';

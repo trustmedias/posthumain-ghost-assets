@@ -587,6 +587,9 @@ async function inserer(e: Em, items: { voix: string; origine: string; consigne?:
   }
   if (i < 0) i = segs.length - 1;
   while (i > 0 && estGenerique(segs[i], "fin")) i--; // jamais après le générique de fin : il reste le dernier son de l'émission
+  // jamais avant la réplique d'ouverture (07/12/2026 : une question insérée pendant le générique passait avant l'animateur, qui disait
+  // « bonsoir et bienvenue » en prenant l'appel, puis l'ouverture arrivait derrière) : au plus tôt juste après elle
+  while (i < segs.length - 1 && (estGenerique(segs[i], "ouverture") || segs[i + 1]?.meta?.ouverture)) i++;
   const a = segs[i], b = segs[i + 1];
   const oa = a ? Number(a.ordre) + 0.0005 : 0, ob = b ? Number(b.ordre) : oa + 1; // + 0,0005 : après les rires de fond de « a »
   const rows = items.map((it, k) => ({
