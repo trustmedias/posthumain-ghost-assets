@@ -944,6 +944,10 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   }
   // 5. les abonnés ont demandé Jonathan et il ne répond pas : un gag, une seule fois
   if (e.jonathan_appel_at && !e.jonathan_gag && Date.now() - Date.parse(e.jonathan_appel_at) > c.jonathan.attente_min * 60_000) {
+    // il est déjà intervenu pendant cette émission (avant ou après l'appel) : pas de gag, il a répondu (07/12/2026, test n° 8 : le
+    // plateau disait « il ne répond pas » deux minutes après l'avoir entendu)
+    const { count: dejaLa } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("source", "jonathan").in("statut", ["acceptee", "antenne", "repondue"]);
+    if (dejaLa) { await db.from("pc_emissions").update({ jonathan_gag: true }).eq("id", e.id); return false; }
     await inserer(e, [{ voix: maitre.id, origine: "gag", consigne: "Les abonnés premium ont voté pour que Jonathan, le rédacteur en chef, intervienne… mais il ne répond pas. Fais-en un gag court (il relit un article ? il a peur du Grand Manitou ?), puis reprends." }]);
     await db.from("pc_emissions").update({ jonathan_gag: true }).eq("id", e.id);
     return true;

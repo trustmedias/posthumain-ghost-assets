@@ -155,7 +155,7 @@
   }
   function demarrer(btn) {
     try {
-      if (!P.ctx) { var AC = window.AudioContext || window.webkitAudioContext; P.ctx = new AC(); P.sortie = P.ctx.createGain(); P.sortie.connect(P.ctx.destination); try { P.an = P.ctx.createAnalyser(); P.an.fftSize = 512; P.sortie.connect(P.an); } catch (e) { P.an = null; } }
+      if (!P.ctx) { var AC = window.AudioContext || window.webkitAudioContext; P.ctx = new AC(); P.sortie = P.ctx.createGain(); if (Object.keys(MUETS).length) P.sortie.gain.value = 0; P.sortie.connect(P.ctx.destination); try { P.an = P.ctx.createAnalyser(); P.an.fftSize = 512; P.sortie.connect(P.an); } catch (e) { P.an = null; } }
     } catch (e) { toast('Votre navigateur ne peut pas lire l’émission.', true); return; }
     silenceIOS();
     occupe(btn, true);
@@ -553,7 +553,7 @@
     }).join('') + '</ol>';
   }
   function sousTitreHTML() {
-    var cur = segmentCourant();
+    var cur = segmentSousTitre();
     if (!P.lecture) return '<div class="pc-sous-titre vide">Touchez « Écouter » pour rejoindre le plateau.</div>';
     if (!cur) return '<div class="pc-sous-titre vide">…</div>';
     var p = perso(cur.voix);
@@ -562,12 +562,30 @@
     return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.nom) + (cur.origine === 'auditeur' && cur.qui ? ' · ' + esc(cur.qui) : '') + (cur.refus ? ' · bloqué' : '') + '</span><span class="st-t">' + esc(texteDit(cur)) + '</span></div>';
   }
   // Sous-titre qui s'écrit pendant que la voix parle (07/12/2026, Jonathan : « le texte apparaît d'un coup, on le lit avant qu'elle l'ait
-  // dit, ça casse le réalisme ») : il démarre 1 s après la voix et s'écrit à vitesse constante sur la durée de sa parole, donc il ne la
-  // devance jamais (une réplique longue s'écrit plus longtemps). Durée de parole mesurée par le serveur (parole), sinon celle du fichier.
+  // dit, ça casse le réalisme ») : il démarre 2 s après la voix et s'écrit à vitesse constante, un peu plus vite que la parole (85 % de
+  // sa durée). Il garde sa place jusqu'à ce que le suivant commence à s'écrire : pendant les 2 s de décalage de la réplique suivante, la
+  // phrase en cours finit de s'écrire (« on n'arrivait jamais à lire les derniers mots »). Durée de parole mesurée par le serveur
+  // (parole), sinon celle du fichier.
+  var ST_DECALAGE = 2000, ST_VITESSE = 0.85;
+  function parleDe(s) { var p = Array.isArray(s.parole) && s.parole.length === 2 ? s.parole : [0, Math.max(500, Number(s.duree || 0) - 250)]; return { debut: Date.parse(s.debut) + Number(p[0]), duree: Math.max(800, Number(p[1]) - Number(p[0])) }; }
+  function segmentSousTitre() {
+    var now = maintenant(), cur = segmentCourant(), l = [];
+    P.segs.forEach(function (s) {
+      if (s.fond || !s.debut || s.verrou || s.generique || !s.texte) return;
+      var d = parleDe(s), ecrit = d.debut + ST_DECALAGE, fini = ecrit + d.duree * ST_VITESSE; // écrit, puis lisible encore 1,5 s
+      if (now >= ecrit && now < fini + 1500) l.push({ s: s, ecrit: ecrit, fini: fini });
+    });
+    l.sort(function (a, b) { return a.ecrit - b.ecrit; });
+    var dern = l[l.length - 1], prec = l[l.length - 2], choisi = dern ? dern.s : null;
+    // la phrase précédente n'a pas fini de s'écrire : elle garde la place jusqu'au bout (au plus 1,5 s de plus), la suivante attend
+    if (prec && now < prec.fini && now - dern.ecrit < 1500) choisi = prec.s;
+    // ce qui est en train de jouer et n'a pas de texte à écrire (générique, accès premium) passe devant ; sinon la phrase en cours d'écriture
+    if (cur && (cur.verrou || cur.generique)) return cur;
+    return choisi || (cur && Date.parse(cur.debut) + ST_DECALAGE > now ? null : cur);
+  }
   function texteDit(s) {
     var t = String(s.texte || ''); if (!t) return '…';
-    var p = Array.isArray(s.parole) && s.parole.length === 2 ? s.parole : [0, Math.max(500, Number(s.duree || 0) - 250)];
-    var dur = Math.max(800, Number(p[1]) - Number(p[0])), x = (maintenant() - Date.parse(s.debut) - Number(p[0]) - 1000) / dur;
+    var d = parleDe(s), x = (maintenant() - d.debut - ST_DECALAGE) / (d.duree * ST_VITESSE);
     if (x <= 0) return '\u00a0';
     if (x >= 1) return t;
     return t.slice(0, Math.max(1, Math.round(t.length * x)));
@@ -685,7 +703,7 @@
     var E = S.enreg;
     if (E && E.etat === 'ouverture') return '<div class="pc-vocal"><span class="pc-rec-attente"></span><span class="pc-petit">Ouverture du micro… (autorisez-le si le navigateur le demande)</span></div>';
     if (E && E.etat === 'enreg') return '<div class="pc-vocal rec"><div class="pc-vocal-tete"><span class="pc-rec-pt"></span><span class="pc-rec-t" id="pc-rec-t">0:00 / 0:' + VOCAL_MAX_S + '</span><span class="pc-mic-etat" id="pc-mic-etat">Parlez…</span></div>' +
-      '<canvas class="pc-onde" id="pc-onde" width="640" height="84" aria-hidden="true"></canvas>' + micsHTML(E) +
+      '<canvas class="pc-onde" id="pc-onde" width="640" height="84" aria-hidden="true"></canvas>' + micsHTML(E) + (P.lecture ? '<p class="pc-petit pc-mic-nom">🔇 Le son de l’émission est coupé le temps de l’enregistrement, il revient à la fin.</p>' : '') +
       '<div class="ligne2"><button type="button" class="pc-btn" data-act="vocal-stop">Terminer</button><button type="button" class="pc-lien" data-act="vocal-recommencer">Recommencer</button><button type="button" class="pc-lien" data-act="vocal-annuler">Annuler</button></div></div>';
     if (E && E.etat === 'envoi') return '<div class="pc-vocal"><span class="pc-rec-attente"></span><span class="pc-petit">Transcription de votre question…</span></div>';
     if (S.vocal) return '<div class="pc-vocal ok"><audio controls preload="metadata" src="' + esc(S.vocal.url) + '"></audio><div class="ligne"><button type="button" class="pc-lien" data-act="vocal-refaire">Réenregistrer</button><button type="button" class="pc-lien" data-act="vocal-oublier">Supprimer l’enregistrement</button></div>' +
@@ -710,6 +728,17 @@
     an.getByteFrequencyData(fd); var tot = 0, bande = 0; for (var k = 1; k < fd.length; k++) { tot += fd[k]; if (k >= b0 && k <= b1) bande += fd[k]; }
     return { rms: rms, voix: rms > 0.008 && tot > 0 && bande / tot > 0.6 };
   }
+  // Son de l'émission coupé pendant qu'on s'enregistre (07/12/2026, Jonathan : « sans écouteurs, le micro écoute le podcast ») : une
+  // simple baisse du volume général de la page, qui ne touche ni à la lecture ni au calage ; remis à la fin, quoi qu'il arrive (fin,
+  // annulation, erreur, page cachée). Le Studio du Writinglab demande la même chose aux pages /podcast ouvertes (BroadcastChannel).
+  var MUETS = {};
+  function sourdine(cle, oui) {
+    if (oui) MUETS[cle] = Date.now(); else delete MUETS[cle];
+    var muet = Object.keys(MUETS).some(function (k) { return Date.now() - MUETS[k] < 240000; }); // jamais muet plus de 4 min (filet)
+    if (P.ctx && P.sortie) { try { var g = P.sortie.gain, t = P.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(muet ? 0 : 1, t + 0.25); } catch (e) { P.sortie.gain.value = muet ? 0 : 1; } }
+  }
+  setInterval(function () { if (Object.keys(MUETS).length) sourdine('_verif', false); }, 30000); // filet : une sourdine oubliée finit par tomber
+  try { var BC = new BroadcastChannel('posthumain-plateau'); BC.onmessage = function (ev) { var d = ev && ev.data; if (d && d.type === 'sourdine') sourdine('studio', !!d.muet); }; } catch (e) { /* navigateur sans BroadcastChannel */ }
   // ouvre le micro (choisi, ou retenu la dernière fois) et enregistre tout de suite
   function enregistrer(deviceId) {
     if (S.enreg && S.enreg.etat !== 'enreg') return;
@@ -729,6 +758,7 @@
       var piste = flux.getAudioTracks()[0], reglage = piste && piste.getSettings ? piste.getSettings() : {};
       var types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'], type = types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
       var rec = new MediaRecorder(flux, type ? { mimeType: type, audioBitsPerSecond: 64000 } : undefined), morceaux = [];
+      sourdine('question', true);
       var E = S.enreg = { etat: 'enreg', flux: flux, ctx: ctx, rec: rec, micro: reglage.deviceId || voulu || '', micros: [], debut: Date.now(), voix: 0, son: 0, somme: 0, n: 0, pcm: [], frequence: ctx.sampleRate, hist: [] };
       if (E.micro) LS.set('phpc-micro', E.micro);
       navigator.mediaDevices.enumerateDevices().then(function (ds) { if (S.enreg !== E) return; E.micros = ds.filter(function (d) { return d.kind === 'audioinput' && d.deviceId !== 'communications'; }); majFormVocal(); }).catch(function () { /* rien */ });
@@ -757,7 +787,7 @@
       }, 50);
       rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) morceaux.push(ev.data); };
       rec.onstop = function () {
-        clearInterval(E.tic);
+        clearInterval(E.tic); if (S.enreg === E || !S.enreg || S.enreg.etat !== 'enreg') sourdine('question', false);
         try { flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* rien */ }
         try { if (ctx.state !== 'closed') ctx.close().catch(function () {}); } catch (e) { /* rien */ }
         if (E.annule) return; // annulé, recommencé ou autre micro choisi : rien n'est envoyé
@@ -784,7 +814,7 @@
         });
       };
       rec.start(250); majFormVocal();
-    }).catch(function () { fermerMicro(S.enreg); S.enreg = null; majFormVocal(); toast('Micro refusé ou introuvable : autorisez le micro pour ce site, ou écrivez votre question.', true); });
+    }).catch(function () { fermerMicro(S.enreg); S.enreg = null; sourdine('question', false); majFormVocal(); toast('Micro refusé ou introuvable : autorisez le micro pour ce site, ou écrivez votre question.', true); });
   }
   // onde qui défile (les 6 dernières secondes, une barre toutes les 50 ms) : verte quand c'est une voix
   function dessinerOnde(rms, voix) {
@@ -799,7 +829,7 @@
       c.fillRect(x + 1, (h - bh) / 2, Math.max(1, bw - 2), bh);
     }
   }
-  function annulerMicro() { fermerMicro(S.enreg); S.enreg = null; majFormVocal(); }
+  function annulerMicro() { fermerMicro(S.enreg); S.enreg = null; sourdine('question', false); majFormVocal(); }
   function arreterEnreg() { var E = S.enreg; if (E && E.etat === 'enreg' && E.rec && E.rec.state !== 'inactive') E.rec.stop(); }
   function vignette(u) { return u ? String(u).replace(/\/content\/images\/(?!size\/)/, '/content/images/size/w300/') : ''; }
   function vueQuestions() {
