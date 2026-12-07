@@ -746,7 +746,17 @@
           '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Les questions au plateau sont réservées aux abonnés premium.') + '</p></div>';
       }
     }
-    if (d.telegram && d.telegram.bot) h += '<p class="pc-astuce">Aussi sur Telegram : <a href="https://t.me/' + esc(d.telegram.bot) + '" target="_blank" rel="noopener" style="color:inherit">@' + esc(d.telegram.bot) + '</a>' + (r === 'visiteur' ? '' : d.telegram.lie ? ' · <span class="pc-tg-ok">✓ compte relié</span>' + (r === 'premium' ? ' : vos questions envoyées au bot passent en priorité' : '') : ' · <button type="button" class="pc-btn secondaire" data-act="relier-telegram" style="min-height:34px;padding:0 12px;font-size:14px">Relier mon compte</button>') + '</p>';
+    // Telegram bien visible (07/12/2026, Jonathan : « le logo, tout le monde le reconnaît à vue d'œil »). Le logo est le fichier officiel
+    // servi par telegram.org (usage autorisé pour les boutons vers Telegram) ; s'il ne se charge pas, l'image disparaît et le texte reste.
+    if (d.telegram && d.telegram.bot) {
+      var tgBot = 'https://t.me/' + esc(d.telegram.bot) + '?start=question', tgCanal = d.telegram.canal ? 'https://t.me/' + esc(String(d.telegram.canal).replace(/^@/, '')) : '';
+      h += '<div class="pc-tg"><img class="pc-tg-logo" src="https://telegram.org/img/t_logo.svg" width="40" height="40" alt="Telegram" loading="lazy" onerror="this.remove()">' +
+        '<div class="pc-tg-c"><b>Aussi sur Telegram</b><p>Posez votre question au bot' + (tgCanal ? ', et suivez la chaîne pour être prévenu de chaque émission' : '') + '.</p>' +
+        '<div class="pc-tg-b"><a class="pc-btn secondaire" href="' + tgBot + '" target="_blank" rel="noopener">Écrire au bot</a>' + (tgCanal ? '<a class="pc-btn secondaire" href="' + tgCanal + '" target="_blank" rel="noopener">Suivre la chaîne</a>' : '') +
+        (r === 'visiteur' ? '' : d.telegram.lie ? '' : '<button type="button" class="pc-btn secondaire" data-act="relier-telegram">Relier mon compte</button>') + '</div>' +
+        (r !== 'visiteur' && d.telegram.lie ? '<p class="pc-tg-ok">✓ compte relié' + (r === 'premium' ? ' : vos questions envoyées au bot passent en priorité' : '') + '</p>' : r === 'premium' ? '<p class="pc-petit">Reliez votre compte : vos questions envoyées au bot passeront en priorité.</p>' : '') +
+        '</div></div>';
+    }
     h += '</section><section class="pc-carte"><h2 class="pc-h2">La file</h2>';
     var qs = d.questions || [];
     if (!qs.length) h += '<p class="pc-gris">Aucune question pour l’instant.</p>';

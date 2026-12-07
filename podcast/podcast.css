@@ -779,4 +779,12 @@ button { font: inherit; color: inherit; }
 .pc-chat-astuce { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; padding: 8px 10px; border: 1px dashed var(--signal); background: var(--signal-doux); font-size: 13px; color: var(--texte); }
 .pc-chat-astuce[hidden] { display: none; }
 .pc-chat-astuce span { flex: 1 1 200px; }
-.pc-tg-ok { color: var(--signal); font-family: var(--mono); font-size: 13px; }
+.pc-tg-ok { color: var(--signal); font-family: var(--mono); font-size: 13px; margin: 10px 0 0; }
+/* bloc Telegram de l'onglet Questions : logo officiel bien visible, liseré bleu Telegram */
+.pc-tg { display: flex; gap: 14px; align-items: flex-start; margin: 18px 0 4px; padding: 14px; border: 1px solid rgba(42, 171, 238, .55); border-left: 4px solid #2aabee; background: rgba(42, 171, 238, .07); }
+.pc-tg-logo { flex: none; width: 40px; height: 40px; display: block; }
+.pc-tg-c { min-width: 0; flex: 1; }
+.pc-tg-c b { display: block; font-family: var(--mono); font-size: 15px; letter-spacing: .04em; text-transform: uppercase; }
+.pc-tg-c p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; }
+.pc-tg-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pc-tg-b .pc-btn { min-height: 38px; padding: 0 11px; font-size: 12.5px; letter-spacing: .04em; text-decoration: none; display: inline-flex; align-items: center; width: auto; }
