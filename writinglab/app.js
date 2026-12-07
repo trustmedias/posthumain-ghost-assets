@@ -7212,9 +7212,11 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var h = '<p class="lead">Votre vraie voix passe à l’antenne telle quelle, précédée d’un jingle ; elle est transcrite pour que les IA vous répondent. Les abonnés premium peuvent voter « on veut Jonathan » : vous êtes prévenu à ' + esc(String(cfg.jonathan.seuil_votes)) + ' votes.</p>';
     h += '<p class="meta">Votes « on veut Jonathan » pour cette émission : <b>' + (r.votes_jonathan || 0) + '</b> / ' + esc(String(cfg.jonathan.seuil_votes)) + '</p>';
     if (!ouvert) return h + '<div class="warn">Le micro s’ouvre seulement pendant le direct.</div>';
-    var m = S.pcMic;
+    var m = S.pcMic, fin = pcFinProche(r);
     h += pcMicroContexte(r);
-    h += '<div class="st-mic"><button class="st-micb' + (m ? ' on' : '') + '" data-act="pc-micro" aria-pressed="' + !!m + '">' + (m ? '⏹️ Envoyer à l’antenne' : '🎙️ Prendre la parole') + '</button>' + (m ? '<div class="st-small">● Enregistrement… ' + pcDuree(Date.now() - m.t0) + ' (3 min au plus)</div><button class="btn small" data-act="pc-micro-annuler">Annuler sans envoyer</button>' : '<div class="st-small">Touchez, parlez 10 à 30 secondes, touchez à nouveau : votre voix passe juste après la réplique en cours à ce moment-là.</div>') + '</div>';
+    if (fin.ferme && !m) return h + '<div class="warn">🔒 ' + (fin.conclusion ? 'La conclusion a commencé : le micro est fermé jusqu’à la prochaine émission.' : 'L’émission arrive à sa conclusion : le micro est fermé (votre voix tomberait dans le verdict).') + '</div>';
+    if (fin.ferme && m) h += '<div class="warn">⚠️ L’émission arrive à sa conclusion : envoyez tout de suite, sinon votre voix ne passera pas.</div>';
+    h += '<div class="st-mic"><button class="st-micb' + (m ? ' on' : '') + '" data-act="pc-micro" aria-pressed="' + !!m + '">' + (m ? '⏹️ Envoyer à l’antenne' : '🎙️ Prendre la parole') + '</button>' + (m ? '<div class="st-small">● Enregistrement… ' + pcDuree(Date.now() - m.t0) + ' (3 min au plus)</div><button class="btn small" data-act="pc-micro-annuler">Annuler sans envoyer</button>' : '<div class="st-small">Touchez, parlez 10 à 30 secondes, touchez à nouveau. Votre voix passe à l’antenne 10 à 30 secondes après l’envoi (transcription, puis fin de la réplique en cours).' + (fin.restantes != null && fin.restantes <= 8 ? ' Il reste ' + fin.restantes + ' répliques avant la conclusion : le micro se ferme à 2.' : '') + '</div>') + '</div>';
     var faites = (r.questions || []).filter(function (q) { return q.source === 'jonathan'; });
     if (faites.length) h += '<h2>Vos interventions</h2>' + faites.map(function (q) { return '<div class="st-q"><div class="st-qh">' + pcTag((PC_Q[q.statut] || [q.statut])[0], (PC_Q[q.statut] || [])[1]) + ' <span class="st-small">' + esc(when(q.created_at)) + '</span></div><div>' + esc(q.texte) + '</div></div>'; }).join('');
     return h;
@@ -7222,6 +7224,15 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // Où Jonathan va tomber (07/12/2026 : « je ne vais pas parler dans le vide, je dois savoir de quoi on parle ») : le sujet du moment,
   // la réplique à l'antenne et les suivantes déjà enregistrées, avec leur heure. Personne ne lui pose de question : c'est lui qui
   // intervient, sa voix passe après la réplique en cours à l'envoi, puis le plateau lui répond sur ce qu'il a dit.
+  // même règle que le serveur (finProche dans pc.ts) : fermé dès la conclusion, ou quand il reste au plus 2 répliques du débat avant elle
+  function pcFinProche(r) {
+    var now = pcNow(), l = (r.segments || []).filter(function (s) { return s.origine !== 'fond' && s.statut !== 'coupe' && s.statut !== 'erreur'; });
+    var commence = function (s) { return !!s.debut_prevu && Date.parse(s.debut_prevu) <= now; };
+    var conclusion = l.some(function (s) { return s.conclusion && commence(s); });
+    var restantes = l.filter(function (s) { return !s.conclusion && s.origine === 'deroule' && !commence(s); }).length;
+    var aConclusion = l.some(function (s) { return s.conclusion; });
+    return { conclusion: conclusion, restantes: aConclusion ? restantes : null, ferme: conclusion || (aConclusion && restantes <= 2) };
+  }
   function pcMicroContexte(r) {
     var e = r.emission, now = pcNow(), dit = function (t) { return String(t || '').replace(/\[[^\]\n]{1,40}\]/g, '').replace(/\s{2,}/g, ' ').trim(); };
     var segs = (r.segments || []).filter(function (s) { return s.origine !== 'fond' && s.statut !== 'coupe' && s.statut !== 'erreur' && s.debut_prevu; });
@@ -7233,7 +7244,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += '<p class="meta">Sujet : <b>' + esc(bloc ? bloc.titre : 'entre deux sujets') + '</b>' + (bloc && bloc.conclusion ? ' (c’est la conclusion)' : '') + '</p>';
     h += cur ? ligne(cur, 'à l’antenne, encore ' + Math.max(1, Math.round((Date.parse(cur.debut_prevu) + Number(cur.duree_ms || 0) - now) / 1000)) + ' s') : '<p class="st-small">Rien à l’antenne à cette seconde.</p>';
     if (suite.length) h += '<p class="st-l" style="margin-top:10px">Ce qui vient ensuite (déjà enregistré) :</p>' + suite.map(function (s) { return ligne(s, 'dans ' + Math.max(1, Math.round((Date.parse(s.debut_prevu) - now) / 1000)) + ' s'); }).join('');
-    h += '<p class="st-small" style="margin-top:10px">Personne ne vous pose de question : c’est vous qui prenez la parole, sur le sujet ci-dessus. Votre voix passe juste après la réplique en cours quand vous touchez « Envoyer à l’antenne » ; Opus puis une autre IA vous répondent aussitôt sur ce que vous avez dit, et reprennent le sujet. Restez court : pendant que vous parlez, l’émission continue.</p>';
+    h += '<p class="st-small" style="margin-top:10px">Personne ne vous pose de question : c’est vous qui prenez la parole, sur le sujet ci-dessus. Votre voix passe juste après la réplique en cours quand vous touchez « Envoyer à l’antenne » ; Opus puis une autre IA vous répondent aussitôt sur ce que vous avez dit, et reprennent le sujet. Restez court : pendant que vous parlez, l’émission continue, et les IA savent que vous réagissez à ce qui s’est dit un peu plus tôt.</p>';
     return h;
   }
   function pcFile(r) {

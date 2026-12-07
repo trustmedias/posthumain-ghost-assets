@@ -8,7 +8,7 @@
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
 import {
   alerte, attendre, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS,
-  nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
+  nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE, finProche, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
   type Config, type Perso,
 } from "./pc.ts";
 
@@ -793,9 +793,17 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   if (!maitre) return false;
   const marquer = (q: Em, statut: string) => db.from("pc_questions").update({ statut, emission_id: e.id, traitee_at: new Date().toISOString() }).eq("id", q.id);
 
+  // la conclusion a commencé : plus aucune intervention ne s'y glisse (le verdict reste entier). Une intervention de Jonathan arrivée
+  // trop tard est écartée (le micro du Studio se ferme avant, c'est le dernier filet) ; les questions du public repartent à la
+  // prochaine émission à la fin du direct ; Fable garde sa place (il tranche, c'est son rôle jusqu'au bout).
+  const enConclusion = finProche(await segments(e)).conclusion;
   // 1. Jonathan, avec sa vraie voix : jingle, son enregistrement tel quel, puis le plateau lui répond
   const jo = qs.find((q: Em) => q.source === "jonathan" && q.statut === "acceptee");
-  if (jo) {
+  if (jo && enConclusion) {
+    await db.from("pc_questions").update({ statut: "ecartee", raison: "arrivée pendant la conclusion", traitee_at: new Date().toISOString() }).eq("id", jo.id);
+    await journal(e.id, "alerte", "Intervention de Jonathan arrivée pendant la conclusion : pas diffusée.");
+    await prevenirChefs("🎙️ Intervention non diffusée", "Votre voix est arrivée alors que la conclusion avait commencé : elle n'est pas passée à l'antenne.");
+  } else if (jo) {
     const jg = await jingleHumain(e, c);
     const rep = autreVoix(e, c, [maitre.id]);
     // le sujet à l'antenne au moment où sa voix arrive : le plateau lui répond puis y revient (jamais « mais de quoi parle-t-il ? »)
@@ -829,6 +837,7 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
     await marquer(ma, "antenne");
     return true;
   }
+  if (enConclusion) return false;
   // rythme : une question au plus par intervalle
   if (Date.now() - (await derniereInsertion(e)) < c.questions.intervalle_s * 1000) return false;
   // l'émission a dépassé une fois et demie sa durée prévue : plus de question du public ni de coup d'œil au chat (elles rallongent
