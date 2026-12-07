@@ -123,9 +123,27 @@
         } else src.connect(g);
         g.connect(P.sortie);
         src.start(quand, off);
-        P.sources[s.id] = { src: src, deb: deb, quand: quand };
+        P.sources[s.id] = { src: src, deb: deb, quand: quand, g: g, v: g.gain.value };
+        couperPar(s);
         src.onended = function () { if (P.sources[s.id] && P.sources[s.id].src === src) delete P.sources[s.id]; };
       });
+    });
+  }
+  // coupure de parole (07/12/2026) : quand une IA coupe la parole, la voix coupée baisse vite, comme quelqu'un qui se fait
+  // interrompre et lâche sa phrase (jamais un arrêt sec). Marche dans les deux sens : la coupeuse programmée après ou avant la coupée.
+  function baisser(e, t) {
+    if (!e || !e.g || e.baisse) return; e.baisse = true;
+    var pr = e.g.gain, t0 = Math.max(P.ctx.currentTime, t + 0.35);
+    try { pr.setValueAtTime(e.v, t0); pr.linearRampToValueAtTime(e.v * 0.22, t0 + 0.32); } catch (x) { /* rien */ }
+  }
+  function couperPar(s) {
+    if (s.fond) return;
+    var deb = Date.parse(s.debut), fin = deb + Number(s.duree || 0), q = P.ctx.currentTime;
+    P.segs.forEach(function (o) {
+      if (o.fond || o.id === s.id || !o.debut || o.voix === s.voix) return;
+      var od = Date.parse(o.debut), of = od + Number(o.duree || 0);
+      if (s.coupe && od < deb && of > deb) baisser(P.sources[o.id], q + (deb - maintenant()) / 1000); // s coupe o
+      if (o.coupe && od > deb && od < fin) baisser(P.sources[s.id], q + (od - maintenant()) / 1000);  // o coupera s
     });
   }
   function demarrer(btn) {
