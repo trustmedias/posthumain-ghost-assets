@@ -149,15 +149,20 @@ async function questionsPubliques(e: Row | null, c: Config, email: string | null
   q = e ? q.or(`emission_id.eq.${e.id},emission_id.is.null`) : q.is("emission_id", null);
   const { data } = await q;
   const l = (data || []).reverse();
+  // Une question écartée, un troll ou une question pas encore vérifiée ne sont JAMAIS montrés au public (07/12/2026, Jonathan : une
+  // question promotionnelle écartée restait lisible par tout le monde, même sans compte : c'était lui offrir la vitrine qu'on venait de
+  // lui refuser). Seul son auteur la voit, avec la raison, le temps de quelques questions ; la rédaction voit tout dans le Studio.
   const traites = l.filter((x: Row) => x.statut !== "attente" && x.statut !== "acceptee");
   const n = c.questions.evaporation;
+  const cachee = (x: Row) => x.statut === "ecartee" || x.statut === "troll" || x.statut === "attente";
   return l.filter((x: Row) => {
-    if (x.statut !== "ecartee" && x.statut !== "troll") return true;
+    if (!cachee(x)) return true;
+    if (!email || x.auteur_email !== email) return false;
     const apres = traites.filter((y: Row) => Date.parse(y.created_at) > Date.parse(x.created_at)).length;
-    return apres < n; // biffée en rouge, puis évaporée après N questions suivantes
+    return apres < n; // l'auteur voit sa question biffée, puis elle s'efface après N questions suivantes
   }).slice(-40).map((x: Row) => ({
     id: x.id, source: x.source, pseudo: x.auteur_nom || (x.source === "telegram" ? "Auditeur Telegram" : x.premium ? "Abonné anonyme" : "Auditeur"), premium: x.premium,
-    texte: x.statut === "ecartee" && /non publiable|consigne/.test(x.raison || "") ? null : x.texte, statut: x.statut, raison: x.raison, article: x.article_titre || null, moi: !!email && x.auteur_email === email, vocal: !!x.audio_url, voix: !!x.voix_antenne,
+    texte: x.texte, statut: x.statut, raison: cachee(x) ? x.raison : null, article: x.article_titre || null, moi: !!email && x.auteur_email === email, vocal: !!x.audio_url, voix: !!x.voix_antenne,
   }));
 }
 async function ecouteDe(eId: number, email: string): Promise<number> {
