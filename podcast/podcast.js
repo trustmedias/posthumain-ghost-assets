@@ -879,6 +879,13 @@
         txt = (j ? j + ' j ' : '') + hms; hud = 'T-' + (j ? j + 'J ' : '') + hms;
       }
     }
+    // heure de départ passée mais émission encore en préparation (07/12/2026, Jonathan : « ça commence… depuis 4 minutes ») : le direct
+    // démarre dès que les premières répliques sont prêtes, pas à l'heure pile
+    var st = S.d && S.d.emission && S.d.emission.statut;
+    if (pr && Date.parse(pr.debut) <= Date.now() + P.decalage && (st === 'preparation' || st === 'prete')) {
+      txt = st === 'prete' ? 'Ça commence…' : 'En préparation…';
+      if (dt) { var dtx = 'Le direct démarre dès que les premières répliques sont prêtes'; if (dt.textContent !== dtx) dt.textContent = dtx; }
+    }
     if (el.textContent !== txt) el.textContent = txt;
     void hud; // hors antenne, le coin du cadre ne montre que STANDBY : le compte à rebours est au centre
   }
