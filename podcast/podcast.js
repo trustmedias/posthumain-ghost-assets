@@ -885,7 +885,7 @@
     if (pr && Date.parse(pr.debut) <= Date.now() + P.decalage && (st === 'preparation' || st === 'prete')) {
       txt = st === 'prete' ? 'Ça commence…' : 'En préparation…';
       // un clin d'œil vrai, sans rien dire de la fabrication (phrase choisie par Jonathan le 07/12/2026)
-      if (dt) { var dtx = 'Le plateau relit ses notes : début dans quelques minutes'; if (dt.textContent !== dtx) dt.textContent = dtx; }
+      if (dt) { var dtx = 'Le plateau relit ses notes\u00a0: début dans quelques minutes'; /* espace insécable : jamais « : » en début de ligne */ if (dt.textContent !== dtx) dt.textContent = dtx; }
     }
     if (el.textContent !== txt) el.textContent = txt;
     void hud; // hors antenne, le coin du cadre ne montre que STANDBY : le compte à rebours est au centre
