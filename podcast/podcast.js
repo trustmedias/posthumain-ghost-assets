@@ -65,6 +65,7 @@
   // ---------------------------------------------------------------- état
   // icônes au trait, carrées (plus d'emojis : Jonathan, 06/12, « ça fait trop Claude, pas post-humain »)
   var ICO = {
+    chat: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"><path d="M4 5h12v9H9l-4 3.5V14H4z"/><path d="M18 9h2v8.5h-1.5V20l-3-2.5H10"/></svg>',
     direct: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><rect x="9" y="2.5" width="6" height="12"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M8 22h8"/></svg>',
     questions: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 4h18v13H8l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>',
     emissions: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 13v6h4v-6H4.5A7.5 7.5 0 0 1 12 5.5 7.5 7.5 0 0 1 19.5 13H17v6h4v-6a9 9 0 0 0-18 0z"/></svg>',
@@ -357,6 +358,7 @@
       '<canvas class="sc-pluie" aria-hidden="true"></canvas><div class="sc-sol"></div><div class="sc-horizon"></div>' +
       '<div class="sc-coin a"></div><div class="sc-coin b"></div><div class="sc-coin c"></div><div class="sc-coin d"></div>' +
       '<div class="sc-hud" aria-hidden="true"><span class="sc-rec">' + (enOnde ? 'REC' : 'STANDBY') + '</span><span class="sc-tc">' + (enOnde ? '00:00:00' : '--:--:--') + '</span></div>' +
+      '<div class="sc-aud" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.9.8 3 2.8 3 5.6"/></svg><b>0</b><span>en ligne</span></div>' +
       '<div class="sc-onair"><span>' + (enOnde ? 'ON AIR' : 'OFF AIR') + '</span></div>' +
       // hors antenne : le compte à rebours de la prochaine émission, dans la fenêtre du plateau (07/12/2026, Jonathan)
       '<div class="sc-attente" aria-live="off"><span class="sc-at-l">Prochaine émission</span><b class="sc-at-c" id="pc-compte-rebours">--:--:--</b><span class="sc-at-d"></span></div>' +
@@ -419,6 +421,8 @@
       if ((el.getAttribute('data-pose') || '') !== pose) { if (pose) el.setAttribute('data-pose', pose); else el.removeAttribute('data-pose'); }
     });
     var enOnde = !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay;
+    var au = sc.querySelector('.sc-aud'), na = S.d && S.d.emission && !P.replay ? S.d.emission.auditeurs : undefined;
+    if (au) { au.hidden = !(na > 0); if (na > 0) { var nb = au.querySelector('b'), ns = String(na); if (nb.textContent !== ns) { nb.textContent = ns; au.classList.remove('pop'); void au.offsetWidth; au.classList.add('pop'); } au.querySelector('span').textContent = na > 1 ? (enOnde ? 'en ligne' : 'en attente') : (enOnde ? 'en ligne' : 'en attente'); } }
     sc.classList.toggle('sc-direct', enOnde); sc.classList.toggle('sc-off', !enOnde);
     var oa = sc.querySelector('.sc-onair span'), oat = enOnde ? 'ON AIR' : 'OFF AIR'; if (oa && oa.textContent !== oat) oa.textContent = oat;
     var rc = sc.querySelector('.sc-rec'), rct = enOnde ? 'REC' : 'STANDBY'; if (rc && rc.textContent !== rct) rc.textContent = rct;
@@ -565,7 +569,25 @@
     if (S.d.mode_test) return '<div class="pc-test"><b>// Mode test activé</b> · les émissions restent privées à la rédaction jusqu’à ce que vous le coupiez dans le Studio.</div>';
     return '';
   }
-  function chatPlace() { return C.ouvert && !P.replay ? '<div class="pc-chat-place"></div>' : ''; }
+  function pidPresence() {
+    try { var v = sessionStorage.getItem('phpc-pid'); if (!v) { v = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24); sessionStorage.setItem('phpc-pid', v); } return v; }
+    catch (x) { if (!S.pid) S.pid = (Date.now().toString(36) + Math.random().toString(36).slice(2)).slice(0, 24); return S.pid; }
+  }
+  function chatPlace(cote) { return C.ouvert && !P.replay && (cote || !duo()) ? '<div class="pc-chat-place"></div>' : ''; }
+  // ordinateur (07/12/2026, Jonathan) : pendant l'émission, un panneau à droite (Chat | Poser une question) : on écrit et on pose sa
+  // question sans quitter le plateau ni couper le son. Téléphone : le chat sous le plateau, et une barre « Retour au plateau » partout ailleurs.
+  function duo() { return S.onglet === 'direct' && !P.replay && (coque.clientWidth || window.innerWidth) >= 1100 && !!(S.d && S.d.emission && (S.d.emission.statut === 'direct' || S.d.emission.statut === 'prete')); }
+  function coteHTML() {
+    var q = S.cote === 'question';
+    return '<div class="pc-cote-onglets" role="tablist"><button type="button" role="tab" class="pc-cote-o' + (q ? '' : ' on') + '" aria-selected="' + !q + '" data-act="cote" data-id="chat">' + ICO.chat + 'Chat en direct</button>' +
+      '<button type="button" role="tab" class="pc-cote-o' + (q ? ' on' : '') + '" aria-selected="' + q + '" data-act="cote" data-id="question">' + ICO.questions + 'Poser une question</button></div>' +
+      (q ? '<div class="pc-cote-q">' + vueQuestions() + '</div>' : (C.ouvert ? chatPlace(true) : '<p class="pc-gris pc-cote-vide">Le chat ouvre quelques minutes avant l’émission.</p>'));
+  }
+  function retourHTML() { // ailleurs que sur le plateau, pendant l'écoute ou le direct : revenir d'un geste, le son ne s'arrête jamais
+    var e = S.d && S.d.emission;
+    if (S.onglet === 'direct' || !(P.lecture || (e && e.statut === 'direct'))) return '';
+    return '<button type="button" class="pc-retour" data-act="onglet" data-id="direct"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M15 5 8 12l7 7"/></svg>Retour au plateau<span class="pc-retour-l"><i></i>' + (P.lecture ? 'vous écoutez' : 'en direct') + '</span></button>';
+  }
   function vueDirect() {
     var d = S.d || {}, e = d.emission;
     if (P.replay) {
@@ -811,8 +833,12 @@
     if (ae && (ae.id === 'pc-q' || ae.id === 'pc-manitou-q' || ae.id === 'pc-chat-in')) { majCompteur(); return; } // jamais sous les doigts
     var chPos = C.el && C.el.parentNode ? { haut: chatFil().scrollTop, bas: chatEnBas() } : null;
     if (chPos) C.el.parentNode.removeChild(C.el); // le chat sort avant le redessin, intact (position notée : un bloc détaché l'oublie)
-    root.innerHTML = S.onglet === 'questions' ? vueQuestions() : S.onglet === 'emissions' ? vueEmissions() : S.onglet === 'plateau' ? vuePlateau() : S.onglet === 'apropos' ? vueApropos() : vueDirect();
+    var deux = duo(); root.classList.toggle('pc-duo-on', deux);
+    var cq = root.querySelector('.pc-cote-q'), cqHaut = cq ? cq.scrollTop : 0;
+    root.innerHTML = retourHTML() + (S.onglet === 'questions' ? vueQuestions() : S.onglet === 'emissions' ? vueEmissions() : S.onglet === 'plateau' ? vuePlateau() : S.onglet === 'apropos' ? vueApropos() :
+      deux ? '<div class="pc-duo"><div class="pc-duo-g">' + vueDirect() + '</div><aside class="pc-cote" aria-label="Chat et questions">' + coteHTML() + '</aside></div>' : vueDirect());
     placerChat(chPos);
+    if (cqHaut) { var cq2 = root.querySelector('.pc-cote-q'); if (cq2) cq2.scrollTop = cqHaut; }
     majRebours();
   }
   function majVivant() { // toutes les 300 ms : avatars, sous-titres, sommaire (sans redessiner les formulaires)
@@ -861,7 +887,9 @@
       '<div class="pc-chat-reacs" role="group" aria-label="Réagir en un clic"></div>' +
       '<form class="pc-chat-form" autocomplete="off"><input id="pc-chat-in" type="text" enterkeyhint="send" maxlength="140" placeholder="Réagissez au débat…" aria-label="Votre message"><button type="submit" class="pc-chat-go" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M3 11.5 21 3l-6.5 18-3-7.5z"/><path d="m11.5 13.5 4-4"/></svg></button></form>' +
       '<label class="pc-chat-nom"><input type="checkbox" id="pc-chat-nom"> Afficher mon prénom</label>' +
-      '<p class="pc-chat-regle">140 caractères, pas de lien. Les IA ne vous nomment jamais à l’antenne ; l’animateur jette un œil au chat de temps en temps.</p>';
+      '<details class="pc-chat-i"><summary><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M12 10.5V17M12 7v.5" stroke-linecap="square"/></svg>Comment le plateau lit le chat</summary>' +
+      '<p>L’animateur jette un œil au chat de temps en temps et résume l’ambiance. <b>Les messages des abonnés premium passent en priorité</b> : il peut les citer à l’antenne (« un abonné premium dans le chat… ») et leurs questions peuvent être reprises et débattues par le plateau. Les messages des membres gratuits nourrissent l’ambiance générale, sans être cités.</p>' +
+      '<p>140 caractères, pas de lien. Personne n’est jamais nommé à l’antenne.</p></details>';
     var fil = el.querySelector('.pc-chat-fil');
     fil.addEventListener('scroll', chatDefile, { passive: true });
     C.el = el; return el;
@@ -870,7 +898,7 @@
   function chatEnBas(f) { f = f || chatFil(); return !f || f.scrollHeight - f.scrollTop - f.clientHeight < 70; }
   function chatItem(m) {
     var d = document.createElement('div'); d.className = 'pc-cm' + (m.moi ? ' moi' : ''); d.setAttribute('data-id', m.id);
-    d.innerHTML = '<b class="pc-cm-n' + (m.prem ? ' prem' : '') + '">' + esc(m.p) + (m.prem ? '<i>premium</i>' : '') + '</b> <span>' + esc(m.t) + '</span>';
+    d.innerHTML = '<b class="pc-cm-n' + (m.prem ? ' prem' : '') + '">' + (m.prem ? '<i class="pc-badge-p" title="Abonné premium"><svg viewBox="0 0 12 12" width="9" height="9"><path d="M6 .8 7.5 4.3l3.7.3-2.8 2.4.9 3.7L6 8.7 2.7 10.7l.9-3.7L.8 4.6l3.7-.3z" fill="currentColor"/></svg>PREMIUM</i>' : '') + esc(m.p) + '</b> <span>' + esc(m.t) + '</span>';
     return d;
   }
   function chatRendre() { // la fenêtre du bas : les CH_FEN derniers messages
@@ -990,6 +1018,9 @@
     if (enCharge) return Promise.resolve(); enCharge = true;
     var depuis = P.segs.length && !P.replay ? Date.now() + P.decalage - 20000 : null;
     var corps = depuis ? { depuis: depuis } : {};
+    // présence (07/12/2026) : toutes les 30 s, si la page est vue ou si l'on écoute → le compteur d'auditeurs du plateau
+    var em0 = S.d && S.d.emission;
+    if (em0 && (em0.statut === 'direct' || em0.statut === 'prete') && (P.lecture || !document.hidden) && Date.now() - (S.presenceAt || 0) > 29000) { corps.presence = pidPresence(); S.presenceAt = Date.now(); }
     if (C.dernier && S.d && S.d.emission && C.em === S.d.emission.id) corps.chat_depuis = C.dernier;
     return api('etat', corps).then(function (r) {
       enCharge = false;
@@ -1055,6 +1086,8 @@
     if (act === 'art') { S.artChoisi = b.getAttribute('data-id'); LS.set('phpc-art', S.artChoisi); dessiner(); setTimeout(function () { var t = sh.getElementById('pc-q'); if (t) t.focus(); }, 30); return; }
     if (act === 'art-changer') { S.artChoisi = ''; LS.set('phpc-art', ''); dessiner(); return; }
     if (act === 'onglet') { S.onglet = b.getAttribute('data-id') || 'direct'; history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
+    if (act === 'cote') { S.cote = b.getAttribute('data-id'); if (S.cote === 'question') { S.nouvellesQ = 0; chargerArticles(); } dessiner(); return; }
+    if (act === 'aller-questions' && duo()) { S.cote = 'question'; S.nouvellesQ = 0; chargerArticles(); dessiner(); var tq = sh.getElementById('pc-q'); if (tq) tq.focus({ preventScroll: true }); return; }
     if (act === 'aller-questions') { S.onglet = 'questions'; S.nouvellesQ = 0; history.replaceState(null, '', '#questions'); dessiner(); var t = sh.getElementById('pc-q'); if (t) t.focus(); return; }
     if (act === 'vocal') { if (role() !== 'premium') { fenetre('vocal'); return; } enregistrer(); return; }
     if (act === 'vocal-stop') { arreterEnreg(); return; }
@@ -1110,6 +1143,8 @@
     if (payantPose && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; recharger(); }
   });
   sh.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.fenetre) fenetre(null); });
+  var duoAvant = null; // passage téléphone ⇄ ordinateur : le panneau de droite apparaît ou disparaît
+  window.addEventListener('resize', function () { clearTimeout(S.tRes); S.tRes = setTimeout(function () { var d2 = duo(); if (d2 !== duoAvant) { duoAvant = d2; dessiner(); } }, 200); });
   sh.addEventListener('submit', function (ev) { if (ev.target && ev.target.classList.contains('pc-chat-form')) { ev.preventDefault(); chatEnvoyer(); } });
   sh.addEventListener('focusin', function (ev) { if (ev.target && ev.target.id === 'pc-chat-in' && role() === 'visiteur') { ev.target.blur(); fenetre('chat'); } });
 
