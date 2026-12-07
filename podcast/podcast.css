@@ -308,7 +308,7 @@ button { font: inherit; color: inherit; }
 .sc-siege.coupe .sc-main { animation-duration: .35s; } .sc-siege.coupe .sc-main svg { stroke: var(--ambre); filter: drop-shadow(0 0 6px var(--ambre)); }
 @keyframes scSalut { 0%, 100% { rotate: 0deg; } 30% { rotate: 14deg; } 60% { rotate: -8deg; } }
 .sc-siege.leve .sc-rb { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 55%, transparent)); } .sc-siege.leve .sc-rb-tete { stroke: var(--c); }
-.sc-bulle { --b: var(--c); position: absolute; top: -18px; left: -14px; z-index: 6; padding: 3px 6px 2px; white-space: nowrap; font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .1em;
+.sc-bulle { --b: var(--c); position: absolute; top: -24px; left: -16px; z-index: 6; width: 30px; height: 30px; padding: 3px; display: flex; align-items: center; justify-content: center;
   color: var(--b); background: var(--sc-plaque); border: 1px solid var(--b); box-shadow: 0 0 10px color-mix(in srgb, var(--b) 45%, transparent); text-shadow: 0 0 6px color-mix(in srgb, var(--b) 60%, transparent);
   opacity: 0; transform: scale(.4) translateY(8px); transform-origin: 20% 100%; transition: opacity .2s, transform .3s cubic-bezier(.3, 1.7, .5, 1); }
 .sc-bulle::after { content: ""; position: absolute; left: 10px; bottom: -4px; width: 6px; height: 6px; background: var(--sc-plaque); border-right: 1px solid var(--b); border-bottom: 1px solid var(--b); transform: rotate(45deg); }
@@ -316,6 +316,15 @@ button { font: inherit; color: inherit; }
 .sc-bulle[data-t="desaccord"], .sc-bulle[data-t="agacement"], .sc-bulle[data-t="coupe"] { --b: var(--ambre); }
 .sc-bulle[data-t="colere"] { --b: #ff3b30; } .sc-bulle[data-t="bloque"] { --b: #9aa39d; }
 :host([data-mode="light"]) .sc-bulle { text-shadow: none; box-shadow: none; }
+/* l'icône : emoji au trait, fil de fer fin (.w), pleins (.p), traits de mouvement (.l) */
+.sc-bulle svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--b); stroke-width: 1.6; stroke-linecap: square; stroke-linejoin: miter; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--b) 70%, transparent)); }
+.sc-bulle svg .w { stroke-width: .6; opacity: .45; }
+.sc-bulle svg .p { fill: var(--b); stroke-width: 1; }
+.sc-bulle svg .l { stroke-width: 1.2; opacity: .8; animation: scVibre .3s steps(2) infinite; }
+@keyframes scVibre { 50% { opacity: .2; } }
+.sc-bulle.on svg { animation: scIcoPop .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes scIcoPop { 0% { transform: scale(.5) rotate(-12deg); } 100% { transform: none; } }
+:host([data-mode="light"]) .sc-bulle svg { filter: none; }
 .sc-siege.rit .sc-av { animation: scRire .32s ease-in-out 3; }
 @keyframes scRire { 50% { translate: 0 -5px; } }
 .sc-siege.r-desaccord .sc-av { animation: scNon .5s ease-in-out 2; }
@@ -385,7 +394,7 @@ button { font: inherit; color: inherit; }
   .sc-plaque b { font-size: 9px; letter-spacing: .05em; }
   .sc-plaque small { font-size: 6.5px; }
   .sc-main { width: 18px; height: 18px; top: -17px; }
-  .sc-bulle { font-size: 8px; padding: 2px 5px 1px; top: -16px; }
+  .sc-bulle { width: 24px; height: 24px; padding: 2px; top: -19px; left: -12px; }
   .sc-onair { font-size: 8.5px; padding: 2px 6px; right: 24px; }
   .sc-hud { font-size: 8.5px; left: 24px; gap: 7px; }
   .sc-carte { top: 26px; font-size: 9.5px; }

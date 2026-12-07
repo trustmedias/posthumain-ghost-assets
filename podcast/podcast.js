@@ -233,10 +233,26 @@
   // transfèrent… » puis « le faisceau est coupé à mi-chemin, ça fait pas faisceau… trop rudimentaire, pas post-humain : design carré, à la
   // Matrix, néon ». Caméra fixe, CSS + SVG + une petite pluie de caractères (canvas). Un projecteur de poursuite suit l'orateur depuis le
   // plafond ; la parole passe d'une IA à l'autre en flux de données complet ; sièges en têtes de robots avec monogramme ; réactions en
-  // étiquettes (HA HA, NON…, ATTENDS…). Celui qui parle s'allume au rythme réel de sa voix (analyseur Web Audio, --niv).
+  // icônes emoji au trait (fil de fer). Celui qui parle s'allume au rythme réel de sa voix (analyseur Web Audio, --niv).
   var SC = { cle: '', cur: null, prec: null, raf: 0, niv: 0, pluie: 0 };
   // réactions de fond : étiquette affichée au-dessus de la voix (plus d'emojis : Jonathan, « ça fait trop Claude »)
   var TAG = { rire: 'HA HA', desaccord: 'NON…', impatience: 'ATTENDS', approbation: 'OUI', surprise: 'QUOI ?!', hesitation: 'HMM…', agacement: 'PFF', colere: 'STOP !' };
+  // réactions en icônes « emoji au trait » (07/12/2026, Jonathan : « des textes toujours les mêmes, c'est con : garde les emojis, mais
+  // stylisés en wireframe ») : visage-sphère avec un méridien et un équateur fins (fil de fer), expression au néon.
+  var FIL = '<circle cx="12" cy="12" r="9.5"/><path class="w" d="M4.6 6.6c4.4 1.9 10.4 1.9 14.8 0M6.4 19.7c3.5 1.4 7.7 1.4 11.2 0M12 2.5v2.2M12 19.3v2.2"/>';
+  var ICO_R = {
+    rire: FIL + '<path d="M7.2 10.2 8.9 8.5l1.7 1.7M13.4 10.2l1.7-1.7 1.7 1.7"/><path class="p" d="M7 13.2h10a5 5 0 0 1-10 0z"/><path class="l" d="M4.4 11v3M19.6 11v3"/>',
+    desaccord: FIL + '<path d="M7.5 9.5h3M13.5 9.5h3"/><path d="M8.3 17c2.2-1.8 5.2-1.8 7.4 0"/><path class="l" d="M.8 8.5v7M23.2 8.5v7"/>',
+    impatience: '<path d="M6 2.5h12M6 21.5h12"/><path d="M7.5 2.5c0 5.2 9 5 9 9.5s-9 4.3-9 9.5M16.5 2.5c0 5.2-9 5-9 9.5s9 4.3 9 9.5"/><path class="p" d="M10 19.5h4l-2-2.6z"/><path class="w" d="M9.5 6.5h5"/>',
+    approbation: '<path d="M7.5 11v9.5h-4V11z"/><path d="M7.5 11 11.4 4c1.6 0 2.7 1.1 2.3 2.8L13 10h5.3a2 2 0 0 1 2 2.4l-1.3 6.3a2.2 2.2 0 0 1-2.1 1.8H7.5"/><path class="w" d="M10 13.5h7M10 16.5h6"/>',
+    surprise: FIL + '<path d="M6.8 6.6 9.2 5.4M17.2 6.6l-2.4-1.2"/><circle class="p" cx="9" cy="10" r="1.3"/><circle class="p" cx="15" cy="10" r="1.3"/><circle cx="12" cy="16" r="2.3"/>',
+    hesitation: FIL + '<path d="M7 7.6l3 .6M14.2 7.2l2.8-1.4"/><rect class="p" x="9.6" y="9.6" width="1.8" height="1.8"/><rect class="p" x="15.6" y="9.6" width="1.8" height="1.8"/><path d="M8.2 16.2c1-1.1 2.1-1.1 3.1 0s2.1 1.1 3.1 0 1.6-.9 2.2-.4"/>',
+    agacement: FIL + '<path d="M6.8 10.6a2.2 2.2 0 0 1 4.4 0M12.8 10.6a2.2 2.2 0 0 1 4.4 0"/><rect class="p" x="8.2" y="8.3" width="1.6" height="1.6"/><rect class="p" x="14.2" y="8.3" width="1.6" height="1.6"/><path d="M8.8 16.4l6.4-1.2"/>',
+    colere: FIL + '<path d="M6.6 7.6l3.8 1.6M17.4 7.6l-3.8 1.6"/><rect class="p" x="8.2" y="10.4" width="1.8" height="1.8"/><rect class="p" x="14" y="10.4" width="1.8" height="1.8"/><path d="M8.4 17.2c2.2-1.6 5-1.6 7.2 0"/><path class="l" d="M3 3.5l2 2M21 3.5l-2 2M12 .6v1.8"/>',
+    coupe: '<circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="17.5" r="3"/><path d="M8.6 15.3 19 3.5M15.4 15.3 5 3.5"/><path class="w" d="M2 12h20"/>',
+    bloque: '<rect x="5" y="10.5" width="14" height="10.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path class="p" d="M12 14.5v3"/><path class="w" d="M5 15.7h14"/>',
+  };
+  function icoReaction(t) { return ICO_R[t] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO_R[t] + '</svg>' : ''; }
   function monogramme(p) {
     var n = String((p && p.nom) || '?').trim(), caps = n.match(/[A-Z]/g);
     if (n.length <= 3) return n.toUpperCase();
@@ -341,8 +357,8 @@
       Object.keys(TAG).forEach(function (t) { el.classList.toggle('r-' + t, rs[id] === t); });
       el.classList.toggle('rit', !!rs[id]);
       el.classList.toggle('bloque', parle === id && !!cur.refus);
-      var b = el.querySelector('.sc-bulle'), txt = parle === id && cur.refus ? 'BLOQUÉ' : coupe && leve === id ? 'COUPE !' : rs[id] ? TAG[rs[id]] || 'HA HA' : '';
-      if (b.textContent !== txt) { b.textContent = txt; b.classList.toggle('on', !!txt); b.setAttribute('data-t', parle === id && cur.refus ? 'bloque' : coupe && leve === id ? 'coupe' : rs[id] || ''); }
+      var b = el.querySelector('.sc-bulle'), bt = parle === id && cur.refus ? 'bloque' : coupe && leve === id ? 'coupe' : rs[id] ? (ICO_R[rs[id]] ? rs[id] : 'rire') : '';
+      if ((b.getAttribute('data-t') || '') !== bt) { b.innerHTML = icoReaction(bt); b.classList.toggle('on', !!bt); b.setAttribute('data-t', bt); b.setAttribute('title', bt === 'bloque' ? 'Bloqué' : bt === 'coupe' ? 'Coupe !' : TAG[bt] || ''); }
       // celui qui parle se tourne vers celui qui va répondre
       var q = SC.pos && SC.pos[id], v = leve && SC.pos && SC.pos[leve];
       el.style.setProperty('--tourne', parle === id && q && v ? (v.x > q.x ? 14 : -14) + 'deg' : '0deg');
