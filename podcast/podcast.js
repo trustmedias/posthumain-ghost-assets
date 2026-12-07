@@ -58,7 +58,10 @@
     return lireJeton().then(function (t) {
       var b = Object.assign({ action: action }, corps || {}), h = { 'Content-Type': 'application/json' };
       if (t) h.Authorization = 'Bearer ' + t;
-      return fetch(API, { method: 'POST', headers: h, body: JSON.stringify(b) }).then(function (r) { return r.json().catch(function () { return { ok: false, why: 'Réponse illisible du serveur.' }; }); });
+      // délai maximal (audit du 07/12/2026) : une requête restée en suspens (réseau mobile qui décroche) bloquait tous les
+      // rafraîchissements suivants jusqu'au rechargement de la page
+      var ctl = window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(function () { ctl.abort(); }, action === 'vocal' ? 70000 : 15000) : 0;
+      return fetch(API, { method: 'POST', headers: h, body: JSON.stringify(b), signal: ctl ? ctl.signal : undefined }).then(function (r) { clearTimeout(tm); return r.json().catch(function () { return { ok: false, why: 'Réponse illisible du serveur.' }; }); }, function (err) { clearTimeout(tm); throw err; });
     }).catch(function () { return { ok: false, why: 'Connexion impossible : vérifiez votre réseau.' }; });
   }
 
@@ -1172,7 +1175,11 @@
   (function boucle() {
     var e = S.d && S.d.emission, direct = e && e.statut === 'direct';
     var salle = !direct && C.ouvert && !document.hidden && S.onglet === 'direct'; // salle d'attente : le chat vit déjà
-    var delai = !S.d ? 1500 : P.replay ? 30000 : direct ? 5000 : salle ? 8000 : (document.hidden ? 120000 : 30000); // 1er état pas encore arrivé : on réessaie vite (avant : 30 s d'attente même en plein direct)
+    // rythme du direct donné par le serveur (5 s, espacé quand la salle se remplit) ; onglet caché sans écoute : inutile de suivre de près ;
+    // hors antenne : toutes les 20 s à l'approche d'une émission, toutes les 60 s sinon (chaque appel est compté par l'hébergeur)
+    var pr = S.d && S.d.prochaine, proche = (e && (e.statut === 'prete' || e.statut === 'preparation')) || (pr && pr.debut && Date.parse(pr.debut) - Date.now() < 30 * 60000);
+    var rythme = Math.max(4, Math.min(20, Number(S.d && S.d.rythme_s) || 5)) * 1000;
+    var delai = !S.d ? 1500 : P.replay ? 30000 : direct ? (document.hidden && !P.lecture ? 20000 : rythme) : salle ? 8000 : document.hidden ? (proche ? 60000 : 180000) : (proche ? 20000 : 60000); // 1er état pas encore arrivé : on réessaie vite
     setTimeout(function () { (P.replay ? Promise.resolve() : recharger()).then(boucle, boucle); }, delai);
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });

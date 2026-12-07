@@ -32,7 +32,8 @@ const urlSite = (u: string) => String(u || "").replace("https://the-last-journal
 const deDossier = (e: Row) => ((e?.dossier?.articles || []) as Row[]).map((a) => ({ id: a.id, titre: a.titre, url: a.url, image: a.image || null, premium: !!a.premium }));
 function finPrevue(e: Row): number { return Date.parse(e.debut_reel || e.debut) + Number(e.duree_min || 20) * 60_000; }
 async function cibleQuestions(e: Row | null, c: Config): Promise<{ pour: "direct" | "prochaine"; emission: Row | null; bascule_ms?: number; closes?: Row }> {
-  const marge = Number((c.questions as Row).fin_direct_min ?? 5) * 60_000;
+  // jamais plus du quart de l'émission (un essai de 5 minutes fermait ses questions dès la première seconde)
+  const marge = Math.min(Number((c.questions as Row).fin_direct_min ?? 5), Number(e?.duree_min || 20) / 4) * 60_000;
   if (e && e.statut === "direct") {
     const reste = finPrevue(e) - Date.now();
     if (reste > marge) return { pour: "direct", emission: e, bascule_ms: reste - marge };
@@ -256,10 +257,13 @@ Deno.serve(async (req) => {
       const enDirect = e?.statut === "direct";
       // présence (07/12/2026) : la page la signale toutes les 30 s ; le réalisateur compte les présents (pc_presence) et publie le nombre
       const pid = String(b.presence || "").replace(/[^a-z0-9]/gi, "").slice(0, 32);
-      if (action === "etat" && pid.length >= 12 && e && (e.statut === "direct" || e.statut === "prete")) await db.from("pc_presence").upsert({ emission_id: e.id, pid, vu_at: new Date().toISOString() }, { onConflict: "emission_id,pid" });
+      if (action === "etat" && pid.length >= 12 && e && (e.statut === "direct" || e.statut === "prete")) await db.from("pc_presence").upsert({ emission_id: e.id, pid, vu_at: new Date().toISOString(), ip: cleIp }, { onConflict: "emission_id,pid" });
+      // rythme de rafraîchissement demandé à la page pendant le direct : 5 s, espacé quand la salle se remplit (chaque rafraîchissement
+      // est une exécution comptée par Supabase : 300 auditeurs à 5 s = 86 000 exécutions par émission de 20 min, à 12 s = 36 000)
+      const nAud = Number(e?.auditeurs || 0), rythme = nAud > 300 ? 12 : nAud > 150 ? 9 : nAud > 60 ? 7 : 5;
       const segs = e && (enDirect || action === "replay") ? await segmentsPublics(e, role, bloque, b.depuis ? Number(b.depuis) : null, action === "replay") : [];
       return json({
-        ok: true, role, redaction, mode_test: redaction ? !!c.mode_test : undefined, serveur: new Date().toISOString(), nom: c.nom, sous_titre: c.sous_titre, jours: c.jours, heure: c.heure,
+        ok: true, role, redaction, mode_test: redaction ? !!c.mode_test : undefined, serveur: new Date().toISOString(), rythme_s: enDirect ? rythme : undefined, nom: c.nom, sous_titre: c.sous_titre, jours: c.jours, heure: c.heure,
         pseudo: nomMembre ? nomMembre.split(/\s+/)[0] : "",
         emission: e ? { id: e.id, test: !!e.test, titre: e.titre, statut: e.statut, debut: e.debut, debut_reel: e.debut_reel, fin: e.fin, sommaire: sommaire(e, premium), date: e.date_emission, auditeurs: e.statut === "direct" || e.statut === "prete" ? Number(e.auditeurs || 0) : undefined } : null,
         segments: segs, prochaine: action === "etat" ? prochaine(c, e, false, redaction) : null,
@@ -310,7 +314,7 @@ Deno.serve(async (req) => {
       const ext = /mp4|aac|m4a/.test(mime) ? "mp4" : /ogg/.test(mime) ? "ogg" : /mpeg/.test(mime) ? "mp3" : "webm";
       const url = await deposer(`auditeurs/${jourZurich().iso}/${(await sha(String(email) + Date.now() + Math.random())).slice(0, 24)}.${ext}`, oct, mime.split(";")[0]);
       let texte = "";
-      try { texte = await transcrire(oct, mime); } catch (_) { texte = ""; }
+      try { texte = await transcrire(oct, mime, duree); } catch (_) { texte = ""; }
       // voix audible : le navigateur mesure la voix dans la bande de la parole (300–3400 Hz) ; le serveur exige aussi des mots reconnus
       const voixS = Number(b.mesure?.voix_s) || 0, audible = voixS >= 1 && texte.replace(/[^\p{L}]/gu, "").length >= 6;
       const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
@@ -427,6 +431,7 @@ Deno.serve(async (req) => {
     if (action === "telegram_code") {
       if (!email) return json({ ok: false, why: "connexion" }, 403, h);
       if (!c.telegram.actif || !c.telegram.bot) return json({ ok: false, why: "Telegram n'est pas encore ouvert." }, 409, h);
+      if (await limite("m:" + email, "telegram_code", 6, 60) || await limite(cleIp, "telegram_code", 20, 60)) return json({ ok: false, why: "Trop d'essais : réessayez plus tard." }, 429, h);
       const code = Array.from(crypto.getRandomValues(new Uint8Array(9))).map((x) => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join("");
       await db.from("pc_telegram_codes").insert({ code, email, expire: new Date(Date.now() + 15 * 60_000).toISOString() });
       return json({ ok: true, lien: `https://t.me/${c.telegram.bot}?start=${code}` }, 200, h);

@@ -8,7 +8,7 @@
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
 import {
   alerte, attendre, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS,
-  nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
+  nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, soldeDeepseek, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
   type Config, type Perso,
 } from "./pc.ts";
 
@@ -55,7 +55,15 @@ async function dossier(e: Em, c: Config) {
     posts = ((await ghost(`/posts/?filter=${encodeURIComponent("status:published")}&limit=6&order=published_at%20desc&${champs}`))?.posts || []).filter((p: { email_only: boolean }) => !p.email_only).slice(0, e.mode === "pilote" ? 2 : 4);
     source = "derniers";
   }
-  const { data: toutes } = await db.from("pc_questions").select("id,auteur_nom,texte,premium,article_titre,article_id,audio_url,voix_antenne").is("emission_id", null).eq("statut", "acceptee").in("source", ["site", "telegram"]).order("priorite", { ascending: false }).order("created_at").limit(12);
+  let qq = db.from("pc_questions").select("id,auteur_nom,texte,premium,article_titre,article_id,audio_url,voix_antenne").is("emission_id", null).eq("statut", "acceptee").in("source", ["site", "telegram"]);
+  // émission de test : seulement les questions de la rédaction (audit du 07/12/2026 : un essai « consommait » les questions gardées
+  // pour la vraie émission, le public ne les aurait jamais entendues)
+  if (e.test) {
+    const { data: eq } = await db.from("wl_equipe").select("email,role,actif");
+    const chefs = (eq || []).filter((m: Em) => m.role === "chef" && m.actif !== false && m.email).map((m: Em) => String(m.email).toLowerCase());
+    qq = qq.in("auteur_email", chefs.length ? chefs : ["jonathan.paiano@outlook.com"]);
+  }
+  const { data: toutes } = await qq.order("priorite", { ascending: false }).order("created_at").limit(12);
   // les questions dont la VOIX passera à l'antenne ne vont pas dans le déroulé : elles seront jouées en direct (intervenir)
   const vocales = (toutes || []).filter((q: Em) => q.audio_url && q.voix_antenne).slice(0, 6);
   const qs = (toutes || []).filter((q: Em) => !(q.audio_url && q.voix_antenne)).slice(0, 6);
@@ -256,7 +264,7 @@ function texteVote(v: Em | null | undefined): string {
 // ============================================================================ les personnages
 function presentsDe(e: Em, c: Config): Perso[] {
   const ids: string[] = (e.deroule?.presents || []) as string[];
-  const l = plateau(c);
+  const l = plateau(c).filter((p) => !((e.dossier?.absents || []) as string[]).includes(p.id));
   return ids.length ? l.filter((p) => ids.includes(p.id)) : l;
 }
 function systemePerso(p: Perso, e: Em, c: Config): string {
@@ -296,7 +304,7 @@ function nettoyerReplique(t: string, p: Perso, max = 900) {
 
 // ============================================================================ le déroulé
 async function deroule(e: Em, c: Config) {
-  const presents = plateau(c);
+  const presents = plateau(c).filter((p) => !((e.dossier?.absents || []) as string[]).includes(p.id)); // absents : crédits épuisés constatés à la préparation
   const maitre = presents.find((p) => p.role === "maitre");
   if (!maitre) throw new Error("aucun maître de cérémonie disponible (clé Anthropic ?)");
   const chroniqueurs = presents.filter((p) => p.role === "chroniqueur");
@@ -657,6 +665,11 @@ async function secourir(e: Em, s: Seg, c: Config, direct: boolean, raison: "pann
   const LIB = { panne: "ne répond pas", vide: "réponse vide", micro: "voix indisponible", retard: "trop lente pour le direct" };
   await journal(e.id, "alerte", `${nom} : réplique sautée (${LIB[raison]}), le plateau enchaîne.`);
   if (s.voix === "jonathan" || s.voix === "auditeur" || s.origine === "jingle") return;
+  // 3e panne de la même IA dans l'émission (crédits épuisés, fournisseur en panne) : elle quitte le plateau pour ce soir, ses répliques
+  // à venir passent aux autres. Sans ça, le plateau se moquait d'elle à chacun de ses tours jusqu'à la fin (audit du 07/12/2026).
+  if ((raison === "panne" || raison === "vide") && p && p.role !== "manitou" && !(e.test && c.labo?.panne === p.id)) {
+    try { if (await retirerDuPlateau(e, c, p)) return; } catch (err) { await journal(e.id, "alerte", "Retrait du plateau impossible : " + court((err as Error)?.message || err, 120)); }
+  }
   const tous = await segments(e);
   const parleur = autreVoix(e, c, [s.voix], true);
   const base = { emission_id: e.id, ordre: ordreEntre(tous, s, "apres"), bloc: s.bloc, conclusion: s.conclusion, voix: parleur, origine: "reaction" };
@@ -671,6 +684,34 @@ async function secourir(e: Em, s: Seg, c: Config, direct: boolean, raison: "pann
   const quoi = raison === "micro" ? "a un problème de micro (sa voix ne passe pas)" : "ne répond pas (vrai souci technique : sa réplique est perdue)";
   await db.from("pc_segments").insert({ ...base, statut: "a_ecrire", meta: { filet: true, secours: raison, sections: s.meta?.sections || [] },
     consigne: `${nom} ${quoi}. Charrie-le en une phrase drôle sur un défaut typique de ${p?.marque || "son modèle"} (${p?.defaut || "toujours en retard"}), sans méchanceté, puis fais toi-même ce qu'il devait faire : « ${s.consigne || "réagir au débat"} ».` });
+}
+async function retirerDuPlateau(e: Em, c: Config, p: Perso): Promise<boolean> {
+  const { data: pannes } = await db.from("pc_segments").select("id,meta").eq("emission_id", e.id).eq("voix", p.id).eq("statut", "coupe").limit(200);
+  const n = (pannes || []).filter((x: Em) => /^filet : (panne|vide)/.test(String(x.meta?.raison || ""))).length;
+  const frais = await relire(e.id);
+  const presents: string[] = ((frais?.deroule?.presents || []) as string[]).length ? frais.deroule.presents : plateau(c).map((x) => x.id);
+  if (n < 3 || !presents.includes(p.id)) return false;
+  const reste = presents.filter((id) => id !== p.id);
+  const parleurs = plateau(c).filter((x) => reste.includes(x.id) && x.role !== "manitou");
+  if (!parleurs.length) return false; // plus personne d'autre : on la garde, chaque réplique retentera sa chance
+  await db.from("pc_emissions").update({ deroule: { ...(frais.deroule || {}), presents: reste, retires: [...((frais.deroule?.retires || []) as string[]), p.id] } }).eq("id", e.id);
+  e.deroule = { ...(e.deroule || {}), presents: reste };
+  // ses répliques pas encore écrites : données aux autres, à tour de rôle (le maître de cérémonie d'abord s'il est encore là)
+  const { data: aVenir } = await db.from("pc_segments").select("id,ordre,consigne,meta").eq("emission_id", e.id).eq("voix", p.id).eq("statut", "a_ecrire").order("ordre").limit(300);
+  const ordreP = [...parleurs].sort((a, b) => Number(b.role === "maitre") - Number(a.role === "maitre"));
+  let k = 0;
+  for (const x of aVenir || []) {
+    const qui = ordreP[k++ % ordreP.length];
+    await db.from("pc_segments").update({ voix: qui.id, consigne: `(${p.nom} n'est plus en ligne ce soir : tu prends sa réplique, à ta façon, sans le redire à chaque fois.) ${x.consigne || "réagis au débat"}`, meta: { ...(x.meta || {}), interrompt: false, chevauche: false, repris_de: p.id } }).eq("id", x.id).eq("statut", "a_ecrire");
+  }
+  // une phrase pour le dire à l'antenne, une seule fois
+  const tous = await segments(e);
+  const dernier = tous.filter((x) => !estFond(x) && x.statut !== "coupe" && (x.statut === "pret" || x.statut === "joue")).pop();
+  if (dernier) await db.from("pc_segments").insert({ emission_id: e.id, ordre: ordreEntre(tous, dernier, "apres"), bloc: dernier.bloc, conclusion: dernier.conclusion, voix: ordreP[0].id, origine: "reaction", statut: "a_ecrire", meta: { filet: true, secours: "retrait" },
+    consigne: `${p.nom} a de vrais soucis techniques ce soir et ne reviendra pas pendant cette émission. Dis-le en une phrase drôle (un défaut typique de ${p.marque} : ${p.defaut}), ajoute qu'on continue sans ${p.genre === "f" ? "elle" : "lui"}, puis reprends le débat là où il en était. 30 mots au plus.` });
+  await journal(e.id, "alerte", `${p.nom} : ${n} répliques perdues, retiré du plateau pour cette émission (${(aVenir || []).length} répliques redistribuées).`);
+  await alerte("retrait-" + e.id + "-" + p.id, `${p.nom} retiré du plateau`, `${p.nom} (${p.marque}) n'a pas répondu ${n} fois pendant l'émission du ${e.date_emission} : ses répliques sont passées aux autres IA. À vérifier : crédits et clé du fournisseur (Studio → Plateau → 🩺 Tout vérifier).`);
+  return true;
 }
 // filet anti-silence : appelé à chaque passage du direct, et par le tic même quand un passage est occupé
 async function filet(e: Em, c: Config) {
@@ -786,6 +827,9 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   }
   // rythme : une question au plus par intervalle
   if (Date.now() - (await derniereInsertion(e)) < c.questions.intervalle_s * 1000) return false;
+  // l'émission a dépassé une fois et demie sa durée prévue : plus de question du public ni de coup d'œil au chat (elles rallongent
+  // l'antenne et le coût) ; les questions en attente partent à l'émission suivante à la fin du direct
+  if (e.debut_reel && Date.now() > Date.parse(e.debut_reel) + Number(e.duree_min || 20) * 90_000) return false;
   // 3. questions du public (premium d'abord : priorité)
   const q = qs.find((x: Em) => (x.source === "site" || x.source === "telegram" || x.source === "regie") && x.statut === "acceptee");
   if (q) {
@@ -900,8 +944,11 @@ async function coupDOeilChat(e: Em, c: Config, maitre: Perso): Promise<boolean> 
 // Auditeurs : la page signale sa présence toutes les 30 s (pc_presence) ; ici on compte les présents de la dernière minute et demie.
 async function compterAuditeurs(id: number) {
   const depuis = new Date(Date.now() - 90_000).toISOString();
-  const { count } = await db.from("pc_presence").select("pid", { count: "exact", head: true }).eq("emission_id", id).gte("vu_at", depuis);
-  const n = count || 0;
+  // au plus 8 présences comptées par connexion (une famille, un bureau) : une seule machine ne peut pas gonfler le compteur
+  let n = 0;
+  const { data: nb, error } = await db.rpc("pc_auditeurs", { p_emission: id, p_secondes: 90, p_max_par_ip: 8 });
+  if (!error && nb != null) n = Number(nb) || 0;
+  else { const { count } = await db.from("pc_presence").select("pid", { count: "exact", head: true }).eq("emission_id", id).gte("vu_at", depuis); n = count || 0; }
   const { data } = await db.from("pc_emissions").select("auditeurs,auditeurs_max").eq("id", id).limit(1);
   const av: Em = data?.[0] || {};
   if (av.auditeurs !== n || n > Number(av.auditeurs_max || 0)) await db.from("pc_emissions").update({ auditeurs: n, auditeurs_max: Math.max(n, Number(av.auditeurs_max || 0)) }).eq("id", id);
@@ -988,22 +1035,28 @@ Comment t'en servir : seulement quand c'est naturel, jamais un résumé récité
 }
 // la chaîne Telegram (07/12/2026) : annonce ~2 h avant (avec les sujets dès que le dossier est prêt), rappel 15 min avant, fin avec
 // le moment marquant et le lien du replay. Le message de début part au démarrage (avec la notification). Jamais pour une émission de test.
-async function telegramCycle(id: number) {
+async function telegramCycle(id: number, finForcee = false) {
   const c = await config();
   if (!c.telegram?.actif || !c.telegram.chaine) return;
   const e = await relire(id);
-  if (!e || e.test || !e.debut) return;
+  if (!e || e.test || e.mode === "pilote" || !e.debut) return;
   const st: Em = { ...(e.telegram_etat || {}) }, t = Date.now(), deb = Date.parse(e.debut);
-  let quoi: "annonce" | "rappel" | "fin" | null = null;
-  if (!st.annonce && (e.statut === "preparation" || e.statut === "prete") && t >= deb - 2 * 3600e3 && t < deb - 16 * 60e3 && ((e.dossier?.articles || []).length || t >= deb - 3600e3)) quoi = "annonce";
-  else if (!st.rappel && (e.statut === "preparation" || e.statut === "prete") && t >= deb - 15 * 60e3 && t < deb + 5 * 60e3) quoi = "rappel";
-  else if (!st.fin && e.statut === "terminee" && e.fin && t < Date.parse(e.fin) + 6 * 3600e3 && (e.memo || t > Date.parse(e.fin) + 3 * 60e3)) quoi = "fin";
+  const avant = e.statut === "preparation" || e.statut === "prete";
+  let quoi: "annonce" | "rappel" | "fin" | "annule" | null = null;
+  // annonce : seulement quand le dossier est fait (les sujets existent : l'émission aura lieu). Avant l'audit du 07/12/2026 elle
+  // pouvait partir à la création, puis l'émission s'annuler faute d'article.
+  if (!st.annonce && !st.rappel && avant && e.etape !== "dossier" && (e.dossier?.articles || []).length && t >= deb - 3 * 3600e3 && t < deb - 16 * 60e3) quoi = "annonce";
+  else if (!st.rappel && avant && e.etape !== "dossier" && t >= deb - 15 * 60e3 && t < deb + 5 * 60e3) quoi = "rappel";
+  // émission annoncée dans la chaîne puis annulée (préparation en échec, annulée par la régie) : on le dit, une fois
+  else if (!st.annule && !st.debut && !e.telegram_annonce && (st.annonce || st.rappel) && (e.statut === "annulee" || e.statut === "erreur") && t < deb + 3 * 3600e3) quoi = "annule";
+  else if (!st.fin && e.statut === "terminee" && e.fin && t < Date.parse(e.fin) + 6 * 3600e3 && (finForcee || e.memo || t > Date.parse(e.fin) + 3 * 60e3)) quoi = "fin";
   if (!quoi) return;
   st[quoi] = new Date().toISOString(); // noté avant l'envoi : jamais deux fois le même message
   await db.from("pc_emissions").update({ telegram_etat: st }).eq("id", id);
   const m = messagesTelegram(c, e, e.memo)[quoi];
   const ok = await telegramEnvoyer(c.telegram.chaine, m.texte, m.boutons);
   await journal(id, ok ? "info" : "alerte", ok ? `Telegram : message « ${quoi} » publié dans la chaîne.` : `Telegram : message « ${quoi} » non publié (bot absent de la chaîne ou jeton manquant).`);
+  if (!ok) await alerte("telegram-chaine", "message Telegram non publié", `Le message « ${quoi} » de l'émission n'a pas pu être publié dans la chaîne ${c.telegram.chaine}. Le bot doit en être administrateur (droit de publier) : Studio → Plateau → 🩺 Tout vérifier.`);
 }
 async function verifierVotesJonathan(e: Em, c: Config) {
   if (e.jonathan_appel_at) return;
@@ -1016,6 +1069,18 @@ async function verifierVotesJonathan(e: Em, c: Config) {
 }
 
 // ============================================================================ budget
+// DeepSeek est le seul fournisseur sans recharge automatique : à chaque préparation on lit son solde (appel gratuit) et on prévient
+// le rédacteur en chef avant qu'il tombe à zéro. Une émission lui coûte quelques centimes : sous 1 $, il reste de quoi faire, mais plus pour longtemps.
+async function verifierDeepseek(e: Em, c: Config): Promise<boolean> {
+  if (!plateau(c).some((p) => p.fournisseur === "deepseek")) return false;
+  const s = await soldeDeepseek();
+  if (!s.ok) { await journal(e.id, "alerte", "Solde DeepSeek illisible : " + s.detail); return false; }
+  const vide = !s.dispo || (s.usd != null && s.usd <= 0);
+  if (vide) await alerte("deepseek-solde", "DeepSeek : crédits épuisés", `Le compte DeepSeek n'a plus de crédit (${s.detail || "0"}) et il n'a pas de recharge automatique : DeepSeek sera absent du plateau tant qu'il n'est pas rechargé (platform.deepseek.com → Top up).`);
+  else if (s.usd != null && s.usd < 1) await alerte("deepseek-solde", "DeepSeek : solde bas", `Il reste ${s.usd.toFixed(2)} $ sur le compte DeepSeek (pas de recharge automatique) : à recharger bientôt sur platform.deepseek.com → Top up.`);
+  await journal(e.id, vide ? "alerte" : "info", `Solde DeepSeek : ${s.detail || "?"}${vide ? " — DeepSeek ne sera pas sur le plateau de cette émission" : ""}.`);
+  return vide; // vrai : crédits épuisés, on ne l'installe pas sur le plateau (au lieu de le voir tomber en panne à l'antenne)
+}
 async function verifierBudget(e: Em, c: Config) {
   if (e.budget_atteint || Number(e.cout_usd || 0) < c.budget.par_emission_usd) return;
   await db.from("pc_emissions").update({ budget_atteint: true }).eq("id", e.id);
@@ -1106,6 +1171,7 @@ async function passage(id: number): Promise<boolean> {
       // questions dont la voix passera à l'antenne : rattachées à l'émission, jouées en direct
       if (d.questions_avance.length) await db.from("pc_questions").update({ emission_id: id, statut: "antenne", traitee_at: new Date().toISOString() }).in("id", d.questions_avance.map((q: Em) => q.id));
       if ((d.questions_vocales || []).length) await db.from("pc_questions").update({ emission_id: id }).in("id", d.questions_vocales);
+      if (await garde(id, "Solde DeepSeek", () => verifierDeepseek(e, c))) { d.absents = ["deepseek"]; await db.from("pc_emissions").update({ dossier: d }).eq("id", id); }
       await journal(id, "info", `Dossier : ${d.articles.length} article(s) (${d.source === "veille" ? "publiés la veille" : "derniers articles"}), fiches : ${d.articles.map((a: Em) => (a.fiche?.sections || []).length + " sections").join(", ")}.`);
       e = await relire(id);
       if (Date.now() > debutPassage + 30_000) return true; // le déroulé (jusqu'à ~2 min) se fera au passage suivant, sans risquer la limite des 150 s
@@ -1164,11 +1230,14 @@ async function passage(id: number): Promise<boolean> {
     if ((e.statut === "preparation" || e.statut === "prete") && e.etape === "ecriture") {
       let avance = 0; for (const s of actifs) { if (s.statut !== "pret") break; avance += Number(s.duree_ms || 0); }
       const heure = e.debut ? Date.parse(e.debut) : Date.now();
-      if (e.mode === "pilote") { if (toutPret) { await demarrer(e, c, actifs); await assemblerReplay(await relire(id), c); } }
-      else if (Date.now() >= heure && (toutPret || avance >= AVANCE_DEMARRAGE_MS)) await demarrer(e, c, actifs);
-      else if (Date.now() > heure + 20 * 60_000) {
+      // un pilote se prépare en entier avant d'être écouté : il a 45 minutes depuis sa création (avant l'audit du 07/12/2026, un pilote
+      // bloqué gardait le réalisateur éveillé toutes les 15 secondes, sans fin)
+      const tard = e.mode === "pilote" ? Date.now() > Date.parse(e.created_at || e.debut || new Date().toISOString()) + 45 * 60_000 : Date.now() > heure + 20 * 60_000;
+      if (e.mode === "pilote" && toutPret) { await demarrer(e, c, actifs); await assemblerReplay(await relire(id), c); }
+      else if (e.mode !== "pilote" && Date.now() >= heure && (toutPret || avance >= AVANCE_DEMARRAGE_MS)) await demarrer(e, c, actifs);
+      else if (tard) {
         await db.from("pc_emissions").update({ statut: "annulee", erreur: "préparation trop lente" }).eq("id", id);
-        await alerte("prep-" + id, "émission annulée", `L'émission du ${e.date_emission} n'était pas prête 20 minutes après l'heure prévue : annulée.`);
+        await alerte("prep-" + id, "émission annulée", e.mode === "pilote" ? `Le pilote du ${e.date_emission} n'était toujours pas prêt après 45 minutes : annulé.` : `L'émission du ${e.date_emission} n'était pas prête 20 minutes après l'heure prévue : annulée.`);
       }
     }
     // ---- fin du direct
@@ -1177,14 +1246,34 @@ async function passage(id: number): Promise<boolean> {
       const s2 = (await segments(e)).filter((s) => s.statut !== "coupe" && s.statut !== "erreur" && !estFond(s));
       const enAttente = s2.some((s) => s.statut === "a_ecrire" || s.statut === "a_dire" || !s.debut_prevu);
       const derniere = s2.reduce((m, s) => Math.max(m, s.debut_prevu ? Date.parse(s.debut_prevu) + Number(s.duree_ms || 0) : 0), 0);
-      const { count } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["jonathan", "manitou"]);
+      let { count } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["jonathan", "manitou"]);
+      // une intervention de Jonathan ou de Fable qui ne peut pas passer (plafond de budget atteint, Fable déjà utilisé, plus de maître de
+      // cérémonie) n'empêche plus l'émission de finir : après 40 s sans rien à l'antenne, elle est écartée (audit du 07/12/2026 : le direct
+      // restait ouvert sans fin, le réalisateur tournait toutes les 15 secondes)
+      if (!enAttente && count && derniere && Date.now() > derniere + 40_000) {
+        await db.from("pc_questions").update({ statut: "ecartee", raison: "l'émission s'est terminée avant" }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["jonathan", "manitou"]);
+        await journal(id, "alerte", "Une intervention (Jonathan ou Fable) n'a pas pu passer avant la fin : écartée, l'émission se termine.");
+        count = 0;
+      }
+      // garde-fou de durée : au-delà de deux fois la durée prévue + 15 min, on coupe tout ce qui n'a pas commencé (jamais d'émission sans fin)
+      const trop = !!e.debut_reel && Date.now() > Date.parse(e.debut_reel) + (Number(e.duree_min || 20) * 2 + 15) * 60_000;
+      if (trop && (enAttente || count)) {
+        const dans5 = Date.now() + 5000;
+        const ids = s2.filter((s) => s.statut !== "joue" && !(s.debut_prevu && Date.parse(s.debut_prevu) <= dans5)).map((s) => s.id);
+        for (let k = 0; k < ids.length; k += 300) await db.from("pc_segments").update({ statut: "coupe", meta: { raison: "durée maximale dépassée" } }).in("id", ids.slice(k, k + 300));
+        await db.from("pc_questions").update({ statut: "ecartee", raison: "l'émission s'est terminée avant" }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["jonathan", "manitou"]);
+        await journal(id, "alerte", `Durée maximale dépassée (${Number(e.duree_min || 20) * 2 + 15} min) : ${ids.length} répliques coupées, l'émission se termine.`);
+        await alerte("duree-" + id, "émission arrêtée (durée maximale)", `L'émission du ${e.date_emission} a dépassé deux fois sa durée prévue : elle a été terminée d'office.`);
+      }
       if (!enAttente && !count && derniere && Date.now() > derniere + 4000) {
         await db.from("pc_segments").update({ statut: "joue" }).eq("emission_id", id).eq("statut", "pret");
         await db.from("pc_emissions").update({ statut: "terminee", fin: new Date(derniere).toISOString() }).eq("id", id);
-        await db.from("pc_questions").update({ emission_id: null }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["site", "telegram", "regie"]); // reportées à la prochaine
+        // questions pas encore passées : reportées à la prochaine émission — sauf celles d'un essai (elles ne rejoignent jamais la vraie file)
+        if (e.test) await db.from("pc_questions").update({ statut: "ecartee", raison: "essai terminé" }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["site", "telegram", "regie"]);
+        else await db.from("pc_questions").update({ emission_id: null }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["site", "telegram", "regie"]);
         await journal(id, "info", "Fin du direct.");
         await garde(id, "Mémoire", () => memoriser(e, c)); // le résumé pour les émissions suivantes (jamais bloquant)
-        await garde(id, "Telegram", () => telegramCycle(id)); // message de fin dans la chaîne, avec le moment marquant
+        await garde(id, "Telegram", () => telegramCycle(id, true)); // message de fin dans la chaîne, avec le moment marquant s'il existe
         await assemblerReplay(await relire(id), c);
       }
     }
@@ -1198,7 +1287,7 @@ async function passage(id: number): Promise<boolean> {
       if (n >= 3) { await db.from("pc_emissions").update({ statut: "erreur", erreur: m }).eq("id", id); await alerte("prep-" + id, "préparation en échec", `L'émission du ${e.date_emission} n'a pas pu être préparée : ${m}`); }
       else await db.from("pc_emissions").update({ dossier: { ...(e.dossier || {}), essais: n } }).eq("id", id);
     }
-  } finally { await deverrouiller(id); }
+  } finally { await telegramCycle(id).catch(() => {}); await deverrouiller(id); }
   return true;
 }
 
@@ -1235,6 +1324,7 @@ async function agenda() {
         const { data: ex } = await db.from("pc_emissions").select("id").eq("date_emission", j.iso).eq("test", !!c.mode_test).limit(1);
         if (!ex?.length) {
           const mois = await coutMois();
+          if (mois >= c.budget.mensuel_usd * 0.8 && mois < c.budget.mensuel_usd) await alerte("mensuel-80", "budget mensuel bientôt atteint", `L'émission a dépensé ${mois} $ ce mois-ci sur ${c.budget.mensuel_usd} $ : à ${c.budget.mensuel_usd} $, les émissions automatiques s'arrêtent jusqu'au mois suivant (plafond réglable dans le Studio).`);
           if (mois >= c.budget.mensuel_usd) { out.bloque = "plafond mensuel"; await alerte("mensuel", "plafond mensuel atteint", `Le plafond mensuel de l'émission (${c.budget.mensuel_usd} $) est atteint (${mois} $) : pas d'émission ce soir. Réglable dans la régie.`); }
           else { const e = await creerEmission({ mode: "direct", test: !!c.mode_test, debut }, c); out.cree = e?.id; await journal(e?.id, "info", `Émission ${c.mode_test ? "de test " : ""}du ${JOURS[j.wd]} créée, direct prévu à ${c.heure}${c.mode_test ? " (visible seulement par la rédaction)" : ""}.`); }
         }
