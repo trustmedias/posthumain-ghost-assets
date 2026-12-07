@@ -35,7 +35,7 @@ async function emissionVisee(id?: number): Promise<Row | null> {
 }
 const nettoyerPatch = (p: Row) => {
   // seules les clés de la configuration de l'émission sont acceptées
-  const ok = ["actif", "mode_test", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
+  const ok = ["actif", "mode_test", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "chat", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
   const o: Row = {}; for (const k of ok) if (p && p[k] !== undefined) o[k] = p[k];
   if (o.jours) o.jours = (Array.isArray(o.jours) ? o.jours : []).map(Number).filter((d: number) => d >= 0 && d <= 6);
   if (o.heure && !/^\d{1,2}:\d{2}$/.test(String(o.heure))) delete o.heure;
@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
 
     if (action === "etat") {
       const e = await emissionVisee(b.id ? Number(b.id) : undefined);
-      const [segs, qs, jr, ems, mois, parModele, resolus] = await Promise.all([
+      const [segs, qs, jr, ems, mois, parModele, resolus, chat] = await Promise.all([
         e ? db.from("pc_segments").select("id,ordre,bloc,conclusion,voix,origine,consigne,texte,meta,statut,audio_url,duree_ms,debut_prevu,question_id").eq("emission_id", e.id).order("ordre").limit(2000) : Promise.resolve({ data: [] }),
         db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,verdicts,priorite,created_at,traitee_at,audio_url,voix_antenne,transcription,article_titre").or(e ? `emission_id.eq.${e.id},emission_id.is.null` : "emission_id.is.null").order("created_at", { ascending: false }).limit(100),
         db.from("pc_journal").select("id,emission_id,niveau,texte,created_at").order("id", { ascending: false }).limit(80),
@@ -91,6 +91,7 @@ Deno.serve(async (req) => {
         coutMois(),
         db.from("wl_couts").select("modele,cout_eur").eq("usage", "podcast").gte("created_at", new Date(Date.now() - 31 * 86400e3).toISOString()).limit(20000),
         reglage("modeles_resolus"),
+        e ? db.from("pc_chat").select("id,prenom,code,premium,texte,statut,created_at").eq("emission_id", e.id).eq("type", "message").order("id", { ascending: false }).limit(150) : Promise.resolve({ data: [] }),
       ]);
       const agg: Record<string, number> = {};
       for (const r of (parModele.data || []) as Row[]) agg[r.modele || "?"] = (agg[r.modele || "?"] || 0) + Number(r.cout_eur || 0) / 0.92;
@@ -99,7 +100,7 @@ Deno.serve(async (req) => {
         ok: true, serveur: new Date().toISOString(), config: c, modeles_resolus: resolus,
         sante: { anthropic: dispo("anthropic"), openai: dispo("openai"), google: dispo("google"), deepseek: dispo("deepseek"), elevenlabs: voixDispo(), bunny: stockageBunny(), telegram: !!env("TELEGRAM_PODCAST_BOT_TOKEN"), webpushr: !!env("WEBPUSHR_KEY") },
         plateau: plateau(c).map((p) => p.id),
-        emission: e, segments: (segs as Row).data || [], questions: qs.data || [], journal: jr.data || [], emissions: ems.data || [], votes_jonathan: votes || 0,
+        emission: e, segments: (segs as Row).data || [], questions: qs.data || [], journal: jr.data || [], emissions: ems.data || [], votes_jonathan: votes || 0, chat: ((chat as Row).data || []).reverse(),
         couts: { emission: e ? Number(e.cout_usd || 0) : 0, mois, par_modele: Object.entries(agg).map(([modele, usd]) => ({ modele, usd: Math.round(usd * 100) / 100 })).sort((a, b) => b.usd - a.usd) },
       }, 200, h);
     }
@@ -154,6 +155,25 @@ Deno.serve(async (req) => {
       const st = b.statut === "acceptee" ? "acceptee" : "ecartee";
       await db.from("pc_questions").update({ statut: st, raison: st === "ecartee" ? "écartée par la régie" : null }).eq("id", Number(b.question_id));
       return json({ ok: true }, 200, h);
+    }
+    // chat en direct : masquer un message (il disparaît chez tout le monde au passage suivant), le rétablir, fermer le chat à quelqu'un
+    if (action === "chat_masquer" || action === "chat_retablir" || action === "chat_bannir") {
+      if (!e) return json({ ok: false, why: "aucune émission" }, 404, h);
+      const mod: { masques: number[]; bannis: string[] } = { masques: [], bannis: [], ...(e.chat_moderation || {}) };
+      if (action === "chat_bannir") {
+        const code = String(b.code || "").slice(0, 8);
+        if (!code) return json({ ok: false, why: "code manquant" }, 400, h);
+        const { data: ms } = await db.from("pc_chat").update({ statut: "masque" }).eq("emission_id", e.id).eq("code", code).select("id");
+        mod.bannis = [...new Set([...mod.bannis, code])];
+        mod.masques = [...new Set([...mod.masques, ...(ms || []).map((x: Row) => x.id)])];
+      } else {
+        const id = Number(b.message_id);
+        await db.from("pc_chat").update({ statut: action === "chat_masquer" ? "masque" : "ok" }).eq("id", id).eq("emission_id", e.id);
+        mod.masques = action === "chat_masquer" ? [...new Set([...mod.masques, id])] : mod.masques.filter((x: number) => x !== id);
+      }
+      mod.masques = mod.masques.slice(-500);
+      await db.from("pc_emissions").update({ chat_moderation: mod }).eq("id", e.id);
+      return json({ ok: true, moderation: mod }, 200, h);
     }
     if (action === "micro") {
       if (!e || e.statut !== "direct") return json({ ok: false, why: "Le micro ne s'ouvre que pendant le direct." }, 409, h);

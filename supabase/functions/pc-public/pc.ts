@@ -24,6 +24,20 @@ const enc = new TextEncoder();
 export const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
 export async function sha(s: string) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
 export const propre = (s: unknown, max: number) => String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
+// chat : filtre sans IA (liens, insultes et haine courantes, appels au harcèlement). Le reste : masquage par la régie.
+const CHAT_LIEN = /(https?:\/\/|www\.|\b[a-z0-9-]{2,}\.(com|fr|net|org|io|ly|gg|me|tv|ch|be|ca|xyz|info|site|link|app)\b|@[a-z0-9_]{3,})/i;
+const CHAT_INTERDIT = new RegExp("\\b(" + [
+  "connard", "connasse", "conne?s?", "encul[eé]+s?", "enculer", "salope?s?", "pute?s?", "putain", "batard", "bâtard", "fdp", "ntm", "nique", "niquer",
+  "pd", "pédé", "tapette", "gouine", "nègre", "negre", "bougnoule?s?", "youpin", "bicot", "raton", "chinetoque",
+  "suicide[- ]?toi", "va crever", "tue[- ]?toi", "kys", "fuck", "shit", "bitch", "nigga", "nigger", "faggot",
+].join("|") + ")\\b", "i");
+export function chatRefus(t: string): string {
+  const s = t.normalize("NFKC").replace(/[0@]/g, (x) => (x === "0" ? "o" : "a")).replace(/1/g, "i").replace(/3/g, "e");
+  if (CHAT_LIEN.test(t)) return "Pas de lien ni d'adresse dans le chat.";
+  if (CHAT_INTERDIT.test(s) || CHAT_INTERDIT.test(s.replace(/[.\-_*]/g, ""))) return "Message refusé : restons courtois.";
+  if (/(.)\1{7,}/.test(t)) return "Message refusé : pas de répétitions.";
+  return "";
+}
 export const court = (s: unknown, n = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 export function waitUntil(p: Promise<unknown>) {
   // deno-lint-ignore no-explicit-any
@@ -84,6 +98,9 @@ export const DEFAUT = {
   // eviter : pas le jour du Grand Format ni du best-of du mois
   mail: { actif: false, jour: 0, heure: "10:00", mode: "brouillon", eviter: true, newsletter: "", dernier: "", derniere_emission: 0 },
   telegram: { actif: false, chaine: "", bot: "", lien_groupe: "" },
+  // chat en direct (07/12/2026) : tous les membres (gratuits compris) écrivent ; réactions en un clic ; l'animateur y jette un œil de temps en temps
+  chat: { actif: true, longueur_max: 140, intervalle_s: 8, max_heure: 40, reactions: ["😂", "🔥", "🤯", "👏", "🤔", "👎"],
+    animateur: { actif: true, toutes_s: 120, min_messages: 5, max_par_emission: 6 } },
   // Dynamique du plateau (reprise des leçons du Brenda Cole Show, 06/12/2026) : on se coupe la parole, on rit derrière.
   dynamique: { interruptions_pct: 12, chevauchements_pct: 10, rires_pct: 20, chevauche_ms: [300, 450], interruption_ms: [150, 280], pause_ms: 100, rires_volume: 0.28 },
   voix_modele: "eleven_v4",

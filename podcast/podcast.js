@@ -207,7 +207,9 @@
       gestes: ['Le plateau vous répond en direct', 'Poser vos questions, invoquer Fable, réclamer Jonathan : c’est réservé aux abonnés premium.'],
     };
     if (ABO[type]) h = aboHTML(ABO[type][0], ABO[type][1]);
-    if (type === 'manitou-go') h = '<p class="pc-kicker">// Invocation</p><h2 class="pc-h2">Invoquer Fable</h2><p class="pc-gris">Le plus gros modèle d’Anthropic : il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
+    if (type === 'chat') h = '<p class="pc-kicker">Chat en direct</p><h2 class="pc-h2">Rejoignez la discussion</h2><p>Le chat est ouvert à tous les membres de Posthumain, gratuitement. Créez votre compte en quelques secondes pour réagir avec les autres auditeurs.</p>' +
+      '<a class="pc-btn" href="#/portal/signup" data-portal="signup">Créer mon compte gratuit</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">J’ai déjà un compte : me connecter</a>';
+    if (type === 'manitou-go') h = '<p class="pc-kicker">Invocation</p><h2 class="pc-h2">Invoquer Fable</h2><p class="pc-gris">Le plus gros modèle d’Anthropic : il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
       '<div class="pc-form"><label for="pc-manitou-q">Votre question (facultative)</label><textarea id="pc-manitou-q" maxlength="280" placeholder="Sans question, il tranchera le débat en cours."></textarea></div>' +
       '<button type="button" class="pc-btn" data-act="manitou-go">Invoquer</button>';
     var v = document.createElement('div'); v.className = 'pc-voile'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
@@ -328,7 +330,7 @@
     var rg = sc.querySelector('.sc-regie'); rg.classList.toggle('on', parle === 'jonathan'); rg.classList.toggle('leve', leve === 'jonathan');
     var st = rg.querySelector('.sc-regie-st'), stt = parle === 'jonathan' ? 'en direct de la régie' : leve === 'jonathan' ? 'prend la parole…' : 'régie · en veille';
     if (st.textContent !== stt) st.textContent = stt;
-    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : cur && cur.origine === 'auditeur' ? 'Auditeur en ligne' + (cur.qui ? ' · ' + cur.qui : '') : '';
+    var ca = sc.querySelector('.sc-carte'), qtxt = cur && cur.origine === 'question' ? 'Question d’un auditeur' : cur && cur.origine === 'troll' ? 'Tentative de troll' : cur && cur.origine === 'manitou' ? 'Fable est invoqué' : cur && cur.origine === 'chat' ? 'L’animateur lit le chat' : cur && cur.origine === 'auditeur' ? 'Auditeur en ligne' + (cur.qui ? ' · ' + cur.qui : '') : '';
     if (ca.textContent !== qtxt) { ca.textContent = qtxt; ca.classList.toggle('on', !!qtxt); ca.classList.toggle('troll', !!cur && cur.origine === 'troll'); }
     // compteur de l'émission (coin du cadre)
     var tc = sc.querySelector('.sc-tc'), e = S.d && S.d.emission, t0 = P.replay ? P.replay.t0 : e && (e.debut_reel || e.debut) ? Date.parse(e.debut_reel || e.debut) : 0;
@@ -465,6 +467,7 @@
     if (S.d.mode_test) return '<div class="pc-test"><b>// Mode test activé</b> · les émissions restent privées à la rédaction jusqu’à ce que vous le coupiez dans le Studio.</div>';
     return '';
   }
+  function chatPlace() { return C.ouvert && !P.replay ? '<div class="pc-chat-place"></div>' : ''; }
   function vueDirect() {
     var d = S.d || {}, e = d.emission;
     if (P.replay) {
@@ -480,13 +483,14 @@
         (pr ? '<p class="pc-gris" style="margin:10px 0 0">Prochaine émission : <b>' + esc(dateTxt(pr.debut)) + ' à ' + esc(heureTxt(pr.debut)) + '</b></p><div class="pc-compte" id="pc-compte-rebours"></div>' + (e && e.statut !== 'direct' ? '<p class="pc-petit">Le plateau se prépare…</p>' : '')
           : '<p class="pc-gris" style="margin:10px 0 0">Pas d’émission prévue pour l’instant. Réécoutez les précédentes dans « Émissions ».</p>') +
         sceneHTML() + '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
+        chatPlace() +
         '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">Écrire au plateau</button></section>';
     }
     return bandeauTest(e) + '<section class="pc-carte"><p class="pc-direct">' + (e.test ? 'EN DIRECT · TEST' : 'EN DIRECT') + '</p><h1 class="pc-h1" style="margin-top:8px">' + esc(e.titre || d.nom) + '</h1>' +
       sceneHTML() + sousTitreHTML() +
       '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '<span class="ic">■</span> Couper le son' : '<span class="ic">▶</span> Écouter le direct') + '</button>' +
       (role() !== 'premium' && d.ecoute && d.ecoute.bloque ? '<p class="pc-astuce">Votre écoute gratuite est terminée pour cette émission.</p>' : '') +
-      gestesHTML() + sommaireHTML(e) + '<p class="pc-astuce">Gardez cette page ouverte : sur téléphone, verrouiller l’écran peut couper le son.</p></section>';
+      gestesHTML() + (C.ouvert ? '</section>' + chatPlace() + '<section class="pc-carte pc-suite">' : '') + sommaireHTML(e) + '<p class="pc-astuce">Gardez cette page ouverte : sur téléphone, verrouiller l’écran peut couper le son.</p></section>';
   }
   // Onglet Questions (06/12/2026, Jonathan) : 1. on choisit l'article (vignette, une ligne), il se verrouille ; 2. on écrit sa question.
   // Tout le monde peut préparer sa question ; à l'envoi, un non-abonné voit la même fenêtre d'abonnement que la page de vote.
@@ -706,8 +710,11 @@
     var z = sh.getElementById('pc-compte'); if (z) z.innerHTML = compteHTML();
     nav.innerHTML = ongletsHTML();
     var ae = sh.activeElement;
-    if (ae && (ae.id === 'pc-q' || ae.id === 'pc-manitou-q')) { majCompteur(); return; } // jamais sous les doigts
+    if (ae && (ae.id === 'pc-q' || ae.id === 'pc-manitou-q' || ae.id === 'pc-chat-in')) { majCompteur(); return; } // jamais sous les doigts
+    var chPos = C.el && C.el.parentNode ? { haut: chatFil().scrollTop, bas: chatEnBas() } : null;
+    if (chPos) C.el.parentNode.removeChild(C.el); // le chat sort avant le redessin, intact (position notée : un bloc détaché l'oublie)
     root.innerHTML = S.onglet === 'questions' ? vueQuestions() : S.onglet === 'emissions' ? vueEmissions() : S.onglet === 'plateau' ? vuePlateau() : S.onglet === 'apropos' ? vueApropos() : vueDirect();
+    placerChat(chPos);
     majRebours();
   }
   function majVivant() { // toutes les 300 ms : avatars, sous-titres, sommaire (sans redessiner les formulaires)
@@ -729,13 +736,154 @@
   }
   function majCompteur() { var t = sh.getElementById('pc-q'), c = sh.getElementById('pc-compteur'), b = root.querySelector('[data-act="envoyer"]'); if (t && c) c.textContent = t.value.length + ' / ' + t.maxLength; if (t && b) b.disabled = t.value.trim().length < 8; }
 
+  // ---------------------------------------------------------------- chat en direct (07/12/2026, Jonathan)
+  // Tous les membres écrivent (gratuits compris) ; les visiteurs sont invités à créer leur compte gratuit.
+  // Fluide même avec des centaines de messages (même principe que l'interphone du Writinglab) : le fil garde 600 messages en mémoire
+  // mais n'en met qu'une fenêtre dans la page (≈ 120) ; on remonte → on ajoute les plus anciens (puis on les demande au serveur) ;
+  // on lit plus haut → les nouveaux attendent derrière la pastille « ↓ N nouveaux ». Pas d'appel en plus : le chat arrive avec l'état (5 s).
+  // Le bloc du chat n'est jamais redessiné : il est déplacé tel quel d'un affichage à l'autre (défilement et saisie conservés).
+  var C = { em: null, msgs: [], de: 0, a: 0, dernier: 0, plus: false, charge: false, nouveaux: 0, masques: {}, el: null, ouvert: false, reacs: [], max: 140 };
+  var CH_MEM = 600, CH_FEN = 120, CH_MAXDOM = 320;
+  function chatEl() {
+    if (C.el) return C.el;
+    var el = document.createElement('section'); el.className = 'pc-carte pc-chat';
+    el.innerHTML = '<div class="pc-chat-tete"><p class="pc-kicker">Chat en direct</p><span class="pc-chat-info"></span></div>' +
+      '<div class="pc-chat-cadre"><div class="pc-chat-fil" role="log" aria-live="polite" aria-label="Messages du chat" tabindex="0"><p class="pc-chat-vide">Soyez le premier à réagir.</p></div>' +
+      '<button type="button" class="pc-chat-nouv" data-act="chat-bas" hidden></button></div>' +
+      '<div class="pc-chat-reacs" role="group" aria-label="Réagir en un clic"></div>' +
+      '<form class="pc-chat-form" autocomplete="off"><input id="pc-chat-in" type="text" enterkeyhint="send" maxlength="140" placeholder="Réagissez au débat…" aria-label="Votre message"><button type="submit" class="pc-chat-go" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M3 11.5 21 3l-6.5 18-3-7.5z"/><path d="m11.5 13.5 4-4"/></svg></button></form>' +
+      '<label class="pc-chat-nom"><input type="checkbox" id="pc-chat-nom"> Afficher mon prénom</label>' +
+      '<p class="pc-chat-regle">140 caractères, pas de lien. Les IA ne vous nomment jamais à l’antenne ; l’animateur jette un œil au chat de temps en temps.</p>';
+    var fil = el.querySelector('.pc-chat-fil');
+    fil.addEventListener('scroll', chatDefile, { passive: true });
+    C.el = el; return el;
+  }
+  function chatFil() { return C.el && C.el.querySelector('.pc-chat-fil'); }
+  function chatEnBas(f) { f = f || chatFil(); return !f || f.scrollHeight - f.scrollTop - f.clientHeight < 70; }
+  function chatItem(m) {
+    var d = document.createElement('div'); d.className = 'pc-cm' + (m.moi ? ' moi' : ''); d.setAttribute('data-id', m.id);
+    d.innerHTML = '<b class="pc-cm-n' + (m.prem ? ' prem' : '') + '">' + esc(m.p) + (m.prem ? '<i>premium</i>' : '') + '</b> <span>' + esc(m.t) + '</span>';
+    return d;
+  }
+  function chatRendre() { // la fenêtre du bas : les CH_FEN derniers messages
+    var f = chatFil(); if (!f) return;
+    C.a = C.msgs.length; C.de = Math.max(0, C.a - CH_FEN);
+    var frag = document.createDocumentFragment();
+    for (var i = C.de; i < C.a; i++) frag.appendChild(chatItem(C.msgs[i]));
+    f.innerHTML = ''; if (!C.msgs.length) f.innerHTML = '<p class="pc-chat-vide">Soyez le premier à réagir.</p>'; else f.appendChild(frag);
+    f.scrollTop = f.scrollHeight; C.nouveaux = 0; chatPastille();
+  }
+  function chatPastille() {
+    var b = C.el && C.el.querySelector('.pc-chat-nouv'); if (!b) return;
+    b.hidden = !C.nouveaux; b.textContent = '↓ ' + C.nouveaux + (C.nouveaux > 1 ? ' nouveaux messages' : ' nouveau message');
+  }
+  function chatAjouter(l, deMoi) {
+    var f = chatFil(); if (!f || !l.length) return;
+    var vus = {}; C.msgs.slice(-80).forEach(function (m) { vus[m.id] = 1; });
+    l = l.filter(function (m) { return !vus[m.id] && !C.masques[m.id]; }); if (!l.length) return;
+    var bas = chatEnBas(f) || deMoi;
+    C.msgs = C.msgs.concat(l);
+    if (C.msgs.length > CH_MEM) { var k = C.msgs.length - CH_MEM; C.msgs = C.msgs.slice(k); C.de = Math.max(0, C.de - k); C.a = Math.max(0, C.a - k); C.plus = true; }
+    if (!bas) { C.nouveaux += l.length; chatPastille(); return; }
+    if (C.a < C.msgs.length - l.length) { chatRendre(); return; } // on avait laissé des messages derrière la pastille
+    var v = f.querySelector('.pc-chat-vide'); if (v) v.remove();
+    var frag = document.createDocumentFragment(); l.forEach(function (m) { frag.appendChild(chatItem(m)); }); f.appendChild(frag);
+    C.a = C.msgs.length;
+    while (C.a - C.de > CH_FEN + 40 && f.firstElementChild) { f.removeChild(f.firstElementChild); C.de++; } // la page ne grossit jamais
+    f.scrollTop = f.scrollHeight;
+  }
+  function chatDefile() {
+    var f = chatFil(); if (!f) return;
+    if (C.nouveaux && chatEnBas(f)) { if (C.a < C.msgs.length) chatRendre(); else { C.nouveaux = 0; chatPastille(); } }
+    if (f.scrollTop > 120) return;
+    if (C.de > 0) { // les plus anciens, déjà en mémoire
+      var n = Math.min(40, C.de), h0 = f.scrollHeight, frag = document.createDocumentFragment();
+      for (var i = C.de - n; i < C.de; i++) frag.appendChild(chatItem(C.msgs[i]));
+      f.insertBefore(frag, f.firstChild); C.de -= n; f.scrollTop += f.scrollHeight - h0;
+      while (C.a - C.de > CH_MAXDOM && f.lastElementChild) { f.removeChild(f.lastElementChild); C.a--; } // trop loin du bas : on retire le bas (la pastille ramène)
+      return;
+    }
+    if (!C.plus || C.charge || !C.msgs.length) return;
+    C.charge = true; var em = C.em;
+    api('chat_avant', { avant: C.msgs[0].id }).then(function (r) {
+      C.charge = false; if (C.em !== em || !r || !r.ok) return;
+      var l = (r.messages || []).filter(function (m) { return !C.masques[m.id]; }); C.plus = !!r.plus; if (!l.length) return;
+      var h0 = f.scrollHeight, frag = document.createDocumentFragment(); l.forEach(function (m) { frag.appendChild(chatItem(m)); });
+      f.insertBefore(frag, f.firstChild); C.msgs = l.concat(C.msgs); C.a += l.length; f.scrollTop += f.scrollHeight - h0;
+      if (C.msgs.length > CH_MEM + 200) { /* lecture très ancienne : on garde tout tant que la personne remonte, la fenêtre suit */ }
+    });
+  }
+  function chatMasquer(ids) {
+    var f = chatFil(), nouv = false;
+    (ids || []).forEach(function (id) { if (C.masques[id]) return; C.masques[id] = 1; nouv = true; });
+    if (!nouv) return;
+    var avant = C.msgs.length; C.msgs = C.msgs.filter(function (m) { return !C.masques[m.id]; });
+    if (!f || avant === C.msgs.length) return;
+    var bas = chatEnBas(f); f.querySelectorAll('.pc-cm').forEach(function (n) { if (C.masques[n.getAttribute('data-id')]) n.remove(); });
+    var dom = f.querySelectorAll('.pc-cm'), pos = {}; C.msgs.forEach(function (m, i) { pos[m.id] = i; });
+    if (!dom.length) { C.de = C.a = C.msgs.length; } else { C.de = pos[dom[0].getAttribute('data-id')] || 0; C.a = (pos[dom[dom.length - 1].getAttribute('data-id')] || 0) + 1; }
+    if (bas) f.scrollTop = f.scrollHeight;
+  }
+  function chatRecevoir(ch, em) {
+    if (!ch || !ch.ouvert || P.replay) { C.ouvert = false; if (C.el) C.el.hidden = true; return; }
+    chatEl(); C.ouvert = true; C.el.hidden = false; C.max = ch.max || 140; C.el.querySelector('#pc-chat-in').maxLength = C.max;
+    if (C.em !== em) { C.em = em; C.msgs = []; C.masques = {}; C.dernier = 0; C.nouveaux = 0; C.plus = false; }
+    if (ch.reactions && C.reacs.join() !== ch.reactions.join()) {
+      C.reacs = ch.reactions;
+      C.el.querySelector('.pc-chat-reacs').innerHTML = ch.reactions.map(function (r) { return '<button type="button" class="pc-reac" data-act="reac" data-r="' + esc(r) + '" aria-label="Réagir ' + esc(r) + '">' + esc(r) + '</button>'; }).join('');
+    }
+    var cb = C.el.querySelector('#pc-chat-nom'); if (cb) { cb.checked = !!S.citerPrenom; cb.parentNode.hidden = role() === 'visiteur'; }
+    C.el.querySelector('.pc-chat-info').textContent = role() === 'visiteur' ? 'membres' : '';
+    chatMasquer(ch.masques);
+    if (ch.dernier != null && !C.dernier) { C.msgs = (ch.messages || []).filter(function (m) { return !C.masques[m.id]; }); C.plus = !!ch.plus; C.dernier = ch.dernier; chatRendre(); return; }
+    if (ch.dernier) C.dernier = Math.max(C.dernier, ch.dernier);
+    chatAjouter(ch.messages || []);
+    var rc = ch.reactions_recues || {}, tot = 0; Object.keys(rc).forEach(function (k) { var n = Math.min(rc[k], 6); for (var i = 0; i < n && tot < 14; i++, tot++) setTimeout(flotter.bind(null, k), Math.random() * 4200); });
+  }
+  function flotter(r) { // une réaction monte au-dessus du plateau
+    var sc = root.querySelector('.sc'); if (!sc || document.hidden) return;
+    var n = document.createElement('span'); n.className = 'pc-flotte'; n.textContent = r;
+    n.style.left = (8 + Math.random() * 84) + '%'; n.style.setProperty('--dx', (Math.random() * 40 - 20).toFixed(0) + 'px');
+    sc.appendChild(n); setTimeout(function () { n.remove(); }, 2600);
+  }
+  // le bloc suit les redessins : on le replace dans son emplacement, défilement et saisie intacts
+  function placerChat(pos) {
+    if (!C.el) return;
+    var place = root.querySelector('.pc-chat-place');
+    if (!place || !C.ouvert) { if (C.el.parentNode) C.el.parentNode.removeChild(C.el); return; }
+    var f = chatFil();
+    if (!pos) pos = C.el.parentNode ? { haut: f.scrollTop, bas: chatEnBas(f) } : { bas: true };
+    place.replaceWith(C.el);
+    f.scrollTop = pos.bas ? f.scrollHeight : pos.haut;
+  }
+  function chatEnvoyer() {
+    var inp = C.el && C.el.querySelector('#pc-chat-in'); if (!inp) return;
+    if (role() === 'visiteur') { inp.blur(); fenetre('chat'); return; }
+    var t = inp.value.trim(); if (t.length < 2) return;
+    if (C.envoi) return; C.envoi = true;
+    var go = C.el.querySelector('.pc-chat-go'); go.disabled = true;
+    api('chat', { texte: t, citer_prenom: !!S.citerPrenom }).then(function (r) {
+      C.envoi = false; go.disabled = false;
+      if (r && r.ok) { inp.value = ''; if (r.message) chatAjouter([r.message], true); return; }
+      if (r && r.why === 'connexion') { fenetre('chat'); return; }
+      toast((r && r.why) || 'Message non envoyé.', true);
+    });
+  }
+  function reagir(r, btn) {
+    if (role() === 'visiteur') { fenetre('chat'); return; }
+    flotter(r); if (btn) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
+    api('chat', { type: 'reaction', texte: r }); // trop rapide : le serveur ignore, rien à afficher
+  }
+
   // ---------------------------------------------------------------- chargement et rafraîchissement
   var enCharge = false;
   function fusionner(liste) { var m = {}; P.segs.forEach(function (s) { m[s.id] = s; }); liste.forEach(function (s) { m[s.id] = s; }); P.segs = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return Date.parse(a.debut) - Date.parse(b.debut); }); var lim = maintenant() - 300000; P.segs = P.segs.filter(function (s) { return Date.parse(s.debut) + Number(s.duree || 0) > lim; }); }
   function recharger() {
     if (enCharge) return Promise.resolve(); enCharge = true;
     var depuis = P.segs.length && !P.replay ? Date.now() + P.decalage - 20000 : null;
-    return api('etat', depuis ? { depuis: depuis } : {}).then(function (r) {
+    var corps = depuis ? { depuis: depuis } : {};
+    if (C.dernier && S.d && S.d.emission && C.em === S.d.emission.id) corps.chat_depuis = C.dernier;
+    return api('etat', corps).then(function (r) {
       enCharge = false;
       // réseau instable : ce qui est déjà programmé continue de jouer, on réessaie au tour suivant (jamais de coupure pour ça)
       if (!r || !r.ok) { S.ratés = (S.ratés || 0) + 1; if (!S.d) root.innerHTML = '<section class="pc-carte"><p>' + esc((r && r.why) || 'Chargement impossible.') + '</p><button type="button" class="pc-btn" data-act="recharger">Réessayer</button></section>'; else if (S.ratés === 2) toast('Connexion instable : le son continue, on se reconnecte…'); return; }
@@ -745,6 +893,8 @@
       var emChange = !avant || !avant.emission || !r.emission || avant.emission.id !== r.emission.id || avant.emission.statut !== r.emission.statut;
       S.d = r;
       if (!P.replay) { if (emChange) P.segs = []; fusionner(r.segments || []); }
+      var chAvant = C.ouvert; chatRecevoir(r.chat, r.emission && r.emission.id);
+      if (chAvant !== C.ouvert) emChange = true; // le chat ouvre ou ferme : on redessine pour lui faire (ou retirer) sa place
       if (S.onglet !== 'questions' && (r.questions || []).length > nbAvant && avant) S.nouvellesQ += (r.questions.length - nbAvant);
       var e = r.emission, cur = segmentCourant();
       if (P.lecture && cur && cur.verrou && cur.conclusion && !P.conclusionVue) { P.conclusionVue = true; fenetre('conclusion'); }
@@ -782,6 +932,8 @@
     var act = b.getAttribute('data-act');
     if (act === 'mode') { if (window.PHTheme) window.PHTheme.toggle(); else majMode(MODE === 'light' ? 'dark' : 'light'); return; }
     if (act === 'fermer') { fenetre(null); return; }
+    if (act === 'reac') { reagir(b.getAttribute('data-r'), b); return; }
+    if (act === 'chat-bas') { chatRendre(); return; }
     if (act === 'recharger') { recharger(); return; }
     if (act === 'lecture') {
       if (P.lecture) { arreter(); dessiner(); return; }
@@ -841,6 +993,7 @@
   });
   sh.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'pc-q') { S.texte = ev.target.value; majCompteur(); } });
   sh.addEventListener('change', function (ev) {
+    if (ev.target && ev.target.id === 'pc-chat-nom') { S.citerPrenom = !!ev.target.checked; LS.set('phpc-nom', S.citerPrenom ? '1' : ''); }
     if (ev.target && ev.target.id === 'pc-nom') { S.citerPrenom = !!ev.target.checked; LS.set('phpc-nom', S.citerPrenom ? '1' : ''); }
     if (ev.target && ev.target.id === 'pc-voix') { S.voixAntenne = !!ev.target.checked; LS.set('phpc-voix', S.voixAntenne ? '1' : ''); } // décochée d'office, mémorisée une fois cochée
   });
@@ -849,12 +1002,15 @@
     if (payantPose && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; recharger(); }
   });
   sh.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.fenetre) fenetre(null); });
+  sh.addEventListener('submit', function (ev) { if (ev.target && ev.target.classList.contains('pc-chat-form')) { ev.preventDefault(); chatEnvoyer(); } });
+  sh.addEventListener('focusin', function (ev) { if (ev.target && ev.target.id === 'pc-chat-in' && role() === 'visiteur') { ev.target.blur(); fenetre('chat'); } });
 
   // ---------------------------------------------------------------- horloges
   setInterval(function () { if (P.lecture) { planifier(); compterEcoute(); } majVivant(); majRebours(); }, 300);
   (function boucle() {
     var e = S.d && S.d.emission, direct = e && e.statut === 'direct';
-    var delai = P.replay ? 30000 : direct ? 5000 : (document.hidden ? 120000 : 30000);
+    var salle = !direct && C.ouvert && !document.hidden && S.onglet === 'direct'; // salle d'attente : le chat vit déjà
+    var delai = !S.d ? 1500 : P.replay ? 30000 : direct ? 5000 : salle ? 8000 : (document.hidden ? 120000 : 30000); // 1er état pas encore arrivé : on réessaie vite (avant : 30 s d'attente même en plein direct)
     setTimeout(function () { (P.replay ? Promise.resolve() : recharger()).then(boucle, boucle); }, delai);
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });

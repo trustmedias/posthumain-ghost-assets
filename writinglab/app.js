@@ -500,6 +500,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     "#wl .st-save{position:sticky;bottom:0;background:linear-gradient(transparent,#f8f4ea 30%);padding:18px 0 4px;margin-top:10px}" +
     "#wl .st-tl{display:flex;flex-direction:column;gap:6px}#wl .st-bloc{font:800 11.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#7a6e58;margin:12px 0 2px}#wl .st-seg{border-left:4px solid var(--c);background:#fff;border-radius:0 8px 8px 0;padding:8px 10px}#wl .st-seg.cur{box-shadow:0 0 0 2px var(--c);background:#fffbe8}#wl .st-seg.passe{opacity:.62}#wl .st-seg.off{opacity:.45}#wl .st-seg.off .st-tx{text-decoration:line-through}" +
     "#wl .st-sh{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:14px}#wl .st-sh b{margin-right:4px}#wl .st-sh .btn{padding:2px 9px!important;min-height:28px}#wl .st-d{font:12px ui-monospace,monospace;color:#6b6152;margin-left:auto}#wl .st-tx{font-size:14.5px;line-height:1.45;color:#1f1a12;margin-top:4px}#wl .st-tx.cons{color:#7a6e58;font-style:italic}" +
+    "#wl .st-chat{max-height:55vh;overflow:auto;overscroll-behavior:contain}" +
     "#wl .st-em{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #e3dac8}#wl .st-em audio{width:100%;max-width:320px}#wl .st-q{padding:10px 0;border-top:1px solid #e3dac8;font-size:14.5px}#wl .st-qh{margin-bottom:4px}#wl .st-q.biffee .st-qt{text-decoration:line-through;text-decoration-color:#d42a44;text-decoration-thickness:2px;color:#7a6e58}" +
     "#wl .st-perso{border:1px solid #e3dac8;border-left:5px solid var(--c);border-radius:10px;background:#fff;padding:12px;margin:10px 0}#wl .st-ph{display:flex;gap:10px;align-items:flex-start}#wl .st-ph>div{flex:1;min-width:0}#wl .st-av{font-size:28px;line-height:1}" +
     "#wl .st-tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}#wl .st-tot>div{padding:10px 12px;border-radius:12px;background:#f3ead6;border:1px solid #d8cfbd;display:flex;flex-direction:column;gap:2px}#wl .st-tot b{font-size:22px;color:#1f1a12}#wl .st-tot span{font-size:12.5px;color:#6b6152}" +
@@ -7220,6 +7221,13 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function pcFile(r) {
     var qs = (r.questions || []).filter(function (q) { return q.source !== 'jonathan'; });
     var h = '<p class="lead">Chaque question est vérifiée par deux IA : deux « oui » = file d’attente, deux « troll » = charriée à l’antenne puis biffée, désaccord = écartée. Vous pouvez forcer la décision.</p>';
+    // chat en direct (07/12/2026) : les plus récents en haut ; masquer = disparaît chez tout le monde au passage suivant (5 s)
+    var ch = (r.chat || []).slice().reverse();
+    if (ch.length) h += '<h2>Chat en direct · ' + ch.length + ' message' + pl(ch.length) + (ch.length >= 150 ? ' (les 150 derniers)' : '') + '</h2><div class="st-chat">' + ch.map(function (m) {
+      var off = m.statut === 'masque';
+      return '<div class="st-q' + (off ? ' biffee' : '') + '"><div class="st-qh"><b>' + esc(m.prenom || 'Anonyme · ' + String(m.code || '').toUpperCase()) + '</b> ' + (m.premium ? pcTag('premium', 'g') : pcTag('gratuit')) + ' <span class="st-small">' + esc(pcHeure(m.created_at)) + '</span></div>' + esc(m.texte) +
+        '<div class="st-row"><button class="btn small" data-act="pc-chat-m" data-id="' + m.id + '" data-i="' + (off ? '0' : '1') + '">' + (off ? '↩️ Rétablir' : '🙈 Masquer') + '</button>' + (m.code ? '<button class="btn small" data-act="pc-chat-b" data-id="' + esc(m.code) + '">🚫 Fermer le chat à cette personne</button>' : '') + '</div></div>';
+    }).join('') + '</div><h2>Questions</h2>';
     if (!qs.length) return h + '<p class="muted">Aucune question pour l’instant.</p>';
     return h + qs.map(function (q) {
       var st = PC_Q[q.statut] || [q.statut, ''], v = q.verdicts || [];
@@ -7302,6 +7310,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       '<label class="st-sw"><input type="checkbox" id="pcp-meviter"' + (c.mail.eviter !== false ? ' checked' : '') + '> Pas le jour du Grand Format ni du best-of du mois</label>' +
       '<div class="st-row"><button class="btn small" data-act="pc-mail-recap">📝 Préparer le récap maintenant (brouillon)</button><button class="btn small" data-act="pc-mail-lancement">🚀 Brouillon du mail de lancement</button></div>' +
       (c.mail.dernier ? '<p class="st-small">Dernier passage du récap : ' + esc(c.mail.dernier) + '</p>' : '');
+    var ct = c.chat || {}, an = ct.animateur || {};
+    h += '<h2>Chat en direct</h2><p class="st-small">Tous les membres (gratuits compris) écrivent pendant l’émission, 140 caractères, sans lien ; filtre de mots automatique, et vous masquez ce qui reste dans « File des questions ». L’animateur lit le chat de temps en temps (un résumé, jamais de prénom).</p>' +
+      '<label class="st-sw"><input type="checkbox" id="pcp-chat"' + (ct.actif !== false ? ' checked' : '') + '> Chat ouvert</label><div class="st-grid">' + n('pcp-chint', 'Un message toutes les (s)', ct.intervalle_s || 8, 3, 60) + n('pcp-chmax', 'Messages par heure et par membre', ct.max_heure || 40, 5, 200) + '</div>' +
+      '<label class="st-sw"><input type="checkbox" id="pcp-chan"' + (an.actif !== false ? ' checked' : '') + '> L’animateur lit le chat</label><div class="st-grid">' + n('pcp-chtous', 'Au plus toutes les (min)', Math.round((an.toutes_s || 120) / 60), 1, 15) + n('pcp-chmin', 'S’il y a au moins (nouveaux messages)', an.min_messages || 5, 1, 50) + n('pcp-chfois', 'Fois par émission, au plus', an.max_par_emission || 6, 0, 20) + '</div>';
     h += '<h2>Telegram</h2><label class="st-sw"><input type="checkbox" id="pcp-tg"' + (c.telegram.actif ? ' checked' : '') + '> Bot de questions et annonce sur la chaîne</label><div class="st-grid"><label>Chaîne d’annonce (@nom ou id)<input class="in" id="pcp-tgch" value="' + esc(c.telegram.chaine || '') + '"></label><label>Lien du groupe (facultatif)<input class="in" id="pcp-tggr" value="' + esc(c.telegram.lien_groupe || '') + '"></label></div>' +
       '<div class="st-row"><button class="btn small" data-act="pc-telegram">🤖 ' + (c.telegram.bot ? 'Rebrancher @' + esc(c.telegram.bot) : 'Brancher le bot') + '</button>' + (sante.telegram ? '' : '<span class="st-small">⚠️ Ajoutez d’abord le secret Supabase TELEGRAM_PODCAST_BOT_TOKEN.</span>') + '</div>';
     if (c.mode_test) {
@@ -7329,6 +7341,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       push: { actif: coche('pcp-push'), jours: jours('pcp-pj') },
       mail: { actif: coche('pcp-mail'), jour: Number(val('pcp-mjour')), heure: val('pcp-mheure') || '10:00', mode: val('pcp-mmode') || 'brouillon', eviter: coche('pcp-meviter') },
       telegram: { actif: coche('pcp-tg'), chaine: val('pcp-tgch').trim(), lien_groupe: val('pcp-tggr').trim() },
+      chat: { actif: coche('pcp-chat'), intervalle_s: num('pcp-chint', 8), max_heure: num('pcp-chmax', 40), animateur: { actif: coche('pcp-chan'), toutes_s: Math.round(num('pcp-chtous', 2) * 60), min_messages: num('pcp-chmin', 5), max_par_emission: num('pcp-chfois', 6) } },
       labo: q('pcp-lpanne') ? { panne: val('pcp-lpanne'), type: val('pcp-ltype') || 'panne', taux: Math.max(0.1, Math.min(1, num('pcp-ltaux', 50) / 100)) } : c.labo,
     };
   }
@@ -7418,6 +7431,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'pc-muet': confirmer('Rendre ' + pcPerso(id).nom + ' muet pour le reste de l’émission ?').then(function (ok) { if (!ok) return; S.clicking = ck; pcSimple({ action: 'muet', voix: id }, '🔇 ' + pcPerso(id).nom + ' ne parlera plus.'); }); return true;
       case 'pc-couper': pcSimple({ action: 'couper', segment_id: Number(id) }, '✂️ Réplique coupée.'); return true;
       case 'pc-inj': { var tx = val('pc-inj').trim(); if (id === 'question_ajouter' && tx.length < 5) { toast('Écrivez la question.', true); return true; } pcSimple({ action: id, texte: tx }, id === 'manitou' ? '🔮 Le Grand Manitou arrive.' : '💬 Question ajoutée en tête de file.').then(function (r) { if (r && r.ok) { var i = S.root.querySelector('#pc-inj'); if (i) i.value = ''; } }); return true; }
+      case 'pc-chat-m': pcSimple({ action: t.getAttribute('data-i') === '1' ? 'chat_masquer' : 'chat_retablir', message_id: Number(id) }, t.getAttribute('data-i') === '1' ? '🙈 Message masqué pour tout le monde.' : '↩️ Message rétabli.'); return true;
+      case 'pc-chat-b': confirmer('Fermer le chat à cette personne jusqu’à la fin de l’émission ? Tous ses messages sont masqués.').then(function (ok) { if (!ok) return; S.clicking = ck; pcSimple({ action: 'chat_bannir', code: id }, '🚫 Chat fermé pour cette personne.'); }); return true;
       case 'pc-q': pcSimple({ action: 'question_forcer', question_id: Number(id), statut: t.getAttribute('data-i') === '1' ? 'acceptee' : 'ecartee' }, 'Décision enregistrée.'); return true;
       case 'pc-ecoute': { try { if (S.pcAudio) S.pcAudio.pause(); S.pcAudio = new Audio(id); S.pcAudio.play(); } catch (e) { toast('Lecture impossible.', true); } return true; }
       case 'pc-micro': pcMicroBasculer(); return true;
