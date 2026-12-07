@@ -232,7 +232,7 @@
   // Jonathan : « un plateau podcast, on voit qui prend la parole, ils lèvent la main, le micro devant eux, les informations qui se
   // transfèrent… » puis « le faisceau est coupé à mi-chemin, ça fait pas faisceau… trop rudimentaire, pas post-humain : design carré, à la
   // Matrix, néon ». Caméra fixe, CSS + SVG + une petite pluie de caractères (canvas). Un projecteur de poursuite suit l'orateur depuis le
-  // plafond ; la parole passe d'une IA à l'autre en flux de données complet ; sièges en cadres carrés avec monogramme ; réactions en
+  // plafond ; la parole passe d'une IA à l'autre en flux de données complet ; sièges en têtes de robots avec monogramme ; réactions en
   // étiquettes (HA HA, NON…, ATTENDS…). Celui qui parle s'allume au rythme réel de sa voix (analyseur Web Audio, --niv).
   var SC = { cle: '', cur: null, prec: null, raf: 0, niv: 0, pluie: 0 };
   // réactions de fond : étiquette affichée au-dessus de la voix (plus d'emojis : Jonathan, « ça fait trop Claude »)
@@ -241,6 +241,27 @@
     var n = String((p && p.nom) || '?').trim(), caps = n.match(/[A-Z]/g);
     if (n.length <= 3) return n.toUpperCase();
     return caps && caps.length >= 2 ? caps.slice(0, 2).join('') : n.slice(0, 2).toUpperCase();
+  }
+  // têtes de robots (07/12/2026, Jonathan : « au lieu de vulgaires carrés, des têtes de robots, style Matrix / Animatrix, en lisant
+  // toujours OP à l'intérieur ») : casque à pans coupés au trait néon, visière où s'affiche le monogramme, grille de bouche qui bouge
+  // avec la voix, oreilles, cou, circuits ; un cimier différent par maison (antenne, double antenne, étoile, aileron, couronne pour Fable).
+  function teteRobot(p, i) {
+    var f = p.role === 'manitou' ? 'couronne' : p.role === 'maitre' ? 'antenne' : ({ gpt: 'double', gemini: 'etoile', deepseek: 'aileron' })[p.id] || ['double', 'etoile', 'aileron', 'antenne'][i % 4];
+    var cimier = {
+      antenne: '<path class="sc-rb-ant" d="M30 12V3.5"/><circle class="sc-rb-pointe" cx="30" cy="3" r="2.2"/>',
+      double: '<path class="sc-rb-ant" d="M22 12 18 4M38 12l4-8"/><rect class="sc-rb-pointe" x="16.4" y="2" width="3.2" height="3.2"/><rect class="sc-rb-pointe d" x="40.4" y="2" width="3.2" height="3.2"/>',
+      etoile: '<path class="sc-rb-ant" d="M30 12V8"/><path class="sc-rb-pointe" d="M30 0.5 31.6 4.4 35.5 6 31.6 7.6 30 11.5 28.4 7.6 24.5 6 28.4 4.4Z"/>',
+      aileron: '<path class="sc-rb-crete" d="M22 12 25 4H35L38 12"/><path class="sc-rb-ant" d="M27 7H33M26 10H34"/>',
+      couronne: '<path class="sc-rb-crete" d="M17 12 15 3 22.5 8 30 1 37.5 8 45 3 43 12"/><circle class="sc-rb-pointe" cx="30" cy="1.6" r="1.6"/><ellipse class="sc-rb-aureole" cx="30" cy="6" rx="21" ry="3.2"/>',
+    }[f];
+    var bouche = ''; for (var k = 0; k < 5; k++) bouche += '<rect x="' + (23 + k * 3) + '" y="41" width="1.8" height="5.5" style="animation-delay:' + (-k * 0.09).toFixed(2) + 's"/>';
+    return '<svg class="sc-rb" viewBox="0 0 60 64" aria-hidden="true">' + cimier +
+      '<path class="sc-rb-oreille" d="M3 23H8V39H3ZM52 23H57V39H52Z"/><path class="sc-rb-circuit" d="M5 27V35M55 27V35"/>' +
+      '<path class="sc-rb-cou" d="M23 52H37L35 60H25Z"/><path class="sc-rb-circuit" d="M25.5 55H34.5M26 57.5H34"/>' +
+      '<path class="sc-rb-tete" d="M15 12H45L52 19V44L45 52H15L8 44V19Z"/>' +
+      '<path class="sc-rb-circuit" d="M12 38V44L16 48M48 38V44L44 48M15 15H21L23 17M45 15H39L37 17"/><circle class="sc-rb-nd" cx="23" cy="17" r=".9"/><circle class="sc-rb-nd" cx="37" cy="17" r=".9"/>' +
+      '<path class="sc-rb-visiere" d="M10.5 20H49.5L47 37H13Z"/><path class="sc-rb-reflet" d="M14 22H28"/>' +
+      '<g class="sc-rb-bouche">' + bouche + '</g></svg>';
   }
   var MAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
   function scenePlaces(l) {
@@ -287,11 +308,11 @@
         '<path d="' + ticks + '" class="sc-ticks"/><ellipse cx="50" cy="72" rx="25" ry="8.2" class="sc-rim2"/><ellipse cx="50" cy="72" rx="13" ry="4.3" class="sc-rim3"/>' +
         '</svg><svg class="sc-fxpx" aria-hidden="true"><defs><filter id="scflou" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter></defs><g class="sc-fx"></g></svg>' +
       '<div class="sc-onde" aria-hidden="true">' + barres + '</div>';
-    l.forEach(function (p) {
+    l.forEach(function (p, i) {
       var q = pos[p.id];
       h += '<div class="sc-siege' + (p.role === 'manitou' ? ' fable' : '') + '" data-perso="' + esc(p.id) + '" style="--c:' + esc(p.couleur || '#00f170') + ';left:' + q.x.toFixed(2) + '%;top:' + q.y.toFixed(2) + '%;--s:' + q.s.toFixed(3) + '">' +
         '<span class="sc-main" aria-hidden="true">' + MAIN + '</span><span class="sc-bulle" aria-hidden="true"></span>' +
-        '<span class="sc-av"><span class="sc-halo"></span><b class="sc-mono">' + esc(monogramme(p)) + '</b><i class="sc-balai"></i></span>' +
+        '<span class="sc-av"><span class="sc-halo"></span>' + teteRobot(p, i) + '<b class="sc-mono' + (monogramme(p).length > 2 ? ' long' : '') + '">' + esc(monogramme(p)) + '</b><i class="sc-balai"></i></span>' +
         '<span class="sc-micro" aria-hidden="true"><i></i></span>' +
         '<span class="sc-plaque"><b>' + esc(p.nom) + '</b><small>' + esc(p.marque || '') + '</small></span>' +
         '<span class="sc-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>';
