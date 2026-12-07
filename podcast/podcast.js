@@ -104,7 +104,7 @@
       .catch(function () { delete P.tampons[url]; return null; });
     return P.tampons[url];
   }
-  function toutArreter() { Object.keys(P.sources).forEach(function (id) { try { P.sources[id].src.stop(); } catch (e) { /* déjà fini */ } }); P.sources = {}; }
+  function toutArreter() { Object.keys(P.sources).forEach(function (id) { try { P.sources[id].src.stop(); } catch (e) { /* déjà fini */ } }); P.sources = {}; P.lances = {}; }
   function planifier() {
     if (!P.lecture || !P.ctx) return;
     var now = maintenant();
@@ -112,8 +112,10 @@
       if (!s.url || s.verrou || !s.debut) return;
       var deb = Date.parse(s.debut), fin = deb + Number(s.duree || 0);
       var deja = P.sources[s.id];
-      if (deja && deja.deb !== deb && deja.quand > P.ctx.currentTime + 0.05) { try { deja.src.stop(); } catch (e) { /* rien */ } delete P.sources[s.id]; deja = null; } // reprogrammé avant d'avoir commencé
-      if (deja || fin < now - 150 || deb - now > 40000) return;
+      if (deja && deja.deb !== deb && deja.quand > P.ctx.currentTime + 0.05) { try { deja.src.stop(); } catch (e) { /* rien */ } delete P.sources[s.id]; deja = null; if (P.lances) delete P.lances[s.id]; } // reprogrammé avant d'avoir commencé
+      // une réplique déjà entendue ne se rejoue jamais (07/12/2026, Jonathan : « une réplique d'Opus s'est répétée ») : quand une
+      // intervention s'insère, le serveur peut décaler une réplique que cette page avait déjà commencée ; une fois finie, elle repartait
+      if (deja || (P.lances && P.lances[s.id]) || fin < now - 150 || deb - now > 40000) return;
       tampon(s.url).then(function (b) {
         if (!b || !P.lecture || P.sources[s.id]) return;
         var t = maintenant(), quand = P.ctx.currentTime + (deb - t) / 1000, off = 0;
@@ -127,6 +129,7 @@
         } else src.connect(g);
         g.connect(P.sortie);
         src.start(quand, off);
+        P.lances = P.lances || {}; P.lances[s.id] = true;
         P.sources[s.id] = { src: src, deb: deb, quand: quand, g: g, v: g.gain.value };
         couperPar(s);
         src.onended = function () { if (P.sources[s.id] && P.sources[s.id].src === src) delete P.sources[s.id]; };
