@@ -98,7 +98,14 @@
     }
     return { vid: vid, src: src, neuf: neuf };
   })();
-  function suivre(corps) { api('suivi', Object.assign({ vid: SUIVI.vid, source: SUIVI.src }, corps)); }
+  var API_SUIVI = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/pc-suivi'; // fonction à part : jamais sur le chemin du direct
+  function suivre(corps) {
+    if (S.d && S.d.redaction) return; // la rédaction ne compte pas (le serveur vérifie aussi, testeurs compris)
+    lireJeton().then(function (t) {
+      var h = { 'Content-Type': 'application/json' }; if (t) h.Authorization = 'Bearer ' + t;
+      return fetch(API_SUIVI, { method: 'POST', headers: h, keepalive: true, body: JSON.stringify(Object.assign({ action: 'suivi', vid: SUIVI.vid, source: SUIVI.src, role: role() }, corps)) });
+    }).catch(function () { /* le suivi ne gêne jamais l'écoute */ });
+  }
   function suivreClic(bouton, payant) {
     var e = S.d && S.d.emission, em = P.replay ? P.replay.id : e && e.id, r = role();
     var sec = r === 'visiteur' ? Number(LS.get(cleAnon()) || 0) : r === 'gratuit' && S.d && S.d.ecoute ? Number(S.d.ecoute.deja_s || 0) + (P.ecouteS || 0) : 0;
@@ -109,6 +116,7 @@
     var k = SUIVI.vid + '|' + r; if (LS.get('phpc-lie') === k) return;
     LS.set('phpc-lie', k); suivre({ type: 'lier' });
   }
+  function arriveeSuivi() { if (!SUIVI.neuf || SUIVI.arrive) return; SUIVI.arrive = true; suivre({ type: 'arrivee' }); } // une par visite, statut connu
 
   // ---------------------------------------------------------------- lecteur (Web Audio)
   var P = { ctx: null, sortie: null, sources: {}, tampons: {}, segs: [], replay: null, lecture: false, decalage: 0, posBase: 0, ctxBase: 0, tic: null, ecouteS: 0, dernierTic: 0, conclusionVue: false, silence: null };
@@ -1213,7 +1221,7 @@
       var avant = S.d, nbAvant = avant ? (avant.questions || []).length : 0;
       var emChange = !avant || !avant.emission || !r.emission || avant.emission.id !== r.emission.id || avant.emission.statut !== r.emission.statut;
       S.d = r;
-      lierSuivi();
+      arriveeSuivi(); lierSuivi();
       if (!P.replay) { if (emChange) P.segs = []; fusionner(r.segments || []); }
       var chAvant = C.ouvert; chatRecevoir(r.chat, r.emission && r.emission.id);
       if (chAvant !== C.ouvert) emChange = true; // le chat ouvre ou ferme : on redessine pour lui faire (ou retirer) sa place
@@ -1357,6 +1365,5 @@
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });
   recharger();
-  if (SUIVI.neuf) suivre({ type: 'arrivee' }); // une arrivée par visite, avec sa provenance
   chargerArticles(); // articles du jour et offre premium (fenêtres d'abonnement), gardés 5 min par le serveur
 })();

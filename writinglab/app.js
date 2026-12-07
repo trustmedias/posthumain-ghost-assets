@@ -7330,12 +7330,13 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   }
   // 📈 Conversions (07/12/2026, Jonathan) : ce que l'émission rapporte. Abonnements Ghost souscrits sur /podcast, arrivés par un lien de
   // l'émission (Telegram, bot, mails, push) ou après une écoute ; comptes gratuits ; visites par provenance ; clics par bouton d'abonnement.
-  // Lu à l'ouverture de l'onglet (action « conversions » de pc-regie, 5 min de cache), jamais par le rafraîchissement automatique.
+  // Lu à l'ouverture de l'onglet (action « conversions » de la fonction pc-suivi, 5 min de cache), jamais par le rafraîchissement automatique.
   var PC_BOUTONS = { entete: 'Bouton en haut de la page', compte: 'Mur des 3 min (sans compte)', premium: 'Mur de fin d’écoute gratuite', conclusion: 'Conclusion verrouillée', question: 'Poser une question', vocal: 'Question vocale', manitou: 'Invoquer Fable', gestes: 'Gestes du plateau', chat: 'Chat (compte gratuit)', autre: 'Autre' };
   var PC_CAT = { page: 'sur /podcast', lien: 'lien de l’émission', ecoute: 'après écoute' };
+  var PC_SUIVI_FN = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/pc-suivi'; // fonction à part (suivi des conversions)
   function pcConvCharger(jours) {
     S.pcConv = { jours: jours, ld: true, r: S.pcConv && S.pcConv.jours === jours ? S.pcConv.r : null };
-    var ck = S.clicking; S.clicking = null; var p = pcApi({ action: 'conversions', jours: jours }); S.clicking = ck;
+    var ck = S.clicking; S.clicking = null; var p = supa(PC_SUIVI_FN, { action: 'conversions', jours: jours }); S.clicking = ck;
     var fini = function (v) { S.pcConv = v; if (S.doc && S.doc.kind === 'studio' && S.doc.id === 'conversions') paintDoc(); };
     p.then(function (r) { fini({ jours: jours, ld: false, r: r && r.ok ? r : null, err: r && r.ok ? '' : ((r && r.why) || 'Bilan illisible.') }); },
       function () { fini({ jours: jours, ld: false, r: null, err: 'La régie ne répond pas.' }); });

@@ -927,7 +927,7 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
       { voix: rep, origine: "question", consigne: `Réponds à la question de ${qui} : « ${court(q.texte, 280)} »${q.article_titre ? ` (article « ${court(q.article_titre, 140)} »)` : ""}. Appuie-toi sur le dossier ; article premium = l'angle sans les réponses, et invite à le lire.`, question_id: q.id },
     ]);
     await marquer(q, "antenne");
-    if (q.source === "telegram" && q.telegram_id) await telegramDire(Number(q.telegram_id), "🎙️ Votre question passe à l'antenne maintenant : " + SITE + "/podcast/?ref=telegram-bot");
+    if (q.source === "telegram" && q.telegram_id) await telegramDire(Number(q.telegram_id), "🎙️ Votre question passe à l'antenne maintenant : " + SITE + "/podcast/");
     return true;
   }
   // 4. l'animateur jette un œil au chat (07/12/2026, Jonathan) : pas à chaque message — au plus toutes les « toutes_s » secondes, s'il y a
@@ -1189,7 +1189,7 @@ async function annoncer(e: Em, c: Config) {
   const { wd } = jourZurich();
   if (!e.test && c.push.actif && (c.push.jours || []).includes(wd) && !e.push_envoye && env("WEBPUSHR_KEY")) {
     await fetch("https://api.webpushr.com/v1/notification/send/all", { method: "POST", headers: { webpushrKey: env("WEBPUSHR_KEY"), webpushrAuthToken: env("WEBPUSHR_TOKEN"), "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "🔴 " + c.nom + " commence", message: court(e.titre || c.sous_titre, 200), target_url: SITE + "/podcast/?ref=push-podcast" }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+      body: JSON.stringify({ title: "🔴 " + c.nom + " commence", message: court(e.titre || c.sous_titre, 200), target_url: SITE + "/podcast/" }), signal: AbortSignal.timeout(10000) }).catch(() => {});
     mises.push_envoye = true;
   }
   if (!e.test && c.telegram.actif && c.telegram.chaine && !e.telegram_annonce) {

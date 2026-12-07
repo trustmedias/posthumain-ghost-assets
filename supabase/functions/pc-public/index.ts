@@ -295,35 +295,6 @@ Deno.serve(async (req) => {
       return json({ ok: true, role, emissions: (data || []).map((e: Row) => ({ id: e.id, test: !!e.test, titre: e.titre, date: e.date_emission, sommaire: sommaire(e, premium), duree_ms: e.fin && e.debut_reel ? Date.parse(e.fin) - Date.parse(e.debut_reel) : null })) }, 200, h);
     }
 
-    // ---------- suivi des conversions (07/12/2026) : arrivée sur la page (une par visite, avec sa provenance) et clic sur un bouton
-    // d'abonnement ou de compte gratuit. « lier » rattache les lignes d'un navigateur à son compte dès qu'il est connecté (le visiteur qui
-    // crée son compte sur la page). La rédaction et les testeurs ne sont jamais comptés. Rien ne bloque la page : réponse toujours ok.
-    if (action === "suivi") {
-      const vid = String(b.vid || "").replace(/[^a-z0-9]/gi, "").slice(0, 32);
-      if (vid.length < 12 || voitTests) return json({ ok: true }, 200, h);
-      const type = String(b.type || "");
-      if (type === "lier") {
-        if (email) await db.from("pc_suivi").update({ cle: email }).eq("vid", vid).is("cle", null).gte("created_at", new Date(Date.now() - 90 * 864e5).toISOString());
-        return json({ ok: true }, 200, h);
-      }
-      if (type !== "arrivee" && type !== "clic") return json({ ok: false, why: "type ?" }, 400, h);
-      if (await limite(cleIp, "suivi", 40, 60)) return json({ ok: true }, 200, h);
-      if (type === "arrivee") { // une arrivée par navigateur toutes les 6 h au plus (rechargements, onglets)
-        const { count } = await db.from("pc_suivi").select("id", { count: "exact", head: true }).eq("vid", vid).eq("type", "arrivee").gte("created_at", new Date(Date.now() - 6 * 3600e3).toISOString());
-        if (count) return json({ ok: true }, 200, h);
-      }
-      const BOUTONS = ["entete", "compte", "premium", "conclusion", "question", "vocal", "manitou", "gestes", "chat"];
-      const source = String(b.source || "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40) || "direct";
-      await db.from("pc_suivi").insert({
-        type, vid, source, cle: email, role,
-        bouton: type === "clic" ? (BOUTONS.includes(String(b.bouton)) ? String(b.bouton) : "autre") : null,
-        cible: type === "clic" ? (b.cible === "compte" ? "compte" : "abonnement") : null,
-        emission_id: Number(b.emission_id) > 0 ? Number(b.emission_id) : null,
-        secondes: Math.max(0, Math.min(7200, Math.round(Number(b.secondes) || 0))),
-      });
-      return json({ ok: true }, 200, h);
-    }
-
     if (action === "ecoute") {
       if (role !== "gratuit") return json({ ok: true, bloque: false }, 200, h);
       const eId = Number(b.emission_id), s = Math.max(0, Math.min(45, Math.round(Number(b.s) || 0)));
