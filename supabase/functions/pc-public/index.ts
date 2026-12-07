@@ -249,11 +249,14 @@ Deno.serve(async (req) => {
       if (e && role === "gratuit") deja = await ecouteDe(e.id, email!);
       const bloque = role === "gratuit" && deja >= limiteS;
       const enDirect = e?.statut === "direct";
+      // présence (07/12/2026) : la page la signale toutes les 30 s ; le réalisateur compte les présents (pc_presence) et publie le nombre
+      const pid = String(b.presence || "").replace(/[^a-z0-9]/gi, "").slice(0, 32);
+      if (action === "etat" && pid.length >= 12 && e && (e.statut === "direct" || e.statut === "prete")) await db.from("pc_presence").upsert({ emission_id: e.id, pid, vu_at: new Date().toISOString() }, { onConflict: "emission_id,pid" });
       const segs = e && (enDirect || action === "replay") ? await segmentsPublics(e, role, bloque, b.depuis ? Number(b.depuis) : null, action === "replay") : [];
       return json({
         ok: true, role, redaction, mode_test: redaction ? !!c.mode_test : undefined, serveur: new Date().toISOString(), nom: c.nom, sous_titre: c.sous_titre, jours: c.jours, heure: c.heure,
         pseudo: nomMembre ? nomMembre.split(/\s+/)[0] : "",
-        emission: e ? { id: e.id, test: !!e.test, titre: e.titre, statut: e.statut, debut: e.debut, debut_reel: e.debut_reel, fin: e.fin, sommaire: sommaire(e, premium), date: e.date_emission } : null,
+        emission: e ? { id: e.id, test: !!e.test, titre: e.titre, statut: e.statut, debut: e.debut, debut_reel: e.debut_reel, fin: e.fin, sommaire: sommaire(e, premium), date: e.date_emission, auditeurs: e.statut === "direct" || e.statut === "prete" ? Number(e.auditeurs || 0) : undefined } : null,
         segments: segs, prochaine: action === "etat" ? prochaine(c, e, false, redaction) : null,
         ecoute: { limite_s: limiteS, deja_s: deja, bloque },
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
