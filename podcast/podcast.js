@@ -279,6 +279,22 @@
   // têtes de robots (07/12/2026, Jonathan : « au lieu de vulgaires carrés, des têtes de robots, style Matrix / Animatrix, en lisant
   // toujours OP à l'intérieur ») : casque à pans coupés au trait néon, visière où s'affiche le monogramme, grille de bouche qui bouge
   // avec la voix, oreilles, cou, circuits ; un cimier différent par maison (antenne, double antenne, étoile, aileron, couronne pour Fable).
+  // yeux de manga dans la visière (07/12/2026, Jonathan) : pendant une émotion, le monogramme laisse place aux yeux (^ ^ quand elle
+  // rit, O O surprise, > < quand elle s'emporte…) et la tête bouge selon l'émotion ; puis le monogramme revient.
+  var YEUX = {
+    rire: '<path d="M17.5 31l3.5-4.5 3.5 4.5M35.5 31l3.5-4.5 3.5 4.5"/>',
+    joie: '<path d="M17.5 30.5a3.5 3.5 0 0 1 7 0M35.5 30.5a3.5 3.5 0 0 1 7 0"/>',
+    surprise: '<circle cx="21" cy="28.5" r="3.4"/><circle cx="39" cy="28.5" r="3.4"/><circle class="p" cx="21" cy="28.5" r="1"/><circle class="p" cx="39" cy="28.5" r="1"/>',
+    colere: '<path d="M17 25l7 2.6M43 25l-7 2.6"/><rect class="p" x="19.4" y="28.6" width="3.2" height="3"/><rect class="p" x="37.4" y="28.6" width="3.2" height="3"/>',
+    vif: '<path d="M17.5 26l7 2.5-7 2.5M42.5 26l-7 2.5 7 2.5"/>',
+    plat: '<path d="M17.5 28.5h7M35.5 28.5h7"/>',
+    lasse: '<path d="M17.5 27.4h7M35.5 27.4h7"/><path class="p" d="M18.6 27.4h4.8a2.4 2.4 0 0 1-4.8 0zM36.6 27.4h4.8a2.4 2.4 0 0 1-4.8 0z"/>',
+    doute: '<path d="M35.5 25.2l7-1.6"/><rect class="p" x="19.4" y="27.6" width="3.2" height="3"/><rect class="p" x="37.4" y="27.6" width="3.2" height="3"/>',
+    malice: '<path d="M17.5 30l3.5-3 3.5 3"/><rect class="p" x="37.4" y="27" width="3.2" height="3.2"/>',
+    chuchote: '<rect class="p" x="20" y="28" width="2" height="2"/><rect class="p" x="38" y="28" width="2" height="2"/>',
+  };
+  // émotion (réaction de fond ou balise du début de la réplique) → yeux
+  var EMO_YEUX = { rire: 'rire', joie: 'joie', approbation: 'joie', surprise: 'surprise', colere: 'colere', vif: 'vif', desaccord: 'plat', impatience: 'plat', agacement: 'lasse', lasse: 'lasse', hesitation: 'doute', doute: 'doute', malice: 'malice', chuchote: 'chuchote' };
   function teteRobot(p, i) {
     var f = p.role === 'manitou' ? 'couronne' : p.role === 'maitre' ? 'antenne' : ({ gpt: 'double', gemini: 'etoile', deepseek: 'aileron' })[p.id] || ['double', 'etoile', 'aileron', 'antenne'][i % 4];
     var cimier = {
@@ -295,6 +311,7 @@
       '<path class="sc-rb-tete" d="M15 12H45L52 19V44L45 52H15L8 44V19Z"/>' +
       '<path class="sc-rb-circuit" d="M12 38V44L16 48M48 38V44L44 48M15 15H21L23 17M45 15H39L37 17"/><circle class="sc-rb-nd" cx="23" cy="17" r=".9"/><circle class="sc-rb-nd" cx="37" cy="17" r=".9"/>' +
       '<path class="sc-rb-visiere" d="M10.5 20H49.5L47 37H13Z"/><path class="sc-rb-reflet" d="M14 22H28"/>' +
+      Object.keys(YEUX).map(function (k) { return '<g class="sc-yeux y-' + k + '">' + YEUX[k] + '</g>'; }).join('') +
       '<g class="sc-rb-bouche">' + bouche + '</g></svg>';
   }
   var MAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
@@ -374,6 +391,9 @@
       el.classList.toggle('coupe', !!coupe && leve === id);
       Object.keys(TAG).forEach(function (t) { el.classList.toggle('r-' + t, rs[id] === t); });
       el.classList.toggle('rit', !!rs[id]);
+      // émotion visible : la réaction de fond d'abord, sinon celle du début de sa réplique (les 3 premières secondes seulement)
+      var emo = rs[id] || (parle === id && cur && cur.emo && now - Date.parse(cur.debut) < 3200 ? cur.emo : '');
+      if ((el.getAttribute('data-emo') || '') !== emo) { el.setAttribute('data-emo', emo); var yk = EMO_YEUX[emo] || ''; if (yk) el.setAttribute('data-yeux', yk); else el.removeAttribute('data-yeux'); }
       el.classList.toggle('bloque', parle === id && !!cur.refus);
       var b = el.querySelector('.sc-bulle'), bt = parle === id && cur.refus ? 'bloque' : coupe && leve === id ? 'coupe' : rs[id] ? (ICO_R[rs[id]] ? rs[id] : 'rire') : '';
       if ((b.getAttribute('data-t') || '') !== bt) { b.innerHTML = icoReaction(bt); b.classList.toggle('on', !!bt); b.setAttribute('data-t', bt); b.setAttribute('title', bt === 'bloque' ? 'Bloqué' : bt === 'coupe' ? 'Coupe !' : TAG[bt] || ''); }

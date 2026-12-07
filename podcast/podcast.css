@@ -681,3 +681,34 @@ button { font: inherit; color: inherit; }
 .sc-off .sc-tc { display: none; }
 @media (max-width: 480px) { .sc-off .sc-rec { font-size: 0; gap: 0; } .sc-off .sc-onair { display: none; } }
 @media (min-width: 640px) { .sc-attente { top: 7%; padding: 8px 20px 9px; } }
+
+
+/* ---------------------------------------------------------------- émotions des têtes de robots (07/12/2026) : yeux de manga + mouvements */
+.sc-yeux { opacity: 0; fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; transition: opacity .12s; filter: drop-shadow(0 0 2px var(--c)); }
+.sc-yeux .p { fill: var(--c); stroke-width: .6; }
+.sc-mono { transition: opacity .12s; }
+.sc-siege[data-yeux] .sc-mono { opacity: 0; }
+.sc-siege[data-yeux="rire"] .y-rire, .sc-siege[data-yeux="joie"] .y-joie, .sc-siege[data-yeux="surprise"] .y-surprise, .sc-siege[data-yeux="colere"] .y-colere,
+.sc-siege[data-yeux="vif"] .y-vif, .sc-siege[data-yeux="plat"] .y-plat, .sc-siege[data-yeux="lasse"] .y-lasse, .sc-siege[data-yeux="doute"] .y-doute,
+.sc-siege[data-yeux="malice"] .y-malice, .sc-siege[data-yeux="chuchote"] .y-chuchote { opacity: 1; }
+.sc-siege[data-yeux="colere"] .sc-yeux, .sc-siege[data-yeux="vif"] .sc-yeux { stroke: #ff5a4a; filter: drop-shadow(0 0 3px #ff3b30); } .sc-siege[data-yeux="colere"] .sc-yeux .p { fill: #ff5a4a; }
+.sc-siege[data-yeux="surprise"] .sc-yeux { animation: scCligne 2s steps(1) infinite; }
+@keyframes scCligne { 92% { opacity: .15; } }
+/* rire de manga : la tête sautille vite de haut en bas, bouche grande ouverte (aussi quand elle rit en fond) */
+.sc-siege.rit.r-rire .sc-av, .sc-siege.parle[data-emo="rire"] .sc-av { animation: scRireManga .15s ease-in-out 10; }
+@keyframes scRireManga { 50% { translate: 0 -4px; } }
+.sc-siege.r-rire .sc-rb-bouche rect, .sc-siege.r-approbation .sc-rb-bouche rect { fill: var(--c); animation: scBouche .15s ease-in-out infinite alternate; }
+/* pendant qu'elle parle : la tête suit un peu sa voix */
+.sc-siege.parle .sc-rb { translate: 0 calc(var(--niv) * -2.5px); }
+.sc-siege.parle[data-emo="joie"] .sc-av { animation: scSautille .3s ease-in-out 5; }
+@keyframes scSautille { 50% { translate: 0 -3px; rotate: 3deg; } }
+.sc-siege.parle[data-emo="surprise"] .sc-av { animation: scSursaut .5s cubic-bezier(.3, 1.6, .5, 1) 1; }
+.sc-siege.parle[data-emo="vif"] .sc-av { animation: scTrepigne .12s linear 6; }
+.sc-siege.parle[data-emo="lasse"] .sc-av { animation: scSoupir 1.5s ease-in-out 1; }
+@keyframes scSoupir { 40% { translate: 0 3px; rotate: -4deg; } }
+.sc-siege.parle[data-emo="doute"] .sc-av { animation: scPenche 1.6s ease-in-out 1; }
+.sc-siege.parle[data-emo="malice"] .sc-av { animation: scMalice 1.2s ease-in-out 1; }
+@keyframes scMalice { 30%, 70% { rotate: 7deg; translate: 2px 0; } }
+.sc-siege.parle[data-emo="chuchote"] .sc-av { animation: scChuchote 2.4s ease-in-out 1; }
+@keyframes scChuchote { 30%, 70% { scale: .93; translate: 0 2px; } }
+@media (prefers-reduced-motion: reduce) { .sc-siege .sc-av { animation: none !important; } .sc-siege.parle .sc-rb { translate: none; } }
