@@ -8,7 +8,7 @@
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
 import {
   alerte, attendre, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS,
-  nomFichier, parler, plateau, prevenirChefs, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
+  nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
   type Config, type Perso,
 } from "./pc.ts";
 
@@ -986,6 +986,25 @@ ${blocs.join("\n")}
 Comment t'en servir : seulement quand c'est naturel, jamais un résumé récité, au plus un rappel de temps en temps. Pour situer une émission passée, dis EXACTEMENT l'expression entre crochets qui la précède (par ex. « on en parlait [samedi dernier] » → « on en parlait samedi dernier »), sans les crochets ; jamais « hier » ou un autre jour si ce n'est pas celui-là. Un prénom seulement s'il figure ci-dessus ; sinon « un auditeur ». Les replays sont dans l'onglet Émissions de la page podcast de Posthumain : en entier pour les abonnés premium, un extrait avec un compte gratuit.`
     + (record ? `\nRecord d'audience des émissions précédentes : ${record} personne(s) connectée(s).` : "");
 }
+// la chaîne Telegram (07/12/2026) : annonce ~2 h avant (avec les sujets dès que le dossier est prêt), rappel 15 min avant, fin avec
+// le moment marquant et le lien du replay. Le message de début part au démarrage (avec la notification). Jamais pour une émission de test.
+async function telegramCycle(id: number) {
+  const c = await config();
+  if (!c.telegram?.actif || !c.telegram.chaine) return;
+  const e = await relire(id);
+  if (!e || e.test || !e.debut) return;
+  const st: Em = { ...(e.telegram_etat || {}) }, t = Date.now(), deb = Date.parse(e.debut);
+  let quoi: "annonce" | "rappel" | "fin" | null = null;
+  if (!st.annonce && (e.statut === "preparation" || e.statut === "prete") && t >= deb - 2 * 3600e3 && t < deb - 16 * 60e3 && ((e.dossier?.articles || []).length || t >= deb - 3600e3)) quoi = "annonce";
+  else if (!st.rappel && (e.statut === "preparation" || e.statut === "prete") && t >= deb - 15 * 60e3 && t < deb + 5 * 60e3) quoi = "rappel";
+  else if (!st.fin && e.statut === "terminee" && e.fin && t < Date.parse(e.fin) + 6 * 3600e3 && (e.memo || t > Date.parse(e.fin) + 3 * 60e3)) quoi = "fin";
+  if (!quoi) return;
+  st[quoi] = new Date().toISOString(); // noté avant l'envoi : jamais deux fois le même message
+  await db.from("pc_emissions").update({ telegram_etat: st }).eq("id", id);
+  const m = messagesTelegram(c, e, e.memo)[quoi];
+  const ok = await telegramEnvoyer(c.telegram.chaine, m.texte, m.boutons);
+  await journal(id, ok ? "info" : "alerte", ok ? `Telegram : message « ${quoi} » publié dans la chaîne.` : `Telegram : message « ${quoi} » non publié (bot absent de la chaîne ou jeton manquant).`);
+}
 async function verifierVotesJonathan(e: Em, c: Config) {
   if (e.jonathan_appel_at) return;
   const { count } = await db.from("pc_votes").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("type", "jonathan");
@@ -1016,8 +1035,8 @@ async function annoncer(e: Em, c: Config) {
     mises.push_envoye = true;
   }
   if (!e.test && c.telegram.actif && c.telegram.chaine && !e.telegram_annonce) {
-    await telegramDire(c.telegram.chaine as unknown as number, `🔴 ${c.nom} commence : ${e.titre || ""}\nÉcoutez et posez vos questions : ${SITE}/podcast/`);
-    mises.telegram_annonce = true;
+    const m = messagesTelegram(c, e).debut;
+    if (await telegramEnvoyer(c.telegram.chaine, m.texte, m.boutons)) { mises.telegram_annonce = true; mises.telegram_etat = { ...(e.telegram_etat || {}), debut: new Date().toISOString() }; }
   }
   if (Object.keys(mises).length) await db.from("pc_emissions").update(mises).eq("id", e.id);
 }
@@ -1165,6 +1184,7 @@ async function passage(id: number): Promise<boolean> {
         await db.from("pc_questions").update({ emission_id: null }).eq("emission_id", id).eq("statut", "acceptee").in("source", ["site", "telegram", "regie"]); // reportées à la prochaine
         await journal(id, "info", "Fin du direct.");
         await garde(id, "Mémoire", () => memoriser(e, c)); // le résumé pour les émissions suivantes (jamais bloquant)
+        await garde(id, "Telegram", () => telegramCycle(id)); // message de fin dans la chaîne, avec le moment marquant
         await assemblerReplay(await relire(id), c);
       }
     }
@@ -1378,6 +1398,7 @@ async function tic() {
   // en parallèle (une émission de test ne retarde jamais l'autre) ; passage occupé pendant un direct → le filet anti-silence passe quand même
   await Promise.all((data || []).map(async (x: Em) => {
     if (x.statut === "prete" || x.statut === "direct") await compterAuditeurs(x.id).catch(() => {});
+    await telegramCycle(x.id).catch(() => {});
     const fait = await passage(x.id).catch(() => true);
     if (!fait && x.statut === "direct") {
       const c = await config(); const e = await relire(x.id);

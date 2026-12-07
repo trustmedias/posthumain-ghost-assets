@@ -4,7 +4,7 @@
 // file et modération, sujets, coûts, plateau (modèles, voix, échantillons), journal, paramètres, page /podcast, Telegram, mail promo.
 import {
   config, cors, court, coutMois, db, deposer, dispo, egal, emailDuJeton, estChef, FONCTIONS, ghost, journal, jourZurich, json, listerModeles,
-  nomFichier, parler, plateau, propre, reglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich,
+  nomFichier, parler, plateau, propre, reglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich, telegramEnvoyer, messagesTelegram,
 } from "./pc.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -202,6 +202,23 @@ Deno.serve(async (req) => {
       const a = await parler(phrase, p.voix, false, null);
       const url = await deposer(nomFichier("echantillons"), a.octets, a.type);
       return json({ ok: true, url, voix: a.voix, modele: a.modele }, 200, h);
+    }
+    // aperçu des messages de la chaîne Telegram, envoyés en privé au rédacteur en chef seulement (compte relié depuis /podcast)
+    if (action === "telegram_apercu") {
+      const { data: liens } = await db.from("pc_telegram").select("telegram_id,email");
+      const chefs: number[] = [];
+      for (const l of liens || []) if (await estChef(l.email)) chefs.push(Number(l.telegram_id));
+      if (!chefs.length) return json({ ok: false, why: "Reliez d'abord votre compte Telegram : page /podcast, onglet Questions, « Relier mon compte », puis Démarrer dans le bot." }, 409, h);
+      const { data: ems } = await db.from("pc_emissions").select("*").order("id", { ascending: false }).limit(1);
+      const base: Row = ems?.[0] || {};
+      const e = { ...base, debut: base.statut === "terminee" || !base.debut ? new Date(Date.now() + 2 * 3600e3).toISOString() : base.debut };
+      const m = messagesTelegram(c, e, base.memo);
+      let n = 0;
+      for (const id of chefs) {
+        await telegramEnvoyer(id, "👀 Aperçu des 4 messages automatiques de la chaîne (personne d'autre ne les voit) :");
+        for (const k of ["annonce", "rappel", "debut", "fin"] as const) if (await telegramEnvoyer(id, m[k].texte, m[k].boutons)) n++;
+      }
+      return json({ ok: n > 0, envoyes: n, why: n ? undefined : "Le bot n'a pas pu vous écrire (jeton manquant ?)" }, 200, h);
     }
     if (action === "publier_page") return json(await publierPage(), 200, h);
     if (action === "telegram_brancher") {

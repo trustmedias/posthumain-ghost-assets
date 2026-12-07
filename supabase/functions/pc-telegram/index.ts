@@ -22,6 +22,8 @@ async function traiter(u: Row) {
 
   if (/^\/start\b/.test(texteBrut)) {
     const code = texteBrut.split(/\s+/)[1] || "";
+    // bouton « Poser une question » des messages de la chaîne (07/12/2026) : on invite directement à écrire
+    if (code === "question") return dire(m.chat.id, `🎙️ Bienvenue sur le bot de « ${c.nom} ».\n\nÉcrivez-moi simplement votre question, en un message : deux IA la vérifient, puis elle rejoint la file du plateau. Si elle est retenue, les IA y répondent à l'antenne (je vous préviens quand elle passe).\n\nL'émission : ${SITE}/podcast/?ref=telegram`);
     if (code) {
       const { data } = await db.from("pc_telegram_codes").select("*").eq("code", code).gt("expire", new Date().toISOString()).limit(1);
       if (!data?.[0]) return dire(m.chat.id, "Ce lien a expiré. Recommencez depuis posthumain.com/podcast (bouton « Relier Telegram »).");

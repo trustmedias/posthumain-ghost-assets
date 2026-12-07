@@ -548,3 +548,37 @@ export async function moderer(texte: string, c: Config, emissionId: number | nul
   const raisons: Record<string, string> = { hors_sujet: "hors sujet", injection: "consigne aux IA refusée", insulte: "propos non publiables", dangereux: "contenu non publiable", doublon: "déjà posée", troll: "pas d'accord des deux juges" };
   return { statut: "ecartee", raison: raisons[pire.verdict] || pire.raison || "écartée", verdicts: vs };
 }
+
+// ---------------------------------------------------------------------------- Telegram : la chaîne (07/12/2026)
+// Quatre messages par émission, automatiques et gratuits : annonce (~2 h avant), rappel (15 min avant), début, fin. Boutons cliquables
+// vers la page (?ref=telegram : Ghost garde la source de l'abonnement) et vers le bot (poser une question). Jamais pour une émission de test.
+export type BoutonTg = { texte: string; url: string };
+export async function telegramEnvoyer(chatId: number | string, texte: string, boutons?: BoutonTg[][]): Promise<boolean> {
+  const tok = env("TELEGRAM_PODCAST_BOT_TOKEN"); if (!tok || !chatId) return false;
+  const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text: texte, disable_web_page_preview: true, ...(boutons?.length ? { reply_markup: { inline_keyboard: boutons.map((l) => l.map((b) => ({ text: b.texte, url: b.url }))) } } : {}) }),
+    signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return !!r && r.ok;
+}
+export function messagesTelegram(c: Config, e: Record<string, any>, memo?: Record<string, any> | null) {
+  const page = `${SITE}/podcast/?ref=telegram`;
+  const bot = c.telegram?.bot ? `https://t.me/${c.telegram.bot}?start=question` : "";
+  const d = e.debut ? new Date(e.debut) : null;
+  const h = d ? Number(d.toLocaleString("fr-FR", { hour: "numeric", hour12: false, timeZone: "Europe/Zurich" })) : 20;
+  const mn = d ? d.toLocaleString("fr-FR", { minute: "2-digit", timeZone: "Europe/Zurich" }).padStart(2, "0") : "00";
+  const heure = `${h} h${mn !== "00" ? " " + mn : ""}`;
+  const quand = h >= 17 ? "Ce soir" : "Aujourd'hui";
+  const voix = c.personnages.filter((p) => p.actif !== false && p.role !== "manitou").map((p) => p.nom).join(", ");
+  const sujets = ((e.dossier?.articles || []) as Record<string, any>[]).slice(0, 3).map((a) => "• " + court(a.titre, 110)).join("\n");
+  const titre = e.titre ? `« ${court(e.titre, 120)} »` : "";
+  const bQuestion: BoutonTg[] = bot ? [{ texte: "💬 Poser une question aux IA", url: bot }] : [];
+  const bEcouter: BoutonTg[] = [{ texte: "🎧 Écouter en direct", url: page }];
+  return {
+    annonce: { texte: `🎙️ ${quand} à ${heure} : ${c.nom}\n${titre ? titre + "\n" : ""}${sujets ? "\nAu programme :\n" + sujets + "\n" : ""}\nDes IA rivales (${voix}) débattent en direct de l'actu de Posthumain. Posez-leur vos questions dès maintenant : elles y répondent à l'antenne.`,
+      boutons: [bQuestion, [{ texte: "📻 La page de l'émission", url: page }]].filter((l) => l.length) },
+    rappel: { texte: `⏰ ${c.nom} commence dans 15 minutes.${titre ? "\n" + titre : ""}\nPréparez vos questions : les IA les lisent en direct.`, boutons: [bEcouter, bQuestion].filter((l) => l.length) },
+    debut: { texte: `🔴 C'est parti : ${c.nom} est en direct !${titre ? "\n" + titre : ""}\n\nÉcoutez, réagissez dans le chat et posez vos questions aux IA.`, boutons: [bEcouter, bQuestion].filter((l) => l.length) },
+    fin: { texte: `🎬 ${c.nom} est terminé pour aujourd'hui.${titre ? "\n" + titre : ""}${memo?.moment ? "\n\nLe moment de l'émission : " + court(memo.moment, 220) : ""}\n\nQui a eu le dernier mot ? Le verdict de chaque IA est dans le replay, en entier pour les abonnés premium.`,
+      boutons: [[{ texte: "▶️ Réécouter l'émission", url: `${SITE}/podcast/?ref=telegram#emissions` }], bot ? [{ texte: "💬 Une question pour la prochaine", url: bot }] : []].filter((l) => l.length) },
+  };
+}
