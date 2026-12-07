@@ -7192,7 +7192,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       }
     }
     if (!vif) {
-      h += '<h2>Lancer</h2><p class="st-small">' + (r.config.mode_test ? '🧪 Mode test : le direct passe sur /podcast <b>pour vous seul</b> (connecté avec votre compte de rédacteur en chef), sans push, sans Telegram, sans replay public.' : '📣 Mode public : le direct passe sur /podcast <b>pour tout le monde</b>, avec la push et Telegram si vous les avez activés.') + ' Le pilote prépare l’émission sans direct, à écouter ici.</p>' +
+      h += '<h2>Lancer</h2><p class="st-small">' + (r.config.mode_test ? '🧪 Mode test : le direct passe sur /podcast <b>pour vous seul</b> (connecté avec votre compte de rédacteur en chef) et pour vos comptes testeurs (Paramètres), sans push, sans Telegram, sans replay public.' : '📣 Mode public : le direct passe sur /podcast <b>pour tout le monde</b>, avec la push et Telegram si vous les avez activés.') + ' Le pilote prépare l’émission sans direct, à écouter ici.</p>' +
         '<div class="st-grid"><label>Type<select class="in" id="pcl-mode"><option value="direct">🔴 Direct' + (r.config.mode_test ? ' (test, privé)' : ' (public)') + '</option><option value="pilote">🎧 Pilote (préparé, pas de direct)</option></select></label>' +
         '<label>Durée (min)<input class="in" id="pcl-duree" type="number" min="3" max="60" value="5" inputmode="numeric"></label><label>Dans (min)<input class="in" id="pcl-dans" type="number" min="0" max="240" value="0" inputmode="numeric"></label></div>' +
         '<button class="btn go" data-act="pc-lancer">🚀 Lancer</button>';
@@ -7349,6 +7349,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       '<div class="st-row"><button class="btn small" data-act="pc-telegram">🤖 ' + (c.telegram.bot ? 'Rebrancher @' + esc(c.telegram.bot) : 'Brancher le bot') + '</button>' + (c.telegram.bot ? '<button class="btn small" data-act="pc-tg-apercu">👀 Aperçu Telegram</button>' : '') + (sante.telegram ? '' : '<span class="st-small">⚠️ Ajoutez d’abord le secret Supabase TELEGRAM_PODCAST_BOT_TOKEN.</span>') + '</div>';
     if (c.mode_test) {
       var lb = c.labo || {};
+      h += '<h2>🧪 Comptes testeurs</h2><p class="st-small">Ces comptes Posthumain voient les émissions de test sur /podcast <b>avec leur vrai rôle</b> (abonné gratuit, abonné premium), pour essayer le parcours d’un lecteur. Aucun droit de rédaction. Une adresse par ligne ; « tg:123456 » pour un compte Telegram non relié.</p>' +
+        '<textarea class="in" id="pcp-testeurs" rows="3" placeholder="prenom@exemple.com">' + esc((c.testeurs || []).join('\n')) + '</textarea>';
       h += '<h2>🧪 Laboratoire</h2><p class="st-small">Seulement dans les émissions de test : simule la panne d’une IA pour entendre comment le plateau s’en sort (il charrie le retard, saute la réplique et continue).</p><div class="st-grid">' +
         '<label>IA à faire tomber<select class="in" id="pcp-lpanne"><option value="">Aucune</option>' + (c.personnages || []).map(function (p) { return '<option value="' + esc(p.id) + '"' + (lb.panne === p.id ? ' selected' : '') + '>' + esc(p.emoji + ' ' + p.nom) + '</option>'; }).join('') + '</select></label>' +
         '<label>Type<select class="in" id="pcp-ltype"><option value="panne"' + (lb.type !== 'retard' ? ' selected' : '') + '>Ne répond pas</option><option value="retard"' + (lb.type === 'retard' ? ' selected' : '') + '>Trop lente pour le direct</option></select></label>' +
@@ -7373,6 +7375,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       mail: { actif: coche('pcp-mail'), jour: Number(val('pcp-mjour')), heure: val('pcp-mheure') || '10:00', mode: val('pcp-mmode') || 'brouillon', eviter: coche('pcp-meviter') },
       telegram: { actif: coche('pcp-tg'), chaine: val('pcp-tgch').trim(), lien_groupe: val('pcp-tggr').trim() },
       chat: { actif: coche('pcp-chat'), intervalle_s: num('pcp-chint', 8), max_heure: num('pcp-chmax', 40), animateur: { actif: coche('pcp-chan'), toutes_s: Math.round(num('pcp-chtous', 2) * 60), min_messages: num('pcp-chmin', 5), max_par_emission: num('pcp-chfois', 6) } },
+      testeurs: q('pcp-testeurs') ? val('pcp-testeurs').split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean) : c.testeurs,
       labo: q('pcp-lpanne') ? { panne: val('pcp-lpanne'), type: val('pcp-ltype') || 'panne', taux: Math.max(0.1, Math.min(1, num('pcp-ltaux', 50) / 100)) } : c.labo,
     };
   }

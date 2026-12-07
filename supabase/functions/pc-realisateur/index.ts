@@ -61,7 +61,8 @@ async function dossier(e: Em, c: Config) {
   if (e.test) {
     const { data: eq } = await db.from("wl_equipe").select("email,role,actif");
     const chefs = (eq || []).filter((m: Em) => m.role === "chef" && m.actif !== false && m.email).map((m: Em) => String(m.email).toLowerCase());
-    qq = qq.in("auteur_email", chefs.length ? chefs : ["jonathan.paiano@outlook.com"]);
+    const testeurs = ((c as { testeurs?: string[] }).testeurs || []).map((x) => String(x).toLowerCase()).filter((x) => x.includes("@"));
+    qq = qq.in("auteur_email", [...(chefs.length ? chefs : ["jonathan.paiano@outlook.com"]), ...testeurs]);
   }
   const { data: toutes } = await qq.order("priorite", { ascending: false }).order("created_at").limit(12);
   // les questions dont la VOIX passera à l'antenne ne vont pas dans le déroulé : elles seront jouées en direct (intervenir)
