@@ -125,6 +125,9 @@ function sommaire(e: Row, premium: boolean) {
   const blocs = (e?.deroule?.blocs || []) as Row[];
   return blocs.map((b, i) => ({ bloc: i, titre: b.titre, conclusion: !!b.conclusion, verrou: !!b.conclusion && !premium }));
 }
+// émotion du début de la réplique (balise ElevenLabs dans les 80 premiers caractères) : la page anime la tête de robot (07/12/2026)
+const EMO: Record<string, string> = { laughs: "rire", chuckles: "rire", sighs: "lasse", surprised: "surprise", excited: "joie", sarcastic: "malice", curious: "doute", whispers: "chuchote", interrupting: "vif" };
+function emotion(t: string): string | undefined { const m = String(t || "").slice(0, 80).match(/\[(laughs|chuckles|sighs|surprised|excited|sarcastic|curious|whispers|interrupting)\]/i); return m ? EMO[m[1].toLowerCase()] : undefined; }
 async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: number | null, toutes: boolean) {
   let q = db.from("pc_segments").select("id,ordre,bloc,conclusion,voix,origine,texte,meta,statut,audio_url,duree_ms,debut_prevu").eq("emission_id", e.id).not("debut_prevu", "is", null).in("statut", ["pret", "joue"]).order("debut_prevu").limit(1500);
   if (depuis && !toutes) q = q.gte("debut_prevu", new Date(depuis - 120_000).toISOString());
@@ -136,7 +139,7 @@ async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: nu
       id: s.id, bloc: s.bloc, conclusion: s.conclusion, voix: s.voix, fond: s.origine === "fond", reaction: s.origine === "fond" ? String(s.meta?.type || "rire") : undefined, debut: s.debut_prevu, duree: s.duree_ms,
       volume: s.origine === "fond" ? Number(s.meta?.volume || 0.28) : 1, gain: Number(s.meta?.gain || 1),
       url: verrou ? null : s.audio_url, texte: verrou || s.origine === "fond" || s.origine === "jingle" ? null : sansBalises(s.texte || "").slice(0, 900),
-      verrou, refus: !!s.meta?.refus, origine: s.origine, coupe: s.meta?.interrompt && Number(s.meta?.chevauche_ms) > 0 ? true : undefined, qui: s.origine === "auditeur" ? (s.meta?.nom || null) : undefined,
+      verrou, refus: !!s.meta?.refus, origine: s.origine, emo: s.origine === "fond" ? undefined : emotion(s.texte), coupe: s.meta?.interrompt && Number(s.meta?.chevauche_ms) > 0 ? true : undefined, qui: s.origine === "auditeur" ? (s.meta?.nom || null) : undefined,
     };
   });
 }
