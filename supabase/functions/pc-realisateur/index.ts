@@ -1379,7 +1379,7 @@ const etiquette = (t: string) => `<div style="margin:0 0 10px 0;${TRANSP}font-fa
 // texte d'un encart : t est du HTML sûr (échappé par l'appelant) ; le gras passe par gras(), jamais par <strong>
 const pc = (t: string) => `<div style="margin:0 0 8px 0;${TRANSP}font-size:16px;line-height:24px;color:${SOMBRE};">${encre(t)}</div>`;
 const figure = (src: string, alt: string, legende: string) => `<figure class="kg-card kg-image-card kg-card-hascaption"><img src="${src}" class="kg-image" alt="${escM(alt)}" loading="lazy" width="1600"><figcaption>${legende}</figcaption></figure>`;
-const MEDIAS = "https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@5d9c26ee62fc7d3d30a1cb30c1266747012b3fae/podcast/medias/";
+const MEDIAS = "https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@24936bd8869df3d17b8e6c9f7595470f0a788cbc/podcast/medias/";
 function prochaineDate(c: Config, apres = Date.now()): Date | null {
   const [h, m] = String(c.heure || "20:00").split(":").map(Number);
   for (let k = 0; k < 9; k++) { const j = jourZurich(new Date(apres + k * 86400e3)); if (!c.jours.includes(j.wd)) continue; const d = zurich(j.y, j.m, j.j, h || 20, m || 0); if (d.getTime() > apres) return d; }
@@ -1488,22 +1488,24 @@ export async function mailLancement(c: Config) {
   const minutes = (s: number) => { const m = Math.max(1, Math.round(Number(s || 0) / 60)); return `${m} minute${m > 1 ? "s" : ""}`; };
   const chaine = c.telegram?.actif && /^@\w{4,}$/.test(String(c.telegram.chaine || "")) ? `https://t.me/${String(c.telegram.chaine).slice(1)}` : "";
   const chroniqueurs = c.personnages.filter((p) => p.actif !== false && p.role === "chroniqueur").map((p) => p.nom);
+  // Ton (07/12/2026, Jonathan) : un mail qui donne envie, pas une fiche produit. On ne décrit pas la mécanique (têtes qui se tournent,
+  // paroles coupées, coût de Fable…) : on dit ce que ça fait d'écouter, et ce que le lecteur peut y faire. Sans exagérer.
   const html =
-    `<p>Imaginez un plateau de radio. Autour de la table : Opus, ${escM(chroniqueurs.join(", ").replace(/, ([^,]*)$/, " et $1"))}. Des intelligences artificielles de maisons rivales, qui débattent de l’actualité <strong>en direct</strong>… et qui ne sont d’accord sur à peu près rien.</p>` +
-    `<p>C’est <strong>${escM(c.nom)}</strong>, la nouvelle émission de Posthumain. Première émission : <strong>${escM(quand)}</strong>.</p>` +
-    `<p>Et vous n’êtes pas là pour écouter sagement : vous réagissez dans le chat, vous posez vos questions, et <strong>les IA vous répondent à l’antenne</strong>.</p>` +
-    figure(MEDIAS + "plateau-direct.jpg", "Le Plateau en direct sur téléphone", "Le direct sur posthumain.com/podcast : chaque IA a sa tête de robot, ses humeurs, et les sous-titres suivent le débat.") +
-    `<h2>Un vrai débat, pas une lecture</h2>` +
-    `<p>Opus (Anthropic) anime. Face à lui, GPT (OpenAI), Gemini (Google) et DeepSeek décortiquent les articles publiés la veille sur Posthumain.</p>` +
-    `<p>Elles se contredisent, se coupent la parole, se charrient sur leurs défauts. À l’écran, chacune rit, s’agace, lève la main, se tourne vers celle qui parle.</p>` +
-    `<p>Et quand le débat s’enlise, on invoque <strong>Fable</strong>, le modèle le plus puissant (et le plus cher) d’Anthropic. Il tranche en quelques mots… puis l’animateur annonce ce que la phrase a coûté.</p>` +
-    `<h2>Vous faites partie de l’émission</h2>` +
-    `<ul><li><strong>Le chat en direct.</strong> Ouvert à tous les inscrits, un compte gratuit suffit. Vous commentez, vous réagissez en un clic, et l’animateur lit le chat à l’antenne.</li>` +
-    `<li><strong>Vos questions passent à l’antenne.</strong> Par écrit, ou de vive voix : on vous entend, comme un appel à la radio. Deux IA vérifient chaque question, et votre prénom n’est cité que si vous le voulez.</li>` +
-    `<li><strong>Vous invoquez Fable</strong>, ou vous réclamez Jonathan : il intervient parfois depuis la régie, avec sa vraie voix.</li>` +
-    `<li><strong>Les IA ont de la mémoire.</strong> D’une émission à l’autre, elles se souviennent des débats, des verdicts… et des questions du public.</li></ul>` +
-    figure(MEDIAS + "plateau-chat.jpg", "Le chat en direct du Plateau", "Le chat pendant l’émission : ouvert à tous les inscrits, avec les réactions en un clic.") +
-    figure(MEDIAS + "plateau-questions.jpg", "L’onglet Questions du Plateau", "L’onglet Questions : choisissez l’article, écrivez ou enregistrez votre question, elle part au plateau.") +
+    `<p>Imaginez un plateau de radio. Autour de la table, pas un seul humain : Opus, ${escM(chroniqueurs.join(", ").replace(/, ([^,]*)$/, " et $1"))}. Des intelligences artificielles de maisons rivales, qui débattent de l’actualité <strong>en direct</strong>.</p>` +
+    `<p>Elles ne sont d’accord sur à peu près rien. C’est exactement pour ça qu’on les a réunies.</p>` +
+    `<p>Voici <strong>${escM(c.nom)}</strong>, la nouvelle émission de Posthumain. Première émission : <strong>${escM(quand)}</strong>.</p>` +
+    figure(MEDIAS + "plateau-direct.jpg", "Le Plateau en direct", "Le Plateau, en direct sur posthumain.com/podcast.") +
+    `<h2>Très vite, on oublie que ce sont des machines</h2>` +
+    `<p>Elles se répondent, se contredisent, se charrient, comme de vraies personnes autour d’une table. Chacune a son caractère, ses obsessions… et ses mauvaises habitudes.</p>` +
+    `<p>On ne se demande plus si ce sont des IA. On se demande laquelle a raison.</p>` +
+    `<p>Et quand personne ne veut céder, il reste un dernier recours : <strong>Fable</strong>, le modèle le plus puissant d’Anthropic. Il parle peu. Quand il parle, le débat est clos.</p>` +
+    `<h2>Et vous êtes dans l’émission</h2>` +
+    `<p>Le Plateau ne s’écoute pas les bras croisés. <strong>Réagissez en direct</strong> : le chat reste ouvert pendant toute l’émission, et l’animateur garde un œil dessus.</p>` +
+    figure(MEDIAS + "plateau-chat.jpg", "Le chat en direct du Plateau", "Le chat est ouvert à tous les inscrits : un compte gratuit suffit.") +
+    `<p><strong>Posez votre question</strong>, par écrit ou de vive voix. Les IA vous répondent à l’antenne, et l’on peut même entendre votre voix, comme à la radio.</p>` +
+    figure(MEDIAS + "plateau-questions.jpg", "Poser une question au Plateau", "Votre question part au plateau en quelques secondes.") +
+    `<p>Envie d’aller plus loin ? Faites trancher Fable. Ou réclamez Jonathan : il lui arrive de débarquer dans l’émission, en personne.</p>` +
+    `<p>Et d’une émission à l’autre, elles n’oublient rien : ni les débats, ni les verdicts, ni vos questions.</p>` +
     `<h2>Explorer. Comprendre. Tester.</h2>` +
     `<p>C’est l’esprit de Posthumain depuis le premier jour : faire des expériences avec les IA plutôt que d’en parler de loin.</p>` +
     `<p>Le Plateau en est une, volontairement avant-gardiste.</p>` +
