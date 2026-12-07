@@ -798,11 +798,15 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   if (jo) {
     const jg = await jingleHumain(e, c);
     const rep = autreVoix(e, c, [maitre.id]);
+    // le sujet à l'antenne au moment où sa voix arrive : le plateau lui répond puis y revient (jamais « mais de quoi parle-t-il ? »)
+    const tousJ = (await segments(e)).filter((s) => !estFond(s) && s.statut !== "coupe" && s.statut !== "erreur" && s.debut_prevu);
+    const curJ = tousJ.filter((s) => Date.parse(s.debut_prevu) <= Date.now()).pop();
+    const sujet = curJ ? court(((e.deroule?.blocs || [])[curJ.bloc] || {}).titre || "", 120) : "";
     await inserer(e, [
       { voix: maitre.id, origine: "jingle", texte: "(intervention humaine)", audio_url: jg.url, audio_type: "mp3", duree_ms: jg.duree_ms },
       { voix: "jonathan", origine: "jonathan", texte: jo.texte || "(intervention de Jonathan)", audio_url: jo.audio_url, audio_type: jo.audio_type || "audio", duree_ms: jo.duree_ms || 15000, question_id: jo.id },
-      { voix: maitre.id, origine: "question", consigne: `Jonathan, le rédacteur en chef (un humain), vient d'intervenir à l'antenne. Ce qu'il a dit : « ${court(jo.texte, 600)} ». Réagis avec chaleur et humour, réponds-lui sur le fond, et passe la parole à ${nomVoix(c, rep)}. Si un fait qu'il avance est faux d'après le dossier, dis-le gentiment.`, question_id: jo.id },
-      { voix: rep, origine: "question", consigne: `Réponds à Jonathan sur le fond (ce qu'il a dit : « ${court(jo.texte, 400)} »). Tu as le droit de le contredire avec une vanne si le dossier dit autre chose.`, question_id: jo.id },
+      { voix: maitre.id, origine: "question", consigne: `Jonathan, le rédacteur en chef (un humain), vient d'intervenir à l'antenne${sujet ? `, pendant le sujet « ${sujet} »` : ""}. Ce qu'il a dit : « ${court(jo.texte, 600)} ». Réagis avec chaleur et humour, réponds-lui sur le fond, et passe la parole à ${nomVoix(c, rep)}. Si un fait qu'il avance est faux d'après le dossier, dis-le gentiment. S'il parle d'autre chose que le sujet en cours, réponds-lui quand même sur ce qu'il a dit, sans lui faire remarquer le décalage.`, question_id: jo.id },
+      { voix: rep, origine: "question", consigne: `Réponds à Jonathan sur le fond (ce qu'il a dit : « ${court(jo.texte, 400)} »). Tu as le droit de le contredire avec une vanne si le dossier dit autre chose.${sujet ? ` Termine en raccrochant au sujet en cours, « ${sujet} », pour que le débat reprenne naturellement.` : ""}`, question_id: jo.id },
     ]);
     await marquer(jo, "antenne");
     await journal(e.id, "info", "Intervention de Jonathan insérée.");
@@ -1492,7 +1496,7 @@ export async function mailLancement(c: Config) {
   // paroles coupées, coût de Fable…) : on dit ce que ça fait d'écouter, et ce que le lecteur peut y faire. Sans exagérer.
   const html =
     `<p>Imaginez un plateau de radio. Autour de la table, pas un seul humain : Opus, ${escM(chroniqueurs.join(", ").replace(/, ([^,]*)$/, " et $1"))}. Des intelligences artificielles de maisons rivales, qui débattent de l’actualité <strong>en direct</strong>.</p>` +
-    `<p>Elles ne sont d’accord sur à peu près rien. C’est exactement pour ça qu’on les a réunies.</p>` +
+    `<p>Elles ne voient jamais les choses tout à fait de la même façon. C’est exactement pour ça qu’on les a réunies.</p>` +
     `<p>Voici <strong>${escM(c.nom)}</strong>, la nouvelle émission de Posthumain. Première émission : <strong>${escM(quand)}</strong>.</p>` +
     figure(MEDIAS + "plateau-direct.jpg", "Le Plateau en direct", "Le Plateau, en direct sur posthumain.com/podcast.") +
     `<h2>Très vite, on oublie que ce sont des machines</h2>` +

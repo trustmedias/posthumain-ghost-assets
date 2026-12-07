@@ -7213,9 +7213,27 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += '<p class="meta">Votes « on veut Jonathan » pour cette émission : <b>' + (r.votes_jonathan || 0) + '</b> / ' + esc(String(cfg.jonathan.seuil_votes)) + '</p>';
     if (!ouvert) return h + '<div class="warn">Le micro s’ouvre seulement pendant le direct.</div>';
     var m = S.pcMic;
-    h += '<div class="st-mic"><button class="st-micb' + (m ? ' on' : '') + '" data-act="pc-micro" aria-pressed="' + !!m + '">' + (m ? '⏹️ Envoyer à l’antenne' : '🎙️ Prendre la parole') + '</button>' + (m ? '<div class="st-small">● Enregistrement… ' + pcDuree(Date.now() - m.t0) + ' (3 min au plus)</div><button class="btn small" data-act="pc-micro-annuler">Annuler sans envoyer</button>' : '<div class="st-small">Touchez, parlez, touchez à nouveau : passage à l’antenne juste après la réplique en cours.</div>') + '</div>';
+    h += pcMicroContexte(r);
+    h += '<div class="st-mic"><button class="st-micb' + (m ? ' on' : '') + '" data-act="pc-micro" aria-pressed="' + !!m + '">' + (m ? '⏹️ Envoyer à l’antenne' : '🎙️ Prendre la parole') + '</button>' + (m ? '<div class="st-small">● Enregistrement… ' + pcDuree(Date.now() - m.t0) + ' (3 min au plus)</div><button class="btn small" data-act="pc-micro-annuler">Annuler sans envoyer</button>' : '<div class="st-small">Touchez, parlez 10 à 30 secondes, touchez à nouveau : votre voix passe juste après la réplique en cours à ce moment-là.</div>') + '</div>';
     var faites = (r.questions || []).filter(function (q) { return q.source === 'jonathan'; });
     if (faites.length) h += '<h2>Vos interventions</h2>' + faites.map(function (q) { return '<div class="st-q"><div class="st-qh">' + pcTag((PC_Q[q.statut] || [q.statut])[0], (PC_Q[q.statut] || [])[1]) + ' <span class="st-small">' + esc(when(q.created_at)) + '</span></div><div>' + esc(q.texte) + '</div></div>'; }).join('');
+    return h;
+  }
+  // Où Jonathan va tomber (07/12/2026 : « je ne vais pas parler dans le vide, je dois savoir de quoi on parle ») : le sujet du moment,
+  // la réplique à l'antenne et les suivantes déjà enregistrées, avec leur heure. Personne ne lui pose de question : c'est lui qui
+  // intervient, sa voix passe après la réplique en cours à l'envoi, puis le plateau lui répond sur ce qu'il a dit.
+  function pcMicroContexte(r) {
+    var e = r.emission, now = pcNow(), dit = function (t) { return String(t || '').replace(/\[[^\]\n]{1,40}\]/g, '').replace(/\s{2,}/g, ' ').trim(); };
+    var segs = (r.segments || []).filter(function (s) { return s.origine !== 'fond' && s.statut !== 'coupe' && s.statut !== 'erreur' && s.debut_prevu; });
+    var cur = segs.filter(function (s) { var d = Date.parse(s.debut_prevu); return d <= now && d + Number(s.duree_ms || 0) > now; }).pop() || null;
+    var suite = segs.filter(function (s) { return Date.parse(s.debut_prevu) > now && s.texte; }).sort(function (a, b) { return Date.parse(a.debut_prevu) - Date.parse(b.debut_prevu); }).slice(0, 3);
+    var ref = cur || suite[0], blocs = (e.deroule && e.deroule.blocs) || [], bloc = ref ? blocs[ref.bloc] : null;
+    var ligne = function (s, quand) { var p = pcPerso(s.voix); return '<div class="st-q"><div class="st-qh"><b>' + esc(p.emoji + ' ' + p.nom) + '</b> <span class="st-small">' + esc(quand) + '</span></div><div>' + esc(dit(s.texte).slice(0, 320) || '…') + '</div></div>'; };
+    var h = '<h2>De quoi on parle en ce moment</h2>';
+    h += '<p class="meta">Sujet : <b>' + esc(bloc ? bloc.titre : 'entre deux sujets') + '</b>' + (bloc && bloc.conclusion ? ' (c’est la conclusion)' : '') + '</p>';
+    h += cur ? ligne(cur, 'à l’antenne, encore ' + Math.max(1, Math.round((Date.parse(cur.debut_prevu) + Number(cur.duree_ms || 0) - now) / 1000)) + ' s') : '<p class="st-small">Rien à l’antenne à cette seconde.</p>';
+    if (suite.length) h += '<p class="st-l" style="margin-top:10px">Ce qui vient ensuite (déjà enregistré) :</p>' + suite.map(function (s) { return ligne(s, 'dans ' + Math.max(1, Math.round((Date.parse(s.debut_prevu) - now) / 1000)) + ' s'); }).join('');
+    h += '<p class="st-small" style="margin-top:10px">Personne ne vous pose de question : c’est vous qui prenez la parole, sur le sujet ci-dessus. Votre voix passe juste après la réplique en cours quand vous touchez « Envoyer à l’antenne » ; Opus puis une autre IA vous répondent aussitôt sur ce que vous avez dit, et reprennent le sujet. Restez court : pendant que vous parlez, l’émission continue.</p>';
     return h;
   }
   function pcFile(r) {
