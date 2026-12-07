@@ -497,6 +497,33 @@
       // bascule automatique : quelques minutes avant la fin du direct, les questions passent à la prochaine émission (articles du jour)
       clearTimeout(S.artsBascule); if (r.bascule_ms) S.artsBascule = setTimeout(function () { chargerArticles(true); }, Math.min(r.bascule_ms + 1500, 2147483000)); S.offre = r.offre || S.offre; if (S.artChoisi && !S.arts.l.some(function (x) { return x.id === S.artChoisi; })) S.artChoisi = ''; if (S.onglet === 'questions') dessiner(); } });
   }
+  // ---------------------------------------------------------------- conversion MP3 dans le navigateur (07/12/2026, Jonathan)
+  // Les fonctions Supabase ne peuvent pas convertir l'audio (pas de ffmpeg, 2 s de calcul par requête) : c'est l'appareil de la
+  // personne qui encode SA question en MP3 (44,1 kHz mono 64 kb/s) avant l'envoi. Lisible partout (iPhone compris) et collé dans le
+  // fichier de réécoute. lamejs (LGPL, non modifié) est chargé à la demande, version figée ; sans lui, on garde l'enregistrement du navigateur.
+  var LAME_URL = 'https://cdn.jsdelivr.net/npm/@breezystack/lamejs@1.2.7/dist/lamejs.iife.js', lameP = null;
+  function chargerLame() {
+    if (window.lamejs) return Promise.resolve(true);
+    if (lameP) return lameP;
+    lameP = new Promise(function (ok) {
+      var s = document.createElement('script'); s.src = LAME_URL; s.async = true; s.crossOrigin = 'anonymous';
+      s.onload = function () { ok(!!window.lamejs); }; s.onerror = function () { lameP = null; ok(false); };
+      document.head.appendChild(s); setTimeout(function () { ok(!!window.lamejs); }, 10000);
+    });
+    return lameP;
+  }
+  // morceaux de son brut (Float32, fréquence du micro) → MP3 44,1 kHz mono ; gain appliqué sans jamais saturer
+  function versMp3(morceaux, frequence, gain) {
+    var n = 0, i; for (i = 0; i < morceaux.length; i++) n += morceaux[i].length;
+    var brut = new Float32Array(n), o = 0, crete = 0; for (i = 0; i < morceaux.length; i++) { brut.set(morceaux[i], o); o += morceaux[i].length; }
+    for (i = 0; i < n; i++) { var a = Math.abs(brut[i]); if (a > crete) crete = a; }
+    var g = Math.min(gain || 1, crete > 0 ? 0.97 / crete : 1), dst = 44100, pas = frequence / dst, m = Math.floor(n / pas), s16 = new Int16Array(m);
+    for (i = 0; i < m; i++) { var x = i * pas, i0 = Math.floor(x), f = x - i0, v0 = brut[i0] || 0, v1 = i0 + 1 < n ? brut[i0 + 1] : v0, v = (v0 + (v1 - v0) * f) * g; v = v > 1 ? 1 : v < -1 ? -1 : v; s16[i] = v < 0 ? v * 0x8000 : v * 0x7fff; }
+    var enc = new window.lamejs.Mp3Encoder(1, dst, 64), parts = [];
+    for (i = 0; i < m; i += 1152) { var b = enc.encodeBuffer(s16.subarray(i, i + 1152)); if (b.length) parts.push(new Uint8Array(b)); }
+    var fin = enc.flush(); if (fin.length) parts.push(new Uint8Array(fin));
+    return new Blob(parts, { type: 'audio/mpeg' });
+  }
   // ---------------------------------------------------------------- question VOCALE (06/12/2026, Jonathan)
   // Abonnés premium : on enregistre (40 s au plus), le navigateur mesure s'il y a bien une voix (énergie dans la bande de la parole,
   // 300–3400 Hz), le serveur garde l'audio tel quel et le transcrit SANS remise en forme ; le texte brut revient dans le champ, à corriger
@@ -514,10 +541,15 @@
   function enregistrer() {
     if (S.enreg) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast('Votre navigateur ne permet pas d’enregistrer : écrivez votre question.', true); return; }
+    chargerLame(); // pendant que la personne parle
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (flux) {
       var types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'], type = types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
       var rec = new MediaRecorder(flux, type ? { mimeType: type, audioBitsPerSecond: 64000 } : undefined), morceaux = [];
-      var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(flux).connect(an);
+      var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), an = ctx.createAnalyser(); an.fftSize = 1024;
+      var source = ctx.createMediaStreamSource(flux), pcm = [], frequence = ctx.sampleRate; source.connect(an);
+      // son brut, pour la conversion MP3 (le nœud muet évite tout retour du micro dans les haut-parleurs)
+      var proc = ctx.createScriptProcessor ? ctx.createScriptProcessor(4096, 1, 1) : null, muet = ctx.createGain(); muet.gain.value = 0;
+      if (proc) { proc.onaudioprocess = function (ev) { if (S.enreg && S.enreg.etat === 'enreg') pcm.push(new Float32Array(ev.inputBuffer.getChannelData(0))); }; source.connect(proc); proc.connect(muet); muet.connect(ctx.destination); }
       var td = new Float32Array(an.fftSize), fd = new Uint8Array(an.frequencyBinCount), hz = ctx.sampleRate / an.fftSize, b0 = Math.floor(300 / hz), b1 = Math.ceil(3400 / hz);
       var E = S.enreg = { etat: 'enreg', debut: Date.now(), voix: 0, somme: 0, n: 0, flux: flux, rec: rec, ctx: ctx };
       E.tic = setInterval(function () {
@@ -531,11 +563,14 @@
       rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) morceaux.push(ev.data); };
       rec.onstop = function () {
         clearInterval(E.tic); flux.getTracks().forEach(function (t) { t.stop(); }); try { ctx.close(); } catch (e) { /* rien */ }
-        var duree = Date.now() - E.debut, blob = new Blob(morceaux, { type: rec.mimeType || type || 'audio/webm' });
+        var duree = Date.now() - E.debut, blob = new Blob(morceaux, { type: rec.mimeType || type || 'audio/webm' }), mp3 = false;
         if (duree < 1500) { S.enreg = null; majFormVocal(); toast('Trop court : maintenez l’enregistrement le temps de poser votre question.', true); return; }
         if (E.voix < 0.8) { S.enreg = null; majFormVocal(); toast('On ne vous entend pas bien : rapprochez-vous du micro et réessayez.', true); return; }
         var moy = E.n ? E.somme / E.n : 0.05, gain = Math.max(0.6, Math.min(3, 0.08 / (moy || 0.05))); // volume ramené à celui des IA
         E.etat = 'envoi'; majFormVocal();
+        chargerLame().then(function (lame) {
+        // MP3 encodé ici, volume déjà ramené à celui des IA (gain 1 ensuite) ; sinon l'enregistrement du navigateur, gain appliqué à l'écoute
+        if (lame && pcm.length) { try { blob = versMp3(pcm, frequence, gain); mp3 = true; gain = 1; } catch (e) { mp3 = false; } }
         var fr = new FileReader();
         fr.onload = function () {
           var b64 = String(fr.result || '').split(',')[1] || '';
@@ -547,6 +582,7 @@
           });
         };
         fr.readAsDataURL(blob);
+        });
       };
       rec.start(250); majFormVocal();
     }).catch(function () { toast('Micro refusé : autorisez le micro pour ce site, ou écrivez votre question.', true); });

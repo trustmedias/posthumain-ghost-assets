@@ -881,7 +881,7 @@ async function fabriquerReplay(e: Em, c: Config) {
   const morceaux: Uint8Array[] = []; const chapitres: { bloc: number; titre: string; debut_ms: number; conclusion: boolean }[] = [];
   let pos = 0, blocCourant = -1; const lignes: string[] = [];
   for (const s of segs) {
-    if (s.audio_type !== "mp3" || estFond(s)) continue; // l'enregistrement brut de Jonathan (webm/mp4) ne se colle pas dans un mp3 ; les rires de fond se mixent à l'écoute seulement
+    if (s.audio_type !== "mp3" || estFond(s)) continue; // voix de Jonathan et des auditeurs : MP3 encodé par leur appareil depuis le 07/12 ; un ancien enregistrement brut (webm/mp4) ne se colle pas ; les réactions de fond se mixent à l'écoute seulement
     if (s.bloc !== blocCourant) { blocCourant = s.bloc; const b = (e.deroule?.blocs || [])[s.bloc]; chapitres.push({ bloc: s.bloc, titre: b?.titre || "Bloc " + (s.bloc + 1), debut_ms: pos, conclusion: !!s.conclusion }); }
     try { const r = await fetch(s.audio_url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) continue; morceaux.push(new Uint8Array(await r.arrayBuffer())); pos += Number(s.duree_ms || 0); } catch (_) { continue; }
     if (s.texte && s.origine !== "jingle") lignes.push(`${nomVoix(c, s.voix)} : ${sansBalises(s.texte)}`);
