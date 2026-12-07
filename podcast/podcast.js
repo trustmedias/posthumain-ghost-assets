@@ -885,10 +885,12 @@
       '<div class="pc-chat-cadre"><div class="pc-chat-fil" role="log" aria-live="polite" aria-label="Messages du chat" tabindex="0"><p class="pc-chat-vide">Soyez le premier à réagir.</p></div>' +
       '<button type="button" class="pc-chat-nouv" data-act="chat-bas" hidden></button></div>' +
       '<div class="pc-chat-reacs" role="group" aria-label="Réagir en un clic"></div>' +
-      '<form class="pc-chat-form" autocomplete="off"><input id="pc-chat-in" type="text" enterkeyhint="send" maxlength="140" placeholder="Réagissez au débat…" aria-label="Votre message"><button type="submit" class="pc-chat-go" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M3 11.5 21 3l-6.5 18-3-7.5z"/><path d="m11.5 13.5 4-4"/></svg></button></form>' +
+      '<form class="pc-chat-form" autocomplete="off"><input id="pc-chat-in" type="text" enterkeyhint="send" maxlength="140" placeholder="Réagissez au débat…" aria-label="Votre message (pour une question au plateau : onglet Questions)"><button type="submit" class="pc-chat-go" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M3 11.5 21 3l-6.5 18-3-7.5z"/><path d="m11.5 13.5 4-4"/></svg></button></form>' +
+      '<div class="pc-chat-astuce" hidden></div>' +
       '<label class="pc-chat-nom"><input type="checkbox" id="pc-chat-nom"> Afficher mon prénom</label>' +
       '<details class="pc-chat-i"><summary><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M12 10.5V17M12 7v.5" stroke-linecap="square"/></svg>Comment le plateau lit le chat</summary>' +
-      '<p>L’animateur jette un œil au chat de temps en temps et résume l’ambiance. <b>Les messages des abonnés premium passent en priorité</b> : il peut les citer à l’antenne (« un abonné premium dans le chat… ») et leurs questions peuvent être reprises et débattues par le plateau. Les messages des membres gratuits nourrissent l’ambiance générale, sans être cités.</p>' +
+      '<p><b>Le chat sert à réagir ; les questions se posent dans l’onglet Questions.</b> C’est la file officielle : celles auxquelles le plateau répond vraiment, et elles passent toujours en premier.</p>' +
+      '<p>L’animateur jette un œil au chat de temps en temps et résume l’ambiance. <b>Les messages des abonnés premium sont prioritaires</b> : il peut les citer à l’antenne, et s’il remarque une de leurs questions, il y répond d’un mot ou les invite à la poser dans l’onglet Questions. Les messages des membres gratuits nourrissent l’ambiance générale, sans être cités.</p>' +
       '<p>140 caractères, pas de lien. Personne n’est jamais nommé à l’antenne.</p></details>';
     var fil = el.querySelector('.pc-chat-fil');
     fil.addEventListener('scroll', chatDefile, { passive: true });
@@ -926,7 +928,7 @@
     var frag = document.createDocumentFragment(); l.forEach(function (m) { frag.appendChild(chatItem(m)); }); f.appendChild(frag);
     C.a = C.msgs.length;
     while (C.a - C.de > CH_FEN + 40 && f.firstElementChild) { f.removeChild(f.firstElementChild); C.de++; } // la page ne grossit jamais
-    f.scrollTop = f.scrollHeight;
+    f.scrollTop = f.scrollHeight; requestAnimationFrame(function () { f.scrollTop = f.scrollHeight; }); // tailles réservées des messages : recalées au rendu
   }
   function chatDefile() {
     var f = chatFil(); if (!f) return;
@@ -1000,10 +1002,19 @@
     var go = C.el.querySelector('.pc-chat-go'); go.disabled = true;
     api('chat', { texte: t, citer_prenom: !!S.citerPrenom }).then(function (r) {
       C.envoi = false; go.disabled = false;
-      if (r && r.ok) { inp.value = ''; if (r.message) chatAjouter([r.message], true); return; }
+      if (r && r.ok) { inp.value = ''; if (r.message) chatAjouter([r.message], true); astuceQuestion(t); return; }
       if (r && r.why === 'connexion') { fenetre('chat'); return; }
       toast((r && r.why) || 'Message non envoyé.', true);
     });
+  }
+  // une question dans le chat : on rappelle, sans bloquer, que les vraies réponses du plateau passent par l'onglet Questions,
+  // et on propose de l'y envoyer telle quelle (texte prérempli)
+  function astuceQuestion(t) {
+    var a = C.el && C.el.querySelector('.pc-chat-astuce'); if (!a) return;
+    if (!/\?\s*$/.test(t) || t.length < 25) { a.hidden = true; return; }
+    S.chatQ = t; a.hidden = false;
+    a.innerHTML = '<span>Une question pour le plateau ? Dans le chat, l’animateur y jettera peut-être un œil ; pour une vraie réponse, posez-la dans Questions.</span><button type="button" class="pc-btn-mini" data-act="chat-vers-q">La poser officiellement →</button>';
+    clearTimeout(S.tAstuce); S.tAstuce = setTimeout(function () { a.hidden = true; }, 15000);
   }
   function reagir(r, btn) {
     if (role() === 'visiteur') { fenetre('chat'); return; }
@@ -1073,6 +1084,14 @@
     if (act === 'fermer') { fenetre(null); return; }
     if (act === 'reac') { reagir(b.getAttribute('data-r'), b); return; }
     if (act === 'chat-bas') { chatRendre(); return; }
+    if (act === 'chat-vers-q') {
+      var aq = C.el && C.el.querySelector('.pc-chat-astuce'); if (aq) aq.hidden = true;
+      if (role() !== 'premium') { fenetre('question'); return; }
+      if (S.chatQ && !String(S.texte || '').trim()) S.texte = S.chatQ; S.nouvellesQ = 0; chargerArticles(); // sa question reprise telle quelle (il choisit l'article, puis envoie)
+      if (duo()) S.cote = 'question'; else { S.onglet = 'questions'; history.replaceState(null, '', '#questions'); }
+      dessiner(); var tq2 = sh.getElementById('pc-q'); if (tq2) { tq2.focus({ preventScroll: !!duo() }); majCompteur(); }
+      return;
+    }
     if (act === 'recharger') { recharger(); return; }
     if (act === 'lecture') {
       if (P.lecture) { arreter(); dessiner(); return; }

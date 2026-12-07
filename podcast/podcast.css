@@ -775,3 +775,7 @@ button { font: inherit; color: inherit; }
 .sc-aud.pop b { animation: pc-pop .45s ease-out; display: inline-block; }
 :host([data-mode="light"]) .sc-aud { background: rgba(255, 255, 255, .9); color: #3d4a42; border-color: rgba(0, 129, 62, .4); } :host([data-mode="light"]) .sc-aud b, :host([data-mode="light"]) .sc-aud svg { color: #006b33; text-shadow: none; }
 @media (max-width: 480px) { .sc-aud { top: 26px; left: 10px; font-size: 9.5px; padding: 1px 5px; } .sc-aud span { display: none; } }
+/* chat ≠ questions : rappel après une question posée dans le chat (07/12/2026) */
+.pc-chat-astuce { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; padding: 8px 10px; border: 1px dashed var(--signal); background: var(--signal-doux); font-size: 13px; color: var(--texte); }
+.pc-chat-astuce[hidden] { display: none; }
+.pc-chat-astuce span { flex: 1 1 200px; }
