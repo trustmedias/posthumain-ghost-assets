@@ -410,7 +410,13 @@
       if ((b.getAttribute('data-t') || '') !== bt) { b.innerHTML = icoReaction(bt); b.classList.toggle('on', !!bt); b.setAttribute('data-t', bt); b.setAttribute('title', bt === 'bloque' ? 'Bloqué' : bt === 'coupe' ? 'Coupe !' : TAG[bt] || ''); }
       // celui qui parle se tourne vers celui qui va répondre
       var q = SC.pos && SC.pos[id], v = leve && SC.pos && SC.pos[leve];
-      el.style.setProperty('--tourne', parle === id && q && v ? (v.x > q.x ? 14 : -14) + 'deg' : '0deg');
+      // (07/12/2026) : par les poses dessinées, plus par une rotation 3D. « d » = 3/4 droite = la tête regarde vers la DROITE de l'écran
+      // (joue gauche visible, visage décalé à droite) ; « g » = son miroir. Celui qui va répondre se tourne aussi vers celui qui parle.
+      // celui qui parle regarde la salle d'abord, puis se tourne vers celui qui va lui répondre (deuxième moitié de sa réplique)
+      var vers = suiv && cur && suiv.voix !== cur.voix && SC.pos ? SC.pos[suiv.voix] : null, mi = cur && now - Date.parse(cur.debut) > Number(cur.duree || 0) * 0.45;
+      var vis = parle === id && q && (v || (vers && mi)) ? (v || vers) : leve === id && q && SC.pos && parle && SC.pos[parle] ? SC.pos[parle] : null;
+      var pose = vis ? (vis.x > q.x ? 'd' : 'g') : '';
+      if ((el.getAttribute('data-pose') || '') !== pose) { if (pose) el.setAttribute('data-pose', pose); else el.removeAttribute('data-pose'); }
     });
     var enOnde = !!(S.d && S.d.emission && S.d.emission.statut === 'direct') || !!P.replay;
     sc.classList.toggle('sc-direct', enOnde); sc.classList.toggle('sc-off', !enOnde);
