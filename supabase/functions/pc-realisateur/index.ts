@@ -501,7 +501,14 @@ async function produireUne(e: Em, s: Seg, c: Config, direct: boolean, o: Prod = 
   if (s.statut === "a_dire") {
     const voix = async () => {
       try { await dire(e, s, s.texte, c, direct, borne(direct ? await heureLimite(e, s) : undefined)); }
-      catch (err) { await journal(e.id, "alerte", "Voix : " + court((err as Error)?.message || err, 200)); await secourir(e, s, c, direct, "micro"); }
+      catch (err) {
+        const m = String((err as Error)?.message || err);
+        await journal(e.id, "alerte", "Voix : " + court(m, 200));
+        // plafond de la CLÉ ElevenLabs (07/12/2026 : clé limitée à 20 000 crédits alors que le compte en avait 70 000) : toutes les voix
+        // suivantes seront refusées. Une alerte claire, une fois par heure, avec la marche à suivre.
+        if (/quota_exceeded/i.test(m) && /api key/i.test(m)) await alerte("cle-elevenlabs", "la clé ElevenLabs a atteint sa limite", "La clé ElevenLabs utilisée par l'émission a atteint sa propre limite de crédits (le compte peut en avoir encore) : les voix sont refusées, les répliques sautent. Sur elevenlabs.io → Developers → API Keys → cette clé → retirez ou montez la limite de crédits, puis relancez.");
+        await secourir(e, s, c, direct, "micro");
+      }
     };
     // la voix se fabrique pendant que la réplique suivante s'écrit (deux à la fois au plus : limite d'ElevenLabs)
     if (o.lancer) o.lancer(s.id, voix); else await voix();
