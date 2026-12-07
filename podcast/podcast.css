@@ -327,22 +327,30 @@ button { font: inherit; color: inherit; }
 :host([data-mode="light"]) .sc-bulle svg { filter: none; }
 .sc-siege.rit .sc-av { animation: scRire .32s ease-in-out 3; }
 @keyframes scRire { 50% { translate: 0 -5px; } }
-.sc-siege.r-desaccord .sc-av { animation: scNon .5s ease-in-out 2; }
 .sc-siege.r-impatience .sc-av { animation: scTrepigne .22s ease-in-out 6; }
 .sc-siege.r-approbation .sc-av { animation: scOui .45s ease-in-out 2; }
 .sc-siege.r-surprise .sc-av { animation: scSursaut .5s cubic-bezier(.3, 1.6, .5, 1) 1; }
 .sc-siege.r-hesitation .sc-av { animation: scPenche 1.4s ease-in-out 1; }
-.sc-siege.r-agacement .sc-av { animation: scNon .7s ease-in-out 1; filter: saturate(.6); }
+.sc-siege.r-agacement .sc-av { filter: saturate(.6); }
 .sc-siege.r-colere .sc-av { animation: scTrepigne .14s linear 8; filter: drop-shadow(0 0 7px rgba(255, 59, 48, .8)); }
-/* « non » de la tête (07/12/2026) : vraie fausse 3D — la tête pivote sur son axe vertical (rotation Y, perspective du siège : elle
-   s'écrase du côté qui s'éloigne) et le visage (visière, yeux, monogramme, bouche) glisse vers le côté où elle se tourne, plus que le
-   contour : la profondeur se lit comme sur une vraie tête. Avant : une inclinaison dans le plan, qui faisait métronome. */
-@keyframes scNon { 0%, 100% { rotate: y 0deg; } 25% { rotate: y 34deg; } 75% { rotate: y -34deg; } }
-@keyframes scNonVisage { 0%, 100% { translate: 0 0; } 25% { translate: -3.2px 0; } 75% { translate: 3.2px 0; } }
-@keyframes scNonMono { 0%, 100% { margin-left: 0; } 25% { margin-left: -5%; } 75% { margin-left: 5%; } }
-.sc-siege.r-desaccord :is(.sc-rb-visiere, .sc-rb-reflet, .sc-yeux, .sc-rb-bouche) { animation: scNonVisage .5s ease-in-out 2; }
-.sc-siege.r-agacement :is(.sc-rb-visiere, .sc-rb-reflet, .sc-yeux, .sc-rb-bouche) { animation: scNonVisage .7s ease-in-out 1; }
-.sc-siege.r-desaccord .sc-mono { animation: scNonMono .5s ease-in-out 2; } .sc-siege.r-agacement .sc-mono { animation: scNonMono .7s ease-in-out 1; }
+/* « non » de la tête (07/12/2026) : trois poses dessinées (face, 3/4 droite, 3/4 gauche) affichées brièvement l'une après l'autre,
+   comme en dessin animé (idée de Jonathan) : face → 3/4 droite → face → 3/4 gauche → face. Le visage glisse et se resserre avec. */
+.sc-pose.p-d, .sc-pose.p-g { opacity: 0; }
+.sc-rb-cote { fill: color-mix(in srgb, var(--c) 7%, #020a06); stroke: none; }
+.sc-rb-arete { stroke: color-mix(in srgb, var(--c) 55%, transparent); stroke-width: 1; fill: none; }
+:host([data-mode="light"]) .sc-rb-cote { fill: color-mix(in srgb, var(--c) 14%, #e9efeb); }
+.sc-visage { transform-box: view-box; transform-origin: 30px 32px; }
+@keyframes scPoseFace { 0% { opacity: 1; } 12% { opacity: 0; } 38% { opacity: 1; } 50% { opacity: 0; } 76% { opacity: 1; } }
+@keyframes scPoseD { 0% { opacity: 0; } 12% { opacity: 1; } 38% { opacity: 0; } }
+@keyframes scPoseG { 0% { opacity: 0; } 50% { opacity: 1; } 76% { opacity: 0; } }
+@keyframes scPoseVisage { 0% { transform: none; } 12% { transform: translateX(6px) scaleX(.78); } 38% { transform: none; } 50% { transform: translateX(-6px) scaleX(.78); } 76% { transform: none; } }
+@keyframes scPoseMono { 0% { left: 50%; scale: 1 1; } 12% { left: 60%; scale: .8 1; } 38% { left: 50%; scale: 1 1; } 50% { left: 40%; scale: .8 1; } 76% { left: 50%; scale: 1 1; } }
+.sc-siege:is(.r-desaccord, .r-agacement) :is(.p-face, .p-d, .p-g, .sc-visage, .sc-mono) { animation-duration: .62s; animation-timing-function: steps(1, end); animation-iteration-count: 2; }
+.sc-siege.r-agacement :is(.p-face, .p-d, .p-g, .sc-visage, .sc-mono) { animation-duration: .9s; animation-iteration-count: 1; }
+.sc-siege:is(.r-desaccord, .r-agacement) .p-face { animation-name: scPoseFace; } .sc-siege:is(.r-desaccord, .r-agacement) .p-d { animation-name: scPoseD; }
+.sc-siege:is(.r-desaccord, .r-agacement) .p-g { animation-name: scPoseG; } .sc-siege:is(.r-desaccord, .r-agacement) .sc-visage { animation-name: scPoseVisage; }
+.sc-siege:is(.r-desaccord, .r-agacement) .sc-mono { animation-name: scPoseMono; }
+.sc-siege.r-desaccord .sc-av, .sc-siege.r-agacement .sc-av { animation: none; }
 @keyframes scTrepigne { 50% { translate: 0 -3px; } }
 @keyframes scOui { 50% { translate: 0 4px; } }
 @keyframes scSursaut { 30% { scale: 1.12; translate: 0 -6px; } }
