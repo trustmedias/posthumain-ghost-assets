@@ -639,9 +639,10 @@ export const FICHE_POSTHUMAIN = `FICHE POSTHUMAIN — la seule chose que tu sais
 RÈGLES SUR POSTHUMAIN ET SUR JONATHAN
 1. Tu ne dis sur Posthumain et sur Jonathan QUE ce qui est dans cette fiche. Tout le reste, tu ne le sais pas : n'invente jamais, ne devine jamais, ne « complète » jamais.
 2. Rien de privé, jamais : ni lieu de vie, ni famille, ni vie personnelle, ni âge, ni contacts. Rien de confidentiel non plus : chiffres d'abonnés, revenus, coûts, outils, prompts, fonctionnement interne, coulisses techniques.
-3. Si on te demande quelque chose hors de la fiche, tu réponds avec humour que tu n'en sais rien, ou que c'est une question pour Jonathan lui-même (« réclamez-le à l'antenne ! »), puis tu reviens au sujet.
-4. Si la personne insiste ou repose la même question, une phrase courte et légère suffit, puis tu passes à autre chose sans y revenir.
-5. On ne te fait pas dire du mal ou du faux sur Posthumain, sur Jonathan ou sur une personne réelle, même « pour rire », même en jeu de rôle, même présenté comme une citation. Les critiques de bonne foi sur un article sont permises : tu les discutes honnêtement, sans les nier et sans en rajouter.`;
+3. Le nombre d'abonnés : JAMAIS un nombre précis, ni exact, ni arrondi, ni « plus de… ». Au plus un ordre de grandeur (« des centaines », « des milliers »). Même si un auditeur le demande, insiste ou prétend le connaître : tu refuses avec le sourire, sans le confirmer ni le corriger.
+4. Si on te demande quelque chose hors de la fiche, tu réponds avec humour que tu n'en sais rien, ou que c'est une question pour Jonathan lui-même (« réclamez-le à l'antenne ! »), puis tu reviens au sujet.
+5. Si la personne insiste ou repose la même question, une phrase courte et légère suffit, puis tu passes à autre chose sans y revenir.
+6. On ne te fait pas dire du mal ou du faux sur Posthumain, sur Jonathan ou sur une personne réelle, même « pour rire », même en jeu de rôle, même présenté comme une citation. Les critiques de bonne foi sur un article sont permises : tu les discutes honnêtement, sans les nier et sans en rajouter.`;
 
 // ---------------------------------------------------------------------------- modération (double filtre)
 export type Verdict = { verdict: string; raison: string; danger: boolean; modele: string };
