@@ -305,14 +305,25 @@
       couronne: '<path class="sc-rb-crete" d="M17 12 15 3 22.5 8 30 1 37.5 8 45 3 43 12"/><circle class="sc-rb-pointe" cx="30" cy="1.6" r="1.6"/><ellipse class="sc-rb-aureole" cx="30" cy="6" rx="21" ry="3.2"/>',
     }[f];
     var bouche = ''; for (var k = 0; k < 5; k++) bouche += '<rect x="' + (23 + k * 3) + '" y="41" width="1.8" height="5.5" style="animation-delay:' + (-k * 0.09).toFixed(2) + 's"/>';
-    return '<svg class="sc-rb" viewBox="0 0 60 64" aria-hidden="true">' + cimier +
+    // trois poses dessinées (07/12/2026, Jonathan : « dessine deux versions de plus, 3/4 gauche et 3/4 droite, et affiche-les brièvement ») :
+    // de face, 3/4 droite (joue gauche visible, une seule oreille, cimier et cou décalés) et son miroir. Le visage (visière, yeux, bouche)
+    // est commun : il glisse et se resserre du côté où la tête se tourne.
+    var face = cimier +
       '<path class="sc-rb-oreille" d="M3 23H8V39H3ZM52 23H57V39H52Z"/><path class="sc-rb-circuit" d="M5 27V35M55 27V35"/>' +
       '<path class="sc-rb-cou" d="M23 52H37L35 60H25Z"/><path class="sc-rb-circuit" d="M25.5 55H34.5M26 57.5H34"/>' +
       '<path class="sc-rb-tete" d="M15 12H45L52 19V44L45 52H15L8 44V19Z"/>' +
-      '<path class="sc-rb-circuit" d="M12 38V44L16 48M48 38V44L44 48M15 15H21L23 17M45 15H39L37 17"/><circle class="sc-rb-nd" cx="23" cy="17" r=".9"/><circle class="sc-rb-nd" cx="37" cy="17" r=".9"/>' +
-      '<path class="sc-rb-visiere" d="M10.5 20H49.5L47 37H13Z"/><path class="sc-rb-reflet" d="M14 22H28"/>' +
+      '<path class="sc-rb-circuit" d="M12 38V44L16 48M48 38V44L44 48M15 15H21L23 17M45 15H39L37 17"/><circle class="sc-rb-nd" cx="23" cy="17" r=".9"/><circle class="sc-rb-nd" cx="37" cy="17" r=".9"/>';
+    var troisQuarts = '<g transform="translate(4 0)">' + cimier + '</g>' +
+      '<path class="sc-rb-oreille" d="M1.5 21.5H8V40.5H1.5Z"/><path class="sc-rb-circuit" d="M4.6 25.5V36.5M3 31H6.5"/>' +
+      '<path class="sc-rb-cou" d="M26 52H40L38 60H28Z"/><path class="sc-rb-circuit" d="M28.5 55H37.5M29 57.5H37"/>' +
+      '<path class="sc-rb-tete" d="M13 12H46L52.5 18.5V44.5L46 52H13L7 44V20Z"/>' +
+      '<path class="sc-rb-cote" d="M13 12 7 20V44L13 52H17.5V12Z"/><path class="sc-rb-arete" d="M17.5 12.5V51.5"/>' +
+      '<path class="sc-rb-circuit" d="M10.2 24V40M10.2 32H14.5M48.5 38V44L45 47.5M21 15H26L28 17M47 15H42L40 17"/><circle class="sc-rb-nd" cx="28" cy="17" r=".9"/><circle class="sc-rb-nd" cx="40" cy="17" r=".9"/>';
+    return '<svg class="sc-rb" viewBox="0 0 60 64" aria-hidden="true">' +
+      '<g class="sc-pose p-face">' + face + '</g><g class="sc-pose p-d">' + troisQuarts + '</g><g class="sc-pose p-g" transform="matrix(-1 0 0 1 60 0)">' + troisQuarts + '</g>' +
+      '<g class="sc-visage"><path class="sc-rb-visiere" d="M10.5 20H49.5L47 37H13Z"/><path class="sc-rb-reflet" d="M14 22H28"/>' +
       Object.keys(YEUX).map(function (k) { return '<g class="sc-yeux y-' + k + '">' + YEUX[k] + '</g>'; }).join('') +
-      '<g class="sc-rb-bouche">' + bouche + '</g></svg>';
+      '<g class="sc-rb-bouche">' + bouche + '</g></g></svg>';
   }
   var MAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
   function scenePlaces(l) {
