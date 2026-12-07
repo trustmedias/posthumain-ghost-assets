@@ -2,7 +2,7 @@
 // de la chaîne en commençant par « ? » ou en le mentionnant) et la question rejoint la même file que celles du site, après la même
 // double modération. Un abonné premium relie son compte une fois depuis /podcast (lien t.me/…?start=code) : ses questions passent
 // alors en priorité. Webhook protégé par le secret_token de Telegram (wl_reglages « podcast_telegram_secret »). Aucune exécution n8n.
-import { config, court, db, egal, env, estChef, json, limite, membreGhost, moderer, propre, secret, SITE, waitUntil } from "./pc.ts";
+import { config, court, db, egal, env, estChef, estTesteur, json, limite, membreGhost, moderer, propre, secret, SITE, waitUntil } from "./pc.ts";
 
 // deno-lint-ignore no-explicit-any
 type Row = any;
@@ -45,7 +45,15 @@ async function traiter(u: Row) {
     }
     return dire(m.chat.id, `🎙️ Bienvenue sur le bot de « ${c.nom} », l'émission de Posthumain où des IA rivales débattent de l'actu.\n\nÉcrivez-moi votre question : deux IA la vérifient, puis elle rejoint la file du direct. Écoutez l'émission sur ${SITE}/podcast/\n\nAbonné premium ? Reliez votre compte depuis la page pour passer en priorité.`);
   }
-  if (/^\/(aide|help)\b/.test(texteBrut)) return dire(m.chat.id, `Écrivez votre question ici${prive ? "" : " en commençant par « ? »"}. L'émission : ${SITE}/podcast/`);
+  // délier son compte Posthumain (07/12/2026) : en privé seulement ; les questions redeviennent celles d'un auditeur non relié
+  if (/^\/(delier|unlink)\b/.test(texteBrut)) {
+    if (!prive) return dire(m.chat.id, "Écrivez-moi /delier dans une conversation privée.", m.message_id);
+    const { data: avant } = await db.from("pc_telegram").select("telegram_id").eq("telegram_id", tid).limit(1);
+    if (!avant?.length) return dire(m.chat.id, "Aucun compte Posthumain n'est relié à ce compte Telegram.");
+    const { error } = await db.from("pc_telegram").delete().eq("telegram_id", tid);
+    return dire(m.chat.id, error ? "Petit souci de notre côté : le compte est toujours relié. Réessayez dans un instant." : `✅ Compte délié. Pour le relier à nouveau : ${SITE}/podcast/ → Questions → « Relier mon compte ».`);
+  }
+  if (/^\/(aide|help)\b/.test(texteBrut)) return dire(m.chat.id, `Écrivez votre question ici${prive ? "" : " en commençant par « ? »"}. L'émission : ${SITE}/podcast/${prive ? "\nDélier votre compte Posthumain : /delier" : ""}`);
 
   // dans un groupe : seulement les messages qui s'adressent au bot
   let texte = texteBrut;
@@ -63,7 +71,7 @@ async function traiter(u: Row) {
   let premium = false;
   if (lien?.[0]?.email) { try { premium = (await membreGhost(lien[0].email)).premium; } catch (_) { /* gratuit par défaut */ } }
   // émission de test : seulement la rédaction (compte relié d'un rédacteur en chef), pour essayer le parcours de bout en bout sans public
-  const redaction = !!lien?.[0]?.email && await estChef(lien[0].email);
+  const redaction = (!!lien?.[0]?.email && await estChef(lien[0].email)) || estTesteur(c, lien?.[0]?.email, tid); // ou un compte testeur
   let qe = db.from("pc_emissions").select("id,statut,debut,debut_reel,duree_min,test").eq("statut", "direct");
   if (!redaction) qe = qe.eq("test", false);
   const { data: em } = await qe.order("test", { ascending: true }).order("id", { ascending: false }).limit(1);

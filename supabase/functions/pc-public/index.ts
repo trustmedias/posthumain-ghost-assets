@@ -4,7 +4,7 @@
 // premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
 // Questions (sur un article choisi), vote « on veut Jonathan » et invocation de Fable : abonnés premium seulement, double modération IA.
 import {
-  config, cors, court, db, deposer, emailDuJeton, estChef, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, chatRefus, sansBalises, secret, sha, transcrire, zurich,
+  config, cors, court, db, deposer, emailDuJeton, estChef, estTesteur, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, chatRefus, sansBalises, secret, sha, transcrire, zurich,
   type Config,
 } from "./pc.ts";
 
@@ -244,6 +244,8 @@ Deno.serve(async (req) => {
     }
     const redaction = !!email && await estChef(email);
     if (redaction) premium = true; // la rédaction entend tout, conclusion comprise
+    // 🧪 comptes testeurs : ils voient l'émission de test comme la rédaction, mais avec leur vrai rôle (gratuit ou premium) et aucun droit
+    const voitTests = redaction || estTesteur(c, email);
     const role = !email ? "visiteur" : premium ? "premium" : "gratuit";
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "";
     const cleIp = "ip:" + (await sha("podcast|" + ip)).slice(0, 24);
@@ -253,8 +255,8 @@ Deno.serve(async (req) => {
       if (action === "replay") {
         const { data } = await db.from("pc_emissions").select("*").eq("id", Number(b.id)).eq("statut", "terminee").limit(1);
         e = data?.[0] || null;
-        if (!e || (e.test && !redaction)) return json({ ok: false, why: "émission introuvable" }, 404, h);
-      } else e = await emissionCourante(redaction);
+        if (!e || (e.test && !voitTests)) return json({ ok: false, why: "émission introuvable" }, 404, h);
+      } else e = await emissionCourante(voitTests);
       const limiteS = role === "gratuit" ? c.ecoute.gratuit_s : role === "visiteur" ? c.ecoute.anonyme_s : 0;
       let deja = 0;
       if (e && role === "gratuit") deja = await ecouteDe(e.id, email!);
@@ -281,14 +283,14 @@ Deno.serve(async (req) => {
     }
 
     if (action === "articles") {
-      const e = await emissionCourante(redaction);
+      const e = await emissionCourante(voitTests);
       const [a, o] = await Promise.all([articlesQuestions(e, c), offre()]);
       // pour la prochaine émission : on n'annonce pas celle qui est en train de finir
       return json({ ok: true, role, ...a, prochaine: a.pour === "prochaine" && e?.statut === "direct" ? prochaine(c, null, true) : prochaine(c, e), offre: o }, 200, h);
     }
     if (action === "emissions") {
       let q = db.from("pc_emissions").select("id,titre,date_emission,deroule,debut_reel,fin,chapitres,test").eq("statut", "terminee");
-      if (!redaction) q = q.eq("test", false);
+      if (!voitTests) q = q.eq("test", false);
       const { data } = await q.order("id", { ascending: false }).limit(30);
       return json({ ok: true, role, emissions: (data || []).map((e: Row) => ({ id: e.id, test: !!e.test, titre: e.titre, date: e.date_emission, sommaire: sommaire(e, premium), duree_ms: e.fin && e.debut_reel ? Date.parse(e.fin) - Date.parse(e.debut_reel) : null })) }, 200, h);
     }
@@ -329,7 +331,7 @@ Deno.serve(async (req) => {
 
     // ---------- chat : tous les membres (gratuits compris) ; les visiteurs sont invités à s'inscrire gratuitement
     if (action === "chat_avant") {
-      const e = await emissionCourante(redaction);
+      const e = await emissionCourante(voitTests);
       if (!chatOuvert(e, c)) return json({ ok: true, messages: [] }, 200, h);
       const { data } = await db.from("pc_chat").select("id,membre,prenom,code,premium,texte").eq("emission_id", e!.id).eq("type", "message").eq("statut", "ok").lt("id", Number(b.avant) || 0).order("id", { ascending: false }).limit(40);
       const l = (data || []).reverse();
@@ -337,7 +339,7 @@ Deno.serve(async (req) => {
     }
     if (action === "chat") {
       if (!email) return json({ ok: false, why: "connexion" }, 403, h);
-      const e = await emissionCourante(redaction);
+      const e = await emissionCourante(voitTests);
       if (!chatOuvert(e, c)) return json({ ok: false, why: "Le chat ouvre quelques minutes avant l'émission." }, 409, h);
       const code = (await sha("chat|" + e!.id + "|" + email)).slice(0, 3);
       const mod = (e!.chat_moderation || {}) as Row;
@@ -375,7 +377,7 @@ Deno.serve(async (req) => {
     // ---------- tout ce qui suit : abonnés premium
     if (action === "question" || action === "manitou" || action === "vote_jonathan") {
       if (role !== "premium") return json({ ok: false, why: role === "visiteur" ? "connexion" : "premium" }, 403, h);
-      const e = await emissionCourante(redaction);
+      const e = await emissionCourante(voitTests);
       // le prénom n'est lu à l'antenne que si l'abonné a coché « citer mon prénom » (Jonathan, 06/12) ; sinon jamais nommé.
       // Toujours le prénom de son compte Ghost, jamais un pseudo saisi.
       const pseudo = b.citer_prenom === true && nomMembre ? (propre(nomMembre.split(/\s+/)[0], 24) || null) : null;

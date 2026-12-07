@@ -36,8 +36,10 @@ async function emissionVisee(id?: number): Promise<Row | null> {
 }
 const nettoyerPatch = (p: Row) => {
   // seules les clés de la configuration de l'émission sont acceptées
-  const ok = ["actif", "mode_test", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "chat", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
+  const ok = ["actif", "mode_test", "testeurs", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "chat", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
   const o: Row = {}; for (const k of ok) if (p && p[k] !== undefined) o[k] = p[k];
+  // comptes testeurs : adresses de comptes Posthumain, ou « tg:<id> » pour un compte Telegram non relié ; 12 au plus
+  if (o.testeurs !== undefined) o.testeurs = [...new Set((Array.isArray(o.testeurs) ? o.testeurs : []).map((x: unknown) => String(x).trim().toLowerCase()).filter((x: string) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(x) || /^tg:\d{4,}$/.test(x)))].slice(0, 12);
   if (o.jours) o.jours = (Array.isArray(o.jours) ? o.jours : []).map(Number).filter((d: number) => d >= 0 && d <= 6);
   if (o.heure && !/^\d{1,2}:\d{2}$/.test(String(o.heure))) delete o.heure;
   if (o.duree_min) o.duree_min = Math.max(5, Math.min(60, Number(o.duree_min) || 20));

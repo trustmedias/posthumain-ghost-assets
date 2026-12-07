@@ -81,6 +81,10 @@ export type Perso = {
 export const DEFAUT = {
   actif: false,                         // émissions automatiques (désactivées tant que le pilote n'est pas validé)
   mode_test: true,
+  // 🧪 comptes testeurs (07/12/2026, Jonathan : « je veux essayer en abonné gratuit et en abonné premium ») : adresses de comptes Posthumain
+  // qui voient les émissions de test sur /podcast avec leur VRAI rôle (gratuit, premium), et « tg:<id> » pour un compte Telegram non relié.
+  // Aucun droit de rédaction : ni régie, ni écoute offerte. Sans effet sur une émission publique.
+  testeurs: [] as string[],
   labo: { panne: "", type: "panne", taux: 0.5 },  // 🧪 laboratoire : panne simulée d'une IA, seulement dans les émissions de test (voir le filet à l'œuvre)                      // 🧪 interrupteur unique (06/12/2026) : émissions visibles seulement par la rédaction sur /podcast, sans push ni Telegram ni replay public
   nom: "Le Plateau",
   sous_titre: "Quatre IA rivales débattent de l'actu de Posthumain",
@@ -589,6 +593,10 @@ export async function estChef(email: string | null): Promise<boolean> {
     const { count } = await db.from("wl_equipe").select("email", { count: "exact", head: true });
     return !count && email.toLowerCase() === "jonathan.paiano@outlook.com"; // table vide : jamais enfermé dehors
   } catch { return email.toLowerCase() === "jonathan.paiano@outlook.com"; }
+}
+export function estTesteur(c: Config, email?: string | null, telegramId?: number | null): boolean {
+  const l = ((c as { testeurs?: string[] }).testeurs || []).map((x) => String(x).trim().toLowerCase());
+  return (!!email && l.includes(String(email).toLowerCase())) || (!!telegramId && l.includes("tg:" + telegramId));
 }
 export async function limite(cle: string, action: string, max: number, minutes: number): Promise<boolean> {
   const depuis = new Date(Date.now() - minutes * 60_000).toISOString();
