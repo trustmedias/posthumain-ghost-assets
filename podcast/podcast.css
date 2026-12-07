@@ -632,3 +632,23 @@ button { font: inherit; color: inherit; }
 .pc-flotte { position: absolute; bottom: 14%; z-index: 6; font-size: 26px; pointer-events: none; animation: pc-monte 2.5s ease-out forwards; filter: drop-shadow(0 0 6px rgba(0, 0, 0, .6)); }
 @keyframes pc-monte { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: 1; transform: translate(0, -20px) scale(1.1); } 100% { transform: translate(var(--dx, 0), -170px) scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pc-flotte { animation-duration: .01s; } .pc-reac.pop { animation: none; } }
+
+/* ---------------------------------------------------------------- hors antenne : compte à rebours dans la fenêtre du plateau (07/12/2026) */
+.sc-attente { display: none; position: absolute; top: 4.5%; left: 50%; transform: translateX(-50%); z-index: 9; min-width: 46%; padding: 5px 14px 6px; white-space: nowrap;
+  flex-direction: column; align-items: center; gap: 1px; text-align: center; font-family: var(--mono); pointer-events: none;
+  background: rgba(2, 10, 6, .82); border: 1px solid rgba(0, 241, 112, .55); box-shadow: 0 0 22px rgba(0, 241, 112, .22), inset 0 0 14px rgba(0, 241, 112, .12);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.sc-off .sc-attente { display: flex; }
+.sc-attente::before, .sc-attente::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid #00f170; }
+.sc-attente::before { top: -3px; left: -3px; border-right: 0; border-bottom: 0; } .sc-attente::after { bottom: -3px; right: -3px; border-left: 0; border-top: 0; }
+.sc-at-l { font-size: 9px; letter-spacing: .26em; text-transform: uppercase; color: rgba(0, 241, 112, .75); }
+.sc-at-c { font-size: clamp(20px, 6vw, 36px); font-weight: 700; line-height: 1.1; color: #00f170; letter-spacing: .04em; text-shadow: 0 0 14px rgba(0, 241, 112, .6); font-variant-numeric: tabular-nums; }
+.sc-at-d { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: #bfe9cf; }
+:host([data-mode="light"]) .sc-attente { background: rgba(255, 255, 255, .9); border-color: rgba(0, 129, 62, .6); box-shadow: 0 0 16px rgba(0, 129, 62, .15); }
+:host([data-mode="light"]) .sc-attente::before, :host([data-mode="light"]) .sc-attente::after { border-color: #00813e; }
+:host([data-mode="light"]) .sc-at-l { color: #00813e; } :host([data-mode="light"]) .sc-at-c { color: #006b33; text-shadow: none; } :host([data-mode="light"]) .sc-at-d { color: #3d4a42; }
+.sc-off .sc-onair { color: rgba(150, 175, 160, .55); border-color: rgba(150, 175, 160, .3); }
+.pc-apercu { color: var(--ambre); }
+.sc-off .sc-tc { display: none; }
+@media (max-width: 480px) { .sc-off .sc-rec { font-size: 0; gap: 0; } .sc-off .sc-onair { display: none; } }
+@media (min-width: 640px) { .sc-attente { top: 7%; padding: 8px 20px 9px; } }

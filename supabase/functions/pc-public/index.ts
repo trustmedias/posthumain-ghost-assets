@@ -89,16 +89,19 @@ async function photoJonathan(c: Config): Promise<string | null> {
   cachePhoto = { v, exp: Date.now() + 6 * 3600_000 };
   return v;
 }
-function prochaine(c: Config, e: Row | null, apresFin = false) {
+// apercu : la rédaction voit la date calculée d'après les jours et l'heure réglés, même en mode test ou émissions automatiques
+// coupées (07/12/2026, Jonathan : « on ne voit ni le prochain podcast ni le compte à rebours ») ; le public, lui, ne voit rien d'annoncé.
+function prochaine(c: Config, e: Row | null, apresFin = false, apercu = false) {
   if (e && e.debut && (e.statut === "prete" || e.statut === "preparation")) return { debut: e.debut, titre: e.titre || null, test: !!e.test };
   if (apresFin) return prochaineApres(c, Date.now() + 3600_000); // l'émission du jour se termine : la suivante
-  if (!c.actif || c.mode_test) return null; // en mode test, rien n'est annoncé au public
+  const cache = !c.actif || c.mode_test;
+  if (cache && !apercu) return null; // en mode test, rien n'est annoncé au public
   const [h, m] = String(c.heure || "20:00").split(":").map(Number);
   for (let k = 0; k < 8; k++) {
     const j = jourZurich(new Date(Date.now() + k * 86400e3));
     if (!c.jours.includes(j.wd)) continue;
     const d = zurich(j.y, j.m, j.j, h || 20, m || 0);
-    if (d.getTime() > Date.now() - 10 * 60_000) return { debut: d.toISOString(), titre: null };
+    if (d.getTime() > Date.now() - 10 * 60_000) return { debut: d.toISOString(), titre: null, apercu: cache || undefined };
   }
   return null;
 }
@@ -248,7 +251,7 @@ Deno.serve(async (req) => {
         ok: true, role, redaction, mode_test: redaction ? !!c.mode_test : undefined, serveur: new Date().toISOString(), nom: c.nom, sous_titre: c.sous_titre, jours: c.jours, heure: c.heure,
         pseudo: nomMembre ? nomMembre.split(/\s+/)[0] : "",
         emission: e ? { id: e.id, test: !!e.test, titre: e.titre, statut: e.statut, debut: e.debut, debut_reel: e.debut_reel, fin: e.fin, sommaire: sommaire(e, premium), date: e.date_emission } : null,
-        segments: segs, prochaine: action === "etat" ? prochaine(c, e) : null,
+        segments: segs, prochaine: action === "etat" ? prochaine(c, e, false, redaction) : null,
         ecoute: { limite_s: limiteS, deja_s: deja, bloque },
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
         chat: action === "etat" ? await chatPublic(e, c, email, b.chat_depuis ? Number(b.chat_depuis) : null) : undefined,
