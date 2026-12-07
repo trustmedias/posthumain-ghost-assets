@@ -7332,20 +7332,52 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       labo: q('pcp-lpanne') ? { panne: val('pcp-lpanne'), type: val('pcp-ltype') || 'panne', taux: Math.max(0.1, Math.min(1, num('pcp-ltaux', 50) / 100)) } : c.labo,
     };
   }
+  // conversion MP3 dans le navigateur (07/12/2026) : les fonctions Supabase ne peuvent pas convertir l'audio, c'est l'appareil qui encode
+  // l'intervention en MP3 avant l'envoi, pour qu'elle soit lisible partout et collée dans le fichier de réécoute. lamejs (LGPL, non
+  // modifié) chargé à la demande, version figée ; sans lui, on garde l'enregistrement du navigateur.
+  var PC_LAME = 'https://cdn.jsdelivr.net/npm/@breezystack/lamejs@1.2.7/dist/lamejs.iife.js', pcLameP = null;
+  function pcChargerLame() {
+    if (window.lamejs) return Promise.resolve(true);
+    if (pcLameP) return pcLameP;
+    pcLameP = new Promise(function (ok) { var s = document.createElement('script'); s.src = PC_LAME; s.async = true; s.crossOrigin = 'anonymous'; s.onload = function () { ok(!!window.lamejs); }; s.onerror = function () { pcLameP = null; ok(false); }; document.head.appendChild(s); setTimeout(function () { ok(!!window.lamejs); }, 10000); });
+    return pcLameP;
+  }
+  function pcVersMp3(morceaux, frequence) {
+    var n = 0, i; for (i = 0; i < morceaux.length; i++) n += morceaux[i].length;
+    var brut = new Float32Array(n), o = 0, crete = 0; for (i = 0; i < morceaux.length; i++) { brut.set(morceaux[i], o); o += morceaux[i].length; }
+    for (i = 0; i < n; i++) { var a = Math.abs(brut[i]); if (a > crete) crete = a; }
+    var g = crete > 0 && crete < 0.5 ? Math.min(1.8, 0.9 / crete) : 1, dst = 44100, pas = frequence / dst, m = Math.floor(n / pas), s16 = new Int16Array(m);
+    for (i = 0; i < m; i++) { var x = i * pas, i0 = Math.floor(x), f = x - i0, v0 = brut[i0] || 0, v1 = i0 + 1 < n ? brut[i0 + 1] : v0, v = (v0 + (v1 - v0) * f) * g; v = v > 1 ? 1 : v < -1 ? -1 : v; s16[i] = v < 0 ? v * 0x8000 : v * 0x7fff; }
+    var enc = new window.lamejs.Mp3Encoder(1, dst, 96), parts = [];
+    for (i = 0; i < m; i += 1152) { var b = enc.encodeBuffer(s16.subarray(i, i + 1152)); if (b.length) parts.push(new Uint8Array(b)); }
+    var fin = enc.flush(); if (fin.length) parts.push(new Uint8Array(fin));
+    return new Blob(parts, { type: 'audio/mpeg' });
+  }
   function pcMicroBasculer() {
     var m = S.pcMic;
     if (m) { m.envoyer = true; try { m.rec.stop(); } catch (e) { /* déjà arrêté */ } return; }
     if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Ce navigateur ne peut pas enregistrer le micro.', true); return; }
+    pcChargerLame();
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (flux) {
       var mime = apMime(), rec = new MediaRecorder(flux, mime ? { mimeType: mime, audioBitsPerSecond: 96000 } : undefined), morceaux = [];
+      // son brut en parallèle, pour la conversion MP3 (nœud muet : aucun retour du micro dans les haut-parleurs)
+      var pcm = [], ctxA = null, frequence = 48000;
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext; ctxA = new AC(); frequence = ctxA.sampleRate;
+        var src = ctxA.createMediaStreamSource(flux), proc = ctxA.createScriptProcessor(4096, 1, 1), muet = ctxA.createGain(); muet.gain.value = 0;
+        proc.onaudioprocess = function (ev) { if (S.pcMic) pcm.push(new Float32Array(ev.inputBuffer.getChannelData(0))); };
+        src.connect(proc); proc.connect(muet); muet.connect(ctxA.destination);
+      } catch (e) { ctxA = null; }
       S.pcMic = { rec: rec, t0: Date.now(), envoyer: false, flux: flux };
       rec.ondataavailable = function (e) { if (e.data && e.data.size) morceaux.push(e.data); };
       rec.onstop = function () {
-        var mm = S.pcMic; S.pcMic = null; clearInterval(mm && mm.tic); flux.getTracks().forEach(function (t) { t.stop(); });
+        var mm = S.pcMic; S.pcMic = null; clearInterval(mm && mm.tic); flux.getTracks().forEach(function (t) { t.stop(); }); if (ctxA) { try { ctxA.close(); } catch (e) { /* rien */ } }
         pcRepeindre(); if (S.doc && S.doc.kind === 'studio') paintDoc();
         if (!mm || !mm.envoyer) return;
         var type = rec.mimeType || mime || 'audio/webm', blob = new Blob(morceaux, { type: type }), duree = Date.now() - mm.t0;
         if (blob.size < 2000) { toast('Enregistrement trop court.', true); return; }
+        pcChargerLame().then(function (lame) {
+        if (lame && pcm.length) { try { blob = pcVersMp3(pcm, frequence); type = 'audio/mpeg'; } catch (e) { /* on garde l'enregistrement du navigateur */ } }
         var rd = new FileReader();
         rd.onload = function () {
           toast('📡 Envoi à l’antenne…');
@@ -7353,6 +7385,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
           p.then(function (r) { if (r && r.ok) { toast('🎙️ À l’antenne juste après la réplique en cours.' + (r.texte ? ' Les IA ont compris : « ' + r.texte.slice(0, 80) + ' »' : '')); pcCharger(); } else toast('⚠️ ' + ((r && r.why) || 'Envoi impossible.'), true); });
         };
         rd.readAsDataURL(blob);
+        });
       };
       rec.start(1000);
       S.pcMic.tic = setInterval(function () { if (!S.pcMic) return; if (Date.now() - S.pcMic.t0 > 180000) { pcMicroBasculer(); return; } if (S.doc && S.doc.kind === 'studio' && S.doc.id === 'micro') paintDoc(); }, 1000);
