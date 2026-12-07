@@ -26,13 +26,16 @@ export async function sha(s: string) { return hex(await crypto.subtle.digest("SH
 export const propre = (s: unknown, max: number) => String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
 // chat : filtre sans IA (liens, insultes et haine courantes, appels au harcèlement). Le reste : masquage par la régie.
 const CHAT_LIEN = /(https?:\/\/|www\.|\b[a-z0-9-]{2,}\.(com|fr|net|org|io|ly|gg|me|tv|ch|be|ca|xyz|info|site|link|app)\b|@[a-z0-9_]{3,})/i;
-const CHAT_INTERDIT = new RegExp("\\b(" + [
-  "connard", "connasse", "conne?s?", "encul[eé]+s?", "enculer", "salope?s?", "pute?s?", "putain", "batard", "bâtard", "fdp", "ntm", "nique", "niquer",
-  "pd", "pédé", "tapette", "gouine", "nègre", "negre", "bougnoule?s?", "youpin", "bicot", "raton", "chinetoque",
+// Comparé sur un texte SANS accents ni majuscules (audit du 07/12/2026 : « enculé », « pédé » passaient, \b ne voit pas les lettres
+// accentuées comme des lettres ; « pique-nique » était refusé à cause de « nique »).
+const CHAT_INTERDIT = new RegExp("(?<![a-z0-9])(" + [
+  "connards?", "connasses?", "conne?s?", "encule+s?", "enculer", "enfoires?", "salope?s?", "putes?", "putain", "batards?", "fdp", "ntm", "niquer?", "nique ta",
+  "pd", "pedes?", "tapettes?", "gouines?", "negres?", "bougnoule?s?", "youpins?", "bicots?", "chinetoques?",
   "suicide[- ]?toi", "va crever", "tue[- ]?toi", "kys", "fuck", "shit", "bitch", "nigga", "nigger", "faggot",
-].join("|") + ")\\b", "i");
+].join("|") + ")(?![a-z0-9])", "i");
+const plat = (t: string) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function chatRefus(t: string): string {
-  const s = t.normalize("NFKC").replace(/[0@]/g, (x) => (x === "0" ? "o" : "a")).replace(/1/g, "i").replace(/3/g, "e");
+  const s = plat(t).replace(/[0@]/g, (x) => (x === "0" ? "o" : "a")).replace(/1/g, "i").replace(/3/g, "e").replace(/pique[- ]?niqu/g, "pique_");
   if (CHAT_LIEN.test(t)) return "Pas de lien ni d'adresse dans le chat.";
   if (CHAT_INTERDIT.test(s) || CHAT_INTERDIT.test(s.replace(/[.\-_*]/g, ""))) return "Message refusé : restons courtois.";
   if (/(.)\1{7,}/.test(t)) return "Message refusé : pas de répétitions.";
@@ -109,8 +112,10 @@ export const DEFAUT = {
   moderation: [{ fournisseur: "anthropic", modele: "claude-haiku-5-5" }, { fournisseur: "google", modele: "gemini-3.5-flash-lite" }, { fournisseur: "openai", modele: "gpt-5-mini" }],
   tarifs: {
     "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5], "claude-fable-5-2": [10, 50],
-    "gpt-5-mini": [0.25, 2], "gemini-2.5-flash": [0.3, 2.5], "gemini-3.8-flash": [0.5, 3], "gemini-3.5-flash-lite": [0.1, 0.4], "deepseek-chat": [0.3, 1.2], "_defaut": [1, 5],
+    "gpt-5-mini": [0.25, 2], "gemini-2.5-flash": [0.3, 2.5], "gemini-3.8-flash": [0.75, 3.75], "gemini-3.5-flash-lite": [0.3, 2.5], "deepseek-chat": [0.3, 1.2], "_defaut": [1, 5],
+    // tarifs vérifiés le 07/12/2026 (audit) : Gemini 3.8 Flash était compté 0,5 / 3 $ (vrai prix 0,75 / 3,75 $, doublé au 01/01/2027, voir prix())
     "_voix": 0.08, "_voix_direct": 0.04, // USD pour 1 000 caractères
+    "_transcription_min": 0.007, // USD par minute transcrite (ElevenLabs Scribe, ordre de grandeur)
   } as Record<string, number | number[]>,
   personnages: [
     { id: "opus", nom: "Opus", genre: "m", role: "maitre", fournisseur: "anthropic", modele: "claude-opus-5-5", voix: "R2zfCl7xyI0UyX6zoGu4", gain: 1, emoji: "🎙️", couleur: "#00ff77", marque: "Anthropic",
@@ -178,15 +183,26 @@ export async function cout(emissionId: number | null, usd: number, modele: strin
   try {
     await db.from("wl_couts").insert({ membre: "podcast", usage: "podcast", modele, tokens_in: Math.round(tin), tokens_out: Math.round(tout), cout_eur: Math.round(usd * USD_EUR * 1e5) / 1e5 });
     if (emissionId) {
-      const { data } = await db.from("pc_emissions").select("cout_usd").eq("id", emissionId).limit(1);
-      await db.from("pc_emissions").update({ cout_usd: Math.round((Number(data?.[0]?.cout_usd || 0) + usd) * 1e5) / 1e5 }).eq("id", emissionId);
+      // addition faite par la base (audit du 07/12/2026) : deux voix produites en même temps écrasaient le total l'une de l'autre
+      const { error } = await db.rpc("pc_cout", { p_emission: emissionId, p_usd: Math.round(usd * 1e5) / 1e5 });
+      if (error) {
+        const { data } = await db.from("pc_emissions").select("cout_usd").eq("id", emissionId).limit(1);
+        await db.from("pc_emissions").update({ cout_usd: Math.round((Number(data?.[0]?.cout_usd || 0) + usd) * 1e5) / 1e5 }).eq("id", emissionId);
+      }
     }
   } catch (_) { /* jamais bloquant */ }
 }
 export async function coutMois(): Promise<number> {
+  // somme faite par la base (audit du 07/12/2026) : la lecture ligne à ligne s'arrêtait à 1 000 lignes, le plafond mensuel était sous-estimé
+  try { const { data, error } = await db.rpc("pc_cout_mois"); if (!error && data != null) return Number(data) || 0; } catch (_) { /* repli ci-dessous */ }
   const d = new Date(); const debut = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
-  const { data } = await db.from("wl_couts").select("cout_eur").eq("usage", "podcast").gte("created_at", debut).limit(10000);
-  return Math.round(((data || []).reduce((a: number, r: { cout_eur: number }) => a + Number(r.cout_eur || 0), 0) / USD_EUR) * 100) / 100;
+  let total = 0;
+  for (let k = 0; k < 20; k++) {
+    const { data } = await db.from("wl_couts").select("cout_eur").eq("usage", "podcast").gte("created_at", debut).order("id").range(k * 1000, k * 1000 + 999);
+    for (const r of data || []) total += Number((r as { cout_eur: number }).cout_eur || 0);
+    if (!data || data.length < 1000) break;
+  }
+  return Math.round((total / USD_EUR) * 100) / 100;
 }
 async function pushSid(sid: string, title: string, message: string, url: string) {
   const key = env("WEBPUSHR_KEY"), token = env("WEBPUSHR_TOKEN"); if (!key || !token) return;
@@ -221,7 +237,28 @@ export type IAReponse = { texte: string; refus: boolean; modele: string; usd: nu
 const REFUS = /(je ne (peux|suis pas en mesure de) (pas )?(répondre|parler|discuter|commenter|aborder)|je préfère ne pas|cannot (answer|discuss|help)|can'?t (discuss|talk about)|sorry, that'?s beyond|let'?s talk about something else|parlons d'autre chose|hors de mon champ|我不能|无法回答|超出了我)/i;
 function prix(c: Config, modele: string): [number, number] {
   const t = c.tarifs[modele] || c.tarifs[Object.keys(c.tarifs).find((k) => !k.startsWith("_") && modele.startsWith(k)) || "_defaut"] || [1, 5];
-  return (Array.isArray(t) ? t : [1, 5]) as [number, number];
+  const [pi, po] = (Array.isArray(t) ? t : [1, 5]) as [number, number];
+  // Gemini 3.8 Flash : tarif de lancement jusqu'au 31/12/2026, doublé ensuite (annoncé par Google)
+  return /^gemini-3\.8-flash/.test(modele) && Date.now() >= Date.UTC(2027, 0, 1, 8) ? [pi * 2, po * 2] : [pi, po];
+}
+// Crédits épuisés, clé refusée, facturation bloquée : ce n'est pas une panne passagère, il faut que le rédacteur en chef le sache tout de suite
+const NOMS_F: Record<string, string> = { anthropic: "Anthropic (Opus, Fable, Haiku)", openai: "OpenAI (GPT)", google: "Google (Gemini)", deepseek: "DeepSeek", elevenlabs: "ElevenLabs (les voix)" };
+export const souciDeCompte = (status: number, err: string) => status === 401 || status === 402 || status === 403 || /insufficient|balance|quota|billing|credit|payment|exceeded your|api key|unauthorized/i.test(err || "");
+export async function alerteCompte(f: string, status: number, err: string) {
+  await alerte("compte-" + f, `${NOMS_F[f] || f} refuse les appels`, `${NOMS_F[f] || f} refuse les appels de l'émission (${status || "erreur"} : ${court(err, 160)}). Crédits épuisés, clé invalide ou facturation à régler : à vérifier sur le compte du fournisseur. En attendant, le plateau fait sans cette voix.`);
+}
+// DeepSeek n'a pas de recharge automatique : on lit le solde (gratuit) pour prévenir avant qu'il tombe à zéro
+export async function soldeDeepseek(): Promise<{ ok: boolean; dispo: boolean; usd: number | null; detail: string }> {
+  if (!dispo("deepseek")) return { ok: false, dispo: false, usd: null, detail: "clé absente" };
+  try {
+    const r = await fetch("https://api.deepseek.com/user/balance", { headers: { Authorization: "Bearer " + env("DEEPSEEK_API_KEY"), Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, dispo: false, usd: null, detail: court(j?.error?.message || r.statusText || String(r.status), 120) };
+    const l = (j.balance_infos || []) as { currency: string; total_balance: string }[];
+    const u = l.find((x) => x.currency === "USD"), cny = l.find((x) => x.currency === "CNY");
+    const usd = u ? Number(u.total_balance) : cny ? Math.round(Number(cny.total_balance) * 0.14 * 100) / 100 : null;
+    return { ok: true, dispo: j.is_available !== false, usd, detail: l.map((x) => `${x.total_balance} ${x.currency}`).join(", ") };
+  } catch (e) { return { ok: false, dispo: false, usd: null, detail: court((e as Error)?.message || e, 120) }; }
 }
 const PREFS: Record<string, RegExp[]> = {
   openai: [/^gpt-\d+(\.\d+)?-mini$/, /^gpt-\d+(\.\d+)?$/, /^gpt-4\.1-mini$/, /^gpt-4o-mini$/],
@@ -351,7 +388,10 @@ export async function ia(o: IAOpts): Promise<IAReponse> {
       if (r2.ok) r = r2;
     } catch (_) { /* garde la réponse vide */ }
   }
-  if (!r.ok) return { texte: "", refus: false, modele, usd, erreur: r.err || "erreur " + r.status };
+  if (!r.ok) {
+    if (souciDeCompte(r.status, r.err)) await alerteCompte(o.fournisseur, r.status, r.err);
+    return { texte: "", refus: false, modele, usd, erreur: r.err || "erreur " + r.status };
+  }
   const texte = r.texte;
   return { texte, refus: r.refus || (!o.json && REFUS.test(texte)), modele, usd };
 }
@@ -402,6 +442,7 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
         return { octets: oct, duree_ms: total, type: "audio/mpeg", modele: m, voix: voixEssai, parole };
       }
       derniere = court(JSON.stringify(j?.detail || j), 200);
+      if (r.status === 401 || r.status === 402 || /quota_exceeded|insufficient|credits|payment|invalid_api_key/i.test(derniere)) { await alerteCompte("elevenlabs", r.status, derniere); throw new Error("ElevenLabs : " + derniere); }
       // trop de voix en même temps (limite de requêtes simultanées du forfait) : on patiente et on réessaie le même modèle (test du 06/12)
       if (r.status === 429 && occupe < 6 && resteAvant(limite) > 4000) { occupe++; await attendre(700 + occupe * 600 + Math.round(Math.random() * 400)); mi--; continue; }
       if (/voice/i.test(derniere) && /(not.?found|does not exist|invalid|not available)/i.test(derniere)) { voixEnCause = true; break; } // voix introuvable : essayer une autre voix
@@ -418,20 +459,27 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
   }
   throw new Error("ElevenLabs : " + derniere);
 }
-export async function transcrire(octets: Uint8Array, mime: string): Promise<string> {
+export async function transcrire(octets: Uint8Array, mime: string, dureeMs = 0, emissionId: number | null = null): Promise<string> {
   const fd = new FormData();
   fd.append("file", new Blob([octets as unknown as BlobPart], { type: mime.split(";")[0] || "audio/webm" }), "jonathan." + (/mp4|m4a|aac/.test(mime) ? "m4a" : /mpeg|mp3/.test(mime) ? "mp3" : /ogg/.test(mime) ? "ogg" : "webm"));
   fd.append("model_id", "scribe_v2"); fd.append("language_code", "fr");
   const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", { method: "POST", headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, body: fd, signal: AbortSignal.timeout(90000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("transcription : " + court(j?.detail?.message || j?.detail || r.statusText, 160));
+  const c = await config();
+  await cout(emissionId, (Math.max(5000, dureeMs || octets.length / 8) / 60000) * (Number(c.tarifs._transcription_min) || 0.007), "scribe_v2 (transcription)", 0, 0);
   return String(j.text || "").trim();
 }
 
 // ---------------------------------------------------------------------------- stockage audio
-export const stockageBunny = () => !!(env("BUNNY_STORAGE_ZONE") && env("BUNNY_STORAGE_KEY") && env("BUNNY_CDN_URL"));
+// BUNNY_CDN_URL doit être l'adresse PUBLIQUE de la zone de diffusion (https://….b-cdn.net), jamais l'hôte de stockage (privé : les
+// auditeurs n'entendraient rien). Mal réglée → on n'utilise pas Bunny, tout part chez Supabase (audit du 07/12/2026).
+export const bunnyMalRegle = () => !!env("BUNNY_CDN_URL") && (!/^https:\/\/[a-z0-9.-]+\/?$/i.test(env("BUNNY_CDN_URL")) || /storage\.bunnycdn\.com|bunny\.net\/?$/i.test(env("BUNNY_CDN_URL")));
+export const stockageBunny = () => !!(env("BUNNY_STORAGE_ZONE") && env("BUNNY_STORAGE_KEY") && env("BUNNY_CDN_URL")) && !bunnyMalRegle();
 export async function deposer(chemin: string, octets: Uint8Array, type: string): Promise<string> {
-  if (stockageBunny()) {
+  // seulement les MP3 (les voix du plateau, l'essentiel du trafic) : les enregistrements des auditeurs et du micro (webm, mp4, ogg)
+  // restent chez Supabase, où leur lecture depuis le site est déjà éprouvée
+  if (stockageBunny() && /\.mp3$/i.test(chemin)) {
     const hote = env("BUNNY_STORAGE_HOST") || "storage.bunnycdn.com";
     const r = await fetch(`https://${hote}/${env("BUNNY_STORAGE_ZONE")}/podcast/${chemin}`, { method: "PUT", headers: { AccessKey: env("BUNNY_STORAGE_KEY"), "Content-Type": type }, body: octets as unknown as BodyInit, signal: AbortSignal.timeout(30000) }).catch(() => null);
     if (r && r.ok) return env("BUNNY_CDN_URL").replace(/\/+$/, "") + "/podcast/" + chemin;
@@ -493,15 +541,23 @@ export async function emailDuJeton(token: string): Promise<string | null> {
 }
 export type MembreGhost = { email: string; nom: string; statut: string; premium: boolean };
 const cacheMembres = new Map<string, { m: MembreGhost; exp: number }>();
+// Un direct = une lecture de Ghost par auditeur connecté : on garde le statut 2 min (gratuit : il peut s'abonner pendant l'émission) ou
+// 10 min (premium). Ghost lent ou saturé : le dernier statut connu sert (un abonné premium n'est jamais repassé « gratuit » pour ça).
 export async function membreGhost(email: string): Promise<MembreGhost> {
   const c = cacheMembres.get(email); if (c && c.exp > Date.now()) return c.m;
-  const f = encodeURIComponent(`email:'${email.replace(/'/g, "\\'")}'`);
-  const out = await ghost(`/members/?filter=${f}&limit=1&fields=id,email,name,status`);
-  const g = out?.members?.[0];
-  const statut = g ? String(g.status || "free") : "aucun";
-  const m = { email, nom: String(g?.name || "").slice(0, 120), statut, premium: statut === "paid" || statut === "comped" };
-  cacheMembres.set(email, { m, exp: Date.now() + (m.premium ? 5 : 1) * 60_000 });
-  return m;
+  try {
+    const f = encodeURIComponent(`email:'${email.replace(/'/g, "\\'")}'`);
+    const out = await ghost(`/members/?filter=${f}&limit=1&fields=id,email,name,status`);
+    const g = out?.members?.[0];
+    const statut = g ? String(g.status || "free") : "aucun";
+    const m = { email, nom: String(g?.name || "").slice(0, 120), statut, premium: statut === "paid" || statut === "comped" };
+    if (cacheMembres.size > 4000) for (const k of [...cacheMembres.keys()].slice(0, 1000)) cacheMembres.delete(k);
+    cacheMembres.set(email, { m, exp: Date.now() + (m.premium ? 10 : 2) * 60_000 });
+    return m;
+  } catch (err) {
+    if (c) { c.exp = Date.now() + 60_000; return c.m; }
+    throw err;
+  }
 }
 export async function estChef(email: string | null): Promise<boolean> {
   if (!email) return false;
@@ -580,6 +636,8 @@ export function messagesTelegram(c: Config, e: Record<string, any>, memo?: Recor
       boutons: [bQuestion, [{ texte: "📻 La page de l'émission", url: page }]].filter((l) => l.length) },
     rappel: { texte: `⏰ ${c.nom} commence dans 15 minutes.${titre ? "\n" + titre : ""}\nPréparez vos questions : les IA les lisent en direct.`, boutons: [bEcouter, bQuestion].filter((l) => l.length) },
     debut: { texte: `🔴 C'est parti : ${c.nom} est en direct !${titre ? "\n" + titre : ""}\n\nÉcoutez, réagissez dans le chat et posez vos questions aux IA.`, boutons: [bEcouter, bQuestion].filter((l) => l.length) },
+    annule: { texte: `⚠️ Pas d'émission ${quand === "Ce soir" ? "ce soir" : "aujourd'hui"} finalement : petit souci en coulisses, ${c.nom} est reporté. On vous prévient ici dès que la prochaine émission est programmée.`,
+      boutons: [[{ texte: "▶️ Réécouter les émissions", url: `${SITE}/podcast/?ref=telegram#emissions` }], bQuestion].filter((l) => l.length) },
     fin: { texte: `🎬 ${c.nom} est terminé pour aujourd'hui.${titre ? "\n" + titre : ""}${memo?.moment ? "\n\nLe moment de l'émission : " + court(memo.moment, 220) : ""}\n\nQui a eu le dernier mot ? Le verdict de chaque IA est dans le replay, en entier pour les abonnés premium.`,
       boutons: [[{ texte: "▶️ Réécouter l'émission", url: `${SITE}/podcast/?ref=telegram#emissions` }], bot ? [{ texte: "💬 Une question pour la prochaine", url: bot }] : []].filter((l) => l.length) },
   };

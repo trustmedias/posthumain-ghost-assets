@@ -5,6 +5,7 @@
 import {
   config, cors, court, coutMois, db, deposer, dispo, egal, emailDuJeton, estChef, FONCTIONS, ghost, journal, jourZurich, json, listerModeles,
   nomFichier, parler, plateau, propre, reglage, sauverConfig, secret, SITE, stockageBunny, transcrire, voixDispo, env, zurich, telegramEnvoyer, messagesTelegram,
+  bunnyMalRegle, ia, soldeDeepseek,
 } from "./pc.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -63,6 +64,92 @@ async function publierPage() {
   return { ok: true, commit, url: p ? String(p.url || "").replace("https://the-last-journal.ghost.io", SITE) : null, cree: !ex };
 }
 
+// 🩺 Tout vérifier (audit du 07/12/2026) : un vrai appel à chaque IA du plateau et aux deux juges de la modération, le compte ElevenLabs
+// et chaque voix, le solde DeepSeek (pas de recharge automatique), le stockage (Bunny puis lecture depuis le site), Telegram (webhook,
+// droit de publier dans la chaîne), Ghost, la notification, le budget. Coût : moins d'un centime. Rien n'est publié nulle part.
+type Test = { cle: string; nom: string; ok: boolean; detail: string; ms?: number; info?: boolean };
+async function diagnostic(c: Awaited<ReturnType<typeof config>>) {
+  const t0 = Date.now(), tests: Test[] = [];
+  const mesurer = async (cle: string, nom: string, f: () => Promise<{ ok: boolean; detail: string; info?: boolean }>) => {
+    const t = Date.now();
+    try { const r = await f(); tests.push({ cle, nom, ...r, ms: Date.now() - t }); } catch (err) { tests.push({ cle, nom, ok: false, detail: court((err as Error)?.message || err, 200), ms: Date.now() - t }); }
+  };
+  const ping = (fournisseur: string, modele: string) => async () => {
+    if (!dispo(fournisseur)) return { ok: false, detail: `clé ${fournisseur} absente des secrets Supabase` };
+    const r = await ia({ fournisseur, modele, systeme: "Tu es en plein essai de micro avant une émission de radio. Réponds en français, en six mots au plus.", messages: [{ role: "user", content: "Essai de micro : dis que tu es prêt." }], max: 60, timeoutMs: 25000 });
+    if (r.erreur) return { ok: false, detail: r.erreur };
+    return { ok: !!r.texte, detail: r.texte ? `répond « ${court(r.texte, 60)} » (${r.modele})` : `réponse vide (${r.modele})` };
+  };
+  const tg = (m: string, corps?: Record<string, unknown>) => fetch(`https://api.telegram.org/bot${env("TELEGRAM_PODCAST_BOT_TOKEN")}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps || {}), signal: AbortSignal.timeout(10000) }).then((r) => r.json()).catch(() => ({ ok: false, description: "Telegram injoignable" }));
+  const persos = c.personnages.filter((p) => p.actif !== false);
+  const juges = c.moderation.filter((j) => !persos.some((p) => p.fournisseur === j.fournisseur && p.modele === j.modele)).slice(0, 3);
+  await Promise.all([
+    ...persos.map((p) => mesurer("ia:" + p.id, `${p.nom} (${p.marque}, ${p.modele})`, ping(p.fournisseur, p.modele))),
+    ...juges.map((j) => mesurer("juge:" + j.modele, `Modération (${j.modele})`, ping(j.fournisseur, j.modele))),
+    mesurer("elevenlabs", "ElevenLabs : compte et crédits", async () => {
+      if (!voixDispo()) return { ok: false, detail: "clé ELEVENLABS_API_KEY absente" };
+      const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(12000) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return { ok: false, detail: court(j?.detail?.message || j?.detail || r.statusText, 160) };
+      const reste = Number(j.character_limit || 0) - Number(j.character_count || 0);
+      // une émission de 20 minutes ≈ 18 000 à 25 000 caractères
+      const assez = reste > 30000 || j.can_extend_character_limit === true;
+      return { ok: assez, detail: `${reste.toLocaleString("fr-FR")} caractères restants sur ${Number(j.character_limit || 0).toLocaleString("fr-FR")} (forfait ${j.tier || "?"}${j.status ? ", " + j.status : ""})${j.can_extend_character_limit ? ", dépassement facturé à l'usage activé" : ""}${assez ? "" : " : moins d'une émission et demie d'avance"}` };
+    }),
+    mesurer("voix", "ElevenLabs : les voix du plateau", async () => {
+      if (!voixDispo()) return { ok: false, detail: "clé absente" };
+      const manque: string[] = [];
+      await Promise.all(persos.map(async (p) => { const r = await fetch("https://api.elevenlabs.io/v1/voices/" + encodeURIComponent(p.voix), { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") }, signal: AbortSignal.timeout(12000) }).catch(() => null); if (!r || !r.ok) manque.push(`${p.nom} (${p.voix})`); else await r.body?.cancel(); }));
+      return { ok: !manque.length, detail: manque.length ? "voix introuvable(s) sur le compte : " + manque.join(", ") + " — une autre voix du compte serait prise à la place" : `${persos.length} voix trouvées sur le compte` };
+    }),
+    mesurer("deepseek", "DeepSeek : solde (pas de recharge automatique)", async () => {
+      const s = await soldeDeepseek();
+      if (!s.ok) return { ok: false, detail: s.detail };
+      return { ok: s.dispo && (s.usd == null || s.usd >= 1), detail: `${s.detail || "solde inconnu"}${!s.dispo ? " : compte à sec" : s.usd != null && s.usd < 1 ? " : à recharger bientôt" : " (une émission lui coûte quelques centimes)"}` };
+    }),
+    mesurer("stockage", "Stockage des voix", async () => {
+      if (bunnyMalRegle()) return { ok: false, detail: "BUNNY_CDN_URL ne pointe pas sur la zone de diffusion publique (attendu : https://posthumain-podcast.b-cdn.net) : Bunny est ignoré, tout part chez Supabase" };
+      const oct = new TextEncoder().encode("essai " + new Date().toISOString());
+      const url = await deposer("diagnostic/essai.mp3", oct, "audio/mpeg");
+      const chezBunny = !/supabase\.co\//.test(url);
+      const r = await fetch(url + "?v=" + Date.now(), { headers: { Origin: SITE }, signal: AbortSignal.timeout(12000) });
+      const corsOk = !!r.headers.get("access-control-allow-origin"); await r.body?.cancel();
+      if (!r.ok) return { ok: false, detail: `fichier déposé mais illisible depuis le site (${r.status}) : ${new URL(url).host}` };
+      if (!corsOk) return { ok: false, detail: `fichier lisible mais sans autorisation pour posthumain.com (en-tête CORS absent) : ${new URL(url).host}` };
+      if (stockageBunny() && !chezBunny) return { ok: false, detail: "Bunny a refusé le dépôt (clé ou zone de stockage ?) : repli sur Supabase, ça marche mais la bande passante gratuite est limitée" };
+      return { ok: true, detail: chezBunny ? `Bunny : dépôt et lecture depuis le site OK (${new URL(url).host})` : "Supabase (Bunny non branché) : dépôt et lecture OK", info: !chezBunny };
+    }),
+    mesurer("telegram", "Telegram : bot, webhook, chaîne", async () => {
+      if (!env("TELEGRAM_PODCAST_BOT_TOKEN")) return { ok: !c.telegram.actif, detail: "jeton absent" + (c.telegram.actif ? " alors que Telegram est activé" : " (Telegram non activé)"), info: true };
+      const [me, wh] = await Promise.all([tg("getMe"), tg("getWebhookInfo")]);
+      if (!me?.ok) return { ok: false, detail: "jeton refusé : " + court(me?.description, 120) };
+      const soucis: string[] = [], bons: string[] = ["@" + me.result.username];
+      if (String(wh?.result?.url || "") !== FONCTIONS + "/pc-telegram") soucis.push("webhook non branché (Studio → Paramètres → Brancher le bot)"); else bons.push("webhook branché");
+      if (wh?.result?.last_error_date && Date.now() / 1000 - Number(wh.result.last_error_date) < 3600) soucis.push("dernière erreur du webhook : " + court(wh.result.last_error_message, 100));
+      if (Number(wh?.result?.pending_update_count || 0) > 20) soucis.push(wh.result.pending_update_count + " messages en attente");
+      if (c.telegram.chaine) {
+        const cm = await tg("getChatMember", { chat_id: c.telegram.chaine, user_id: me.result.id });
+        if (!cm?.ok) soucis.push(`chaîne ${c.telegram.chaine} : ${court(cm?.description, 100)}`);
+        else if (cm.result.status !== "administrator" && cm.result.status !== "creator") soucis.push(`le bot n'est pas administrateur de ${c.telegram.chaine}`);
+        else if (cm.result.status === "administrator" && cm.result.can_post_messages === false) soucis.push(`le bot est administrateur de ${c.telegram.chaine} mais sans le droit de publier`);
+        else bons.push(`peut publier dans ${c.telegram.chaine}`);
+      } else soucis.push("aucune chaîne réglée");
+      const { count } = await db.from("pc_telegram").select("telegram_id", { count: "exact", head: true });
+      bons.push(`${count || 0} compte(s) relié(s)`);
+      return { ok: !soucis.length, detail: [...soucis, ...bons].join(" · ") };
+    }),
+    mesurer("ghost", "Ghost (articles, abonnés)", async () => { const o = await ghost("/posts/?limit=1&fields=id,title,published_at&filter=" + encodeURIComponent("status:published") + "&order=published_at%20desc"); const p = o?.posts?.[0]; return { ok: !!p, detail: p ? `dernier article : « ${court(p.title, 70)} »` : "aucun article lu" }; }),
+    mesurer("budget", "Budget", async () => { const m = await coutMois(); return { ok: m < c.budget.mensuel_usd, detail: `${m.toFixed(2)} $ dépensés ce mois-ci sur ${c.budget.mensuel_usd} $ ; plafond par émission : ${c.budget.par_emission_usd} $` }; }),
+  ]);
+  tests.push({ cle: "push", nom: "Notification push (Webpushr)", ok: !!env("WEBPUSHR_KEY") && !!env("WEBPUSHR_TOKEN"), detail: env("WEBPUSHR_KEY") && env("WEBPUSHR_TOKEN") ? (c.push.actif ? "clés présentes, push activée" : "clés présentes (push de l'émission désactivée dans les paramètres)") : "clés absentes", info: true });
+  tests.push({ cle: "mode", nom: "Mode", ok: true, info: true, detail: `${c.mode_test ? "🧪 mode test (émissions visibles seulement par la rédaction, ni push ni Telegram)" : "🔴 mode public"} · émissions automatiques ${c.actif ? "activées" : "désactivées"} · ${c.jours.map((j) => ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"][j]).join(", ")} à ${c.heure}` });
+  const ordre = ["ia:", "juge:", "elevenlabs", "voix", "deepseek", "stockage", "telegram", "ghost", "budget", "push", "mode"];
+  tests.sort((a, b) => ordre.findIndex((k) => a.cle.startsWith(k)) - ordre.findIndex((k) => b.cle.startsWith(k)));
+  const rates = tests.filter((t) => !t.ok && !t.info);
+  await journal(null, rates.length ? "alerte" : "info", `🩺 Vérification complète : ${tests.length - rates.length}/${tests.length} OK${rates.length ? " — à corriger : " + rates.map((t) => t.nom).join(", ") : ""}.`);
+  return { ok: true, tout_ok: !rates.length, tests, ms: Date.now() - t0 };
+}
+
 Deno.serve(async (req) => {
   const h = cors(req.headers.get("origin") || "");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -89,19 +176,17 @@ Deno.serve(async (req) => {
         db.from("pc_journal").select("id,emission_id,niveau,texte,created_at").order("id", { ascending: false }).limit(80),
         db.from("pc_emissions").select("id,date_emission,statut,mode,test,titre,cout_usd,debut,debut_reel,fin,replay_url").order("id", { ascending: false }).limit(20),
         coutMois(),
-        db.from("wl_couts").select("modele,cout_eur").eq("usage", "podcast").gte("created_at", new Date(Date.now() - 31 * 86400e3).toISOString()).limit(20000),
+        db.rpc("pc_couts_modeles", { p_jours: 31 }), // somme faite par la base (la lecture ligne à ligne s'arrêtait à 1 000 lignes)
         reglage("modeles_resolus"),
         e ? db.from("pc_chat").select("id,prenom,code,premium,texte,statut,created_at").eq("emission_id", e.id).eq("type", "message").order("id", { ascending: false }).limit(150) : Promise.resolve({ data: [] }),
       ]);
-      const agg: Record<string, number> = {};
-      for (const r of (parModele.data || []) as Row[]) agg[r.modele || "?"] = (agg[r.modele || "?"] || 0) + Number(r.cout_eur || 0) / 0.92;
       const { count: votes } = e ? await db.from("pc_votes").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("type", "jonathan") : { count: 0 };
       return json({
         ok: true, serveur: new Date().toISOString(), config: c, modeles_resolus: resolus,
-        sante: { anthropic: dispo("anthropic"), openai: dispo("openai"), google: dispo("google"), deepseek: dispo("deepseek"), elevenlabs: voixDispo(), bunny: stockageBunny(), telegram: !!env("TELEGRAM_PODCAST_BOT_TOKEN"), webpushr: !!env("WEBPUSHR_KEY") },
+        sante: { anthropic: dispo("anthropic"), openai: dispo("openai"), google: dispo("google"), deepseek: dispo("deepseek"), elevenlabs: voixDispo(), bunny: stockageBunny(), bunny_mal_regle: bunnyMalRegle(), telegram: !!env("TELEGRAM_PODCAST_BOT_TOKEN"), webpushr: !!env("WEBPUSHR_KEY") },
         plateau: plateau(c).map((p) => p.id),
         emission: e, segments: (segs as Row).data || [], questions: qs.data || [], journal: jr.data || [], emissions: ems.data || [], votes_jonathan: votes || 0, chat: ((chat as Row).data || []).reverse(),
-        couts: { emission: e ? Number(e.cout_usd || 0) : 0, mois, par_modele: Object.entries(agg).map(([modele, usd]) => ({ modele, usd: Math.round(usd * 100) / 100 })).sort((a, b) => b.usd - a.usd) },
+        couts: { emission: e ? Number(e.cout_usd || 0) : 0, mois, par_modele: ((parModele.data || []) as Row[]).map((m) => ({ modele: m.modele, usd: Number(m.usd || 0), appels: Number(m.appels || 0) })) },
       }, 200, h);
     }
     if (action === "reglages") { const cfg = await sauverConfig(nettoyerPatch(b.patch || {})); await journal(null, "info", "Réglages de l'émission modifiés."); return json({ ok: true, config: cfg }, 200, h); }
@@ -183,7 +268,7 @@ Deno.serve(async (req) => {
       const ext = /mp4|m4a|aac/.test(mime) ? "m4a" : /mpeg|mp3/.test(mime) ? "mp3" : /ogg/.test(mime) ? "ogg" : "webm";
       const url = await deposer(nomFichier("e" + e.id + "/jonathan", ext), oct, mime.split(";")[0]);
       let texte = "";
-      try { texte = await transcrire(oct, mime); } catch (err) { await journal(e.id, "alerte", "Transcription du micro impossible : " + court((err as Error)?.message || err, 160)); }
+      try { texte = await transcrire(oct, mime, Number(b.duree_ms) || 0, e.id); } catch (err) { await journal(e.id, "alerte", "Transcription du micro impossible : " + court((err as Error)?.message || err, 160)); }
       await db.from("pc_questions").insert({ emission_id: e.id, source: "jonathan", auteur_nom: "Jonathan", texte: texte || "(intervention de Jonathan, transcription indisponible)", statut: "acceptee", priorite: 10,
         audio_url: url, audio_type: ext === "mp3" ? "mp3" : ext, duree_ms: Math.max(1000, Math.min(180000, Number(b.duree_ms) || 15000)), premium: true });
       await realisateur({ action: "passage", id: e.id });
@@ -220,6 +305,7 @@ Deno.serve(async (req) => {
       }
       return json({ ok: n > 0, envoyes: n, why: n ? undefined : "Le bot n'a pas pu vous écrire (jeton manquant ?)" }, 200, h);
     }
+    if (action === "diagnostic") return json(await diagnostic(c), 200, h);
     if (action === "publier_page") return json(await publierPage(), 200, h);
     if (action === "telegram_brancher") {
       const tok = env("TELEGRAM_PODCAST_BOT_TOKEN");
