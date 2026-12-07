@@ -275,7 +275,7 @@ Deno.serve(async (req) => {
         ecoute: { limite_s: limiteS, deja_s: deja, bloque },
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
         chat: action === "etat" ? await chatPublic(e, c, email, b.chat_depuis ? Number(b.chat_depuis) : null) : undefined,
-        plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "", lie: action === "etat" && email ? await telegramLie(email) : undefined } : null,
+        plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "", canal: /^@\w{4,}$/.test(String(c.telegram.chaine || "")) ? c.telegram.chaine : "", lie: action === "etat" && email ? await telegramLie(email) : undefined } : null,
         regles: { questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
       }, 200, h);
     }
