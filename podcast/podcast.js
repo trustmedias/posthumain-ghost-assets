@@ -81,6 +81,35 @@
   function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', couleur: '#ffb020', marque: 'humain' } : id === 'auditeur' ? { id: 'auditeur', nom: 'Auditeur en ligne', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
   function role() { return (S.d && S.d.role) || 'visiteur'; }
 
+  // ---------------------------------------------------------------- suivi des conversions (07/12/2026)
+  // Une arrivée par visite avec sa provenance (?ref= des liens de l'émission, ?utm_source=, site d'où l'on vient), puis chaque clic sur
+  // un bouton d'abonnement ou de compte gratuit (quel mur, secondes écoutées). Identifiant aléatoire du navigateur, jamais d'IP ; rattaché
+  // au compte dès que la personne est connectée. La régie recoupe avec les abonnements Ghost (Studio → Conversions).
+  var SUIVI = (function () {
+    var vid = LS.get('phpc-vid'), src = '', neuf = false;
+    if (!vid || vid.length < 12) { vid = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24); LS.set('phpc-vid', vid); }
+    try { src = sessionStorage.getItem('phpc-src') || ''; } catch (e) { src = ''; }
+    if (!src) {
+      neuf = true;
+      try { var q = new URLSearchParams(location.search); src = q.get('ref') || q.get('utm_source') || ''; } catch (e) { src = ''; }
+      if (!src && document.referrer) { try { var hote = new URL(document.referrer).hostname.replace(/^www\./, ''); src = /(^|\.)posthumain\.com$|\.ghost\.io$/.test(hote) ? 'site' : hote; } catch (e) { src = ''; } }
+      src = String(src || 'direct').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40) || 'direct';
+      try { sessionStorage.setItem('phpc-src', src); } catch (e) { /* stockage fermé */ }
+    }
+    return { vid: vid, src: src, neuf: neuf };
+  })();
+  function suivre(corps) { api('suivi', Object.assign({ vid: SUIVI.vid, source: SUIVI.src }, corps)); }
+  function suivreClic(bouton, payant) {
+    var e = S.d && S.d.emission, em = P.replay ? P.replay.id : e && e.id, r = role();
+    var sec = r === 'visiteur' ? Number(LS.get(cleAnon()) || 0) : r === 'gratuit' && S.d && S.d.ecoute ? Number(S.d.ecoute.deja_s || 0) + (P.ecouteS || 0) : 0;
+    suivre({ type: 'clic', bouton: bouton, cible: payant ? 'abonnement' : 'compte', emission_id: em || null, secondes: Math.round(sec) });
+  }
+  function lierSuivi() { // une fois par navigateur et par statut : le visiteur qui vient de créer son compte, l'inscrit qui vient de s'abonner
+    var r = role(); if (r === 'visiteur' || (S.d && S.d.redaction)) return;
+    var k = SUIVI.vid + '|' + r; if (LS.get('phpc-lie') === k) return;
+    LS.set('phpc-lie', k); suivre({ type: 'lier' });
+  }
+
   // ---------------------------------------------------------------- lecteur (Web Audio)
   var P = { ctx: null, sortie: null, sources: {}, tampons: {}, segs: [], replay: null, lecture: false, decalage: 0, posBase: 0, ctxBase: 0, tic: null, ecouteS: 0, dernierTic: 0, conclusionVue: false, silence: null };
   function maintenant() {
@@ -1184,6 +1213,7 @@
       var avant = S.d, nbAvant = avant ? (avant.questions || []).length : 0;
       var emChange = !avant || !avant.emission || !r.emission || avant.emission.id !== r.emission.id || avant.emission.statut !== r.emission.statut;
       S.d = r;
+      lierSuivi();
       if (!P.replay) { if (emChange) P.segs = []; fusionner(r.segments || []); }
       var chAvant = C.ouvert; chatRecevoir(r.chat, r.emission && r.emission.id);
       if (chAvant !== C.ouvert) emChange = true; // le chat ouvre ou ferme : on redessine pour lui faire (ou retirer) sa place
@@ -1217,7 +1247,7 @@
   var payantPose = false;
   sh.addEventListener('click', function (ev) {
     var a = ev.target.closest && ev.target.closest('a[data-portal]');
-    if (a) { ev.preventDefault(); fenetre(null); if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } } location.hash = '#/portal/' + a.getAttribute('data-portal'); return; }
+    if (a) { ev.preventDefault(); var dp = a.getAttribute('data-portal'); if (dp === 'signup' || dp === 'account/plans') suivreClic(S.fenetre || 'entete', a.hasAttribute('data-payant')); fenetre(null); if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } } location.hash = '#/portal/' + a.getAttribute('data-portal'); return; }
     var o = ev.target.closest && ev.target.closest('[data-onglet]');
     if (o) { S.onglet = o.getAttribute('data-onglet'); if (S.onglet === 'questions') { S.nouvellesQ = 0; chargerArticles(); } history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
@@ -1327,5 +1357,6 @@
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });
   recharger();
+  if (SUIVI.neuf) suivre({ type: 'arrivee' }); // une arrivée par visite, avec sa provenance
   chargerArticles(); // articles du jour et offre premium (fenêtres d'abonnement), gardés 5 min par le serveur
 })();
