@@ -327,7 +327,10 @@ Deno.serve(async (req) => {
       const enDirect = e?.statut === "direct";
       // présence (07/12/2026) : la page la signale toutes les 30 s ; le réalisateur compte les présents (pc_presence) et publie le nombre
       const pid = String(b.presence || "").replace(/[^a-z0-9]/gi, "").slice(0, 32);
-      if (action === "etat" && pid.length >= 12 && e && (e.statut === "direct" || e.statut === "prete")) await db.from("pc_presence").upsert({ emission_id: e.id, pid, vu_at: new Date().toISOString(), ip: cleIp }, { onConflict: "emission_id,pid" });
+      if (action === "etat" && pid.length >= 12 && e && (e.statut === "direct" || e.statut === "prete")) {
+        const sy = b.synchro && typeof b.synchro === "object" ? { lignes: Math.min(9999, Math.max(0, Number(b.synchro.lignes) || 0)), retards: Math.min(9999, Math.max(0, Number(b.synchro.retards) || 0)), decalees: Math.min(9999, Math.max(0, Number(b.synchro.decalees) || 0)), max_ms: Math.min(600000, Math.max(0, Number(b.synchro.max_ms) || 0)) } : undefined;
+        await db.from("pc_presence").upsert({ emission_id: e.id, pid, vu_at: new Date().toISOString(), ip: cleIp, ...(sy ? { synchro: sy } : {}) }, { onConflict: "emission_id,pid" });
+      }
       // rythme de rafraîchissement demandé à la page pendant le direct : 5 s, espacé quand la salle se remplit (chaque rafraîchissement
       // est une exécution comptée par Supabase : 300 auditeurs à 5 s = 86 000 exécutions par émission de 20 min, à 12 s = 36 000)
       const nAud = Number(e?.auditeurs || 0), rythme = nAud > 300 ? 12 : nAud > 150 ? 9 : nAud > 60 ? 7 : 5;

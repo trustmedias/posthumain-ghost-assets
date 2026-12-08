@@ -157,6 +157,7 @@
         if (!b || !P.lecture || P.sources[s.id]) return;
         var t = maintenant(), quand = P.ctx.currentTime + (deb - t) / 1000, off = 0;
         if (quand < P.ctx.currentTime) { off = (t - deb) / 1000; quand = P.ctx.currentTime; }
+        if (!s.fond) { SY.lignes++; if (off > 1 && Date.now() - (P.reprise || 0) > 20000 && s._recu > deb + 500) { SY.retards++; SY.max_ms = Math.max(SY.max_ms, Math.round(off * 1000)); } } // en retard alors que la page écoutait sans interruption
         if (off >= b.duration - 0.05) return;
         var src = P.ctx.createBufferSource(), g = P.ctx.createGain();
         src.buffer = b; g.gain.value = Math.max(0, Math.min(2, Number(s.volume || 1) * Number(s.gain || 1)));
@@ -199,7 +200,7 @@
     P.ctx.resume().then(function () {
       occupe(btn, false);
       if (P.replay) P.ctxBase = P.ctx.currentTime;
-      P.lecture = true; P.dernierTic = Date.now(); planifier(); dessiner(); sceneBoucle();
+      P.lecture = true; P.dernierTic = Date.now(); P.reprise = Date.now(); planifier(); dessiner(); sceneBoucle();
       if ('mediaSession' in navigator) {
         try { navigator.mediaSession.metadata = new window.MediaMetadata({ title: (S.d && S.d.emission && S.d.emission.titre) || (S.d && S.d.nom) || 'L’émission', artist: 'Posthumain', album: (S.d && S.d.nom) || '' }); } catch (e) { /* rien */ }
         navigator.mediaSession.setActionHandler('pause', function () { arreter(); dessiner(); });
@@ -1251,14 +1252,20 @@
 
   // ---------------------------------------------------------------- chargement et rafraîchissement
   var enCharge = false;
-  function fusionner(liste) { var m = {}; P.segs.forEach(function (s) { m[s.id] = s; }); liste.forEach(function (s) { m[s.id] = s; }); P.segs = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return Date.parse(a.debut) - Date.parse(b.debut); }); var lim = maintenant() - 300000; P.segs = P.segs.filter(function (s) { return Date.parse(s.debut) + Number(s.duree || 0) > lim; }); }
+  // compteur de synchronisation (08/12/2026) : sur chaque téléphone, les répliques arrivées après leur heure (« retards ») et celles
+  // déjà jouées puis déplacées plus tard par le serveur (« décalées » : entendues trop tôt) ; envoyé avec la présence, toutes les 30 s.
+  var SY = { lignes: 0, retards: 0, decalees: 0, max_ms: 0 };
+  function fusionner(liste) { var m = {}; P.segs.forEach(function (s) { m[s.id] = s; }); liste.forEach(function (s) {
+    var v = m[s.id]; s._recu = v && v._recu ? v._recu : maintenant();
+    if (v && v.debut !== s.debut && P.lances && P.lances[s.id] && Date.parse(v.debut) < maintenant() && Date.parse(s.debut) - Date.parse(v.debut) > 500 && !s.fond) SY.decalees++; // déjà entendue à l'ancienne heure
+    m[s.id] = s; }); P.segs = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return Date.parse(a.debut) - Date.parse(b.debut); }); var lim = maintenant() - 300000; P.segs = P.segs.filter(function (s) { return Date.parse(s.debut) + Number(s.duree || 0) > lim; }); }
   function recharger() {
     if (enCharge) return Promise.resolve(); enCharge = true;
     var depuis = P.segs.length && !P.replay ? Date.now() + P.decalage - 20000 : null;
     var corps = depuis ? { depuis: depuis } : {};
     // présence (07/12/2026) : toutes les 30 s, si la page est vue ou si l'on écoute → le compteur d'auditeurs du plateau
     var em0 = S.d && S.d.emission;
-    if (em0 && (em0.statut === 'direct' || em0.statut === 'prete') && (P.lecture || !document.hidden) && Date.now() - (S.presenceAt || 0) > 29000) { corps.presence = pidPresence(); S.presenceAt = Date.now(); }
+    if (em0 && (em0.statut === 'direct' || em0.statut === 'prete') && (P.lecture || !document.hidden) && Date.now() - (S.presenceAt || 0) > 29000) { corps.presence = pidPresence(); S.presenceAt = Date.now(); if (P.lecture) corps.synchro = SY; }
     if (C.dernier && S.d && S.d.emission && C.em === S.d.emission.id) corps.chat_depuis = C.dernier;
     if (S.frais) { corps.frais = true; S.frais = false; }
     return api('etat', corps).then(function (r) {
@@ -1418,7 +1425,7 @@
     var delai = !S.d ? 1500 : P.replay ? 30000 : arme ? 4000 : direct ? (document.hidden && !P.lecture ? 20000 : rythme) : salle ? 8000 : document.hidden ? (proche ? 60000 : 180000) : (proche ? 20000 : 60000); // 1er état pas encore arrivé : on réessaie vite
     setTimeout(function () { (P.replay ? Promise.resolve() : recharger()).then(boucle, boucle); }, delai);
   })();
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !P.replay) recharger(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) P.reprise = Date.now(); if (!document.hidden && !P.replay) recharger(); });
   recharger();
   chargerArticles(); // articles du jour et offre premium (fenêtres d'abonnement), gardés 5 min par le serveur
 })();
