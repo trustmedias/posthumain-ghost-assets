@@ -300,8 +300,8 @@ Deno.serve(async (req) => {
     // comme un membre gratuit factice (charge-N@charge.invalid, jamais cherché dans Ghost) ou un visiteur. Sans le secret : rien ne change.
     let charge = false;
     if (typeof b.charge === "string" && b.charge.length >= 32) {
-      const sc = await memo("secret-cron", 60_000, () => secret("podcast_cron_secret"));
-      if (sc.length >= 32 && b.charge === sc) { charge = true; email = /^charge-\d{1,5}@charge\.invalid$/.test(String(b.charge_email || "")) ? String(b.charge_email) : null; }
+      const sc = await memo("secret-cron", 60_000, () => secret("podcast_cron_secret")), sk = await memo("secret-charge", 60_000, () => secret("podcast_charge_secret")); // clé du tic (pg_net) ou clé réservée au test de charge (GitHub)
+      if ((sc.length >= 32 && b.charge === sc) || (sk.length >= 32 && b.charge === sk)) { charge = true; email = /^charge-\d{1,5}@charge\.invalid$/.test(String(b.charge_email || "")) ? String(b.charge_email) : null; }
     }
     let premium = false, nomMembre = "";
     if (email && !charge) {

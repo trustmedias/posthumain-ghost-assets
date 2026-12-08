@@ -1,0 +1,67 @@
+# Test de charge du Plateau (posthumain.com/podcast), lancé depuis l'extérieur de Supabase.
+# Déclenchement : un envoi (push) sur la branche « essai-charge », dont le fichier charge-config.json donne les réglages,
+# ou à la main (Actions → Test de charge du Plateau → Run workflow). Clé : secret du dépôt PLATEAU_CHARGE (réservée au test).
+# Plusieurs machines GitHub en parallèle (« postes ») ; les résultats sont ajoutés dans essais-charge/ sur la même branche.
+name: Test de charge du Plateau
+on:
+  push:
+    branches: [essai-charge]
+    paths: [charge-config.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: charge-plateau, cancel-in-progress: false }
+jobs:
+  charge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { poste: [0, 1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Réglages
+        id: cfg
+        run: |
+          f=charge-config.json; [ -f "$f" ] || echo '{}' > "$f"
+          echo "auditeurs=$(node -p "Math.ceil((require('./$f').auditeurs||1000)/4)")" >> "$GITHUB_OUTPUT"
+          echo "duree=$(node -p "require('./$f').duree_s||180")" >> "$GITHUB_OUTPUT"
+          echo "rythme=$(node -p "require('./$f').rythme_s||12")" >> "$GITHUB_OUTPUT"
+          echo "chat=$(node -p "Math.ceil((require('./$f').chat_par_min||40)/4)")" >> "$GITHUB_OUTPUT"
+          echo "reac=$(node -p "(require('./$f').reac_par_s||4)/4")" >> "$GITHUB_OUTPUT"
+      - name: Auditeurs simulés
+        env:
+          PLATEAU_CHARGE: ${{ secrets.PLATEAU_CHARGE }}
+          AUDITEURS: ${{ steps.cfg.outputs.auditeurs }}
+          DUREE_S: ${{ steps.cfg.outputs.duree }}
+          RYTHME_S: ${{ steps.cfg.outputs.rythme }}
+          CHAT_PAR_MIN: ${{ steps.cfg.outputs.chat }}
+          REAC_PAR_S: ${{ steps.cfg.outputs.reac }}
+          DECAL: ${{ matrix.poste }}000
+          RESULTAT: resultat-${{ matrix.poste }}.json
+        run: node scripts/charge-plateau.mjs > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resultat-${{ matrix.poste }}
+          path: resultat-${{ matrix.poste }}.json
+  bilan:
+    needs: charge
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: res
+          merge-multiple: true
+      - name: Ranger les résultats sur la branche
+        run: |
+          d=essais-charge; mkdir -p "$d"; n="$d/$(date -u +%Y%m%d-%H%M%S).json"
+          node -e "const fs=require('fs');const l=fs.readdirSync('res').map(f=>JSON.parse(fs.readFileSync('res/'+f)));fs.writeFileSync('$n',JSON.stringify(l,null,1))"
+          git config user.name "charge-plateau"; git config user.email "actions@users.noreply.github.com"
+          cat "$n"
+          [ "$GITHUB_REF_NAME" = "essai-charge" ] || exit 0  # jamais d'écriture sur main
+          git add "$d" && git commit -m "Test de charge : résultats" && git push || echo "rien à enregistrer"
