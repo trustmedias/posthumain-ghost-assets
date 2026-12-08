@@ -12,14 +12,34 @@ import {
 type Row = any;
 const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
 
+// ---------------------------------------------------------------------------- tenir la charge (08/12/2026, Jonathan : « 1 000 simultanés,
+// il faut que ça tienne »). Chaque auditeur demande l'état toutes les 5 à 12 s ; ce qui est le même pour tous (émission, répliques récentes,
+// questions, chat récent, réglages) est lu UNE fois par seconde et demie par instance de la fonction, et les demandes simultanées attendent
+// la même lecture. Ce qui est propre à chacun (son rôle, ses messages « moi », sa limite d'écoute) est appliqué ensuite, en mémoire.
+// Une lecture qui échoue n'est pas gardée : la suivante réessaie.
+const memoire = new Map<string, { exp: number; p: Promise<unknown> }>();
+function memo<T>(cle: string, ms: number, f: () => Promise<T>): Promise<T> {
+  const t = Date.now(), m = memoire.get(cle);
+  if (m && m.exp > t) return m.p as Promise<T>;
+  if (memoire.size > 6000) for (const [k, v] of memoire) if (v.exp <= t) memoire.delete(k);
+  const p = f(); memoire.set(cle, { exp: t + ms, p });
+  p.catch(() => { if (memoire.get(cle)?.p === p) memoire.delete(cle); });
+  return p;
+}
+// mêmes lectures que la base, mais une erreur de la base remonte (jamais mise en cache comme « vide »)
+async function lire<T>(q: PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> { const { data, error } = await q; if (error) throw error; return data; }
+const configMemo = () => memo("config", 5000, () => config());
+const chefMemo = (email: string | null) => email ? memo("chef:" + email, 60_000, () => estChef(email)) : Promise.resolve(false);
+
 // 🧪 Mode test (06/12/2026) : une émission de test n'existe que pour la rédaction (rédacteur en chef vérifié côté serveur) ;
 // le public ne la voit pas, ne l'entend pas, et ses questions restent pour la vraie émission. Même moteur, même page.
 async function emissionCourante(redaction = false): Promise<Row | null> {
-  let q = db.from("pc_emissions").select("*").in("statut", ["direct", "prete", "preparation"]);
-  if (!redaction) q = q.eq("test", false);
-  const { data } = await q.order("id", { ascending: false }).limit(5);
-  const l = data || [];
-  return l.find((e: Row) => e.statut === "direct") || l[0] || null; // le direct d'abord (une émission de test peut se préparer en même temps)
+  return await memo("em:" + redaction, 1500, async () => {
+    let q = db.from("pc_emissions").select("*").in("statut", ["direct", "prete", "preparation"]);
+    if (!redaction) q = q.eq("test", false);
+    const l = (await lire(q.order("id", { ascending: false }).limit(5))) as Row[] || [];
+    return l.find((e: Row) => e.statut === "direct") || l[0] || null; // le direct d'abord (une émission de test peut se préparer en même temps)
+  });
 }
 // Onglet Questions (06/12/2026, Jonathan) : on choisit d'abord l'article, puis on pose sa question.
 // À QUELLE ÉMISSION VA LA QUESTION (bascule automatique, Jonathan 06/12) :
@@ -129,10 +149,19 @@ function sommaire(e: Row, premium: boolean) {
 // émotion du début de la réplique (balise ElevenLabs dans les 80 premiers caractères) : la page anime la tête de robot (07/12/2026)
 const EMO: Record<string, string> = { laughs: "rire", chuckles: "rire", sighs: "lasse", surprised: "surprise", excited: "joie", sarcastic: "malice", curious: "doute", whispers: "chuchote", interrupting: "vif" };
 function emotion(t: string): string | undefined { const m = String(t || "").slice(0, 80).match(/\[(laughs|chuckles|sighs|surprised|excited|sarcastic|curious|whispers|interrupting)\]/i); return m ? EMO[m[1].toLowerCase()] : undefined; }
+const COLS_SEG = "id,ordre,bloc,conclusion,voix,origine,texte,meta,statut,audio_url,duree_ms,debut_prevu";
 async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: number | null, toutes: boolean) {
-  let q = db.from("pc_segments").select("id,ordre,bloc,conclusion,voix,origine,texte,meta,statut,audio_url,duree_ms,debut_prevu").eq("emission_id", e.id).not("debut_prevu", "is", null).in("statut", ["pret", "joue"]).order("debut_prevu").limit(1500);
-  if (depuis && !toutes) q = q.gte("debut_prevu", new Date(depuis - 120_000).toISOString());
-  const { data } = await q;
+  const base = () => db.from("pc_segments").select(COLS_SEG).eq("emission_id", e.id).not("debut_prevu", "is", null).in("statut", ["pret", "joue"]).order("debut_prevu").limit(1500);
+  let data: Row[] | null;
+  if (toutes) data = await memo("rep:" + e.id, 30_000, async () => await lire(base()) as Row[]); // réécoute : l'émission finie ne bouge plus
+  else if (depuis && depuis > Date.now() - 8 * 60_000) {
+    // en direct : les répliques des 10 dernières minutes et celles déjà prêtes pour la suite, lues une fois pour tous
+    const fen = await memo("seg:" + e.id, 1500, async () => await lire(base().gte("debut_prevu", new Date(Date.now() - 10 * 60_000).toISOString())) as Row[]);
+    data = (fen || []).filter((s: Row) => Date.parse(s.debut_prevu) >= depuis - 120_000);
+  } else {
+    let q = base(); if (depuis) q = q.gte("debut_prevu", new Date(depuis - 120_000).toISOString());
+    data = (await q).data; // première visite : toute l'émission, une fois par auditeur
+  }
   const premium = role === "premium";
   return (data || []).filter((s: Row) => toutes || !depuis || Date.parse(s.debut_prevu) + Number(s.duree_ms || 0) >= depuis - 5000).map((s: Row) => {
     const verrou = (s.conclusion && !premium) || (bloque && !premium);
@@ -144,11 +173,19 @@ async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: nu
     };
   });
 }
-async function questionsPubliques(e: Row | null, c: Config, email: string | null) {
+const questionsBrutes = (e: Row | null) => memo("q:" + (e ? e.id : "-"), 2000, async () => {
   let q = db.from("pc_questions").select("id,emission_id,source,auteur_nom,auteur_email,premium,texte,statut,raison,created_at,traitee_at,article_titre,audio_url,voix_antenne").in("source", ["site", "telegram"]).order("created_at", { ascending: false }).limit(60);
   q = e ? q.or(`emission_id.eq.${e.id},emission_id.is.null`) : q.is("emission_id", null);
-  const { data } = await q;
-  const l = (data || []).reverse();
+  return await lire(q) as Row[];
+});
+// ses questions déjà envoyées à cette émission (la page grise « Envoyer » au maximum) ; approximatif au-delà de 60 questions : le serveur tranche
+async function mesQuestions(e: Row | null, email: string | null): Promise<number> {
+  if (!e || !email) return 0;
+  try { return ((await questionsBrutes(e)) || []).filter((x: Row) => x.emission_id === e.id && x.auteur_email === email).length; } catch (_) { return 0; }
+}
+async function questionsPubliques(e: Row | null, c: Config, email: string | null) {
+  const data = await questionsBrutes(e);
+  const l = [...(data || [])].reverse();
   // Une question écartée, un troll ou une question pas encore vérifiée ne sont JAMAIS montrés au public (07/12/2026, Jonathan : une
   // question promotionnelle écartée restait lisible par tout le monde, même sans compte : c'était lui offrir la vitrine qu'on venait de
   // lui refuser). Seul son auteur la voit, avec la raison, le temps de quelques questions ; la rédaction voit tout dans le Studio.
@@ -172,8 +209,7 @@ async function ecouteDe(eId: number, email: string): Promise<number> {
 
 // compte Telegram déjà relié ? (07/12/2026, Jonathan : le bouton « Relier mon compte » restait affiché après coup)
 async function telegramLie(email: string): Promise<boolean> {
-  const { data } = await db.from("pc_telegram").select("telegram_id").eq("email", email).limit(1);
-  return !!data?.[0];
+  return await memo("tg:" + email, 30_000, async () => !!((await lire(db.from("pc_telegram").select("telegram_id").eq("email", email).limit(1))) as Row[])?.[0]);
 }
 // ---------------------------------------------------------------------------- chat en direct (07/12/2026)
 // Ouvert quand l'émission est prête (salle d'attente) et pendant le direct. Pas d'invocation en plus : le chat voyage dans l'« etat »
@@ -183,7 +219,27 @@ const versPublic = (m: Row, email: string | null) => ({ id: m.id, p: m.prenom ||
 async function chatPublic(e: Row | null, c: Config, email: string | null, depuis: number | null) {
   if (!chatOuvert(e, c)) return { ouvert: false };
   const mod = (e!.chat_moderation || {}) as Row;
-  const base = { ouvert: true, max: c.chat.longueur_max, reactions: c.chat.reactions, masques: ((mod.masques || []) as number[]).slice(-200) };
+  const base = { ouvert: true, max: c.chat.longueur_max, intervalle_s: c.chat.intervalle_s, reactions: c.chat.reactions, masques: ((mod.masques || []) as number[]).slice(-200) };
+  // fenêtre récente partagée (messages, réactions, tout statut) : servie en mémoire si elle couvre ce que l'auditeur a déjà reçu
+  const N = 800;
+  const fen = await memo("chat:" + e!.id, 1500, async () => ((await lire(db.from("pc_chat").select("id,membre,prenom,code,premium,texte,type,statut").eq("emission_id", e!.id).order("id", { ascending: false }).limit(N))) as Row[] || []).reverse()).catch(() => null);
+  if (fen) {
+    const complet = fen.length < N, plusAncien = fen.length ? fen[0].id : 0;
+    const der = fen.length ? fen[fen.length - 1].id : 0;
+    if (!depuis) {
+      const tous = fen.filter((x: Row) => x.type === "message" && x.statut === "ok");
+      const l = tous.slice(-30);
+      if (complet || tous.length >= 30) return { ...base, messages: l.map((m: Row) => versPublic(m, email)), dernier: der, plus: l.length === 30 && (tous.length > 30 || !complet) };
+    } else if (complet || depuis >= plusAncien - 1) {
+      const apres = fen.filter((x: Row) => x.id > depuis);
+      const msgs = apres.filter((x: Row) => x.type === "message" && x.statut === "ok").slice(0, 60), reacs = apres.filter((x: Row) => x.type === "reaction").slice(0, 300);
+      const compte: Record<string, number> = {};
+      for (const x of reacs) if (!(email && x.membre === email)) compte[x.texte] = (compte[x.texte] || 0) + 1;
+      const encore = msgs.length === 60 || reacs.length === 300;
+      const dernier = encore ? Math.max(depuis, ...msgs.map((x: Row) => x.id), ...reacs.map((x: Row) => x.id)) : Math.max(depuis, der);
+      return { ...base, messages: msgs.map((x: Row) => versPublic(x, email)), reactions_recues: compte, dernier, encore };
+    }
+  }
   if (!depuis) {
     // première visite : les 30 derniers messages (le reste se charge en remontant, action chat_avant)
     const { data } = await db.from("pc_chat").select("id,membre,prenom,code,premium,texte").eq("emission_id", e!.id).eq("type", "message").eq("statut", "ok").order("id", { ascending: false }).limit(30);
@@ -217,7 +273,7 @@ Deno.serve(async (req) => {
   if (b.action !== "vocal" && brut.length > 16_000) return json({ ok: false, why: "bad_json" }, 400, h);
   const action = String(b.action || "etat");
   try {
-    const c = await config();
+    const c = await configMemo();
 
     // Usine (serveur à serveur, sans donnée privée) : la push du jour est-elle réservée à l'émission ? (jamais deux pushs le même jour)
     if (action === "push_reservee") {
@@ -240,9 +296,9 @@ Deno.serve(async (req) => {
     const email = await emailDuJeton(String(b.token || req.headers.get("authorization") || ""));
     let premium = false, nomMembre = "";
     if (email) {
-      try { const m = await membreGhost(email); premium = m.premium; nomMembre = m.nom; } catch (_) { /* Ghost lent : traité comme gratuit */ }
+      try { const m = await membreGhost(email, b.frais === true); premium = m.premium; nomMembre = m.nom; } catch (_) { /* Ghost lent : traité comme gratuit */ }
     }
-    const redaction = !!email && await estChef(email);
+    const redaction = !!email && await chefMemo(email);
     if (redaction) premium = true; // la rédaction entend tout, conclusion comprise
     // 🧪 comptes testeurs : ils voient l'émission de test comme la rédaction, mais avec leur vrai rôle (gratuit ou premium) et aucun droit
     const voitTests = redaction || estTesteur(c, email);
@@ -278,7 +334,7 @@ Deno.serve(async (req) => {
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
         chat: action === "etat" ? await chatPublic(e, c, email, b.chat_depuis ? Number(b.chat_depuis) : null) : undefined,
         plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "", canal: /^@\w{4,}$/.test(String(c.telegram.chaine || "")) ? c.telegram.chaine : "", lie: action === "etat" && email ? await telegramLie(email) : undefined } : null,
-        regles: { questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
+        regles: { mes_questions: action === "etat" ? await mesQuestions(e, email) : 0, questions_attente_s: Math.max(0, Number((c.questions as Row).attente_s ?? 30)), questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
       }, 200, h);
     }
 
@@ -371,7 +427,7 @@ Deno.serve(async (req) => {
       const prenom = !reaction && b.citer_prenom === true && nomMembre ? (propre(nomMembre.split(/\s+/)[0], 24) || null) : null;
       const { data, error } = await db.from("pc_chat").insert({ emission_id: e!.id, membre: email, prenom, code, premium, type: reaction ? "reaction" : "message", texte }).select("id").limit(1);
       if (error) return json({ ok: false, why: "Message non envoyé, réessayez." }, 500, h);
-      return json({ ok: true, id: data?.[0]?.id, message: reaction ? undefined : versPublic({ id: data?.[0]?.id, membre: email, prenom, code, premium, texte }, email) }, 200, h);
+      return json({ ok: true, id: data?.[0]?.id, attente_s: reaction ? undefined : c.chat.intervalle_s, message: reaction ? undefined : versPublic({ id: data?.[0]?.id, membre: email, prenom, code, premium, texte }, email) }, 200, h);
     }
 
     // ---------- tout ce qui suit : abonnés premium
@@ -389,6 +445,13 @@ Deno.serve(async (req) => {
       }
       const texte = propre(b.texte, c.questions.longueur_max);
       if (action === "question" && texte.length < 8) return json({ ok: false, why: "Votre question est trop courte." }, 400, h);
+      // une question toutes les N s (08/12/2026) : la page grise le bouton avec un compte à rebours ; le serveur tient la même règle
+      if (action === "question") {
+        const attenteQ = Math.max(0, Number((c.questions as Row).attente_s ?? 30)) * 1000;
+        const { data: derQ } = await db.from("pc_questions").select("created_at").eq("auteur_email", email).order("id", { ascending: false }).limit(1);
+        const ecartQ = derQ?.[0] ? Date.now() - Date.parse(derQ[0].created_at) : 1e12;
+        if (ecartQ < attenteQ) return json({ ok: false, why: "Une question à la fois : la suivante dans quelques secondes.", attente_s: Math.ceil((attenteQ - ecartQ) / 1000) }, 429, h);
+      }
       if (await limite("m:" + email, action, action === "manitou" ? 3 : 12, 60) || await limite(cleIp, action, 30, 60)) return json({ ok: false, why: "Trop d'essais : réessayez plus tard." }, 429, h);
       if (action === "manitou") {
         if (!c.manitou.invocation_premium) return json({ ok: false, why: "L'invocation de Fable est fermée." }, 409, h);
@@ -432,7 +495,7 @@ Deno.serve(async (req) => {
         auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2, article_id: art?.id || null, article_titre: art?.titre || null,
         ...(vocal ? { audio_url: vocal.url, audio_type: vocal.type, duree_ms: vocal.duree_ms, transcription: vocal.transcription || null, voix_antenne: voixAntenne, audio_gain: vocal.gain } : {}) }).select("id").limit(1);
       if (error) return json({ ok: false, why: "Enregistrement impossible, réessayez." }, 500, h);
-      return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: !!e && e.statut === "direct" && cible === e.id }, 200, h);
+      return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: !!e && e.statut === "direct" && cible === e.id, attente_s: action === "question" ? Math.max(0, Number((c.questions as Row).attente_s ?? 30)) : undefined }, 200, h);
     }
 
     if (action === "telegram_code") {
