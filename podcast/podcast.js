@@ -263,7 +263,7 @@
     var ABO = {
       premium: ['La suite et la conclusion vous attendent', 'Pour écouter l’émission en entier, la conclusion comprise, passez premium.'],
       conclusion: ['Le verdict du plateau est réservé aux abonnés premium', 'Chaque IA tranche, la réponse de chercheur la plus forte, parfois Fable : c’est la partie que l’abonnement débloque.'],
-      question: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question' : 'Votre compte gratuit ne permet pas de poser une question', 'Les questions au plateau sont réservées aux abonnés premium.' + (S.texte.trim() ? ' Votre question reste ici : vous la retrouverez après votre abonnement.' : '')],
+      question: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question' : 'Votre compte gratuit ne permet pas de poser une question', 'Sur cette page, les questions au plateau sont réservées aux abonnés premium.' + (S.texte.trim() ? ' Votre question reste ici : vous la retrouverez après votre abonnement.' : '') + ' Sinon, posez-la gratuitement à notre bot Telegram (onglet Questions) : il est ouvert à tous, les abonnés premium passent en priorité.'],
       vocal: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question de vive voix' : 'Les questions vocales sont réservées aux abonnés premium', 'Enregistrez votre question, et si vous le voulez, c’est votre voix que tout le monde entendra à l’antenne. Une exclusivité des abonnés premium.'],
       manitou: ['Invoquer Fable est réservé aux abonnés premium', 'Le plus gros modèle d’Anthropic, invoqué rarement parce qu’il coûte une fortune : c’est un privilège d’abonné.'],
       gestes: ['Le plateau vous répond en direct', 'Poser vos questions, invoquer Fable, réclamer Jonathan : c’est réservé aux abonnés premium.'],
@@ -630,7 +630,7 @@
   function gestesHTML() {
     var r = role(), d = S.d || {}, e = d.emission;
     if (!e || e.statut !== 'direct' || P.replay) return '';
-    if (r !== 'premium') return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question au plateau</button><button type="button" class="pc-geste manitou" data-act="abo" data-id="manitou">Invoquer Fable</button></div><p class="pc-astuce">Les questions en direct, l’invocation de Fable et le vote « on veut Jonathan » sont réservés aux abonnés premium.</p>';
+    if (r !== 'premium') return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question au plateau</button><button type="button" class="pc-geste manitou" data-act="abo" data-id="manitou">Invoquer Fable</button></div><p class="pc-astuce">Les questions en direct, l’invocation de Fable et le vote « on veut Jonathan » sont réservés aux abonnés premium. Sans abonnement, posez votre question sur Telegram (onglet Questions).</p>';
     var reste = d.regles ? d.regles.manitou_restant : 0;
     return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question</button>' +
       (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>' + (reste ? 'Invoquer Fable' : 'Fable déjà invoqué') + '</button>' : '') +
@@ -896,7 +896,7 @@
           (S.vocal && S.vocal.audible ? '<label class="pc-case"><input type="checkbox" id="pc-voix"' + (S.voixAntenne ? ' checked' : '') + '><span>Diffuser ma voix à l’antenne (sinon, le plateau lit ma question)</span></label>' : '') +
           '<label class="pc-case"><input type="checkbox" id="pc-nom"' + (S.citerPrenom ? ' checked' : '') + '><span>Le plateau peut citer mon prénom' + (d.pseudo ? ' (« une question de ' + esc(d.pseudo) + ' »)' : '') + '</span></label>' +
           '<div class="ligne"><span class="pc-petit" id="pc-compteur">' + S.texte.length + ' / ' + ((d.regles && d.regles.longueur_max) || 280) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
-          '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Les questions au plateau sont réservées aux abonnés premium.') + '</p></div>';
+          '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Ici, les questions au plateau sont réservées aux abonnés premium. ' + TG_OUVERT) + '</p></div>';
       }
     }
     // Telegram bien visible (07/12/2026, Jonathan : « le logo, tout le monde le reconnaît à vue d'œil »). Le logo est le fichier officiel
@@ -904,9 +904,11 @@
     if (d.telegram && d.telegram.bot) {
       var tgBot = 'https://t.me/' + esc(d.telegram.bot) + '?start=question', tgCanal = d.telegram.canal ? 'https://t.me/' + esc(String(d.telegram.canal).replace(/^@/, '')) : '';
       h += '<div class="pc-tg"><img class="pc-tg-logo" src="https://telegram.org/img/t_logo.svg" width="40" height="40" alt="Telegram" loading="lazy" onerror="this.remove()">' +
-        '<div class="pc-tg-c"><b>Aussi sur Telegram</b><p>Posez votre question au bot' + (tgCanal ? ', et suivez le canal Posthumain pour être prévenu de chaque émission' : '') + '.</p>' +
+        (r === 'premium'
+          ? '<div class="pc-tg-c"><b>Aussi sur Telegram</b><p>Posez aussi vos questions au bot' + (tgCanal ? ', et suivez le canal Posthumain pour être prévenu de chaque émission' : '') + '.</p>'
+          : '<div class="pc-tg-c"><b>Pas abonné premium ? Posez votre question sur Telegram</b><p>Le bot est ouvert à tous, même sans compte : écrivez-lui votre question, deux IA la vérifient, puis elle rejoint la file du direct. Les questions des abonnés premium passent en priorité.' + (tgCanal ? ' Suivez aussi le canal Posthumain pour être prévenu de chaque émission.' : '') + '</p>') +
         '</div><div class="pc-tg-bas"><div class="pc-tg-b">' + (tgCanal ? '<a class="pc-btn pc-tg-canal" href="' + tgCanal + '" target="_blank" rel="noopener">Suivre le canal Posthumain</a>' : '') + '<a class="pc-btn secondaire" href="' + tgBot + '" target="_blank" rel="noopener">Écrire au bot</a>' +
-        (r === 'visiteur' ? '' : d.telegram.lie ? '' : '<button type="button" class="pc-btn secondaire" data-act="relier-telegram">Relier mon compte</button>') + '</div>' +
+        (r !== 'premium' || d.telegram.lie ? '' : '<button type="button" class="pc-btn secondaire" data-act="relier-telegram">Relier mon compte</button>') + '</div>' +
         (r !== 'visiteur' && d.telegram.lie ? '<p class="pc-tg-ok">✓ compte relié' + (r === 'premium' ? ' : vos questions envoyées au bot passent en priorité' : '') + '</p>' : r === 'premium' ? '<p class="pc-petit">Reliez votre compte : vos questions envoyées au bot passeront en priorité.</p>' : '') +
         '</div></div>';
     }
@@ -939,6 +941,7 @@
       (d.jours ? '<p class="pc-gris">Diffusion : ' + esc(d.jours.map(function (j) { return JOURS[j]; }).join(' et ')) + ' à ' + esc(String(d.heure || '').replace(':', ' h ')) + '.</p>' : '') + '</section>';
   }
   // ---------------------------------------------------------------- À PROPOS (06/12/2026, dictée par Jonathan) : la page qui présente
+  var TG_OUVERT = 'Pas abonné premium ? Posez votre question sur Telegram : le bot est ouvert à tous, même sans compte, et les questions des abonnés premium passent en priorité.'; // gratuits et anonymes : le bot Telegram (07/12/2026, Jonathan : « les gens ne comprennent pas »)
   // le Plateau (son idée, comment ça marche, le casting, pourquoi c'est réservé aux abonnés, les IA peuvent se tromper) + FAQ.
   // Adresse à partager : posthumain.com/podcast/#apropos (newsletter de lancement, médias). Le plateau en direct sert d'illustration.
   function vueApropos() {
@@ -957,7 +960,7 @@
       ['Ce sont vraiment des IA ?', '<p>Oui. Chaque réplique est écrite pendant l’émission par le vrai modèle qu’elle représente, puis lue par une voix de synthèse. Quand une IA refuse de répondre ou se bloque, c’est un vrai blocage.</p><p>La seule voix humaine, c’est celle de Jonathan, quand il intervient depuis la régie.</p>'],
       ['Les IA peuvent-elles se tromper ?', '<p>Oui. Elles peuvent mal retenir un chiffre, confondre deux choses ou affirmer quelque chose avec trop d’assurance. Ce qui fait foi, ce sont les articles de Posthumain, sourcés et relus : l’émission est une discussion autour d’eux, pas une source.</p>'],
       ['Pourquoi c’est réservé aux abonnés premium ?', '<p>Parce que ce n’est pas gratuit pour nous : chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse. C’est grâce aux abonnements que nous pouvons proposer ce genre d’expérience.</p><p>Sans compte, vous écoutez les premières minutes ; avec un compte gratuit, un peu plus. L’émission en entier, la conclusion, les questions au plateau et l’invocation de Fable sont pour les abonnés premium.</p>'],
-      ['Comment poser une question ?', '<p>Dans l’onglet Questions : choisissez l’article, puis écrivez votre question ou enregistrez-la à voix haute (abonnés premium). Si vous cochez la case prévue, c’est votre voix que l’on entend à l’antenne, comme un appel à la radio ; sinon, le plateau lit votre question.</p><p>Ensuite, envoyez. Pendant le direct, elle passe à l’antenne ; sinon, elle est gardée pour la prochaine émission. Dans les toutes dernières minutes du direct, les questions sont closes.</p><p>Deux IA vérifient chaque question. Votre prénom n’est cité que si vous cochez la case prévue.</p>'],
+      ['Comment poser une question ?', '<p>Dans l’onglet Questions : choisissez l’article, puis écrivez votre question ou enregistrez-la à voix haute (abonnés premium). Si vous cochez la case prévue, c’est votre voix que l’on entend à l’antenne, comme un appel à la radio ; sinon, le plateau lit votre question.</p><p>Ensuite, envoyez. Pendant le direct, elle passe à l’antenne ; sinon, elle est gardée pour la prochaine émission. Dans les toutes dernières minutes du direct, les questions sont closes.</p><p>Pas abonné premium ? Posez votre question à notre bot Telegram (lien dans l’onglet Questions) : il est ouvert à tous, même sans compte, et les questions des abonnés premium y passent en priorité.</p><p>Deux IA vérifient chaque question. Votre prénom n’est cité que si vous cochez la case prévue.</p>'],
       ['Qui est Fable ?', '<p>Le modèle le plus puissant d’Anthropic… et le plus cher. Il n’intervient que rarement : les autres IA le surnomment entre elles « le Grand Manitou ». Un abonné premium peut l’invoquer une fois par émission.</p>'],
       ['Où réécouter les émissions ?', '<p>Dans l’onglet Émissions, juste après chaque direct.</p>'],
     ];
