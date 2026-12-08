@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   const decal = Math.max(0, Math.min(90000, Number(b.decal) || 0)); // numéros des faux membres : une plage par invocation
   const fin = Date.now() + duree;
 
-  const temps: Record<string, number[]> = {}, codes: Record<string, number> = {};
+  const temps: Record<string, number[]> = {}, codes: Record<string, number> = {}, erreurs: Record<string, number> = {};
   let emissionId = 0;
   async function appel(type: string, corps: Record<string, unknown>): Promise<string> {
     const t0 = Date.now();
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     try {
       const r = await fetch(PUBLIC, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://posthumain.com" }, body: JSON.stringify({ ...corps, charge: sc }), signal: AbortSignal.timeout(20000) });
       st = r.status; txt = await r.text();
-    } catch (_) { st = 0; }
+    } catch (err) { st = 0; const m = String((err as Error)?.message || err).slice(0, 90); erreurs[m] = (erreurs[m] || 0) + 1; }
     (temps[type] ||= []).push(Date.now() - t0);
     codes[type + ":" + st] = (codes[type + ":" + st] || 0) + 1;
     return txt;
@@ -92,5 +92,5 @@ Deno.serve(async (req) => {
 
   const resume: Record<string, unknown> = {};
   for (const [t, l] of Object.entries(temps)) resume[t] = { appels: l.length, med_ms: centile(l, 50), p95_ms: centile(l, 95), p99_ms: centile(l, 99), max_ms: Math.max(...l) };
-  return new Response(JSON.stringify({ ok: true, n, duree_s: duree / 1000, rythme_s: rythme / 1000, resume, codes }), { headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, n, duree_s: duree / 1000, rythme_s: rythme / 1000, resume, codes, erreurs }), { headers: { "Content-Type": "application/json" } });
 });
