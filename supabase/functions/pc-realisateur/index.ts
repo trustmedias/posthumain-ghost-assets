@@ -110,7 +110,7 @@ export const SEUIL_PROCHES = 0.75;
 function questionsNumerotees(qs: Em[]): string {
   return qs.map((q: Em, i: number) => {
     const qui = q.auteur_nom || (q.source === "telegram" ? (q.premium ? "un abonné premium sur Telegram (aucun prénom à citer)" : "un auditeur sur Telegram (aucun prénom à citer)") : q.premium ? "un abonné premium anonyme (aucun prénom à citer)" : "un auditeur anonyme (aucun prénom à citer)");
-    const proche = qs.findIndex((o: Em, j: number) => j !== i && ressemblance(q.texte, o.texte) >= SEUIL_PROCHES);
+    let proche = -1; try { proche = qs.findIndex((o: Em, j: number) => j !== i && ressemblance(q.texte, o.texte) >= SEUIL_PROCHES); } catch (_) { /* jamais bloquant : sans rapprochement */ }
     return `  ${i + 1}. ${qui}${q.article_titre ? ` (sur « ${court(q.article_titre, 100)} »)` : ""} : ${court(q.texte, 280)}${proche >= 0 ? ` [presque identique à la question ${proche + 1}]` : ""}`;
   }).join("\n");
 }
@@ -947,7 +947,8 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
       return true;
     }
     // questions écrites presque identiques en attente : lues ensemble (celle-ci est la prioritaire : premium d'abord, puis la plus ancienne)
-    const proches = qs.filter((x: Em) => x.id !== q.id && x.statut === "acceptee" && (x.source === "site" || x.source === "telegram") && !(x.audio_url && x.voix_antenne) && ressemblance(q.texte, x.texte) >= SEUIL_PROCHES).slice(0, 2);
+    let proches: Em[] = [];
+    try { proches = qs.filter((x: Em) => x.id !== q.id && x.statut === "acceptee" && (x.source === "site" || x.source === "telegram") && !(x.audio_url && x.voix_antenne) && ressemblance(q.texte, x.texte) >= SEUIL_PROCHES).slice(0, 2); } catch (_) { proches = []; } // jamais bloquant : la question passe seule, comme avant
     if (proches.length) {
       const quiDe = (x: Em) => x.auteur_nom || (x.source === "telegram" ? (x.premium ? "un abonné premium sur Telegram" : "un auditeur sur Telegram") : x.premium ? "un autre abonné premium (anonyme : aucun prénom)" : "un auditeur");
       const autres = proches.map((x: Em) => `de ${quiDe(x)} : « ${court(x.texte, 280)} »`).join(" ; et ");
