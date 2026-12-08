@@ -10,6 +10,9 @@
 //    (Message Batches : moitié prix, aucune limite de durée pour la fonction).
 //  - tic (pg_cron toutes les 2 minutes, secret relecture_cron_secret de wl_reglages) : lit les lots terminés, reprend un tour
 //    interrompu (pause_turn), enregistre le résultat (statut « prete ») et prévient le rédacteur en chef (notification).
+//  - Liens (08/12/2026, liens.ts) : au lancement, le lab ouvre lui-même chaque lien de source (Supabase, Europe, sans cache, sans IA) ;
+//    les liens morts ou en panne sont signalés au Correcteur (qui propose un remplaçant) et dans l'écran de validation. Jamais bloquant.
+//    Diagnostic gratuit (secret du tic) : action diag_liens { post_id }.
 //  - valider { id, corrections, insertions, titre, extrait, meta_title, meta_description } : applique les corrections choisies au
 //    Lexical ACTUEL du brouillon (un bloc modifié entre-temps n'est pas écrasé) et l'enregistre dans Ghost (statut inchangé : brouillon).
 //    Aucun HTML n'est envoyé à Ghost : les encarts d'abonnement, cartes d'amorce, vidéo et graphiques repartent tels quels.
@@ -25,6 +28,7 @@ import { equipe, parEmail, type Membre } from "./equipe.ts";
 import { contexteKb } from "./kb.ts";
 import { blocsPayants, extraitGuide, marquerCoupure, messageConversion, normaliserCoupure, OUTIL_CONVERSION, poserCoupure, raisonRefus, systemeConversion } from "./premium.ts";
 import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, normaliserCorrections, remplacerImage, remplacerLegende } from "./blocs.ts";
+import { estProbleme, type Lien, noteLiensPourIA, urlsSources, verifierLiens } from "./liens.ts";
 import { bilan, changementsHumains, changementsIA, mapperVerdict, messageJuge, nbChangementsJournaliste, type Ordre, OUTIL_VERDICT, type Revision, systemeJuge, textesDe } from "./comparaison.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -219,7 +223,9 @@ async function messageInitial(p: any, blocs: Bloc[]) {
     "og_title / twitter_title : " + [p.og_title, p.twitter_title].filter(Boolean).join(" / ") || "(vides)", "Visibilité : " + p.visibility + (["paid", "tiers"].includes(p.visibility) ? " → ARTICLE PREMIUM" : " → article non premium"),
     "Tags : " + tags.join(", "), "Créé le : " + p.created_at, "Date du jour : " + new Date().toISOString().slice(0, 10), "", "BLOCS DE L'ARTICLE :"].join("\n");
   // deno-lint-ignore no-explicit-any
-  const contenu: any[] = [{ type: "text", text: entete + "\n" + blocs.map(blocPourIA).join("\n\n") }];
+  // liens morts ou en panne vus par la vérification directe du lab (liens.ts) : rien n'est ajouté s'il n'y en a pas
+  const noteLiens = noteLiensPourIA(Array.isArray(p.liens) ? p.liens : null);
+  const contenu: any[] = [{ type: "text", text: entete + "\n" + blocs.map(blocPourIA).join("\n\n") + (noteLiens ? "\n\n" + noteLiens : "") }];
   const figs = blocs.filter((b) => b.t === "protege" && b.src && (b.genre === "graphique" || b.genre === "image")).sort((a, b) => (a.genre === "graphique" ? 0 : 1) - (b.genre === "graphique" ? 0 : 1)).slice(0, 8);
   for (const f of figs) {
     const img = await imageB64(String(f.src));
@@ -431,8 +437,11 @@ async function lancer(postId: string, qui: string, auto = false, essai = false) 
   if (blocs.filter((b) => b.t !== "protege").length < 3) throw new Error("article trop court ou illisible pour une relecture");
   const s = await texteSkill();
   const kb = (await contexteKb(db, "redaction", String(p.title || "")).catch(() => ({ texte: "" }))).texte;
-  const messages = [{ role: "user", content: await messageInitial(p, blocs) }];
-  const meta = { titre: p.title || "", extrait: p.custom_excerpt || "", meta_title: p.meta_title || "", meta_description: p.meta_description || "", visibilite: p.visibility, statut: p.status,
+  // 08/12/2026 : chaque lien de source est ouvert directement par le lab (sans cache, depuis l'Europe) avant la relecture. Jamais bloquant.
+  let liens: Lien[] | null = null;
+  try { const bs = blocs.find((b) => b.t === "sources"); if (bs) liens = await verifierLiens(urlsSources(String(bs.html || "")), { plafond: 25000 }); } catch (_) { liens = null; }
+  const messages = [{ role: "user", content: await messageInitial({ ...p, liens }, blocs) }];
+  const meta = { ...(liens ? { liens, liens_le: new Date().toISOString() } : {}), titre: p.title || "", extrait: p.custom_excerpt || "", meta_title: p.meta_title || "", meta_description: p.meta_description || "", visibilite: p.visibility, statut: p.status,
     og_title: p.og_title || "", twitter_title: p.twitter_title || "", image: p.feature_image || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, apercu: p.uuid ? SITE + "/p/" + p.uuid + "/" : "", skill: await reglage("relecture_skill_version"), ...(essai ? { essai: true } : {}) };
   const { data: row, error } = await db.from("wl_relectures").insert({ post_id: p.id, titre: p.title || "", statut: "en_cours", auto, lance_par: qui, post_maj: p.updated_at, blocs, meta }).select("id").limit(1);
   if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
@@ -445,6 +454,30 @@ async function lancer(postId: string, qui: string, auto = false, essai = false) 
     throw e;
   }
   return { ok: true, id };
+}
+
+// ---------- Liens des sources (liens.ts, 08/12/2026) ----------
+// Bilan affiché dans l'écran de validation : liens vérifiés au lancement + liens que le Correcteur a ajoutés ou remplacés (vérifiés
+// à leur tour ; un remplaçant qui ne s'ouvre pas devient une alerte sur la correction des sources). Jamais bloquant : null si rien.
+// deno-lint-ignore no-explicit-any
+async function bilanLiens(row: any, corrections: { bloc: number; html?: string; alertes?: string[] }[]) {
+  try {
+    const avant: Lien[] | null = Array.isArray(row.meta?.liens) ? row.meta.liens : null;
+    const cs = corrections.find((c) => !!c.html && ((row.blocs || []) as Bloc[]).some((b) => b.i === c.bloc && b.t === "sources"));
+    let nouveaux: Lien[] = [];
+    if (cs) {
+      const connus = new Set((avant || []).map((l) => l.url));
+      const aVoir = urlsSources(String(cs.html)).filter((s) => !connus.has(s.url));
+      if (aVoir.length) nouveaux = (await verifierLiens(aVoir, { plafond: 25000 })) || [];
+      const pb = nouveaux.filter(estProbleme);
+      if (pb.length) cs.alertes = (cs.alertes || []).concat(pb.map((l) => "lien proposé qui ne s'ouvre pas : source " + l.n + " (" + l.domaine + ", " + l.detail + ")"));
+    }
+    if (!avant && !nouveaux.length) return null;
+    const garder = (l: Lien) => ({ n: l.n, url: l.url, domaine: l.domaine, etat: l.etat, detail: l.detail });
+    return { le: row.meta?.liens_le || "", total: (avant || []).length, ouverts: (avant || []).filter((l) => l.etat === "ok").length,
+      proteges: (avant || []).filter((l) => l.etat === "protege").length, problemes: (avant || []).filter((l) => estProbleme(l) || l.etat === "a_verifier").map(garder),
+      nouveaux: nouveaux.length, nouveaux_problemes: nouveaux.filter(estProbleme).map(garder) };
+  } catch (_) { return null; }
 }
 
 // ---------- Suivi des lots (tic) ----------
@@ -493,7 +526,9 @@ async function terminer(row: any, msg: any) {
   // deno-lint-ignore no-explicit-any
   const liste = (v: any, n2: number, max: number) => (Array.isArray(v) ? v : []).map((x) => court(x, max)).filter(Boolean).slice(0, n2);
   const nbFetch = contenu.filter((c) => c.type === "server_tool_use" && c.name === "web_fetch").length;
+  const liensRes = await bilanLiens(row, n.corrections);
   const resultat = {
+    ...(liensRes ? { liens: liensRes } : {}),
     resume: court(o.resume, 800), type_article: o.type_article === "premium" ? "premium" : "actu",
     titre: champ(o.titre, m.titre || "", 200), titres_autres: liste(o.titre && o.titre.autres, 3, 200), titre_raison: court(o.titre && o.titre.raison, 400),
     extrait: champ(o.extrait, m.extrait || "", 300), meta_title: champ(o.meta_title, m.meta_title || "", 300), meta_description: champ(o.meta_description, m.meta_description || "", 300),
@@ -1028,7 +1063,7 @@ Deno.serve(async (req) => {
   let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
   try {
     // pg_cron : suivi des lots + relecture automatique ; diagnostics (secret du réglage relecture_cron_secret)
-    if (["tic", "diag_blocs", "diag_outils", "essai", "essai_conversion", "direct_resultat", "essai_comparaison", "diag_revisions", "essai_graphique"].includes(b.action)) {
+    if (["tic", "diag_blocs", "diag_outils", "essai", "essai_conversion", "direct_resultat", "essai_comparaison", "diag_revisions", "essai_graphique", "diag_liens"].includes(b.action)) {
       const s = await reglage("relecture_cron_secret");
       if (!s || String(b.secret || "") !== s) return out({ ok: false, why: "unauthorized" }, 401);
       if (b.action === "direct_resultat") return out(await recevoirDirect(b));
@@ -1041,6 +1076,9 @@ Deno.serve(async (req) => {
       if (b.action === "essai_conversion") return out(await lancerConversion(String(b.post_id || ""), "essai", true));
       // ⚖️ comparaison : diagnostic gratuit de l'historique d'un article (aucun appel à Claude), puis essai de bout en bout
       if (b.action === "diag_revisions") return out(await diagRevisions(String(b.post_id || "")));
+      // 🔗 liens des sources d'un article, vérifiés comme au lancement d'une relecture (aucun appel à Claude, rien n'est écrit)
+      if (b.action === "diag_liens") { const p = await lirePost(String(b.post_id || "")); const bs = extraireBlocs(p.lexical).find((x) => x.t === "sources");
+        return out({ ok: true, titre: p.title, liens: bs ? await verifierLiens(urlsSources(String(bs.html || "")), { plafond: 25000 }) : [] }); }
       if (b.action === "essai_comparaison") return out(await comparer(String(b.post_id || ""), "essai"));
       if (b.action === "essai_graphique") {
         const { data } = await db.from("wl_relectures").select("id,meta,graphes").eq("id", Number(b.id)).limit(1);

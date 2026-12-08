@@ -3855,6 +3855,16 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       (gr.length ? '<span class="tag">📊 ' + gr.length + ' graphique(s) : ' + cpt(gr, 'juste') + ' ✅' + (cpt(gr, 'imprecision') ? ', ' + cpt(gr, 'imprecision') + ' 🟡' : '') + (cpt(gr, 'faute') ? ', ' + cpt(gr, 'faute') + ' 🔴' : '') + '</span>' : '') + '</div>';
     var av = (R.a_verifier || []);
     if (av.length) h += '<div class="if-n"><b>👀 À vérifier vous-même</b><ul class="mb-ul">' + av.map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul></div>';
+    // liens des sources ouverts directement par le lab, sans cache, depuis l'Europe (08/12/2026 : wl-relecture/liens.ts)
+    var LK = R.liens;
+    if (LK && (LK.total || LK.nouveaux)) {
+      var lkPb = (LK.problemes || []), lkNv = (LK.nouveaux_problemes || []);
+      var lkEt = { mort: '❌ page introuvable', panne: '❌ site en panne', a_verifier: '🟡 à ouvrir à la main' };
+      var lkRemp = function (n) { var y = sa.filter(function (z) { return Number(z.n) === Number(n); })[0]; return y && (y.verdict === 'remplacee' || y.verdict === 'retiree') ? ' — le Correcteur propose un remplacement (carte des sources)' : ' — à remplacer'; };
+      var lkLi = function (l, neuf) { return '<li>' + (neuf ? 'Nouveau lien proposé, ' : '') + 'source ' + esc(String(l.n)) + ' · <a href="' + url(l.url) + '" target="_blank" rel="noopener">' + esc(l.domaine || l.url) + '</a> : ' + (lkEt[l.etat] || esc(l.etat)) + ' (' + esc(l.detail || '') + ')' + (neuf ? '' : (l.etat === 'a_verifier' ? '' : esc(lkRemp(l.n)))) + '</li>'; };
+      if (lkPb.length || lkNv.length) h += '<div class="if-n"><b>🔗 Liens qui ne s’ouvrent pas</b><div class="cz-s">Vérifiés directement depuis l’Europe, sans copie en cache' + (LK.le ? ', ' + esc(when(LK.le)) : '') + '.</div><ul class="mb-ul">' + lkPb.map(function (l) { return lkLi(l, false); }).join('') + lkNv.map(function (l) { return lkLi(l, true); }).join('') + '</ul></div>';
+      else if (LK.total) h += '<p class="cz-s">🔗 Liens vérifiés depuis l’Europe : ' + LK.ouverts + '/' + LK.total + ' s’ouvrent' + (LK.proteges ? ', ' + LK.proteges + ' protégé(s) contre les robots (normal)' : '') + (LK.nouveaux ? ' · ' + LK.nouveaux + ' nouveau(x) lien(s) proposé(s) vérifié(s)' : '') + '.</p>';
+    }
     // vitrine
     var opts = [['avant', m.titre || x.titre, 'titre actuel']];
     if (R.titre) opts.push(['nouveau', R.titre.nouveau, 'proposé']);
