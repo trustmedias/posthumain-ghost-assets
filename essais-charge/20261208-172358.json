@@ -1,0 +1,254 @@
+[
+ {
+  "quand": "2026-12-08T17:23:44.270Z",
+  "auditeurs": 5,
+  "duree_s": 30,
+  "rythme_s": 12,
+  "emission_vue": null,
+  "resume": {
+   "reaction": {
+    "appels": 28,
+    "med_ms": 194,
+    "p95_ms": 748,
+    "p99_ms": 1288,
+    "max_ms": 1288
+   },
+   "arrivee": {
+    "appels": 5,
+    "med_ms": 665,
+    "p95_ms": 2588,
+    "p99_ms": 2588,
+    "max_ms": 2588
+   },
+   "chat": {
+    "appels": 3,
+    "med_ms": 59,
+    "p95_ms": 61,
+    "p99_ms": 61,
+    "max_ms": 61
+   },
+   "etat": {
+    "appels": 7,
+    "med_ms": 173,
+    "p95_ms": 412,
+    "p99_ms": 412,
+    "max_ms": 412
+   }
+  },
+  "codes": {
+   "reaction:409": 28,
+   "arrivee:200": 5,
+   "chat:409": 3,
+   "etat:200": 7
+  },
+  "courbe": [
+   {
+    "t_s": 0,
+    "appels": 14,
+    "med_ms": 445,
+    "p95_ms": 2588
+   },
+   {
+    "t_s": 10,
+    "appels": 15,
+    "med_ms": 173,
+    "p95_ms": 748
+   },
+   {
+    "t_s": 20,
+    "appels": 14,
+    "med_ms": 156,
+    "p95_ms": 414
+   }
+  ]
+ },
+ {
+  "quand": "2026-12-08T17:23:46.313Z",
+  "auditeurs": 5,
+  "duree_s": 30,
+  "rythme_s": 12,
+  "emission_vue": null,
+  "resume": {
+   "reaction": {
+    "appels": 32,
+    "med_ms": 94,
+    "p95_ms": 591,
+    "p99_ms": 789,
+    "max_ms": 789
+   },
+   "arrivee": {
+    "appels": 5,
+    "med_ms": 751,
+    "p95_ms": 1529,
+    "p99_ms": 1529,
+    "max_ms": 1529
+   },
+   "chat": {
+    "appels": 4,
+    "med_ms": 98,
+    "p95_ms": 106,
+    "p99_ms": 106,
+    "max_ms": 106
+   },
+   "etat": {
+    "appels": 6,
+    "med_ms": 423,
+    "p95_ms": 719,
+    "p99_ms": 719,
+    "max_ms": 719
+   }
+  },
+  "codes": {
+   "reaction:409": 32,
+   "arrivee:200": 5,
+   "chat:409": 4,
+   "etat:200": 6
+  },
+  "courbe": [
+   {
+    "t_s": 0,
+    "appels": 14,
+    "med_ms": 108,
+    "p95_ms": 1529
+   },
+   {
+    "t_s": 10,
+    "appels": 18,
+    "med_ms": 100,
+    "p95_ms": 789
+   },
+   {
+    "t_s": 20,
+    "appels": 15,
+    "med_ms": 71,
+    "p95_ms": 719
+   }
+  ]
+ },
+ {
+  "quand": "2026-12-08T17:23:40.137Z",
+  "auditeurs": 5,
+  "duree_s": 30,
+  "rythme_s": 12,
+  "emission_vue": null,
+  "resume": {
+   "reaction": {
+    "appels": 31,
+    "med_ms": 75,
+    "p95_ms": 600,
+    "p99_ms": 1447,
+    "max_ms": 1447
+   },
+   "chat": {
+    "appels": 4,
+    "med_ms": 168,
+    "p95_ms": 398,
+    "p99_ms": 398,
+    "max_ms": 398
+   },
+   "arrivee": {
+    "appels": 5,
+    "med_ms": 506,
+    "p95_ms": 1129,
+    "p99_ms": 1129,
+    "max_ms": 1129
+   },
+   "etat": {
+    "appels": 4,
+    "med_ms": 518,
+    "p95_ms": 565,
+    "p99_ms": 565,
+    "max_ms": 565
+   }
+  },
+  "codes": {
+   "reaction:409": 31,
+   "chat:409": 4,
+   "arrivee:200": 5,
+   "etat:200": 4
+  },
+  "courbe": [
+   {
+    "t_s": 0,
+    "appels": 13,
+    "med_ms": 86,
+    "p95_ms": 1447
+   },
+   {
+    "t_s": 10,
+    "appels": 16,
+    "med_ms": 153,
+    "p95_ms": 1129
+   },
+   {
+    "t_s": 20,
+    "appels": 15,
+    "med_ms": 72,
+    "p95_ms": 565
+   }
+  ]
+ },
+ {
+  "quand": "2026-12-08T17:23:41.584Z",
+  "auditeurs": 5,
+  "duree_s": 30,
+  "rythme_s": 12,
+  "emission_vue": null,
+  "resume": {
+   "reaction": {
+    "appels": 31,
+    "med_ms": 95,
+    "p95_ms": 722,
+    "p99_ms": 1940,
+    "max_ms": 1940
+   },
+   "chat": {
+    "appels": 4,
+    "med_ms": 127,
+    "p95_ms": 732,
+    "p99_ms": 732,
+    "max_ms": 732
+   },
+   "arrivee": {
+    "appels": 5,
+    "med_ms": 450,
+    "p95_ms": 805,
+    "p99_ms": 805,
+    "max_ms": 805
+   },
+   "etat": {
+    "appels": 3,
+    "med_ms": 200,
+    "p95_ms": 275,
+    "p99_ms": 275,
+    "max_ms": 275
+   }
+  },
+  "codes": {
+   "reaction:409": 31,
+   "chat:409": 4,
+   "arrivee:200": 5,
+   "etat:200": 3
+  },
+  "courbe": [
+   {
+    "t_s": 0,
+    "appels": 11,
+    "med_ms": 314,
+    "p95_ms": 1940
+   },
+   {
+    "t_s": 10,
+    "appels": 17,
+    "med_ms": 95,
+    "p95_ms": 475
+   },
+   {
+    "t_s": 20,
+    "appels": 15,
+    "med_ms": 66,
+    "p95_ms": 732
+   }
+  ]
+ }
+]
