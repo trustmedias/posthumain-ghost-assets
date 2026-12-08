@@ -89,7 +89,7 @@ async function traiter(u: Row) {
     premium, texte, statut: mod.statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: premium ? 2 : 1 });
   if (error) return dire(m.chat.id, "Petit souci de notre côté : votre question n'a pas été enregistrée. Réessayez dans un instant.", m.message_id);
   if (mod.raison === "modération indisponible") return dire(m.chat.id, "Nos IA de modération ne répondent pas pour l'instant : votre question n'a pas pu être vérifiée. Réessayez dans quelques minutes.", m.message_id);
-  if (mod.statut === "acceptee") return dire(m.chat.id, e ? `✅ Bien reçu : votre question est dans la file du direct${premium ? " (priorité premium)" : ""}. Écoutez : ${SITE}/podcast/?ref=telegram-bot` : "✅ Bien reçu : votre question est gardée pour la prochaine émission.", m.message_id);
+  if (mod.statut === "acceptee") return dire(m.chat.id, e ? `✅ Bien reçu : votre question est dans la file du direct${premium ? " (priorité premium)" : ""}. Écoutez : ${SITE}/podcast/?ref=telegram-bot` : `✅ Bien reçu : votre question est gardée pour la prochaine émission${premium ? " (priorité premium)" : ""}.`, m.message_id);
   if (mod.statut === "troll") return dire(m.chat.id, "👀 Le plateau a bien vu votre message…", m.message_id);
   return dire(m.chat.id, "❌ Question écartée : " + (mod.raison || "elle ne passe pas la modération") + ".", m.message_id);
 }
