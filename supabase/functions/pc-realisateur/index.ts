@@ -587,9 +587,10 @@ async function replanifier(e: Em, c?: Config) {
   // fin du dernier son figé, où qu'il soit dans l'ordre : rien de nouveau ne se place avant
   let finGele = 0, voixGele = 0, finEmissionFigee = false;
   for (const s of segs) if (fige(s)) { const dp = Date.parse(s.debut_prevu!), f = dp + Number(s.duree_ms || 0); if (f > finGele) { finGele = f; voixGele = finParole(s, dp); } if (estGenerique(s, "fin")) finEmissionFigee = true; }
-  let fin = Date.parse(e.debut_reel), premier = true, finVoix = 0;
-  const heures = new Map<number, number>();
-  for (const s of segs) {
+  let fin = Date.parse(e.debut_reel), premier = true, finVoix = 0, arret = -1;
+  const heures = new Map<number, number>(), retirees = new Set<number>();
+  for (let ix = 0; ix < segs.length; ix++) {
+    const s = segs[ix];
     if (s.statut === "coupe" || s.statut === "erreur") continue;
     const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0;
     if (fige(s)) { // déjà commencé, ou programmé par les téléphones : on ne touche plus à son heure
@@ -597,7 +598,7 @@ async function replanifier(e: Em, c?: Config) {
       if (s.statut === "pret" && dp + Number(s.duree_ms || 0) < now) await db.from("pc_segments").update({ statut: "joue" }).eq("id", s.id);
       continue;
     }
-    if (s.statut !== "pret") break;
+    if (s.statut !== "pret") { arret = ix; break; }
     if (finEmissionFigee) { await db.from("pc_segments").update({ statut: "coupe" }).eq("id", s.id); continue; } // après le générique de fin : trop tard
     if (finGele > fin) { fin = finGele; finVoix = voixGele; } // jamais avant ni par-dessus une réplique figée
     const t = premier ? fin : departApres(fin, s, pause, finVoix || undefined);
@@ -606,9 +607,22 @@ async function replanifier(e: Em, c?: Config) {
     heures.set(s.id, Date.parse(nouv)); premier = false; finVoix = finParole(s, Date.parse(nouv));
     fin = Math.max(fin, Date.parse(nouv) + Number(s.duree_ms || 0));
   }
+  // Une réplique pas encore prête bloque la suite : les répliques d'après perdent leur ancienne heure (test n° 11, 08/12/2026 : une
+  // intervention insérée — Fable — avait pris la place calculée plus tôt pour la réplique suivante du déroulé, qui gardait cette heure :
+  // deux voix en même temps). Elles reviennent, recalées, dès que la réplique attendue est prête ou sautée par le filet. Jamais une
+  // réplique figée (déjà programmée par les téléphones) : on ne touche plus à son heure.
+  if (arret >= 0) for (const s of segs.slice(arret + 1)) {
+    if (!s.debut_prevu || s.statut === "coupe" || s.statut === "erreur" || fige(s)) continue;
+    await db.from("pc_segments").update({ debut_prevu: null }).eq("id", s.id); retirees.add(s.id);
+  }
   // couche de fond (rires) : calée sur sa réplique
   for (const f of tous.filter(estFond)) {
     if (f.statut === "coupe" || f.statut === "erreur") continue;
+    if (retirees.has(Number(f.meta?.parent))) { // sa réplique attend : le rire attend avec elle (sauf s'il est déjà programmé)
+      const dp = f.debut_prevu ? Date.parse(f.debut_prevu) : 0;
+      if (dp && !(dp <= now + 1500 || (f.statut === "pret" && dp <= now + FIGE_MS))) await db.from("pc_segments").update({ debut_prevu: null }).eq("id", f.id);
+      continue;
+    }
     const h = heures.get(Number(f.meta?.parent));
     if (!h) continue;
     const dp = f.debut_prevu ? Date.parse(f.debut_prevu) : 0;
@@ -633,6 +647,13 @@ async function inserer(e: Em, items: { voix: string; origine: string; consigne?:
   // jamais avant la réplique d'ouverture (07/12/2026 : une question insérée pendant le générique passait avant l'animateur, qui disait
   // « bonsoir et bienvenue » en prenant l'appel, puis l'ouverture arrivait derrière) : au plus tôt juste après elle
   while (i < segs.length - 1 && (estGenerique(segs[i], "ouverture") || segs[i + 1]?.meta?.ouverture)) i++;
+  // jamais au milieu d'une intervention déjà en file (test n° 11, 08/12/2026 : deux invocations de Fable à 40 s d'écart, la 2e s'est
+  // glissée entre la réponse de Fable et le « merci Fable » de la 1re) : on passe après toute séquence d'intervention pas encore jouée
+  if (apresOrdre == null) {
+    const now = Date.now(), INTERV = ["manitou", "jonathan", "question", "auditeur"];
+    const enFile = (x: Seg | undefined) => !!x && INTERV.includes(String(x.origine)) && x.statut !== "joue" && !(x.debut_prevu && Date.parse(x.debut_prevu) <= now);
+    while (i < segs.length - 1 && enFile(segs[i + 1]) && !estGenerique(segs[i + 1], "fin")) i++;
+  }
   const a = segs[i], b = segs[i + 1];
   const oa = a ? Number(a.ordre) + 0.0005 : 0, ob = b ? Number(b.ordre) : oa + 1; // + 0,0005 : après les rires de fond de « a »
   const rows = items.map((it, k) => ({

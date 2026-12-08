@@ -1299,7 +1299,20 @@
   // compteur de synchronisation (08/12/2026) : sur chaque téléphone, les répliques arrivées après leur heure (« retards ») et celles
   // déjà jouées puis déplacées plus tard par le serveur (« décalées » : entendues trop tôt) ; envoyé avec la présence, toutes les 30 s.
   var SY = { lignes: 0, retards: 0, decalees: 0, max_ms: 0 };
-  function fusionner(liste) { var m = {}; P.segs.forEach(function (s) { m[s.id] = s; }); liste.forEach(function (s) {
+  // fenetre = la réponse couvre tout ce qui est à venir (direct, rechargement partiel) : une réplique à venir qui n'y est plus a été
+  // retirée par le serveur (recalée plus tard, test n° 11 du 08/12/2026) ; absente DEUX fois de suite (un cache du serveur peut avoir
+  // 1,5 s de retard) et pas encore commencée, elle quitte la page, et son son programmé d'avance est annulé.
+  function retirerAbsentes(liste) {
+    var vus = {}; liste.forEach(function (s) { vus[s.id] = 1; }); var now = maintenant();
+    P.segs = P.segs.filter(function (s) {
+      if (vus[s.id] || Date.parse(s.debut) <= now + 300) { s._absent = 0; return true; }
+      s._absent = (s._absent || 0) + 1; if (s._absent < 2) return true;
+      var src = P.sources[s.id]; if (src && P.ctx && src.quand > P.ctx.currentTime + 0.05) { try { src.src.stop(); } catch (e) { /* rien */ } delete P.sources[s.id]; } else if (src) return true;
+      if (P.lances) delete P.lances[s.id];
+      return false;
+    });
+  }
+  function fusionner(liste, fenetre) { if (fenetre) retirerAbsentes(liste); var m = {}; P.segs.forEach(function (s) { m[s.id] = s; }); liste.forEach(function (s) {
     var v = m[s.id]; s._recu = v && v._recu ? v._recu : maintenant();
     if (v && v.debut !== s.debut && P.lances && P.lances[s.id] && Date.parse(v.debut) < maintenant() && Date.parse(s.debut) - Date.parse(v.debut) > 500 && !s.fond) SY.decalees++; // déjà entendue à l'ancienne heure
     m[s.id] = s; }); P.segs = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return Date.parse(a.debut) - Date.parse(b.debut); }); var lim = maintenant() - 300000; P.segs = P.segs.filter(function (s) { return Date.parse(s.debut) + Number(s.duree || 0) > lim; }); }
@@ -1322,7 +1335,7 @@
       var emChange = !avant || !avant.emission || !r.emission || avant.emission.id !== r.emission.id || avant.emission.statut !== r.emission.statut;
       S.d = r;
       arriveeSuivi(); lierSuivi();
-      if (!P.replay) { if (emChange) P.segs = []; fusionner(r.segments || []); }
+      if (!P.replay) { if (emChange) P.segs = []; fusionner(r.segments || [], !!depuis && !emChange); }
       var chAvant = C.ouvert; chatRecevoir(r.chat, r.emission && r.emission.id);
       if (chAvant !== C.ouvert) emChange = true; // le chat ouvre ou ferme : on redessine pour lui faire (ou retirer) sa place
       if (S.onglet !== 'questions' && (r.questions || []).length > nbAvant && avant) S.nouvellesQ += (r.questions.length - nbAvant);
