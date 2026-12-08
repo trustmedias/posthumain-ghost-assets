@@ -16,6 +16,8 @@ async function secretCron(): Promise<string> {
   return String(j?.[0]?.valeur || "");
 }
 function egal(a: string, b: string) { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; }
+// chaque appel simulé = un auditeur distinct : sa propre trace (sinon Supabase limite les appels d'une fonction à une autre dans une même trace)
+function nouvelleTrace() { const h = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => x.toString(16).padStart(2, "0")).join(""); return `00-${h(16)}-${h(8)}-01`; }
 function centile(l: number[], p: number) { if (!l.length) return 0; const s = [...l].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]; }
 
 Deno.serve(async (req) => {
@@ -41,7 +43,7 @@ Deno.serve(async (req) => {
     const t0 = Date.now();
     let st = 0, txt = "";
     try {
-      const r = await fetch(PUBLIC, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://posthumain.com" }, body: JSON.stringify({ ...corps, charge: sc }), signal: AbortSignal.timeout(20000) });
+      const r = await fetch(PUBLIC, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://posthumain.com", traceparent: nouvelleTrace() }, body: JSON.stringify({ ...corps, charge: sc }), signal: AbortSignal.timeout(20000) });
       st = r.status; txt = await r.text();
     } catch (err) { st = 0; const m = String((err as Error)?.message || err).slice(0, 90); erreurs[m] = (erreurs[m] || 0) + 1; }
     (temps[type] ||= []).push(Date.now() - t0);
