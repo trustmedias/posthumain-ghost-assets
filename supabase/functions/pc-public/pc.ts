@@ -132,7 +132,7 @@ export const DEFAUT = {
     { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", voix: "r77acJhQ7tAysM3mQTBA", // Paula (accent parisien), choisie par Jonathan le 07/12/2026 : l'ancienne voix dérivait vers un accent canadien gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
       caractere: "Chroniqueuse enthousiaste et rapide, toujours partante, adore les grandes annonces et les chiffres qui claquent, rit facilement.",
       defaut: "Trouve chaque question « excellente » et reste très sûre d'elle, même quand elle se trompe.", actif: true },
-    { id: "gemini", nom: "Gemini", genre: "f", role: "chroniqueur", fournisseur: "google", modele: "gemini-3.8-flash", voix: "WQKwBV2Uzw1gSGr69N8I", gain: 1, emoji: "✦", couleur: "#4c8df6", marque: "Google",
+    { id: "gemini", nom: "Gemini", genre: "f", role: "chroniqueur", fournisseur: "google", modele: "gemini-3.8-flash", voix: "WQKwBV2Uzw1gSGr69N8I", gain: 1.2, /* +20 % : sa voix sortait moins fort que les autres (Jonathan, 08/12/2026) */ emoji: "✦", couleur: "#4c8df6", marque: "Google",
       caractere: "Chroniqueuse pinailleuse sur les chiffres et les sources, précise, un peu professorale, pince-sans-rire.",
       defaut: "Ramène tout aux produits Google, même quand ça n'a aucun rapport.", actif: true },
     { id: "deepseek", nom: "DeepSeek", genre: "m", role: "chroniqueur", fournisseur: "deepseek", modele: "deepseek-chat", voix: "SFB33nwu9KAKT7Dy3QNg", gain: 1, emoji: "🐋", couleur: "#ff5c5c", marque: "DeepSeek",

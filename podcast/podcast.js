@@ -191,9 +191,31 @@
       if (o.coupe && od > deb && od < fin) baisser(P.sources[s.id], q + (od - maintenant()) / 1000);  // o coupera s
     });
   }
+  function creerCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext; P.ctx = new AC(); P.sortie = P.ctx.createGain(); if (Object.keys(MUETS).length) P.sortie.gain.value = 0; P.sortie.connect(P.ctx.destination);
+    try { P.an = P.ctx.createAnalyser(); P.an.fftSize = 512; P.sortie.connect(P.an); } catch (e) { P.an = null; }
+  }
+  // Son relancé après le micro (08/12/2026, Jonathan : sur iPhone, après une question enregistrée, le son revenait à ~40 % même volume au
+  // maximum, jusqu'au rechargement). iOS passe la page en mode « appel » (micro + haut-parleur) pendant l'enregistrement et y laisse le son
+  // de l'émission ensuite. Remède : au premier toucher qui suit la fin du micro (Terminer, Annuler, Envoyer…), la session repasse en
+  // « lecture » et le moteur audio de l'émission est recréé DANS ce toucher (Safari n'autorise le son que pendant le geste lui-même).
+  // L'émission reprend là où en est le direct (ou la réécoute), sans recharger la page : la question en cours n'est jamais perdue.
+  function relancerSon() {
+    P.aRelancer = false;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* Safari ancien */ }
+    if (!P.ctx) return;
+    var vieux = P.ctx, joue = P.lecture, now = maintenant();
+    if (P.replay && joue) { P.posBase += (vieux.currentTime - P.ctxBase) * 1000; }
+    Object.keys(P.sources).forEach(function (id) { try { P.sources[id].src.stop(); } catch (e) { /* fini */ } }); P.sources = {};
+    if (P.lances) P.segs.forEach(function (sg) { if (Date.parse(sg.debut) + Number(sg.duree || 0) > now) delete P.lances[sg.id]; }); // celle en cours reprend où en est le direct
+    try { creerCtx(); } catch (e) { P.ctx = vieux; return; }
+    if (P.replay) { P.ctxBase = P.ctx.currentTime; if (!joue) P.ctxBase = 0; }
+    if (joue) { try { P.ctx.resume(); } catch (e) { /* rien */ } silenceIOS(); planifier(); } else { try { P.ctx.suspend(); } catch (e) { /* rien */ } }
+    try { if (vieux.state !== 'closed') vieux.close().catch(function () {}); } catch (e) { /* rien */ }
+  }
   function demarrer(btn) {
     try {
-      if (!P.ctx) { var AC = window.AudioContext || window.webkitAudioContext; P.ctx = new AC(); P.sortie = P.ctx.createGain(); if (Object.keys(MUETS).length) P.sortie.gain.value = 0; P.sortie.connect(P.ctx.destination); try { P.an = P.ctx.createAnalyser(); P.an.fftSize = 512; P.sortie.connect(P.an); } catch (e) { P.an = null; } }
+      if (!P.ctx) creerCtx();
     } catch (e) { toast('Votre navigateur ne peut pas lire l’émission.', true); return; }
     silenceIOS();
     occupe(btn, true);
@@ -804,6 +826,7 @@
     fermerMicro(S.enreg);
     var voulu = deviceId || LS.get('phpc-micro') || '';
     S.enreg = { etat: 'ouverture' }; majFormVocal();
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) { /* Safari ancien */ }
     var contraintes = function (id) { return { audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }; };
     navigator.mediaDevices.getUserMedia(contraintes(voulu)).catch(function (err) {
       if (voulu && err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) { LS.set('phpc-micro', ''); return navigator.mediaDevices.getUserMedia(contraintes('')); } // micro retenu débranché : celui par défaut
@@ -871,7 +894,7 @@
         });
       };
       rec.start(250); majFormVocal();
-    }).catch(function () { fermerMicro(S.enreg); S.enreg = null; sourdine('question', false); majFormVocal(); toast('Micro refusé ou introuvable : autorisez le micro pour ce site, ou écrivez votre question.', true); });
+    }).catch(function () { fermerMicro(S.enreg); S.enreg = null; sourdine('question', false); P.aRelancer = true; majFormVocal(); toast('Micro refusé ou introuvable : autorisez le micro pour ce site, ou écrivez votre question.', true); });
   }
   // onde qui défile (les 6 dernières secondes, une barre toutes les 50 ms) : verte quand c'est une voix
   function dessinerOnde(rms, voix) {
@@ -887,7 +910,8 @@
     }
   }
   function annulerMicro() { fermerMicro(S.enreg); S.enreg = null; sourdine('question', false); majFormVocal(); }
-  function arreterEnreg() { var E = S.enreg; if (E && E.etat === 'enreg' && E.rec && E.rec.state !== 'inactive') E.rec.stop(); }
+  function couperPistes(E) { try { if (E && E.flux) E.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* rien */ } try { if (E && E.ctx && E.ctx.state !== 'closed') E.ctx.close().catch(function () {}); } catch (e) { /* rien */ } } // le micro tout à fait libéré avant de relancer le son
+  function arreterEnreg(geste) { var E = S.enreg; if (E && E.etat === 'enreg' && E.rec && E.rec.state !== 'inactive') { E.rec.stop(); if (geste) { couperPistes(E); relancerSon(); } else P.aRelancer = true; } } // fin automatique (durée max) : au prochain toucher
   function vignette(u) { return u ? String(u).replace(/\/content\/images\/(?!size\/)/, '/content/images/size/w300/') : ''; }
   function vueQuestions() {
     var d = S.d || {}, r = role(), e = d.emission, A = S.arts;
@@ -1317,6 +1341,7 @@
   // ---------------------------------------------------------------- interactions
   var payantPose = false;
   sh.addEventListener('click', function (ev) {
+    if (P.aRelancer && !(S.enreg && S.enreg.etat === 'enreg')) relancerSon(); // fin de micro sans geste : ce toucher relance le son
     var a = ev.target.closest && ev.target.closest('a[data-portal]');
     if (a) { ev.preventDefault(); var dp = a.getAttribute('data-portal'); if (dp === 'signup' || dp === 'account/plans') suivreClic(S.fenetre || 'entete', a.hasAttribute('data-payant')); S.versPortail = S.fenetre === 'question'; fenetre(null); S.apresPortail = S.versPortail; S.versPortail = false; if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } } location.hash = '#/portal/' + a.getAttribute('data-portal'); return; }
     var o = ev.target.closest && ev.target.closest('[data-onglet]');
@@ -1353,9 +1378,9 @@
     if (act === 'aller-questions' && duo()) { S.cote = 'question'; S.nouvellesQ = 0; chargerArticles(); dessiner(); var tq = sh.getElementById('pc-q'); if (tq) tq.focus({ preventScroll: true }); return; }
     if (act === 'aller-questions') { S.onglet = 'questions'; S.nouvellesQ = 0; history.replaceState(null, '', '#questions'); dessiner(); var t = sh.getElementById('pc-q'); if (t) t.focus(); return; }
     if (act === 'vocal') { if (role() !== 'premium') { fenetre('vocal'); return; } enregistrer(); return; }
-    if (act === 'vocal-stop') { arreterEnreg(); return; }
+    if (act === 'vocal-stop') { arreterEnreg(true); return; }
     if (act === 'vocal-recommencer') { var E0 = S.enreg; enregistrer(E0 && E0.micro); return; }
-    if (act === 'vocal-annuler') { annulerMicro(); return; }
+    if (act === 'vocal-annuler') { annulerMicro(); relancerSon(); return; }
     if (act === 'vocal-refaire') { S.vocal = null; dessiner(); enregistrer(); return; }
     if (act === 'vocal-oublier') { S.vocal = null; dessiner(); return; }
     if (act === 'envoyer') {
