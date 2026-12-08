@@ -570,11 +570,13 @@ export async function emailDuJeton(token: string): Promise<string | null> {
   } catch { return null; }
 }
 export type MembreGhost = { email: string; nom: string; statut: string; premium: boolean };
-const cacheMembres = new Map<string, { m: MembreGhost; exp: number }>();
-// Un direct = une lecture de Ghost par auditeur connecté : on garde le statut 2 min (gratuit : il peut s'abonner pendant l'émission) ou
-// 10 min (premium). Ghost lent ou saturé : le dernier statut connu sert (un abonné premium n'est jamais repassé « gratuit » pour ça).
-export async function membreGhost(email: string): Promise<MembreGhost> {
-  const c = cacheMembres.get(email); if (c && c.exp > Date.now()) return c.m;
+const cacheMembres = new Map<string, { m: MembreGhost; exp: number; at: number }>();
+// Un direct = une lecture de Ghost par auditeur connecté : on garde le statut 3 min (gratuit : il peut s'abonner pendant l'émission) ou
+// 30 min (premium, 08/12/2026 : 1 000 auditeurs ne doivent pas marteler Ghost). Ghost lent ou saturé : le dernier statut connu sert (un
+// abonné premium n'est jamais repassé « gratuit » pour ça). « frais » : la page revient du Portal (abonnement possible) → relu tout de suite.
+export async function membreGhost(email: string, frais = false): Promise<MembreGhost> {
+  const c = cacheMembres.get(email);
+  if (c && c.exp > Date.now() && !(frais && !c.m.premium && c.at < Date.now() - 15_000)) return c.m;
   try {
     const f = encodeURIComponent(`email:'${email.replace(/'/g, "\\'")}'`);
     const out = await ghost(`/members/?filter=${f}&limit=1&fields=id,email,name,status`);
@@ -582,7 +584,7 @@ export async function membreGhost(email: string): Promise<MembreGhost> {
     const statut = g ? String(g.status || "free") : "aucun";
     const m = { email, nom: String(g?.name || "").slice(0, 120), statut, premium: statut === "paid" || statut === "comped" };
     if (cacheMembres.size > 4000) for (const k of [...cacheMembres.keys()].slice(0, 1000)) cacheMembres.delete(k);
-    cacheMembres.set(email, { m, exp: Date.now() + (m.premium ? 10 : 2) * 60_000 });
+    cacheMembres.set(email, { m, exp: Date.now() + (m.premium ? 30 : 3) * 60_000, at: Date.now() });
     return m;
   } catch (err) {
     if (c) { c.exp = Date.now() + 60_000; return c.m; }

@@ -1007,7 +1007,8 @@
       '<section class="pc-carte"><p class="pc-kicker">Questions fréquentes</p><div class="pc-faq">' + Q.map(function (q, i) { return '<details class="pc-faq-q"><summary><span class="n">' + String(i + 1).padStart(2, '0') + '</span>' + q[0] + '</summary><div class="pc-faq-r">' + q[1] + '</div></details>'; }).join('') + '</div></section>' +
       '</article>';
   }
-  function dessiner() {
+  function dessiner() { dessiner0(); try { majAttentes(); } catch (e) { /* jamais bloquant */ } }
+  function dessiner0() {
     var z = sh.getElementById('pc-compte'); if (z) z.innerHTML = compteHTML();
     nav.innerHTML = ongletsHTML();
     var ae = sh.activeElement;
@@ -1062,7 +1063,34 @@
     if (el.textContent !== txt) el.textContent = txt;
     void hud; // hors antenne, le coin du cadre ne montre que STANDBY : le compte à rebours est au centre
   }
-  function majCompteur() { var t = sh.getElementById('pc-q'), c = sh.getElementById('pc-compteur'), b = root.querySelector('[data-act="envoyer"]'); if (t && c) c.textContent = t.value.length + ' / ' + t.maxLength; if (t && b) b.disabled = t.value.trim().length < 8; }
+  function majCompteur() { var t = sh.getElementById('pc-q'), c = sh.getElementById('pc-compteur'), b = root.querySelector('[data-act="envoyer"]'); if (t && c) c.textContent = t.value.length + ' / ' + t.maxLength; if (t && b) b.disabled = t.value.trim().length < 8; majAttentes(); }
+  // ---------------------------------------------------------------- délais d'envoi visibles (08/12/2026, Jonathan : « les personnes ne comprennent
+  // pas pourquoi elles n'arrivent pas à envoyer ; le bouton doit devenir plus foncé ») : après un message du chat ou une question, le bouton
+  // d'envoi s'assombrit et affiche le compte à rebours donné par le serveur (qui applique la même règle) ; au maximum de questions, il le dit.
+  // Les réactions restent instantanées à l'écran, mais une seule part au serveur toutes les 1,3 s (les autres clics ne coûtent rien).
+  var ATT = { q: Number(LS.get('phpc-att-q')) || 0, chat: Number(LS.get('phpc-att-c')) || 0, reac: 0 };
+  function attendre(k, sec) { if (!(Number(sec) > 0)) return; ATT[k] = Date.now() + Number(sec) * 1000; LS.set(k === 'q' ? 'phpc-att-q' : 'phpc-att-c', String(ATT[k])); majAttentes(); }
+  function resteS(k) { return Math.max(0, Math.ceil((ATT[k] - Date.now()) / 1000)); }
+  function questionsPleines() { var g = S.d && S.d.regles; return role() === 'premium' && !!g && !!g.questions_max && Number(g.mes_questions || 0) >= Number(g.questions_max); }
+  function majAttentes() {
+    var b = root.querySelector('[data-act="envoyer"]');
+    if (b && !b.classList.contains('charge')) {
+      if (!b.hasAttribute('data-l')) b.setAttribute('data-l', b.textContent);
+      var rq = role() === 'premium' ? resteS('q') : 0, plein = questionsPleines();
+      var lib = plein ? 'Maximum atteint pour cette émission' : rq ? 'Prochaine question dans ' + rq + ' s' : b.getAttribute('data-l');
+      if (b.textContent !== lib) b.textContent = lib;
+      b.classList.toggle('attente', !!(plein || rq));
+      if (plein || rq) b.disabled = true; else { var tq = sh.getElementById('pc-q'); b.disabled = !!tq && tq.value.trim().length < 8; }
+    }
+    var go = C.el && C.el.querySelector('.pc-chat-go');
+    if (go && !C.envoi) {
+      if (!go.hasAttribute('data-h')) go.setAttribute('data-h', go.innerHTML);
+      var rc = resteS('chat'), h = rc ? '<span class="pc-chat-rebours">' + rc + '</span>' : go.getAttribute('data-h');
+      if (go.innerHTML !== h) go.innerHTML = h;
+      go.classList.toggle('attente', !!rc); go.disabled = !!rc;
+      go.setAttribute('aria-label', rc ? 'Prochain message dans ' + rc + ' secondes' : 'Envoyer');
+    }
+  }
 
   // ---------------------------------------------------------------- chat en direct (07/12/2026, Jonathan)
   // Tous les membres écrivent (gratuits compris) ; les visiteurs sont invités à créer leur compte gratuit.
@@ -1194,9 +1222,12 @@
     var t = inp.value.trim(); if (t.length < 2) return;
     if (C.envoi) return; C.envoi = true;
     var go = C.el.querySelector('.pc-chat-go'); go.disabled = true;
+    if (resteS('chat')) { majAttentes(); return; }
     api('chat', { texte: t, citer_prenom: !!S.citerPrenom }).then(function (r) {
       C.envoi = false; go.disabled = false;
+      if (r && r.attente_s) attendre('chat', r.attente_s); else majAttentes();
       if (r && r.ok) { inp.value = ''; if (r.message) chatAjouter([r.message], true); astuceQuestion(t); return; }
+      if (r && r.attente_s) return; // le bouton affiche déjà le compte à rebours
       if (r && r.why === 'connexion') { fenetre('chat'); return; }
       toast((r && r.why) || 'Message non envoyé.', true);
     });
@@ -1213,6 +1244,8 @@
   function reagir(r, btn) {
     if (role() === 'visiteur') { fenetre('chat'); return; }
     flotter(r); if (btn) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
+    if (Date.now() < ATT.reac) return; // l'animation suffit : rien ne part au serveur
+    ATT.reac = Date.now() + 1300;
     api('chat', { type: 'reaction', texte: r }); // trop rapide : le serveur ignore, rien à afficher
   }
 
@@ -1227,6 +1260,7 @@
     var em0 = S.d && S.d.emission;
     if (em0 && (em0.statut === 'direct' || em0.statut === 'prete') && (P.lecture || !document.hidden) && Date.now() - (S.presenceAt || 0) > 29000) { corps.presence = pidPresence(); S.presenceAt = Date.now(); }
     if (C.dernier && S.d && S.d.emission && C.em === S.d.emission.id) corps.chat_depuis = C.dernier;
+    if (S.frais) { corps.frais = true; S.frais = false; }
     return api('etat', corps).then(function (r) {
       enCharge = false;
       // réseau instable : ce qui est déjà programmé continue de jouer, on réessaie au tour suivant (jamais de coupure pour ça)
@@ -1319,8 +1353,10 @@
       api('question', { texte: S.texte, citer_prenom: !!S.citerPrenom, article_id: S.artChoisi, vocal: vo, voix_antenne: !!(vo && vo.audible && S.voixAntenne) }).then(function (r) {
         occupe(b, false);
         if (r && (r.why === 'trop_tard' || r.why === 'article')) { toast(r.message, true); S.artChoisi = ''; LS.set('phpc-art', ''); chargerArticles(true); return; } // le texte reste
-        if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('question'); else toast((r && r.why) || 'Envoi impossible.', true); return; }
+        if (r && r.attente_s) attendre('q', r.attente_s);
+        if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('question'); else toast((r && r.why) || 'Envoi impossible.', true); majAttentes(); return; }
         S.texte = ''; LS.set('phpc-q', ''); S.vocal = null;
+        if (S.d && S.d.regles && r.direct) S.d.regles.mes_questions = Number(S.d.regles.mes_questions || 0) + 1;
         toast(r.statut === 'acceptee' ? (r.direct ? '✓ Votre question est dans la file du direct.' : '✓ Gardée pour la prochaine émission.') : r.statut === 'troll' ? 'Le plateau a vu votre message…' : '✕ Écartée : ' + (r.raison || 'modération'), r.statut === 'ecartee');
         var t2 = sh.getElementById('pc-q'); if (t2) t2.value = '';
         if (sh.activeElement && sh.activeElement.blur) sh.activeElement.blur();
@@ -1360,7 +1396,7 @@
   window.addEventListener('hashchange', function () {
     if (/^#\/portal/.test(location.hash)) return;
     var apres = S.apresPortail, payant = payantPose; S.apresPortail = false;
-    if (payant) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; }
+    if (payant) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; S.frais = true; } // statut relu tout de suite dans Ghost (il vient peut-être de s'abonner)
     if (apres || payant) recharger().then(function () { if (apres) offrirTelegram(); }); // pas abonné en revenant du Portal : l'offre Telegram
   });
   sh.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.fenetre) fenetre(null); });
@@ -1370,7 +1406,7 @@
   sh.addEventListener('focusin', function (ev) { if (ev.target && ev.target.id === 'pc-chat-in' && role() === 'visiteur') { ev.target.blur(); fenetre('chat'); } });
 
   // ---------------------------------------------------------------- horloges
-  setInterval(function () { if (P.lecture) { planifier(); compterEcoute(); } majVivant(); majRebours(); }, 300);
+  setInterval(function () { if (P.lecture) { planifier(); compterEcoute(); } majVivant(); majRebours(); majAttentes(); }, 300);
   (function boucle() {
     var e = S.d && S.d.emission, direct = e && e.statut === 'direct';
     var salle = !direct && C.ouvert && !document.hidden && S.onglet === 'direct'; // salle d'attente : le chat vit déjà
