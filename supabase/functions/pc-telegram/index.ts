@@ -76,7 +76,7 @@ async function traiter(u: Row) {
   if (lien?.[0]?.email) { try { premium = (await membreGhost(lien[0].email)).premium; } catch (_) { /* gratuit par défaut */ } }
   // émission de test : seulement la rédaction (compte relié d'un rédacteur en chef), pour essayer le parcours de bout en bout sans public
   const redaction = (!!lien?.[0]?.email && await estChef(lien[0].email)) || estTesteur(c, lien?.[0]?.email, tid); // ou un compte testeur
-  let qe = db.from("pc_emissions").select("id,statut,debut,debut_reel,duree_min,test").eq("statut", "direct");
+  let qe = db.from("pc_emissions").select("id,statut,debut,debut_reel,duree_min,test,dossier").eq("statut", "direct");
   if (!redaction) qe = qe.eq("test", false);
   const { data: em } = await qe.order("test", { ascending: true }).order("id", { ascending: false }).limit(1);
   // dans les dernières minutes du direct (« questions.fin_direct_min »), la question va à la prochaine émission (comme sur le site)
@@ -86,7 +86,9 @@ async function traiter(u: Row) {
   // même question renvoyée (double appui, renvoi de Telegram après un délai) : une seule fois dans la file
   const { data: deja } = await db.from("pc_questions").select("id").eq("telegram_id", tid).eq("texte", texte).gte("created_at", new Date(Date.now() - 6 * 3600e3).toISOString()).limit(1);
   if (deja?.length) return dire(m.chat.id, "Cette question est déjà dans la file 🙂", m.message_id);
-  const mod = await moderer(texte, c, e?.id ?? null);
+  // les juges voient les articles du direct : une question sur le sujet du jour n'est pas une demande dangereuse (test n° 10)
+  const titres = ((em?.[0]?.dossier?.articles || []) as { titre?: string }[]).map((a) => String(a?.titre || "")).filter(Boolean).slice(0, 6);
+  const mod = await moderer(texte, c, e?.id ?? null, "question", titres.length ? "Articles de l'émission : " + titres.map((t) => `« ${t} »`).join(" ; ") + "." : "");
   // jamais de prénom à l'antenne (audit du 07/12/2026) : sur le site il faut cocher « citer mon prénom » ; le nom d'un profil Telegram
   // n'est ni un accord ni un texte modéré. L'animateur dit « un auditeur sur Telegram ».
   const { error } = await db.from("pc_questions").insert({ emission_id: e ? e.id : null, source: "telegram", telegram_id: tid, auteur_email: lien?.[0]?.email || null, auteur_nom: null,

@@ -497,11 +497,14 @@ Deno.serve(async (req) => {
       }
       const voixAntenne = !!vocal && vocal.audible && b.voix_antenne === true;
       const aModerer = voixAntenne && vocal.transcription && vocal.transcription !== texte ? `${texte}\n[ce qui sera entendu à l'antenne] ${vocal.transcription}` : texte;
-      const mod = texte ? await moderer(aModerer, c, e?.id ?? null, action === "manitou" ? "manitou" : "question") : { statut: "acceptee", raison: "", verdicts: [] };
-      const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
       // l'article choisi dans l'onglet Questions (seulement un des articles proposés)
       let art: Row = null;
       if (aq && b.article_id) art = (aq.articles || []).find((a: Row) => a.id === String(b.article_id)) || null;
+      // les juges voient les articles de l'émission : une question sur le sujet du jour n'est pas une demande dangereuse (test n° 10)
+      const titres = ((aq?.articles || deDossier(e)) as Row[]).map((a: Row) => String(a?.titre || "")).filter(Boolean).slice(0, 6);
+      const contexte = (art?.titre ? `Article choisi par l'auditeur : « ${art.titre} ».\n` : "") + (titres.length ? "Articles de l'émission : " + titres.map((t) => `« ${t} »`).join(" ; ") + "." : "");
+      const mod = texte ? await moderer(aModerer, c, e?.id ?? null, action === "manitou" ? "manitou" : "question", contexte) : { statut: "acceptee", raison: "", verdicts: [] };
+      const statut = action === "manitou" && mod.statut === "troll" ? "ecartee" : mod.statut;
       // la question va à l'émission visée (direct s'il lui reste assez de temps, émission préparée, sinon la prochaine : emission_id vide)
       const cible = action === "manitou" ? e?.id ?? null : aq?.emission_id ?? null;
       const { data, error } = await db.from("pc_questions").insert({ emission_id: cible, source: action === "manitou" ? "manitou" : "site",
