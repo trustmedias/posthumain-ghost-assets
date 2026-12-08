@@ -77,8 +77,11 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .pc-ondes i, .pc-direct::before { animation: none; } }
 
 /* ---------- lecteur */
-.pc-sous-titre { min-height: 84px; margin: 14px 0 4px; padding: 14px 16px; border-radius: 14px; background: var(--plaque2); border: 1px solid var(--trait); font-size: 17px; line-height: 1.5; color: var(--fort); }
-.pc-sous-titre .qui { display: block; font-family: var(--mono); font-size: 12.5px; color: var(--c, var(--signal)); margin-bottom: 4px; letter-spacing: .04em; }
+.pc-sous-titre { --st-l: 3; margin: 14px 0 4px; padding: 12px 16px; border-radius: 14px; background: var(--plaque2); border: 1px solid var(--trait); font-size: 17px; line-height: 1.5; color: var(--fort); overflow: hidden; }
+/* hauteur fixe : nom (1 ligne) + --st-l lignes de texte, jamais plus ; retour à la ligne entre les mots seulement */
+.pc-sous-titre .st-t { display: block; line-height: 25px; height: calc(var(--st-l) * 25px); overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; }
+@media (min-width: 1100px) { .pc-sous-titre { --st-l: 2; } }
+.pc-sous-titre .qui { display: block; height: 18px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--mono); font-size: 12.5px; color: var(--c, var(--signal)); margin-bottom: 4px; letter-spacing: .04em; }
 .pc-sous-titre.vide { color: var(--sourd); font-style: italic; }
 .pc-ecouter { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; margin: 14px 0 6px; border: 0; border-radius: 14px; background: var(--signal); color: var(--sur-signal); font-size: 17px; font-weight: 800; cursor: pointer; }
 .pc-ecouter.pause { background: transparent; color: var(--fort); border: 1px solid var(--trait); font-weight: 700; }
@@ -483,8 +486,8 @@ button { font: inherit; color: inherit; }
 .pc-sous-titre { border-radius: 0; background: rgba(0, 0, 0, .38); border: 1px solid rgba(var(--signal-rgb), .14); border-left: 2px solid var(--c, var(--signal)); font-size: 16.5px; }
 :host([data-mode="light"]) .pc-sous-titre { background: #f6f9f7; }
 .pc-sous-titre .qui { text-transform: uppercase; letter-spacing: .12em; font-size: 11.5px; font-weight: 700; text-shadow: 0 0 8px color-mix(in srgb, var(--c, #00f170) 50%, transparent); }
-.pc-sous-titre .qui::before { content: "> "; opacity: .7; }
-.pc-sous-titre:not(.vide)::after { content: ""; display: inline-block; width: 8px; height: 1.05em; margin-left: 4px; vertical-align: -2px; background: var(--c, var(--signal)); animation: scClic 1s steps(1) infinite; }
+.pc-sous-titre:not(.vide) .qui::before { content: "> "; opacity: .7; }
+.pc-sous-titre:not(.vide) .st-t::after { content: ""; display: inline-block; width: 8px; height: 1.05em; margin-left: 4px; vertical-align: -2px; background: var(--c, var(--signal)); animation: scClic 1s steps(1) infinite; }
 .pc-sous-titre.vide { font-family: var(--mono); font-style: normal; font-size: 13.5px; letter-spacing: .02em; }
 
 /* boutons : angles droits, mono majuscules, halo néon */
@@ -550,7 +553,7 @@ button { font: inherit; color: inherit; }
 .pc-toast.err { background: #1a0503; color: #ffb3aa; border-color: var(--rouge); box-shadow: 0 0 24px rgba(255, 90, 74, .3); }
 :host([data-mode="light"]) .pc-toast { background: #fff; color: #00602e; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
 .pc-test { font-family: var(--mono); font-size: 12.5px; letter-spacing: .02em; }
-@media (prefers-reduced-motion: reduce) { .pc-ecouter::after, .pc-sous-titre::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pc-ecouter::after, .pc-sous-titre .st-t::after { animation: none; } }
 /* fin du direct : articles du direct grisés, questions closes (06/12/2026) */
 .pc-closes { margin: 4px 0 14px; display: flex; flex-direction: column; gap: 6px; }
 .pc-etape.ferme { color: var(--sourd); } .pc-etape.ferme span { border-color: var(--trait); color: var(--sourd); background: transparent; }
@@ -676,7 +679,8 @@ button { font: inherit; color: inherit; }
 .pc-chat-nouv { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); border: 1px solid var(--signal); background: var(--plaque2); color: var(--signal);
   font-family: var(--mono); font-size: 12.5px; padding: 6px 12px; cursor: pointer; box-shadow: 0 0 18px rgba(var(--signal-rgb), .25); }
 .pc-chat-nouv[hidden] { display: none; }
-.pc-chat-reacs { display: flex; gap: 6px; margin: 10px 0 8px; overflow-x: auto; scrollbar-width: none; }
+/* de la place autour des boutons : le grossissement au clic n'est plus coupé par le bord de la rangée (qui défile sur petit écran) */
+.pc-chat-reacs { display: flex; gap: 6px; margin: 4px -6px 2px; padding: 6px; overflow-x: auto; scrollbar-width: none; }
 .pc-reac { flex: 1 0 auto; min-width: 44px; min-height: 40px; border: 1px solid var(--trait); background: transparent; font-size: 19px; cursor: pointer; transition: border-color .15s, background .15s; }
 .pc-reac:hover { border-color: var(--signal); background: var(--signal-doux); }
 .pc-reac.pop { animation: pc-pop .35s ease-out; }
@@ -762,14 +766,15 @@ button { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- panneau de droite sur ordinateur, retour au plateau (07/12/2026) */
 .pc-duo { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 22px; align-items: start; }
-.pc-cote { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; border: 1px solid var(--trait); background: var(--plaque); }
+/* collé SOUS la barre et le menu d'onglets (08/12/2026 : son haut passait derrière) ; --h-haut mesuré par la page */
+.pc-cote { position: sticky; top: calc(var(--h-haut, 118px) + 12px); max-height: calc(100vh - var(--h-haut, 118px) - 24px); display: flex; flex-direction: column; border: 1px solid var(--trait); background: var(--plaque); }
 .pc-cote-onglets { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--trait); flex: none; }
 .pc-cote-o { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; border: 0; background: transparent; color: var(--gris); font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-bottom: 2px solid transparent; }
 .pc-cote-o svg { width: 17px; height: 17px; }
 .pc-cote-o.on { color: var(--signal); border-bottom-color: var(--signal); background: var(--signal-doux); }
 .pc-cote .pc-chat { border: 0; margin: 0; background: transparent; display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .pc-cote .pc-chat-cadre { flex: 1; min-height: 0; display: flex; }
-.pc-cote .pc-chat-fil { height: auto; flex: 1; min-height: 260px; max-height: calc(100vh - 330px); }
+.pc-cote .pc-chat-fil { height: auto; flex: 1; min-height: 200px; max-height: calc(100vh - 330px - var(--h-haut, 118px)); }
 .pc-cote-q { overflow-y: auto; overscroll-behavior: contain; padding: 0 0 8px; }
 .pc-cote-q .pc-carte { border: 0; margin: 0; background: transparent; }
 .pc-cote-vide { padding: 22px 16px; }

@@ -464,6 +464,11 @@
       '<span class="sc-regie-t"><b>Jonathan</b><span class="sc-regie-st">régie · en veille</span><span class="sc-vu"><i></i><i></i><i></i><i></i><i></i></span></span></div><div class="sc-carte"></div></div>';
     return h;
   }
+  // le nom d'un autre membre du plateau a-t-il déjà été prononcé dans la réplique en cours ? (texte au rythme de la voix)
+  function nomDit(cur, voix) {
+    try { var n = (perso(voix) || {}).nom; if (!n) return false; var t = String(texteDit(cur) || '').toLowerCase(), m = n.toLowerCase(), i = t.indexOf(m);
+      return i >= 0 && !/[a-zà-ÿ0-9]/.test(t.charAt(i - 1) || ' ') && !/[a-zà-ÿ0-9]/.test(t.charAt(i + m.length) || ' '); } catch (e) { return false; }
+  }
   function majScene() {
     var sc = root.querySelector('.sc'); if (!sc) return;
     if (SC.cle !== sceneSieges().map(function (p) { return p.id; }).join(',')) { var tmp = document.createElement('div'); tmp.innerHTML = sceneHTML(); sc.parentNode.replaceChild(tmp.firstChild, sc); sc = root.querySelector('.sc'); }
@@ -492,9 +497,11 @@
       var q = SC.pos && SC.pos[id], v = leve && SC.pos && SC.pos[leve];
       // (07/12/2026) : par les poses dessinées, plus par une rotation 3D. « d » = 3/4 droite = la tête regarde vers la DROITE de l'écran
       // (joue gauche visible, visage décalé à droite) ; « g » = son miroir. Celui qui va répondre se tourne aussi vers celui qui parle.
-      // celui qui parle regarde la salle d'abord, puis se tourne vers celui qui va lui répondre (deuxième moitié de sa réplique)
-      var vers = suiv && cur && suiv.voix !== cur.voix && SC.pos ? SC.pos[suiv.voix] : null, mi = cur && now - Date.parse(cur.debut) > Number(cur.duree || 0) * 0.45;
-      var vis = parle === id && q && (v || (vers && mi)) ? (v || vers) : leve === id && q && SC.pos && parle && SC.pos[parle] ? SC.pos[parle] : null;
+      // celui qui parle ne devine pas l'avenir (08/12/2026, Jonathan : « Gemini s'est tourné vers GPT avant qu'il lève la main ») : il se
+      // tourne vers le suivant quand celui-ci lève la main, ou quand il l'interpelle lui-même (son nom vient d'être dit dans la réplique)
+      var vers = suiv && cur && suiv.voix !== cur.voix && SC.pos ? SC.pos[suiv.voix] : null;
+      var interpelle = !!(vers && parle === id && nomDit(cur, suiv.voix));
+      var vis = parle === id && q && (v || interpelle) ? (v || vers) : leve === id && q && SC.pos && parle && SC.pos[parle] ? SC.pos[parle] : null;
       var pose = vis ? (vis.x > q.x ? 'd' : 'g') : '';
       if ((el.getAttribute('data-pose') || '') !== pose) { if (pose) el.setAttribute('data-pose', pose); else el.removeAttribute('data-pose'); }
     });
@@ -626,11 +633,14 @@
   }
   function sousTitreHTML() {
     var cur = segmentSousTitre();
-    if (!P.lecture) return '<div class="pc-sous-titre vide">Touchez « Écouter » pour rejoindre le plateau.</div>';
-    if (!cur) return '<div class="pc-sous-titre vide">…</div>';
+    // cadre de hauteur FIXE (08/12/2026, Jonathan : « le texte pousse tout ce qui est en bas, bonjour le CLS ») : une ligne pour le nom,
+    // puis 3 lignes de texte au téléphone et sur tablette, 2 sur ordinateur ; le texte va à la ligne entre les mots et, quand il déborde,
+    // les premières lignes montent hors du cadre (majSousTitre garde la dernière ligne visible). Rien ne bouge autour.
+    if (!P.lecture) return '<div class="pc-sous-titre vide"><span class="qui">&nbsp;</span><span class="st-t">Touchez « Écouter » pour rejoindre le plateau.</span></div>';
+    if (!cur) return '<div class="pc-sous-titre vide"><span class="qui">&nbsp;</span><span class="st-t">…</span></div>';
     var p = perso(cur.voix);
-    if (cur.generique && !cur.verrou) return '<div class="pc-sous-titre"><span class="qui">♪ générique</span>' + esc((S.d && S.d.nom) || 'Le Plateau') + '</div>';
-    if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">// accès premium</span>' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</div>';
+    if (cur.generique && !cur.verrou) return '<div class="pc-sous-titre"><span class="qui">♪ générique</span><span class="st-t">' + esc((S.d && S.d.nom) || 'Le Plateau') + '</span></div>';
+    if (cur.verrou) return '<div class="pc-sous-titre"><span class="qui">// accès premium</span><span class="st-t">' + (cur.conclusion ? 'La conclusion est réservée aux abonnés premium.' : 'La suite est réservée aux abonnés premium.') + '</span></div>';
     return '<div class="pc-sous-titre" style="--c:' + esc(p.couleur || '#00f170') + '"><span class="qui">' + esc(p.nom) + (cur.origine === 'auditeur' && cur.qui ? ' · ' + esc(cur.qui) : '') + (cur.refus ? ' · bloqué' : '') + '</span><span class="st-t">' + esc(texteDit(cur)) + '</span></div>';
   }
   // Sous-titre qui s'écrit pendant que la voix parle (07/12/2026, Jonathan : « le texte apparaît d'un coup, on le lit avant qu'elle l'ait
@@ -1039,7 +1049,9 @@
       '<section class="pc-carte"><p class="pc-kicker">Questions fréquentes</p><div class="pc-faq">' + Q.map(function (q, i) { return '<details class="pc-faq-q"><summary><span class="n">' + String(i + 1).padStart(2, '0') + '</span>' + q[0] + '</summary><div class="pc-faq-r">' + q[1] + '</div></details>'; }).join('') + '</div></section>' +
       '</article>';
   }
-  function dessiner() { dessiner0(); try { majAttentes(); } catch (e) { /* jamais bloquant */ } }
+  function dessiner() { dessiner0(); try { majAttentes(); majHaut(); } catch (e) { /* jamais bloquant */ } }
+  // hauteur de ce qui reste collé en haut (barre, et menu d'onglets sur ordinateur) : le panneau de droite se colle juste dessous
+  function majHaut() { var bh = sh.querySelector('.pc-barre'), h = (bh ? bh.offsetHeight : 56) + (window.innerWidth >= 860 && nav ? nav.offsetHeight : 0); if (coque && coque.style.getPropertyValue('--h-haut') !== h + 'px') coque.style.setProperty('--h-haut', h + 'px'); }
   function dessiner0() {
     var z = sh.getElementById('pc-compte'); if (z) z.innerHTML = compteHTML();
     nav.innerHTML = ongletsHTML();
@@ -1059,6 +1071,7 @@
     st = st || root.querySelector('.pc-sous-titre'); if (!st) return;
     tmp = tmp || document.createElement('div'); tmp.innerHTML = sousTitreHTML(); var n = tmp.firstChild;
     if (n && (st.innerHTML !== n.innerHTML || st.className !== n.className)) { st.innerHTML = n.innerHTML; st.className = n.className; st.setAttribute('style', n.getAttribute('style') || ''); }
+    var tx = st.querySelector('.st-t'); if (tx && tx.scrollHeight > tx.clientHeight) tx.scrollTop = tx.scrollHeight; // la dernière ligne toujours visible
   }
   function majVivant() { // toutes les 300 ms : avatars, sous-titres, sommaire (sans redessiner les formulaires)
     if (S.onglet !== 'direct') return;
@@ -1439,8 +1452,9 @@
     if (apres || payant) recharger().then(function () { if (apres) offrirTelegram(); }); // pas abonné en revenant du Portal : l'offre Telegram
   });
   sh.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.fenetre) fenetre(null); });
+  sh.addEventListener('animationend', function (ev) { var t = ev.target; if (t && t.classList && t.classList.contains('pop')) t.classList.remove('pop'); }); // une réaction anime son seul bouton, une fois
   var duoAvant = null; // passage téléphone ⇄ ordinateur : le panneau de droite apparaît ou disparaît
-  window.addEventListener('resize', function () { clearTimeout(S.tRes); S.tRes = setTimeout(function () { var d2 = duo(); if (d2 !== duoAvant) { duoAvant = d2; dessiner(); } }, 200); });
+  window.addEventListener('resize', function () { clearTimeout(S.tRes); S.tRes = setTimeout(function () { try { majHaut(); } catch (e) { /* rien */ } var d2 = duo(); if (d2 !== duoAvant) { duoAvant = d2; dessiner(); } }, 200); });
   sh.addEventListener('submit', function (ev) { if (ev.target && ev.target.classList.contains('pc-chat-form')) { ev.preventDefault(); chatEnvoyer(); } });
   sh.addEventListener('focusin', function (ev) { if (ev.target && ev.target.id === 'pc-chat-in' && role() === 'visiteur') { ev.target.blur(); fenetre('chat'); } });
 
