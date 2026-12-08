@@ -30,8 +30,8 @@ jobs:
           echo "auditeurs=$(node -p "Math.ceil((require('./$f').auditeurs||1000)/4)")" >> "$GITHUB_OUTPUT"
           echo "duree=$(node -p "require('./$f').duree_s||180")" >> "$GITHUB_OUTPUT"
           echo "rythme=$(node -p "require('./$f').rythme_s||12")" >> "$GITHUB_OUTPUT"
-          echo "chat=$(node -p "Math.ceil((require('./$f').chat_par_min||40)/4)")" >> "$GITHUB_OUTPUT"
-          echo "reac=$(node -p "(require('./$f').reac_par_s||4)/4")" >> "$GITHUB_OUTPUT"
+          echo "chat=$(node -p "Math.ceil((require('./$f').chat_par_min??40)/4)")" >> "$GITHUB_OUTPUT"
+          echo "reac=$(node -p "(require('./$f').reac_par_s??4)/4")" >> "$GITHUB_OUTPUT"
       - name: Auditeurs simulés
         env:
           PLATEAU_CHARGE: ${{ secrets.PLATEAU_CHARGE }}
