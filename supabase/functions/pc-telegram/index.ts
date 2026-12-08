@@ -7,10 +7,13 @@ import { config, court, db, egal, env, estChef, estTesteur, json, limite, membre
 // deno-lint-ignore no-explicit-any
 type Row = any;
 
-async function dire(chatId: number, texte: string, replyTo?: number) {
+// « canal » : lien de la chaîne Posthumain, ajouté en bouton sous le message (08/12/2026, Jonathan : ceux qui écrivent au bot sont les plus
+// motivés, on les invite à suivre la chaîne pour être prévenus de chaque émission). En conversation privée seulement.
+async function dire(chatId: number, texte: string, replyTo?: number, canal?: string) {
   const tok = env("TELEGRAM_PODCAST_BOT_TOKEN"); if (!tok) return;
   await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text: texte, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+    body: JSON.stringify({ chat_id: chatId, text: texte, disable_web_page_preview: true, ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
+      ...(canal ? { reply_markup: { inline_keyboard: [[{ text: "🔔 Suivre le canal Posthumain", url: canal }]] } } : {}) }), signal: AbortSignal.timeout(8000) }).catch(() => {});
 }
 async function traiter(u: Row) {
   const m = u.message; if (!m || !m.from || m.from.is_bot) return;
@@ -18,6 +21,7 @@ async function traiter(u: Row) {
   if (m.is_automatic_forward || m.sender_chat) return;
   const prive = m.chat?.type === "private";
   const c = await config();
+  const canal = prive && /^@\w{4,}$/.test(String(c.telegram?.chaine || "")) ? "https://t.me/" + String(c.telegram.chaine).slice(1) : "";
   if (!c.telegram?.actif) return; // Telegram coupé dans la régie : le bot se tait
   if (!m.text) {
     // vocal, photo, autocollant… en privé : on dit quoi faire (avant : silence, la personne croyait sa question partie)
@@ -31,7 +35,7 @@ async function traiter(u: Row) {
   if (/^\/start\b/.test(texteBrut)) {
     const code = texteBrut.split(/\s+/)[1] || "";
     // bouton « Poser une question » des messages de la chaîne (07/12/2026) : on invite directement à écrire
-    if (code === "question") return dire(m.chat.id, `🎙️ Bienvenue sur le bot de « ${c.nom} ».\n\nÉcrivez-moi simplement votre question, en un message : deux IA la vérifient, puis elle rejoint la file du plateau. Si elle est retenue, les IA y répondent à l'antenne (je vous préviens quand elle passe).\n\nL'émission : ${SITE}/podcast/?ref=telegram-bot`);
+    if (code === "question") return dire(m.chat.id, `🎙️ Bienvenue sur le bot de « ${c.nom} ».\n\nÉcrivez-moi simplement votre question, en un message : deux IA la vérifient, puis elle rejoint la file du plateau. Si elle est retenue, les IA y répondent à l'antenne (je vous préviens quand elle passe).\n\nL'émission : ${SITE}/podcast/?ref=telegram-bot`, undefined, canal);
     if (code) {
       const { data } = await db.from("pc_telegram_codes").select("*").eq("code", code).gt("expire", new Date().toISOString()).limit(1);
       if (!data?.[0]) return dire(m.chat.id, "Ce lien a expiré. Recommencez depuis posthumain.com/podcast (bouton « Relier Telegram »).");
@@ -43,7 +47,7 @@ async function traiter(u: Row) {
       let premium = false; try { premium = (await membreGhost(data[0].email)).premium; } catch (_) { /* statut inconnu */ }
       return dire(m.chat.id, premium ? "✅ Compte Posthumain relié : en tant qu'abonné premium, vos questions passent en priorité pendant l'émission. Écrivez-moi simplement votre question." : "✅ Compte Posthumain relié. Écrivez-moi votre question : elle rejoindra la file de l'émission (les abonnés premium passent en priorité).");
     }
-    return dire(m.chat.id, `🎙️ Bienvenue sur le bot de « ${c.nom} », l'émission de Posthumain où des IA rivales débattent de l'actu.\n\nÉcrivez-moi votre question : deux IA la vérifient, puis elle rejoint la file du direct. Écoutez l'émission sur ${SITE}/podcast/?ref=telegram-bot\n\nAbonné premium ? Reliez votre compte depuis la page pour passer en priorité.`);
+    return dire(m.chat.id, `🎙️ Bienvenue sur le bot de « ${c.nom} », l'émission de Posthumain où des IA rivales débattent de l'actu.\n\nÉcrivez-moi votre question : deux IA la vérifient, puis elle rejoint la file du direct. Écoutez l'émission sur ${SITE}/podcast/?ref=telegram-bot\n\nAbonné premium ? Reliez votre compte depuis la page pour passer en priorité.${canal ? "\n\n🔔 Pour être prévenu de chaque émission : suivez le canal Posthumain." : ""}`, undefined, canal);
   }
   // délier son compte Posthumain (07/12/2026) : en privé seulement ; les questions redeviennent celles d'un auditeur non relié
   if (/^\/(delier|unlink)\b/.test(texteBrut)) {
@@ -89,7 +93,7 @@ async function traiter(u: Row) {
     premium, texte, statut: mod.statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: premium ? 2 : 1 });
   if (error) return dire(m.chat.id, "Petit souci de notre côté : votre question n'a pas été enregistrée. Réessayez dans un instant.", m.message_id);
   if (mod.raison === "modération indisponible") return dire(m.chat.id, "Nos IA de modération ne répondent pas pour l'instant : votre question n'a pas pu être vérifiée. Réessayez dans quelques minutes.", m.message_id);
-  if (mod.statut === "acceptee") return dire(m.chat.id, e ? `✅ Bien reçu : votre question est dans la file du direct${premium ? " (priorité premium)" : ""}. Écoutez : ${SITE}/podcast/?ref=telegram-bot` : `✅ Bien reçu : votre question est gardée pour la prochaine émission${premium ? " (priorité premium)" : ""}.`, m.message_id);
+  if (mod.statut === "acceptee") return dire(m.chat.id, e ? `✅ Bien reçu : votre question est dans la file du direct${premium ? " (priorité premium)" : ""}. Écoutez : ${SITE}/podcast/?ref=telegram-bot` : `✅ Bien reçu : votre question est gardée pour la prochaine émission${premium ? " (priorité premium)" : ""}.${canal ? "\n\n🔔 Suivez le canal Posthumain : vous serez prévenu quand l'émission commence." : ""}`, m.message_id, canal);
   if (mod.statut === "troll") return dire(m.chat.id, "👀 Le plateau a bien vu votre message…", m.message_id);
   return dire(m.chat.id, "❌ Question écartée : " + (mod.raison || "elle ne passe pas la modération") + ".", m.message_id);
 }

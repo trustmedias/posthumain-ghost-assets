@@ -349,7 +349,7 @@ Contraintes :
 - Environ ${tours} tours au total (une réplique ≈ 15 à 20 secondes), durée visée ${e.duree_min} minutes.
 - Premier bloc = OUVERTURE par ${maitre.id} : accueil, présentation rapide du plateau, puis le SOMMAIRE annoncé à voix haute, qui se termine toujours par la conclusion (« et en conclusion, le verdict du plateau sur… »), pour donner envie d'écouter jusqu'au bout.
 - Puis un bloc par article (ou deux articles proches regroupés), dans un ordre qui fait monter l'intérêt. ${maitre.id} ouvre chaque bloc et relance régulièrement (au moins un tour sur quatre).
-- Dernier bloc = CONCLUSION (marque-le "conclusion": true) : le verdict de chaque chroniqueur, en une phrase qui tranche ; si le dossier contient une réponse de chercheur forte (citation entre guillemets), le maître de cérémonie la cite ; puis ${maitre.id} clôt : prochaine émission, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast.
+- Dernier bloc = CONCLUSION (marque-le "conclusion": true) : le verdict de chaque chroniqueur, en une phrase qui tranche ; si le dossier contient une réponse de chercheur forte (citation entre guillemets), le maître de cérémonie la cite ; puis ${maitre.id} clôt : prochaine émission, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast${canalOral(c)}.
 - Jamais deux tours de suite pour la même voix. Tout le monde parle à peu près autant, le maître de cérémonie un peu plus.
 - Chaque "intention" dit précisément ce que la voix doit faire (défendre, contredire, vanner un défaut, poser une question à quelqu'un, citer un passage du dossier…), en une phrase de 30 mots au plus.
 - Chaque tour porte "sections" : 1 ou 2 identifiants de sections du dossier (ex. "a1s3") qui nourrissent ce tour ; la voix ne recevra QUE ces résumés. Ouverture et conclusion : [] (elles reçoivent le résumé de chaque article). Varie les sections pour couvrir l'essentiel de chaque article.
@@ -576,6 +576,8 @@ const finParole = (s: Seg, debut: number) => debut + (Array.isArray(s.meta?.paro
 // heure. Une intervention (question, Jonathan, Fable) prend place APRÈS les répliques figées : au plus ~20 s plus tard, mais tout le
 // monde l'entend au même moment. Une intervention qui tomberait après le générique de fin déjà figé est abandonnée.
 const FIGE_MS = 20_000;
+// le canal Telegram dit à l'antenne en conclusion (08/12/2026, Jonathan : la promotion du canal était incomplète)
+const canalOral = (c: Config) => c.telegram?.actif && c.telegram?.chaine ? ", et le canal Telegram de Posthumain pour être prévenu de chaque émission (dis-le simplement : « suivez le canal Telegram de Posthumain »)" : "";
 async function replanifier(e: Em, c?: Config) {
   if (!e.debut_reel) return;
   const pause = (c || (await config())).dynamique.pause_ms;
@@ -814,7 +816,7 @@ function derouleSecours(e: Em, c: Config) {
     t(ch.length > 1 ? v(i + 1) : m.id, "Contredis ou nuance l'avis précédent, avec une vanne sur un défaut de celui qui vient de parler.", sec(i, 2)),
     t(m.id === (ch.length > 1 ? v(i + 1) : m.id) ? v(i) : m.id, "Relance avec une question piquante, puis passe au sujet suivant.", sec(i, 3)),
   ] }));
-  blocs.push({ titre: "Le verdict du plateau", article: null, conclusion: true, tours: [...ch.map((p) => t(p.id, "Ton verdict sur l'ensemble des sujets, en une phrase qui tranche.")), t(m.id, "Clos l'émission : la prochaine émission, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast.")] });
+  blocs.push({ titre: "Le verdict du plateau", article: null, conclusion: true, tours: [...ch.map((p) => t(p.id, "Ton verdict sur l'ensemble des sujets, en une phrase qui tranche.")), t(m.id, `Clos l'émission : la prochaine émission${canalOral(c)}, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast.`)] });
   blocs.forEach((b) => b.tours.forEach((x, k) => { if (k && b.tours[k - 1].voix === x.voix && ch.length) x.voix = x.voix === m.id ? v(k) : m.id; }));
   return { titre: court(`${c.nom} : ${arts[0]?.titre || "l'actu de Posthumain"}`, 80), sommaire: [...arts.map((a) => court(a.titre, 120)), "Le verdict du plateau"], blocs, presents: presentsDe(e, c).map((p) => p.id) };
 }
