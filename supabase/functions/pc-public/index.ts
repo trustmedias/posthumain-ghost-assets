@@ -293,15 +293,22 @@ Deno.serve(async (req) => {
     }
     if (!ORIGINES.includes(origin)) return json({ ok: false, why: "origin_not_allowed" }, 403, h);
 
-    const email = await emailDuJeton(String(b.token || req.headers.get("authorization") || ""));
+    let email = await emailDuJeton(String(b.token || req.headers.get("authorization") || ""));
+    // 🧪 test de charge (08/12/2026) : seule la fonction pc-charge connaît le secret ; ses auditeurs simulés voient l'émission de test,
+    // comme un membre gratuit factice (charge-N@charge.invalid, jamais cherché dans Ghost) ou un visiteur. Sans le secret : rien ne change.
+    let charge = false;
+    if (typeof b.charge === "string" && b.charge.length >= 32) {
+      const sc = await memo("secret-cron", 60_000, () => secret("podcast_cron_secret"));
+      if (sc.length >= 32 && b.charge === sc) { charge = true; email = /^charge-\d{1,5}@charge\.invalid$/.test(String(b.charge_email || "")) ? String(b.charge_email) : null; }
+    }
     let premium = false, nomMembre = "";
-    if (email) {
+    if (email && !charge) {
       try { const m = await membreGhost(email, b.frais === true); premium = m.premium; nomMembre = m.nom; } catch (_) { /* Ghost lent : traité comme gratuit */ }
     }
-    const redaction = !!email && await chefMemo(email);
+    const redaction = !!email && !charge && await chefMemo(email);
     if (redaction) premium = true; // la rédaction entend tout, conclusion comprise
     // 🧪 comptes testeurs : ils voient l'émission de test comme la rédaction, mais avec leur vrai rôle (gratuit ou premium) et aucun droit
-    const voitTests = redaction || estTesteur(c, email);
+    const voitTests = redaction || charge || estTesteur(c, email);
     const role = !email ? "visiteur" : premium ? "premium" : "gratuit";
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "";
     const cleIp = "ip:" + (await sha("podcast|" + ip)).slice(0, 24);
@@ -413,7 +420,7 @@ Deno.serve(async (req) => {
         texte = String(b.texte || "");
         if (!c.chat.reactions.includes(texte)) return json({ ok: false, why: "réaction inconnue" }, 400, h);
       } else {
-        if (await limite(cleIp, "chat", 150, 60)) return json({ ok: false, why: "Trop de messages depuis cette connexion." }, 429, h);
+        if (!charge && await limite(cleIp, "chat", 150, 60)) return json({ ok: false, why: "Trop de messages depuis cette connexion." }, 429, h);
         texte = propre(String(b.texte || "").replace(/\s+/g, " "), c.chat.longueur_max);
         if (texte.length < 2) return json({ ok: false, why: "Message vide." }, 400, h);
         // en majuscules : on baisse le ton plutôt que de refuser
