@@ -570,22 +570,34 @@ function departApres(finPrec: number, s: Seg, pauseMs: number, finParolePrec?: n
   return finPrec - ch - 250; // réplique sans alignement : au moins le silence ajouté à la fin du fichier
 }
 const finParole = (s: Seg, debut: number) => debut + (Array.isArray(s.meta?.parole) ? Number(s.meta.parole[1]) : Math.max(0, Number(s.duree_ms || 0) - 250));
+// Répliques figées (08/12/2026, Jonathan : « que personne n'entende les IA au mauvais moment ») : chaque téléphone programme les
+// répliques qu'il connaît sur sa propre horloge audio et ne redemande le programme que toutes les 5 à 12 s (plus 1,5 s de cache).
+// Une réplique qui commence dans moins de FIGE_MS a donc peut-être déjà été programmée par des téléphones : on ne déplace plus son
+// heure. Une intervention (question, Jonathan, Fable) prend place APRÈS les répliques figées : au plus ~20 s plus tard, mais tout le
+// monde l'entend au même moment. Une intervention qui tomberait après le générique de fin déjà figé est abandonnée.
+const FIGE_MS = 20_000;
 async function replanifier(e: Em, c?: Config) {
   if (!e.debut_reel) return;
   const pause = (c || (await config())).dynamique.pause_ms;
   const now = Date.now(), tous = await segments(e);
   const segs = tous.filter((s) => !estFond(s));
+  const fige = (s: Seg) => { const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0; return !!dp && s.statut !== "coupe" && s.statut !== "erreur" && (dp <= now + 1500 || (s.statut === "pret" && dp <= now + FIGE_MS)); };
+  // fin du dernier son figé, où qu'il soit dans l'ordre : rien de nouveau ne se place avant
+  let finGele = 0, voixGele = 0, finEmissionFigee = false;
+  for (const s of segs) if (fige(s)) { const dp = Date.parse(s.debut_prevu!), f = dp + Number(s.duree_ms || 0); if (f > finGele) { finGele = f; voixGele = finParole(s, dp); } if (estGenerique(s, "fin")) finEmissionFigee = true; }
   let fin = Date.parse(e.debut_reel), premier = true, finVoix = 0;
   const heures = new Map<number, number>();
   for (const s of segs) {
     if (s.statut === "coupe" || s.statut === "erreur") continue;
     const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0;
-    if (dp && dp <= now + 1500) { // déjà commencé (ou sur le point de l'être) : on ne touche plus à son heure
+    if (fige(s)) { // déjà commencé, ou programmé par les téléphones : on ne touche plus à son heure
       fin = Math.max(fin, dp + Number(s.duree_ms || 0)); finVoix = finParole(s, dp); premier = false; heures.set(s.id, dp);
       if (s.statut === "pret" && dp + Number(s.duree_ms || 0) < now) await db.from("pc_segments").update({ statut: "joue" }).eq("id", s.id);
       continue;
     }
     if (s.statut !== "pret") break;
+    if (finEmissionFigee) { await db.from("pc_segments").update({ statut: "coupe" }).eq("id", s.id); continue; } // après le générique de fin : trop tard
+    if (finGele > fin) { fin = finGele; finVoix = voixGele; } // jamais avant ni par-dessus une réplique figée
     const t = premier ? fin : departApres(fin, s, pause, finVoix || undefined);
     const nouv = new Date(Math.max(t, now + 2000)).toISOString();
     if (s.debut_prevu !== nouv) await db.from("pc_segments").update({ debut_prevu: nouv }).eq("id", s.id);
@@ -598,7 +610,7 @@ async function replanifier(e: Em, c?: Config) {
     const h = heures.get(Number(f.meta?.parent));
     if (!h) continue;
     const dp = f.debut_prevu ? Date.parse(f.debut_prevu) : 0;
-    if (dp && dp <= now + 1500) { if (f.statut === "pret" && dp + Number(f.duree_ms || 0) < now) await db.from("pc_segments").update({ statut: "joue" }).eq("id", f.id); continue; }
+    if (dp && (dp <= now + 1500 || (f.statut === "pret" && dp <= now + FIGE_MS))) { if (f.statut === "pret" && dp + Number(f.duree_ms || 0) < now) await db.from("pc_segments").update({ statut: "joue" }).eq("id", f.id); continue; }
     const nouv = new Date(h + Number(f.meta?.decalage_ms || 0)).toISOString();
     if (f.debut_prevu !== nouv) await db.from("pc_segments").update({ debut_prevu: nouv }).eq("id", f.id);
   }
