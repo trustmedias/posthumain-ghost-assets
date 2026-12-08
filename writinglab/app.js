@@ -7035,8 +7035,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function pcApi(b) { return supa(PC_FN, b); }
   function enStudio() { return !!(S.data && D().me.chef && S.aile === 'studio'); }
   function pcVisible() { return (enStudio() && S.tab === 'bureau') || (S.doc && S.doc.kind === 'studio'); }
-  var PC_SECTIONS = [['antenne', '🔴', 'Antenne'], ['micro', '🎙️', 'Micro'], ['file', '💬', 'Questions'], ['sujets', '🗂️', 'Sujets'], ['plateau', '🤖', 'Plateau'], ['couts', '💰', 'Coûts'], ['journal', '📜', 'Journal'], ['parametres', '⚙️', 'Paramètres']];
-  var PC_FIGES = ['parametres', 'plateau']; // formulaires : jamais repeints par le rafraîchissement automatique
+  var PC_SECTIONS = [['antenne', '🔴', 'Antenne'], ['micro', '🎙️', 'Micro'], ['file', '💬', 'Questions'], ['sujets', '🗂️', 'Sujets'], ['plateau', '🤖', 'Plateau'], ['couts', '💰', 'Coûts'], ['conversions', '📈', 'Conversions'], ['journal', '📜', 'Journal'], ['parametres', '⚙️', 'Paramètres']];
+  var PC_FIGES = ['parametres', 'plateau', 'conversions']; // formulaires : jamais repeints par le rafraîchissement automatique
   var PC_ST = { preparation: ['en préparation', 'a'], prete: ['prête', 'b'], direct: ['EN DIRECT', 'r'], terminee: ['terminée', 'g'], annulee: ['annulée', ''], erreur: ['erreur', 'r'] };
   var PC_SEG = { a_ecrire: 'à écrire', a_dire: 'à dire', pret: 'prête', joue: 'jouée', coupe: 'coupée', erreur: 'erreur' };
   var PC_Q = { attente: ['en vérification', 'a'], acceptee: ['acceptée', 'g'], antenne: ['à l’antenne', 'r'], repondue: ['répondue', 'g'], ecartee: ['écartée', ''], troll: ['troll', 'r'] };
@@ -7163,7 +7163,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += '<div class="st-nav" role="tablist">' + PC_SECTIONS.map(function (p) { return '<button type="button" role="tab" aria-selected="' + (p[0] === x[0]) + '" class="' + (p[0] === x[0] ? 'on' : '') + '" data-act="studio-doc" data-id="' + p[0] + '">' + p[1] + ' ' + p[2] + '</button>'; }).join('') + '</div>';
     if (S.pc && S.pc.err) h += '<div class="warn">' + esc(S.pc.err) + '</div>';
     if (!r) { if (!S.pc || !S.pc.ld) pcCharger(); return h + '<p class="muted">Chargement de la régie…</p></div>'; }
-    var f = { antenne: pcAntenne, micro: pcMicro, file: pcFile, sujets: pcSujets, plateau: pcPlateau, couts: pcCouts, journal: pcJournal, parametres: pcParametres }[x[0]];
+    var f = { antenne: pcAntenne, micro: pcMicro, file: pcFile, sujets: pcSujets, plateau: pcPlateau, couts: pcCouts, conversions: pcConversions, journal: pcJournal, parametres: pcParametres }[x[0]];
     return h + f(r) + '</div>';
   }
   function pcAntenne(r) {
@@ -7327,6 +7327,34 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += '<p class="st-small">Plafond par émission atteint : les répliques pas encore écrites sont coupées, la conclusion reste. Plafond mensuel atteint : plus d’émission automatique jusqu’au mois suivant.</p>';
     h += '<h2>Par modèle (31 derniers jours)</h2>' + ((c.par_modele || []).map(function (m) { var max = (c.par_modele[0] || {}).usd || 1; return '<div class="st-bar"><span>' + esc(m.modele) + '</span><b>$' + Number(m.usd).toFixed(2) + '</b><i style="width:' + Math.max(2, Math.round(100 * m.usd / max)) + '%"></i></div>'; }).join('') || '<p class="muted">Rien encore.</p>');
     return h;
+  }
+  // 📈 Conversions (07/12/2026, Jonathan) : ce que l'émission rapporte. Abonnements Ghost souscrits sur /podcast, arrivés par un lien de
+  // l'émission (Telegram, bot, mails, push) ou après une écoute ; comptes gratuits ; visites par provenance ; clics par bouton d'abonnement.
+  // Lu à l'ouverture de l'onglet (action « conversions » de la fonction pc-suivi, 5 min de cache), jamais par le rafraîchissement automatique.
+  var PC_BOUTONS = { entete: 'Bouton en haut de la page', compte: 'Mur des 3 min (sans compte)', premium: 'Mur de fin d’écoute gratuite', conclusion: 'Conclusion verrouillée', question: 'Poser une question', vocal: 'Question vocale', manitou: 'Invoquer Fable', gestes: 'Gestes du plateau', chat: 'Chat (compte gratuit)', autre: 'Autre' };
+  var PC_CAT = { page: 'sur /podcast', lien: 'lien de l’émission', ecoute: 'après écoute' };
+  var PC_SUIVI_FN = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/pc-suivi'; // fonction à part (suivi des conversions)
+  function pcConvCharger(jours) {
+    S.pcConv = { jours: jours, ld: true, r: S.pcConv && S.pcConv.jours === jours ? S.pcConv.r : null };
+    var ck = S.clicking; S.clicking = null; var p = supa(PC_SUIVI_FN, { action: 'conversions', jours: jours }); S.clicking = ck;
+    var fini = function (v) { S.pcConv = v; if (S.doc && S.doc.kind === 'studio' && S.doc.id === 'conversions') paintDoc(); };
+    p.then(function (r) { fini({ jours: jours, ld: false, r: r && r.ok ? r : null, err: r && r.ok ? '' : ((r && r.why) || 'Bilan illisible.') }); },
+      function () { fini({ jours: jours, ld: false, r: null, err: 'La régie ne répond pas.' }); });
+  }
+  function pcConversions() {
+    var cv = S.pcConv, j = (cv && cv.jours) || 30;
+    if (!cv) setTimeout(function () { if (!S.pcConv) pcConvCharger(30); }, 0);
+    var h = '<div class="st-row">' + [7, 30, 90].map(function (n) { return '<button class="btn small' + (n === j ? ' go' : '') + '" data-act="pc-conv" data-id="' + n + '">' + n + ' jours</button>'; }).join('') + '</div>';
+    if (!cv || (cv.ld && !cv.r)) return h + '<p class="muted">Lecture des abonnements dans Ghost…</p>';
+    if (!cv.r) return h + '<div class="warn">' + esc(cv.err || 'Bilan illisible.') + '</div>';
+    var r = cv.r, a = r.abonnements || {}, eur = function (c) { return (Math.round(c) / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €'; };
+    h += '<div class="st-tot"><div><b>' + a.total + '</b><span>abonnements premium dus à l’émission' + (a.mrr ? ' · +' + esc(eur(a.mrr)) + ' par mois' : '') + '</span></div><div><b>' + (r.comptes_gratuits || 0) + '</b><span>comptes gratuits créés sur /podcast ou par ses liens</span></div></div>';
+    h += '<p class="st-small">' + a.page + ' souscrits sur la page /podcast · ' + a.lien + ' arrivés par un lien de l’émission (Telegram, bot, mails, push) · ' + a.ecoute + ' souscrits ailleurs dans les 30 jours après avoir écouté l’émission (1 min au moins) ou cliqué un de ses boutons. Émissions de test, rédaction et testeurs exclus.</p>';
+    h += '<h2>Visites de /podcast · ' + r.visiteurs + ' visiteurs</h2>' + ((r.par_source || []).map(function (x) { var max = (r.par_source[0] || {}).n || 1; return '<div class="st-bar"><span>' + esc(x.source) + '</span><b>' + x.n + '</b><i style="width:' + Math.max(2, Math.round(100 * x.n / max)) + '%"></i></div>'; }).join('') || '<p class="muted">Aucune visite comptée pour l’instant.</p>');
+    var cl = r.clics || {};
+    h += '<h2>Clics · ' + (cl.abonnement || 0) + ' vers l’abonnement, ' + (cl.compte || 0) + ' vers le compte gratuit</h2>' + ((r.par_bouton || []).map(function (x) { return '<div class="st-em"><div><b>' + esc(PC_BOUTONS[x.bouton] || x.bouton) + '</b><br><span class="st-small">' + x.abonnement + ' vers l’abonnement · ' + x.compte + ' vers le compte gratuit</span></div></div>'; }).join('') || '<p class="muted">Aucun clic pour l’instant.</p>');
+    h += '<h2>Derniers abonnements</h2>' + ((r.derniers || []).map(function (x) { return '<div class="st-em"><div><b>' + esc(pcHeure(x.le)) + '</b> ' + pcTag(PC_CAT[x.categorie] || x.categorie, x.categorie === 'page' ? 'g' : '') + '<br><span class="st-small">provenance ' + esc(x.source) + (x.bouton ? ' · bouton : ' + esc(PC_BOUTONS[x.bouton] || x.bouton) : '') + (x.minutes ? ' · ' + esc(String(x.minutes).replace('.', ',')) + ' min écoutées' : '') + (x.mrr ? ' · ' + esc(eur(x.mrr)) + ' par mois' : '') + '</span></div></div>'; }).join('') || '<p class="muted">Aucun pour l’instant.</p>');
+    return h + '<p class="st-small">Mis à jour ' + esc(when(r.maj)) + (cv.ld ? ' · actualisation…' : '') + '. Abonnements et comptes lus dans Ghost ; visites et clics comptés par la page /podcast.</p>';
   }
   function pcJournal(r) {
     return '<div class="st-j">' + ((r.journal || []).map(function (j) { return '<div class="' + esc(j.niveau) + '"><span>' + esc(when(j.created_at)) + (j.emission_id ? ' · n° ' + j.emission_id : '') + '</span>' + esc(j.texte) + '</div>'; }).join('') || '<p class="muted">Rien pour l’instant.</p>') + '</div>';
@@ -7582,6 +7610,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         var ps = (pcR().config.personnages || []).map(function (p, i) { var o = Object.assign({}, p), q = S.root.querySelector('#pcpe-actif-' + i); o.actif = !!(q && q.checked); o.modele = val('pcpe-mod-' + i).trim() || p.modele; o.voix = val('pcpe-voix-' + i).trim() || p.voix; o.gain = Math.max(0.5, Math.min(1.5, Number(String(val('pcpe-gain-' + i)).replace(',', '.')) || 1)); return o; });
         pcSimple({ action: 'reglages', patch: { personnages: ps } }, '💾 Plateau enregistré.'); return true;
       }
+      case 'pc-conv': pcConvCharger(Number(id) || 30); paintDoc(); return true;
       case 'pc-test': {
         var on = !pcR().config.mode_test, goT = function () { S.clicking = ck; pcSimple({ action: 'reglages', patch: { mode_test: on } }, on ? '🧪 Mode test : les émissions restent privées.' : '📣 Mode public : les prochaines émissions sont diffusées à tous.'); };
         if (!on) confirmer('Passer en mode public ?\n\nLes prochaines émissions seront visibles par tout le monde sur /podcast, avec la push et Telegram si vous les avez activés, et leurs replays seront publics. Une émission de test déjà lancée reste privée.').then(function (ok) { if (ok) goT(); }); else goT();
