@@ -675,6 +675,13 @@
     if (S.onglet === 'direct' || !(P.lecture || (e && e.statut === 'direct'))) return '';
     return '<button type="button" class="pc-retour" data-act="onglet" data-id="direct"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M15 5 8 12l7 7"/></svg>Retour au plateau<span class="pc-retour-l"><i></i>' + (P.lecture ? 'vous écoutez' : 'en direct') + '</span></button>';
   }
+  // « Être prévenu » (08/12/2026, Jonathan : la promotion du canal Telegram était incomplète) : hors antenne et en réécoute, le canal
+  // Posthumain prévient de chaque émission (annonce, rappel 15 min avant, début)
+  function prevenuHTML() {
+    var t = S.d && S.d.telegram; if (!t || !t.canal) return '';
+    return '<div class="pc-prevenu"><a class="pc-btn pc-tg-canal" href="https://t.me/' + esc(String(t.canal).replace(/^@/, '')) + '" target="_blank" rel="noopener">🔔 Suivre le canal Posthumain</a>' +
+      '<p class="pc-petit">Pour être prévenu sur Telegram : un rappel 15 minutes avant chaque émission, puis un message quand elle commence.</p></div>';
+  }
   function vueDirect() {
     var d = S.d || {}, e = d.emission;
     if (P.replay) {
@@ -682,7 +689,7 @@
       return bandeauTest(P.replay.test ? { test: true } : null) + '<section class="pc-carte"><p class="pc-kicker">Replay · ' + esc(dateTxt(r.date + 'T12:00:00')) + '</p><h1 class="pc-h1">' + esc(r.titre || d.nom) + '</h1>' +
         sceneHTML() + sousTitreHTML() +
         '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '⏸ Pause' : '▶ Écouter') + ' <span class="pc-petit">' + duree(pos) + ' / ' + duree(r.total) + '</span></button>' +
-        sommaireHTML(r) + '<p class="pc-astuce"><button type="button" class="pc-btn secondaire" data-act="quitter-replay" style="min-height:40px">← Revenir au direct</button></p></section>';
+        sommaireHTML(r) + prevenuHTML() + '<p class="pc-astuce"><button type="button" class="pc-btn secondaire" data-act="quitter-replay" style="min-height:40px">← Revenir au direct</button></p></section>';
     }
     if (!e || e.statut !== 'direct') {
       var pr = d.prochaine;
@@ -694,7 +701,7 @@
         // préparation on peut déjà toucher Écouter ; le son part tout seul avec l'émission, générique compris
         (e && (e.statut === 'preparation' || e.statut === 'prete') ? '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '<span class="ic">✓</span> Son prêt : il démarre avec l’émission' : '<span class="ic">▶</span> Écouter dès le début') + '</button>' +
           '<p class="pc-petit">' + (P.lecture ? 'Gardez cette page ouverte : vous entendrez le générique. Touchez à nouveau pour couper.' : 'Touchez maintenant : le son démarrera tout seul, générique compris.') + '</p>' : '') +
-        '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p></section>' +
+        '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p>' + prevenuHTML() + '</section>' +
         chatPlace() +
         '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">Écrire au plateau</button></section>';
     }

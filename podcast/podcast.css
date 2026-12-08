@@ -816,6 +816,11 @@ button { font: inherit; color: inherit; }
 /* le canal : vert vif de la marque et texte noir dans les deux modes (07/12/2026, Jonathan : c'est le bouton qui doit donner envie) */
 .pc-tg-b .pc-btn.pc-tg-canal { background: #00f170; color: #04120a; box-shadow: 0 0 16px rgba(0, 241, 112, .35); min-height: 44px; padding: 0 14px; font-size: 13px; flex: 1 1 100%; text-align: center; }
 @media (min-width: 600px) { .pc-tg-b .pc-btn.pc-tg-canal { flex: 0 0 auto; padding: 0 20px; } }
+/* « Être prévenu » hors antenne et en réécoute (08/12/2026) : même bouton vert, texte noir */
+.pc-prevenu { margin: 16px 0 0; }
+.pc-prevenu .pc-btn.pc-tg-canal { background: #00f170; color: #04120a; box-shadow: 0 0 16px rgba(0, 241, 112, .35); min-height: 48px; width: 100%; text-decoration: none; letter-spacing: .04em; font-size: 13px; text-align: center; padding: 0 14px; }
+@media (min-width: 600px) { .pc-prevenu .pc-btn.pc-tg-canal { width: auto; padding: 0 22px; } }
+.pc-prevenu .pc-petit { margin: 8px 0 0; }
 /* l'offre Telegram, après l'encart d'abonnement fermé (08/12/2026) : le bloc s'allume pour qu'on voie qu'il répond au geste */
 .pc-tg.offre { border: 2px solid #2aabee; border-left-width: 6px; background: rgba(42, 171, 238, .13); box-shadow: 0 0 22px rgba(42, 171, 238, .28); }
 .pc-tg.offre .pc-tg-c b { color: #2aabee; }
