@@ -76,7 +76,7 @@
   };
   ICO.faq = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="18" height="18"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9M12 16.8v.4"/></svg>';
   var ONGLETS = [['direct', ICO.direct, 'En direct'], ['questions', ICO.questions, 'Questions'], ['emissions', ICO.emissions, 'Émissions'], ['plateau', ICO.plateau, 'Le plateau'], ['apropos', ICO.faq, 'À propos']];
-  var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, citerPrenom: LS.get('phpc-nom') === '1', voixAntenne: LS.get('phpc-voix') === '1', vocal: null, enreg: null, texte: LS.get('phpc-q') || '', artChoisi: LS.get('phpc-art') || '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0 };
+  var S = { d: null, onglet: (location.hash.replace('#', '') || 'direct'), emissions: null, citerPrenom: LS.get('phpc-nom') === '1', voixAntenne: LS.get('phpc-voix') === '1', vocal: null, enreg: null, texte: LS.get('phpc-q') || '', artChoisi: LS.get('phpc-art') || '', fenetre: null, nouvellesQ: 0, derniereVueQ: 0, tgOffre: (function () { try { return sessionStorage.getItem('phpc-tg') === '1'; } catch (e) { return false; } })() };
   if (!ONGLETS.some(function (o) { return o[0] === S.onglet; })) S.onglet = 'direct';
   function perso(id) { return ((S.d && S.d.plateau) || []).find(function (p) { return p.id === id; }) || (id === 'jonathan' ? { id: 'jonathan', nom: 'Jonathan', couleur: '#ffb020', marque: 'humain' } : id === 'auditeur' ? { id: 'auditeur', nom: 'Auditeur en ligne', couleur: '#ffb020', marque: 'humain' } : { id: id, nom: id, emoji: '🤖', couleur: '#888' }); }
   function role() { return (S.d && S.d.role) || 'visiteur'; }
@@ -253,17 +253,29 @@
     return '<h2 class="pc-h2">' + esc(titre) + '</h2><p class="pc-gris">' + esc(sous) + '</p><ul class="pc-avantages">' + av.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul><p class="pc-prix">' + esc(prix) + '</p>' +
       (v ? '<a class="pc-btn" href="#/portal/signup" data-portal="signup" data-payant>S’abonner</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">Déjà un compte, gratuit ou premium ? Me connecter</a>' : '<a class="pc-btn" href="#/portal/account/plans" data-portal="account/plans" data-payant>Passer premium</a>');
   }
+  // Telegram après la friction (08/12/2026, Jonathan) : la page garde « questions réservées aux abonnés premium » ; le non-abonné écrit sa
+  // question, clique sur Envoyer, voit l'encart d'abonnement. C'est seulement quand il le ferme (ou revient du Portal sans s'abonner) que le
+  // bloc Telegram devient l'offre « envoyez votre question par Telegram », mise en avant : une réaction à son geste, deux chances de le garder.
+  function offrirTelegram() {
+    if (role() === 'premium' || !(S.d && S.d.telegram && S.d.telegram.bot)) return;
+    S.tgOffre = true; S.tgAnim = true; try { sessionStorage.setItem('phpc-tg', '1'); } catch (e) { /* stockage fermé */ }
+    clearTimeout(S.tTg); S.tTg = setTimeout(function () { S.tgAnim = false; }, 2500);
+    dessiner();
+    var b = sh.querySelector('.pc-tg.offre');
+    if (b) setTimeout(function () { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);
+    else toast('Pas encore abonné ? Posez votre question au bot Telegram (onglet Questions).');
+  }
   function fenetre(type) {
-    S.fenetre = type;
+    var avant = S.fenetre; S.fenetre = type;
     var f = sh.querySelector('.pc-voile'); if (f) f.parentNode.removeChild(f);
-    if (!type) return;
+    if (!type) { if (avant === 'question' && !S.versPortail) offrirTelegram(); return; }
     var h = '';
     if (type === 'compte') h = '<p class="pc-kicker">Écoute gratuite</p><h2 class="pc-h2">On vous garde la suite</h2><p>Créez votre compte gratuit Posthumain pour continuer d’écouter l’émission.</p>' +
       '<a class="pc-btn" href="#/portal/signup" data-portal="signup">Créer mon compte gratuit</a><a class="pc-lien" href="#/portal/signin" data-portal="signin">J’ai déjà un compte : me connecter</a>';
     var ABO = {
       premium: ['La suite et la conclusion vous attendent', 'Pour écouter l’émission en entier, la conclusion comprise, passez premium.'],
       conclusion: ['Le verdict du plateau est réservé aux abonnés premium', 'Chaque IA tranche, la réponse de chercheur la plus forte, parfois Fable : c’est la partie que l’abonnement débloque.'],
-      question: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question' : 'Votre compte gratuit ne permet pas de poser une question', 'Sur cette page, les questions au plateau sont réservées aux abonnés premium.' + (S.texte.trim() ? ' Votre question reste ici : vous la retrouverez après votre abonnement.' : '') + ' Sinon, posez-la gratuitement à notre bot Telegram (onglet Questions) : il est ouvert à tous, les abonnés premium passent en priorité.'],
+      question: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question' : 'Votre compte gratuit ne permet pas de poser une question', 'Les questions au plateau sont réservées aux abonnés premium.' + (S.texte.trim() ? ' Votre question reste ici : vous la retrouverez après votre abonnement.' : '')],
       vocal: [role() === 'visiteur' ? 'Abonnez-vous pour poser votre question de vive voix' : 'Les questions vocales sont réservées aux abonnés premium', 'Enregistrez votre question, et si vous le voulez, c’est votre voix que tout le monde entendra à l’antenne. Une exclusivité des abonnés premium.'],
       manitou: ['Invoquer Fable est réservé aux abonnés premium', 'Le plus gros modèle d’Anthropic, invoqué rarement parce qu’il coûte une fortune : c’est un privilège d’abonné.'],
       gestes: ['Le plateau vous répond en direct', 'Poser vos questions, invoquer Fable, réclamer Jonathan : c’est réservé aux abonnés premium.'],
@@ -630,7 +642,7 @@
   function gestesHTML() {
     var r = role(), d = S.d || {}, e = d.emission;
     if (!e || e.statut !== 'direct' || P.replay) return '';
-    if (r !== 'premium') return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question au plateau</button><button type="button" class="pc-geste manitou" data-act="abo" data-id="manitou">Invoquer Fable</button></div><p class="pc-astuce">Les questions en direct, l’invocation de Fable et le vote « on veut Jonathan » sont réservés aux abonnés premium. Sans abonnement, posez votre question sur Telegram (onglet Questions).</p>';
+    if (r !== 'premium') return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question au plateau</button><button type="button" class="pc-geste manitou" data-act="abo" data-id="manitou">Invoquer Fable</button></div><p class="pc-astuce">Les questions en direct, l’invocation de Fable et le vote « on veut Jonathan » sont réservés aux abonnés premium.</p>';
     var reste = d.regles ? d.regles.manitou_restant : 0;
     return '<div class="pc-gestes"><button type="button" class="pc-geste" data-act="aller-questions">Poser une question</button>' +
       (d.regles && d.regles.manitou ? '<button type="button" class="pc-geste manitou" data-act="manitou"' + (reste ? '' : ' disabled') + '>' + (reste ? 'Invoquer Fable' : 'Fable déjà invoqué') + '</button>' : '') +
@@ -896,18 +908,19 @@
           (S.vocal && S.vocal.audible ? '<label class="pc-case"><input type="checkbox" id="pc-voix"' + (S.voixAntenne ? ' checked' : '') + '><span>Diffuser ma voix à l’antenne (sinon, le plateau lit ma question)</span></label>' : '') +
           '<label class="pc-case"><input type="checkbox" id="pc-nom"' + (S.citerPrenom ? ' checked' : '') + '><span>Le plateau peut citer mon prénom' + (d.pseudo ? ' (« une question de ' + esc(d.pseudo) + ' »)' : '') + '</span></label>' +
           '<div class="ligne"><span class="pc-petit" id="pc-compteur">' + S.texte.length + ' / ' + ((d.regles && d.regles.longueur_max) || 280) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
-          '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Ici, les questions au plateau sont réservées aux abonnés premium. ' + TG_OUVERT) + '</p></div>';
+          '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Les questions au plateau sont réservées aux abonnés premium.') + '</p></div>';
       }
     }
     // Telegram bien visible (07/12/2026, Jonathan : « le logo, tout le monde le reconnaît à vue d'œil »). Le logo est le fichier officiel
     // servi par telegram.org (usage autorisé pour les boutons vers Telegram) ; s'il ne se charge pas, l'image disparaît et le texte reste.
     if (d.telegram && d.telegram.bot) {
       var tgBot = 'https://t.me/' + esc(d.telegram.bot) + '?start=question', tgCanal = d.telegram.canal ? 'https://t.me/' + esc(String(d.telegram.canal).replace(/^@/, '')) : '';
-      h += '<div class="pc-tg"><img class="pc-tg-logo" src="https://telegram.org/img/t_logo.svg" width="40" height="40" alt="Telegram" loading="lazy" onerror="this.remove()">' +
-        (r === 'premium'
-          ? '<div class="pc-tg-c"><b>Aussi sur Telegram</b><p>Posez aussi vos questions au bot' + (tgCanal ? ', et suivez le canal Posthumain pour être prévenu de chaque émission' : '') + '.</p>'
-          : '<div class="pc-tg-c"><b>Pas abonné premium ? Posez votre question sur Telegram</b><p>Le bot est ouvert à tous, même sans compte : écrivez-lui votre question, deux IA la vérifient, puis elle rejoint la file du direct. Les questions des abonnés premium passent en priorité.' + (tgCanal ? ' Suivez aussi le canal Posthumain pour être prévenu de chaque émission.' : '') + '</p>') +
-        '</div><div class="pc-tg-bas"><div class="pc-tg-b">' + (tgCanal ? '<a class="pc-btn pc-tg-canal" href="' + tgCanal + '" target="_blank" rel="noopener">Suivre le canal Posthumain</a>' : '') + '<a class="pc-btn secondaire" href="' + tgBot + '" target="_blank" rel="noopener">Écrire au bot</a>' +
+      h += '<div class="pc-tg' + (r !== 'premium' && S.tgOffre ? ' offre' + (S.tgAnim ? ' arrive' : '') : '') + '"><img class="pc-tg-logo" src="https://telegram.org/img/t_logo.svg" width="40" height="40" alt="Telegram" loading="lazy" onerror="this.remove()">' +
+        (r !== 'premium' && S.tgOffre
+          ? '<div class="pc-tg-c"><b>Pas encore abonné ? Envoyez votre question par Telegram</b><p>Le bot Posthumain est ouvert à tous, même sans compte : ' + (S.texte.trim() ? 'le bouton copie votre question, il ne reste qu’à la coller dans Telegram' : 'écrivez-lui votre question') + '. Deux IA la vérifient, puis elle rejoint la file du direct. Les questions des abonnés premium passent en priorité.</p>'
+          : '<div class="pc-tg-c"><b>Aussi sur Telegram</b><p>Posez ' + (r === 'premium' ? 'aussi vos questions' : 'votre question') + ' au bot' + (tgCanal ? ', et suivez le canal Posthumain pour être prévenu de chaque émission' : '') + '.</p>') +
+        '</div><div class="pc-tg-bas"><div class="pc-tg-b">' + (r !== 'premium' && S.tgOffre ? '<a class="pc-btn pc-tg-offre" href="' + tgBot + '" target="_blank" rel="noopener" data-act="tg-question">' + (S.texte.trim() ? 'Copier ma question et ouvrir Telegram' : 'Écrire au bot Telegram') + '</a>' : '') +
+        (tgCanal ? '<a class="pc-btn pc-tg-canal" href="' + tgCanal + '" target="_blank" rel="noopener">Suivre le canal Posthumain</a>' : '') + (r !== 'premium' && S.tgOffre ? '' : '<a class="pc-btn secondaire" href="' + tgBot + '" target="_blank" rel="noopener">Écrire au bot</a>') +
         (r !== 'premium' || d.telegram.lie ? '' : '<button type="button" class="pc-btn secondaire" data-act="relier-telegram">Relier mon compte</button>') + '</div>' +
         (r !== 'visiteur' && d.telegram.lie ? '<p class="pc-tg-ok">✓ compte relié' + (r === 'premium' ? ' : vos questions envoyées au bot passent en priorité' : '') + '</p>' : r === 'premium' ? '<p class="pc-petit">Reliez votre compte : vos questions envoyées au bot passeront en priorité.</p>' : '') +
         '</div></div>';
@@ -941,7 +954,6 @@
       (d.jours ? '<p class="pc-gris">Diffusion : ' + esc(d.jours.map(function (j) { return JOURS[j]; }).join(' et ')) + ' à ' + esc(String(d.heure || '').replace(':', ' h ')) + '.</p>' : '') + '</section>';
   }
   // ---------------------------------------------------------------- À PROPOS (06/12/2026, dictée par Jonathan) : la page qui présente
-  var TG_OUVERT = 'Pas abonné premium ? Posez votre question sur Telegram : le bot est ouvert à tous, même sans compte, et les questions des abonnés premium passent en priorité.'; // gratuits et anonymes : le bot Telegram (07/12/2026, Jonathan : « les gens ne comprennent pas »)
   // le Plateau (son idée, comment ça marche, le casting, pourquoi c'est réservé aux abonnés, les IA peuvent se tromper) + FAQ.
   // Adresse à partager : posthumain.com/podcast/#apropos (newsletter de lancement, médias). Le plateau en direct sert d'illustration.
   function vueApropos() {
@@ -1258,13 +1270,14 @@
   var payantPose = false;
   sh.addEventListener('click', function (ev) {
     var a = ev.target.closest && ev.target.closest('a[data-portal]');
-    if (a) { ev.preventDefault(); var dp = a.getAttribute('data-portal'); if (dp === 'signup' || dp === 'account/plans') suivreClic(S.fenetre || 'entete', a.hasAttribute('data-payant')); fenetre(null); if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } } location.hash = '#/portal/' + a.getAttribute('data-portal'); return; }
+    if (a) { ev.preventDefault(); var dp = a.getAttribute('data-portal'); if (dp === 'signup' || dp === 'account/plans') suivreClic(S.fenetre || 'entete', a.hasAttribute('data-payant')); S.versPortail = S.fenetre === 'question'; fenetre(null); S.apresPortail = S.versPortail; S.versPortail = false; if (a.hasAttribute('data-payant')) { var hr = document.documentElement; if (!hr.classList.contains('posthumain-paid-paywall')) { hr.classList.add('posthumain-paid-paywall'); payantPose = true; } } location.hash = '#/portal/' + a.getAttribute('data-portal'); return; }
     var o = ev.target.closest && ev.target.closest('[data-onglet]');
     if (o) { S.onglet = o.getAttribute('data-onglet'); if (S.onglet === 'questions') { S.nouvellesQ = 0; chargerArticles(); } history.replaceState(null, '', '#' + S.onglet); dessiner(); coque.scrollTop = 0; return; }
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act');
     if (act === 'mode') { if (window.PHTheme) window.PHTheme.toggle(); else majMode(MODE === 'light' ? 'dark' : 'light'); return; }
     if (act === 'fermer') { fenetre(null); return; }
+    if (act === 'tg-question') { var tq = String(S.texte || '').trim(); if (tq && navigator.clipboard) navigator.clipboard.writeText(tq).then(function () { toast('Question copiée : collez-la au bot.'); }, function () { /* copie refusée : le bot s'ouvre quand même */ }); return; } // pas de preventDefault : le lien ouvre Telegram
     if (act === 'reac') { reagir(b.getAttribute('data-r'), b); return; }
     if (act === 'chat-bas') { chatRendre(); return; }
     if (act === 'chat-vers-q') {
@@ -1345,7 +1358,10 @@
   });
   sh.addEventListener('focusout', function () { setTimeout(function () { var ae = sh.activeElement; if (!ae || (ae.id !== 'pc-q' && ae.id !== 'pc-nom')) nav.innerHTML = ongletsHTML(); }, 50); });
   window.addEventListener('hashchange', function () {
-    if (payantPose && !/^#\/portal/.test(location.hash)) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; recharger(); }
+    if (/^#\/portal/.test(location.hash)) return;
+    var apres = S.apresPortail, payant = payantPose; S.apresPortail = false;
+    if (payant) { document.documentElement.classList.remove('posthumain-paid-paywall'); payantPose = false; jeton.t = 0; }
+    if (apres || payant) recharger().then(function () { if (apres) offrirTelegram(); }); // pas abonné en revenant du Portal : l'offre Telegram
   });
   sh.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.fenetre) fenetre(null); });
   var duoAvant = null; // passage téléphone ⇄ ordinateur : le panneau de droite apparaît ou disparaît
