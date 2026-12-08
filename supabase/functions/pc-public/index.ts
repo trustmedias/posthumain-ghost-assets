@@ -158,9 +158,10 @@ async function segmentsPublics(e: Row, role: string, bloque: boolean, depuis: nu
     // en direct : les répliques des 10 dernières minutes et celles déjà prêtes pour la suite, lues une fois pour tous
     const fen = await memo("seg:" + e.id, 1500, async () => await lire(base().gte("debut_prevu", new Date(Date.now() - 10 * 60_000).toISOString())) as Row[]);
     data = (fen || []).filter((s: Row) => Date.parse(s.debut_prevu) >= depuis - 120_000);
+  } else if (!depuis) {
+    data = await memo("segall:" + e.id, 3000, async () => await lire(base()) as Row[]); // première visite : toute l'émission, lue une fois pour tous
   } else {
-    let q = base(); if (depuis) q = q.gte("debut_prevu", new Date(depuis - 120_000).toISOString());
-    data = (await q).data; // première visite : toute l'émission, une fois par auditeur
+    data = (await base().gte("debut_prevu", new Date(depuis - 120_000).toISOString())).data; // retour après une longue absence (rare)
   }
   const premium = role === "premium";
   return (data || []).filter((s: Row) => toutes || !depuis || Date.parse(s.debut_prevu) + Number(s.duree_ms || 0) >= depuis - 5000).map((s: Row) => {
@@ -202,9 +203,10 @@ async function questionsPubliques(e: Row | null, c: Config, email: string | null
     texte: x.texte, statut: x.statut, raison: cachee(x) ? x.raison : null, article: x.article_titre || null, moi: !!email && x.auteur_email === email, vocal: !!x.audio_url, voix: !!x.voix_antenne,
   }));
 }
-async function ecouteDe(eId: number, email: string): Promise<number> {
-  const { data } = await db.from("pc_ecoutes").select("secondes").eq("emission_id", eId).eq("cle", email).limit(1);
-  return Number(data?.[0]?.secondes || 0);
+async function ecouteDe(eId: number, email: string, frais = false): Promise<number> {
+  const lit = async () => Number(((await lire(db.from("pc_ecoutes").select("secondes").eq("emission_id", eId).eq("cle", email).limit(1))) as Row[])?.[0]?.secondes || 0);
+  if (frais) { const v = await lit(); memoire.set("ec:" + eId + ":" + email, { exp: Date.now() + 15_000, p: Promise.resolve(v) }); return v; }
+  return await memo("ec:" + eId + ":" + email, 15_000, lit); // l'état du direct le relit au plus toutes les 15 s ; le compteur lui-même lit frais
 }
 
 // compte Telegram déjà relié ? (07/12/2026, Jonathan : le bouton « Relier mon compte » restait affiché après coup)
@@ -365,9 +367,10 @@ Deno.serve(async (req) => {
       if (role !== "gratuit") return json({ ok: true, bloque: false }, 200, h);
       const eId = Number(b.emission_id), s = Math.max(0, Math.min(45, Math.round(Number(b.s) || 0)));
       if (!eId) return json({ ok: false, why: "émission ?" }, 400, h);
-      const deja = await ecouteDe(eId, email!);
+      const deja = await ecouteDe(eId, email!, true);
       const total = deja + s;
       await db.from("pc_ecoutes").upsert({ emission_id: eId, cle: email, secondes: total, updated_at: new Date().toISOString() }, { onConflict: "emission_id,cle" });
+      memoire.set("ec:" + eId + ":" + email, { exp: Date.now() + 15_000, p: Promise.resolve(total) });
       return json({ ok: true, deja_s: total, limite_s: c.ecoute.gratuit_s, bloque: total >= c.ecoute.gratuit_s }, 200, h);
     }
 
