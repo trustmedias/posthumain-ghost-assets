@@ -59,7 +59,14 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   `refaire_graphique`, `appliquer_graphique` sur ces relectures-là, et la notification « prête ». Jamais : lancer, écarter, convertir en actu
   premium, réglages, coûts, comparaisons. Droits vérifiés côté serveur (`pourJournaliste`) ; `validee_par` garde qui a validé.
   Tests hors ligne : `deno test supabase/functions/wl-relecture/blocs_test.ts`.
-- Déploiement : `index.ts`, `blocs.ts`, `premium.ts`, `comparaison.ts`, `equipe.ts`, `kb.ts` (copies identiques à celles de wl-tel).
+- **🔗 Liens des sources** (08/12/2026, `liens.ts`) : au lancement de chaque relecture, le lab ouvre lui-même chaque lien de la carte des
+  sources depuis Supabase (Europe), sans cache et sans IA (le web_fetch d'Anthropic sert des copies en cache : le 08/12, LégisQuébec en
+  panne avait été jugé « ok »). Signaler, jamais bloquer : plafond 25 s, toute erreur = relecture sans vérification. Pas de fausse alerte :
+  401/403/429/451/999 = « protégé » (jamais mort) ; 404/410 = page introuvable, 5xx ou pas de réponse = site en panne, seulement après
+  DEUX échecs à 3 s d'écart. Les liens morts sont donnés au Correcteur (il propose un remplaçant, lui-même revérifié à la fin) et affichés
+  dans l'écran de validation (« 🔗 Liens qui ne s'ouvrent pas »). Diagnostic gratuit (secret du tic) : action `diag_liens { post_id }`.
+  Tests hors ligne : `deno test supabase/functions/wl-relecture/liens_test.ts`.
+- Déploiement : `index.ts`, `blocs.ts`, `premium.ts`, `comparaison.ts`, `equipe.ts`, `kb.ts`, `liens.ts` (copies identiques à celles de wl-tel).
 - **⚖️ IA contre la journaliste** (25/11/2026, `comparaison.ts`, table `wl_comparaisons`) : mesure si le Correcteur relit aussi bien que la
   journaliste les articles de l'Usine. Chaîne À PART des relectures : la version d'origine vient de l'historique Ghost (`post_revisions`,
   raison `initial_revision`), le Correcteur la relit à l'aveugle (même requête qu'une relecture), puis un juge compare les deux relectures
