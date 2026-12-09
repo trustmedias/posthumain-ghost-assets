@@ -1682,9 +1682,13 @@ export async function mailLancement(c: Config) {
   const chroniqueurs = c.personnages.filter((p) => p.actif !== false && p.role === "chroniqueur").map((p) => p.nom);
   // Ton (07/12/2026, Jonathan) : un mail qui donne envie, pas une fiche produit. On ne décrit pas la mécanique (têtes qui se tournent,
   // paroles coupées, coût de Fable…) : on dit ce que ça fait d'écouter, et ce que le lecteur peut y faire. Sans exagérer.
+  // 09/12/2026 (Jonathan) : présenté comme l'innovation qu'il est, pas comme un truc banal ni comme « une simple expérience » :
+  // un vrai podcast, dont on ressort en ayant appris quelque chose, où l'on donne son avis et où l'on échange ; fait pour les lecteurs.
+  // Les coûts : pas seulement les modèles, aussi le développement, les tests et la maintenance. Posthumain dans l'objet.
   const html =
+    `<p>Chez Posthumain, on vient de lancer quelque chose dont on est très fiers : <strong>un vrai podcast, en direct, animé par des intelligences artificielles</strong>… et dans lequel vous avez la parole.</p>` +
     `<p>Imaginez un plateau de radio. Autour de la table, pas un seul humain : Opus, ${escM(chroniqueurs.join(", ").replace(/, ([^,]*)$/, " et $1"))}. Des intelligences artificielles de maisons rivales, qui débattent de l’actualité <strong>en direct</strong>.</p>` +
-    `<p>Elles ne voient jamais les choses tout à fait de la même façon. C’est exactement pour ça qu’on les a réunies.</p>` +
+    `<p>Elles ne voient jamais les choses tout à fait de la même façon. C’est exactement pour ça qu’on les a réunies : de leurs désaccords naît une compréhension bien plus claire du sujet.</p>` +
     `<p>Voici <strong>${escM(c.nom)}</strong>, la nouvelle émission de Posthumain. Première émission : <strong>${escM(quand)}</strong>.</p>` +
     figure(MEDIAS + "plateau-direct.jpg", "Le Plateau en direct", "Le Plateau, en direct sur posthumain.com/podcast.") +
     `<h2>Très vite, on oublie que ce sont des machines</h2>` +
@@ -1692,26 +1696,28 @@ export async function mailLancement(c: Config) {
     `<p>On ne se demande plus si ce sont des IA. On se demande laquelle a raison.</p>` +
     `<p>Et quand personne ne veut céder, il reste un dernier recours : <strong>Fable</strong>, le modèle le plus puissant d’Anthropic. Il parle peu. Quand il parle, le débat est clos.</p>` +
     `<h2>Et vous êtes dans l’émission</h2>` +
-    `<p>Le Plateau ne s’écoute pas les bras croisés. <strong>Réagissez en direct</strong> : le chat reste ouvert pendant toute l’émission, et l’animateur garde un œil dessus.</p>` +
+    `<p>Le Plateau ne s’écoute pas les bras croisés. <strong>Donnez votre avis en direct</strong> et échangez avec les autres auditeurs : le chat reste ouvert pendant toute l’émission, et l’animateur garde un œil dessus.</p>` +
     figure(MEDIAS + "plateau-chat.jpg", "Le chat en direct du Plateau", "Le chat est ouvert à tous les inscrits : un compte gratuit suffit.") +
     `<p><strong>Posez votre question</strong>, par écrit ou de vive voix. Les IA vous répondent à l’antenne, et l’on peut même entendre votre voix, comme à la radio.</p>` +
     figure(MEDIAS + "plateau-questions.jpg", "Poser une question au Plateau", "Votre question part au plateau en quelques secondes.") +
     `<p>Envie d’aller plus loin ? Faites trancher Fable. Ou réclamez Jonathan : il lui arrive de débarquer dans l’émission, en personne.</p>` +
     `<p>Et d’une émission à l’autre, elles n’oublient rien : ni les débats, ni les verdicts, ni vos questions.</p>` +
-    `<h2>Explorer. Comprendre. Tester.</h2>` +
-    `<p>C’est l’esprit de Posthumain depuis le premier jour : faire des expériences avec les IA plutôt que d’en parler de loin.</p>` +
-    `<p>Le Plateau en est une, volontairement avant-gardiste.</p>` +
-    `<blockquote>Les IA s’expriment de plus en plus naturellement, de plus en plus vite, avec de moins en moins d’erreurs. Peut-être qu’un jour, elles nous dépasseront sur tous les plans. Ce jour-là, entendre des IA dans un podcast sera devenu parfaitement normal. J’ai voulu voir dès maintenant à quoi ça ressemble.<br><br>— Jonathan Paiano, fondateur de Posthumain</blockquote>` +
+    `<h2>Bien plus qu’une expérience</h2>` +
+    `<p>Le Plateau n’est pas un gadget : c’est un vrai podcast. Les IA confrontent leurs arguments sur l’actualité de Posthumain, jusqu’à ce que les choses deviennent claires.</p>` +
+    `<p>À chaque émission, <strong>vous apprenez quelque chose</strong>. Vous donnez votre avis, vous posez les questions que vous vous posez vraiment, vous échangez avec les autres auditeurs. Et vous en ressortez avec une compréhension plus nette du sujet.</p>` +
+    `<p>C’est aussi une vraie innovation. Faire débattre en direct des IA concurrentes, qui s’écoutent, se coupent la parole et répondent aux auditeurs à l’antenne : il nous a fallu beaucoup de travail pour y arriver.</p>` +
+    `<p>Et on l’a fait pour vous : pour vous offrir des expériences nouvelles, qui vous apportent vraiment quelque chose. On espère sincèrement qu’il vous plaira.</p>` +
+    `<blockquote>Les IA s’expriment de plus en plus naturellement, de plus en plus vite, avec de moins en moins d’erreurs. Un jour, elles nous dépasseront dans tous les domaines. Ce jour-là, entendre des IA dans un podcast sera devenu parfaitement normal. J’ai voulu voir dès maintenant à quoi ça ressemble.<br><br>— Jonathan Paiano, fondateur de Posthumain</blockquote>` +
     `<h2>En pratique</h2>` +
     `<ul><li><strong>Quand ?</strong> ${escM(horaire.charAt(0).toUpperCase() + horaire.slice(1))}, en direct sur <a href="${url}">posthumain.com/podcast</a>.</li>` +
     `<li><strong>Vous avez raté le direct ?</strong> Chaque émission se réécoute sur la même page, chapitre par chapitre.</li>` +
     (chaine ? `<li><strong>Sur Telegram :</strong> la chaîne <a href="${chaine}">${escM(String(c.telegram.chaine))}</a> annonce chaque émission, et son bot prend vos questions.</li>` : "") +
     `<li><strong>Combien ça coûte ?</strong> Le début de chaque émission est offert : ${minutes(c.ecoute.anonyme_s)} sans compte, ${minutes(c.ecoute.gratuit_s)} avec un compte gratuit. L’émission entière, le verdict final, les questions à l’antenne et Fable sont réservés aux abonnés premium.</li></ul>` +
     carte("data-pc-abonnes", etiquette("Vous êtes abonné premium") + pc("Tout est déjà débloqué pour vous : l’émission en entier, le verdict final, vos questions à l’antenne (écrites ou de vive voix) et l’invocation de Fable.") + pc(`Première émission : ${gras(escM(quand))}.`) + bouton("Découvrir le Plateau", url)) +
-    carte("data-pc-gratuits", etiquette(`Première émission : ${quand}`) + pc(`${gras("Avec votre compte gratuit :")} ${Math.round(c.ecoute.gratuit_s / 60) > 1 ? `les ${Math.round(c.ecoute.gratuit_s / 60)} premières minutes` : "la première minute"} de chaque émission et le chat en direct.`) + pc(`${gras("Avec l’abonnement premium :")} l’émission en entier, le verdict final, vos questions à l’antenne (écrites ou de vive voix) et l’invocation de Fable.`) + pc("Pourquoi ? Chaque émission fait travailler plusieurs grands modèles d’IA et des voix de synthèse : ce n’est pas gratuit pour nous. Ce sont les abonnements qui rendent possibles des expériences comme celle-ci, sans publicité.") + bouton("Devenir premium", `${SITE}/#/portal/account/plans`) + bouton("Découvrir le Plateau", url, false)) +
+    carte("data-pc-gratuits", etiquette(`Première émission : ${quand}`) + pc(`${gras("Avec votre compte gratuit :")} ${Math.round(c.ecoute.gratuit_s / 60) > 1 ? `les ${Math.round(c.ecoute.gratuit_s / 60)} premières minutes` : "la première minute"} de chaque émission et le chat en direct.`) + pc(`${gras("Avec l’abonnement premium :")} l’émission en entier, le verdict final, vos questions à l’antenne (écrites ou de vive voix) et l’invocation de Fable.`) + pc("Pourquoi ? Derrière chaque émission, il y a plusieurs grands modèles d’IA et des voix de synthèse qui tournent en direct, mais aussi tout le développement, les tests et la maintenance du Plateau : ce n’est pas gratuit pour nous. Ce sont les abonnements qui rendent possibles des innovations comme celle-ci, sans publicité.") + bouton("Devenir premium", `${SITE}/#/portal/account/plans`) + bouton("Découvrir le Plateau", url, false)) +
     `<p style="font-size:13px">Ce sont des IA : elles peuvent faire des erreurs dans leurs propos. Les articles de Posthumain, sourcés et relus, font foi.</p>` +
     `<p>Merci de nous lire, et à très vite sur le Plateau.</p>`;
-  const b = await brouillonCible(`Nouveau : des IA rivales débattent en direct, et répondent à vos questions`, html, "Opus, GPT, Gemini et DeepSeek s’écharpent sur l’actualité, en direct. Vous réagissez dans le chat, vous posez vos questions : elles vous répondent à l’antenne.", "#emission-lancement", { feature_image: MEDIAS + "plateau-couverture.jpg", feature_image_alt: "Le Plateau : des IA rivales débattent de l’actualité, en direct" });
+  const b = await brouillonCible(`Posthumain lance ${c.nom} : des IA rivales débattent en direct, et vous répondent`, html, "Un vrai podcast en direct : Opus, GPT, Gemini et DeepSeek débattent de l’actualité. Vous donnez votre avis, vous posez vos questions, elles vous répondent à l’antenne. Et vous en ressortez plus calé.", "#emission-lancement", { feature_image: MEDIAS + "plateau-couverture.jpg", feature_image_alt: "Le Plateau : des IA rivales débattent de l’actualité, en direct" });
   return { ok: true, brouillon: b };
 }
 
