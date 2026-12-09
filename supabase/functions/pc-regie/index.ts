@@ -64,7 +64,7 @@ async function habillageMaj() {
 }
 const nettoyerPatch = (p: Row) => {
   // seules les clés de la configuration de l'émission sont acceptées
-  const ok = ["actif", "mode_test", "testeurs", "habillage", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "chat", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
+  const ok = ["actif", "mode_test", "notifications", "testeurs", "habillage", "labo", "nom", "sous_titre", "jours", "heure", "duree_min", "sujets_max", "public_vise", "preparation_min", "paliers", "questions", "ecoute", "budget", "manitou", "jonathan", "push", "mail", "telegram", "chat", "voix_modele", "voix_modele_direct", "balises", "moderation", "tarifs", "personnages", "dynamique"];
   const o: Row = {}; for (const k of ok) if (p && p[k] !== undefined) o[k] = p[k];
   // comptes testeurs : adresses de comptes Posthumain, ou « tg:<id> » pour un compte Telegram non relié ; 12 au plus
   if (o.testeurs !== undefined) o.testeurs = [...new Set((Array.isArray(o.testeurs) ? o.testeurs : []).map((x: unknown) => String(x).trim().toLowerCase()).filter((x: string) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(x) || /^tg:\d{4,}$/.test(x)))].slice(0, 12);
@@ -186,7 +186,7 @@ async function diagnostic(c: Awaited<ReturnType<typeof config>>) {
       tests.push({ cle: "habillage", nom: "Générique (ouverture et fin)", ok: !soucis.length, detail: soucis.length ? soucis.join(" ; ") + ". Paramètres → « Mettre à jour le générique »." : `les deux fichiers répondent ; volume ${Math.round((Number(hb.volume) || 0.5) * 100)} %` });
     }
   }
-  tests.push({ cle: "mode", nom: "Mode", ok: true, info: true, detail: `${c.mode_test ? "🧪 mode test (émissions visibles seulement par la rédaction, ni push ni Telegram)" : "🔴 mode public"} · émissions automatiques ${c.actif ? "activées" : "désactivées"} · ${c.jours.map((j) => ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"][j]).join(", ")} à ${c.heure}` });
+  tests.push({ cle: "mode", nom: "Mode", ok: true, info: true, detail: `${c.mode_test ? "🧪 mode test (émissions visibles seulement par la rédaction, ni push ni Telegram)" : c.notifications === false ? "🔴 mode public, 🔕 notifications coupées (ni push ni Telegram)" : "🔴 mode public"} · émissions automatiques ${c.actif ? "activées" : "désactivées"} · ${c.jours.map((j) => ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"][j]).join(", ")} à ${c.heure}` });
   const ordre = ["ia:", "juge:", "elevenlabs", "voix", "deepseek", "stockage", "telegram", "ghost", "budget", "push", "mode"];
   tests.sort((a, b) => ordre.findIndex((k) => a.cle.startsWith(k)) - ordre.findIndex((k) => b.cle.startsWith(k)));
   const rates = tests.filter((t) => !t.ok && !t.info);

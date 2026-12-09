@@ -286,7 +286,7 @@ Deno.serve(async (req) => {
     // Usine (serveur à serveur, sans donnée privée) : la push du jour est-elle réservée à l'émission ? (jamais deux pushs le même jour)
     if (action === "push_reservee") {
       const j = jourZurich();
-      let reservee = !!(c.actif && !c.mode_test && c.push.actif && (c.push.jours || []).includes(j.wd)); // émission de test : jamais de push
+      let reservee = !!(c.actif && !c.mode_test && c.notifications !== false && c.push.actif && (c.push.jours || []).includes(j.wd)); // émission de test : jamais de push
       if (reservee) { const { data } = await db.from("pc_emissions").select("statut").eq("date_emission", j.iso).eq("test", false).limit(1); if (data?.[0]?.statut === "annulee" || data?.[0]?.statut === "erreur") reservee = false; }
       if (reservee) {
         // pas d'émission sans article publié la veille : dans ce cas la push reste à l'article du jour
