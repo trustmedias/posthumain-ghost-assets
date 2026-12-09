@@ -650,6 +650,21 @@ async function inserer(e: Em, items: { voix: string; origine: string; consigne?:
     else { const prochain = segs.findIndex((s) => !s.debut_prevu || Date.parse(s.debut_prevu) > now); i = prochain >= 0 ? prochain : segs.length - 1; }
   }
   if (i < 0) i = segs.length - 1;
+  if (apresOrdre == null) {
+    // jamais avant une réplique déjà figée (test n° 11, 08/12/2026, vers 8 min) : elle passera de toute façon avant l'insertion, qui
+    // arrivait donc hors de son contexte. Ce soir-là, Opus avait lancé le chiffrement (« GPT, concrètement… ») ; la question d'un
+    // auditeur, placée « avant » dans l'ordre mais jouée après, a fait reparler du drone, puis GPT a répondu sur le chiffrement comme
+    // si de rien n'était. On se place donc après la dernière réplique figée, dans l'ordre du déroulé.
+    const now = Date.now();
+    const fige = (s: Seg) => { const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0; return !!dp && (s.statut === "joue" || dp <= now + 1500 || (s.statut === "pret" && dp <= now + FIGE_MS)); };
+    for (let k = segs.length - 1; k > i; k--) if (fige(segs[k])) { i = k; break; }
+    // jamais entre une question du déroulé (ou une phrase coupée « — ») et sa réponse (« DeepSeek, ça veut dire quoi ? » … la question
+    // de l'auditeur … la réponse) :
+    // on passe après la réponse, si elle n'est pas déjà figée elle aussi (sinon la règle du dessus l'a déjà dépassée)
+    const pose = (x: Seg | undefined) => !!x && x.origine === "deroule" && /(?:\?|[—–-])\s*["»”]?\s*$/.test(sansBalises(String(x.texte || "")) || "");
+    const suite = segs[i + 1];
+    if (pose(segs[i]) && suite && suite.origine === "deroule" && suite.bloc === segs[i].bloc && !estGenerique(suite, "fin")) i++;
+  }
   while (i > 0 && estGenerique(segs[i], "fin")) i--; // jamais après le générique de fin : il reste le dernier son de l'émission
   // jamais avant la réplique d'ouverture (07/12/2026 : une question insérée pendant le générique passait avant l'animateur, qui disait
   // « bonsoir et bienvenue » en prenant l'appel, puis l'ouverture arrivait derrière) : au plus tôt juste après elle
