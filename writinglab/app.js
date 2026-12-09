@@ -7227,7 +7227,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function pcInterrupteur(c) {
     // 🧪 l'interrupteur unique (06/12/2026) : même moteur, même page ; il décide seulement qui voit l'émission
     return '<div class="st-int ' + (c.mode_test ? 'test' : 'public') + '"><div><b>' + (c.mode_test ? '🧪 Mode test' : '📣 Mode public') + '</b><br><span class="st-small">' + (c.mode_test ? 'Les émissions (automatiques ou lancées ici) ne sont visibles et audibles que par vous sur /podcast. Pas de push, pas de Telegram, pas de replay public.' : 'Les émissions sont diffusées à tous sur /podcast, avec la push et Telegram si activés.') + '</span></div>' +
-      '<button class="btn small' + (c.mode_test ? ' go' : '') + '" data-act="pc-test">' + (c.mode_test ? '📣 Passer en public' : '🧪 Repasser en test') + '</button></div>';
+      '<button class="btn small' + (c.mode_test ? ' go' : '') + '" data-act="pc-test">' + (c.mode_test ? '📣 Passer en public' : '🧪 Repasser en test') + '</button></div>' +
+      // 🔔 notifications (09/12/2026) : en public, un « vrai » essai sans prévenir personne (ni push ni Telegram)
+      (c.mode_test ? '' : '<div class="st-int ' + (c.notifications === false ? 'test' : 'public') + '"><div><b>' + (c.notifications === false ? '🔕 Notifications coupées' : '🔔 Notifications envoyées') + '</b><br><span class="st-small">' + (c.notifications === false ? 'L’émission reste publique sur /podcast, mais personne n’est prévenu : ni push, ni message sur la chaîne Telegram. Le bot prend toujours les questions.' : 'Push et chaîne Telegram (annonce, rappel, début, fin), selon leurs réglages.') + '</span></div>' +
+      '<button class="btn small" data-act="pc-notif">' + (c.notifications === false ? '🔔 Réactiver les notifications' : '🔕 Couper les notifications') + '</button></div>');
   }
   function pcMicro(r) {
     var e = r.emission, cfg = r.config, ouvert = e && e.statut === 'direct';
@@ -7652,6 +7655,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         if (!on) confirmer('Passer en mode public ?\n\nLes prochaines émissions seront visibles par tout le monde sur /podcast, avec la push et Telegram si vous les avez activés, et leurs replays seront publics. Une émission de test déjà lancée reste privée.').then(function (ok) { if (ok) goT(); }); else goT();
         return true;
       }
+      case 'pc-notif': { var nOn = pcR().config.notifications === false; pcSimple({ action: 'reglages', patch: { notifications: nOn } }, nOn ? '🔔 Notifications réactivées : push et Telegram partiront selon leurs réglages.' : '🔕 Notifications coupées : l’émission reste publique, personne n’est prévenu.'); return true; }
       case 'pc-sauver': pcSimple({ action: 'reglages', patch: pcLireParametres() }, '💾 Paramètres enregistrés.'); return true;
       case 'pc-mail-recap': case 'pc-mail-lancement':
         toast('⏳ Préparation du brouillon dans Ghost…');

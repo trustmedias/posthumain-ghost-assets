@@ -81,6 +81,10 @@ export type Perso = {
 export const DEFAUT = {
   actif: false,                         // émissions automatiques (désactivées tant que le pilote n'est pas validé)
   mode_test: true,
+  // 🔔 notifications (09/12/2026, Jonathan : « tester en vrai, en public, mais choisir si les notifs partent ») : en mode public,
+  // false coupe la push et tout message de la chaîne Telegram (annonce, rappel, début, fin) ; l'émission reste publique, le bot
+  // Telegram prend toujours les questions. Lu à chaque passage : un changement vaut aussi pour l'émission en cours.
+  notifications: true,
   // 🧪 comptes testeurs (07/12/2026, Jonathan : « je veux essayer en abonné gratuit et en abonné premium ») : adresses de comptes Posthumain
   // qui voient les émissions de test sur /podcast avec leur VRAI rôle (gratuit, premium), et « tg:<id> » pour un compte Telegram non relié.
   // Aucun droit de rédaction : ni régie, ni écoute offerte. Sans effet sur une émission publique.

@@ -1231,7 +1231,7 @@ Comment t'en servir : seulement quand c'est naturel, jamais un résumé récité
 // le moment marquant et le lien du replay. Le message de début part au démarrage (avec la notification). Jamais pour une émission de test.
 async function telegramCycle(id: number, finForcee = false) {
   const c = await config();
-  if (!c.telegram?.actif || !c.telegram.chaine) return;
+  if (!c.telegram?.actif || !c.telegram.chaine || c.notifications === false) return; // 🔔 notifications coupées : rien sur la chaîne
   const e = await relire(id);
   if (!e || e.test || e.mode === "pilote" || !e.debut) return;
   const st: Em = { ...(e.telegram_etat || {}) }, t = Date.now(), deb = Date.parse(e.debut);
@@ -1298,6 +1298,7 @@ async function verifierBudget(e: Em, c: Config) {
 async function annoncer(e: Em, c: Config) {
   const mises: Record<string, unknown> = {};
   const { wd } = jourZurich();
+  if (c.notifications === false) return; // 🔔 notifications coupées : ni push ni Telegram (l'émission reste publique)
   if (!e.test && c.push.actif && (c.push.jours || []).includes(wd) && !e.push_envoye && env("WEBPUSHR_KEY")) {
     await fetch("https://api.webpushr.com/v1/notification/send/all", { method: "POST", headers: { webpushrKey: env("WEBPUSHR_KEY"), webpushrAuthToken: env("WEBPUSHR_TOKEN"), "Content-Type": "application/json" },
       body: JSON.stringify({ title: "🔴 " + c.nom + " commence", message: court(e.titre || c.sous_titre, 200), target_url: SITE + "/podcast/?ref=push-podcast" }), signal: AbortSignal.timeout(10000) }).catch(() => {});
