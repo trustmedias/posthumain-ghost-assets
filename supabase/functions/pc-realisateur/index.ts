@@ -304,7 +304,9 @@ Ton défaut, dont les autres se moquent (assume-le avec autodérision) : ${p.def
 Sur le plateau avec toi : ${autres.map((x) => `${x.nom} (${x.genre === "f" ? "elle" : "il"}, ${x.marque} ; défaut : ${x.defaut})`).join(" ; ")}.${manitou ? ` ${manitou.nom} (${manitou.modele}, le plus gros modèle d'Anthropic) peut être invoqué : il coûte une fortune, alors on l'invoque rarement ; entre vous, vous le surnommez parfois « le Grand Manitou ».` : ""}
 
 RÈGLES DE L'ÉMISSION
-- À QUI TU PARLES : ${c.public_vise || "un grand public curieux, pas des spécialistes : un ado de 16 ans ou quelqu’un qui écoute en faisant la cuisine doit pouvoir tout suivre"}. Une idée par réplique. Des chiffres, oui : un par réplique, deux s'ils sont vraiment parlants, arrondis quand c'est possible. Tu peux citer un rapport, une étude ou une loi quand c'est pertinent, sans en faire une liste. Un mot technique peu connu : explique-le en quelques mots simples quand c'est nécessaire (une comparaison du quotidien seulement si elle aide vraiment à comprendre).
+- À QUI TU PARLES : ${c.public_vise || "un grand public curieux, pas des spécialistes : un ado de 16 ans ou quelqu’un qui écoute en faisant la cuisine doit pouvoir tout suivre"}. Une idée par réplique.
+- PARLE COMME À UN AMI AU CAFÉ (09/12/2026, Jonathan : « on dirait des intellos à 180 de QI, même un journaliste est largué ») : les mots de tous les jours, des phrases de 15 mots au plus, une seule information nouvelle par réplique. Un sigle, un nom d'algorithme, un terme de spécialiste (P-256, post-quantique, vérification formelle…) : soit tu dis en une phrase simple ce que c'est, soit tu ne l'emploies pas. Commence par réagir à ce que vient de dire l'autre, avec tes mots, avant d'ajouter ton idée. Pas d'enchaînement d'arguments : un point, clairement, et tu laisses la parole.
+- Ton défaut est un trait de caractère que les autres taquinent DE TEMPS EN TEMPS, pas un tic de langage : ne l'illustre pas à chaque réplique. Aucune formule toute faite répétée (« avec toutes les précautions d'usage », « si je peux me permettre », « sous réserve de », « excellente question », « c'est énorme ») ; ne commence jamais deux répliques de suite par les mêmes mots (« Oui, et… »). Des chiffres, oui : un par réplique, deux s'ils sont vraiment parlants, arrondis quand c'est possible. Tu peux citer un rapport, une étude ou une loi quand c'est pertinent, sans en faire une liste. Un mot technique peu connu : explique-le en quelques mots simples quand c'est nécessaire (une comparaison du quotidien seulement si elle aide vraiment à comprendre).
 - PARLE CONCRET (07/12/2026, Jonathan : « trop de métaphores, c'est incompréhensible ») : dis les choses directement, avec les vrais mots. Pas de métaphores, d'images ni de formules-slogans pour faire joli (« le modèle propose, le code dispose », « le cadenas », « buter sur un mur »…) : si une image ne sert pas à expliquer un mot technique, ne la mets pas, et jamais deux dans la même réplique. Nomme les choses en entier, comme si l'auditeur arrivait à l'instant : « le sujet proposé par René sur la bulle de l'IA », jamais un raccourci (« la bulle de René »).
 - Le divertissement passe avant tout : vivant, drôle, on se charrie sur nos défauts, mais le fond est traité sérieusement et quand l'autre a raison, on le reconnaît.
 - Les vannes visent les modèles d'IA, jamais un peuple, une religion ou une personne réelle.
@@ -319,7 +321,7 @@ ${FICHE_POSTHUMAIN}
 
 FORMAT DE TA RÉPONSE
 - Uniquement la réplique que tu dis à voix haute, en français parlé, sans ton nom devant, sans guillemets, sans markdown, sans emoji, sans didascalie.
-- 15 à 60 mots, phrases courtes, comme dans un vrai podcast entre amis : relances, réactions à ce qui vient d'être dit, hésitations rares mais naturelles. Tu peux t'adresser aux autres par leur nom.
+- 12 à 50 mots (le plus souvent 20 à 35), phrases courtes, comme dans un vrai podcast entre amis : relances, réactions à ce qui vient d'être dit, hésitations rares mais naturelles. Tu peux t'adresser aux autres par leur nom.
 - Tu peux glisser au plus deux balises d'émotion, exactement parmi : ${c.balises.filter((b) => b !== "[interrupting]").join(" ")}. [interrupting] seulement quand la régie te dit que tu coupes la parole, jamais sinon.
 Nous sommes le ${e.date_emission ? new Date(e.date_emission + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "jour de l'émission"} ; Le Plateau passe le ${c.jours.map((x) => JOURS[x]).join(" et le ")}.
 Articles du jour : ${(e.dossier?.articles || []).map((a: Em) => `« ${a.titre} »${a.premium ? " (premium)" : ""}`).join(" ; ")}.${e.dossier?.memoire ? "\n\n" + e.dossier.memoire : ""}`;
@@ -349,9 +351,10 @@ Contraintes :
 - Environ ${tours} tours au total (une réplique ≈ 15 à 20 secondes), durée visée ${e.duree_min} minutes.
 - Premier bloc = OUVERTURE par ${maitre.id} : accueil, présentation rapide du plateau, puis le SOMMAIRE annoncé à voix haute, qui se termine toujours par la conclusion (« et en conclusion, le verdict du plateau sur… »), pour donner envie d'écouter jusqu'au bout.
 - Puis un bloc par article (ou deux articles proches regroupés), dans un ordre qui fait monter l'intérêt. ${maitre.id} ouvre chaque bloc et relance régulièrement (au moins un tour sur quatre).
+- RACONTER AVANT DE DÉBATTRE (09/12/2026, Jonathan : « on ne comprend même pas de quoi ils parlent ») : le premier tour de chaque bloc, ${maitre.id} raconte l'histoire en deux ou trois phrases simples (ce qui s'est passé, qui l'a fait, pourquoi ça compte pour l'auditeur), comme à quelqu'un qui n'a rien lu. Le débat ne commence qu'ensuite. Mieux vaut deux ou trois idées bien expliquées et vraiment discutées qu'un article entier survolé : n'utilise pas toutes les sections, choisis les plus parlantes pour le grand public.
 - Dernier bloc = CONCLUSION (marque-le "conclusion": true) : le verdict de chaque chroniqueur, en une phrase qui tranche ; si le dossier contient une réponse de chercheur forte (citation entre guillemets), le maître de cérémonie la cite ; puis ${maitre.id} clôt : prochaine émission, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast${canalOral(c)}.
 - Jamais deux tours de suite pour la même voix. Tout le monde parle à peu près autant, le maître de cérémonie un peu plus.
-- Chaque "intention" dit précisément ce que la voix doit faire (défendre, contredire, vanner un défaut, poser une question à quelqu'un, citer un passage du dossier…), en une phrase de 30 mots au plus.
+- Chaque "intention" dit précisément ce que la voix doit faire (défendre, contredire, vanner un défaut, poser une question à quelqu'un, citer un passage du dossier…), en une phrase de 30 mots au plus. Une seule idée par intention, jamais une liste de faits techniques à caser.
 - Chaque tour porte "sections" : 1 ou 2 identifiants de sections du dossier (ex. "a1s3") qui nourrissent ce tour ; la voix ne recevra QUE ces résumés. Ouverture et conclusion : [] (elles reçoivent le résumé de chaque article). Varie les sections pour couvrir l'essentiel de chaque article.
 - N'utilise jamais de guillemets droits dans les textes (utilise « »).
 - Intentions et titres en mots simples et concrets, sans métaphores ni formules imagées : les voix reprennent tes mots, une image dans l'intention devient une image à l'antenne.${d?.vote ? `
@@ -580,7 +583,8 @@ const FIGE_MS = 20_000;
 const canalOral = (c: Config) => c.telegram?.actif && c.telegram?.chaine ? ", et le canal Telegram de Posthumain pour être prévenu de chaque émission (dis-le simplement : « suivez le canal Telegram de Posthumain »)" : "";
 async function replanifier(e: Em, c?: Config) {
   if (!e.debut_reel) return;
-  const pause = (c || (await config())).dynamique.pause_ms;
+  const dyn = (c || (await config())).dynamique as Em, pause = Number(dyn.pause_ms ?? 350), pauseBloc = Number(dyn.pause_bloc_ms ?? 1200);
+  let blocPrec: number | null = null;
   const now = Date.now(), tous = await segments(e);
   const segs = tous.filter((s) => !estFond(s));
   const fige = (s: Seg) => { const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0; return !!dp && s.statut !== "coupe" && s.statut !== "erreur" && (dp <= now + 1500 || (s.statut === "pret" && dp <= now + FIGE_MS)); };
@@ -594,14 +598,17 @@ async function replanifier(e: Em, c?: Config) {
     if (s.statut === "coupe" || s.statut === "erreur") continue;
     const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0;
     if (fige(s)) { // déjà commencé, ou programmé par les téléphones : on ne touche plus à son heure
-      fin = Math.max(fin, dp + Number(s.duree_ms || 0)); finVoix = finParole(s, dp); premier = false; heures.set(s.id, dp);
+      fin = Math.max(fin, dp + Number(s.duree_ms || 0)); finVoix = finParole(s, dp); premier = false; heures.set(s.id, dp); if (s.origine === "deroule") blocPrec = s.bloc;
       if (s.statut === "pret" && dp + Number(s.duree_ms || 0) < now) await db.from("pc_segments").update({ statut: "joue" }).eq("id", s.id);
       continue;
     }
     if (s.statut !== "pret") { arret = ix; break; }
     if (finEmissionFigee) { await db.from("pc_segments").update({ statut: "coupe" }).eq("id", s.id); continue; } // après le générique de fin : trop tard
     if (finGele > fin) { fin = finGele; finVoix = voixGele; } // jamais avant ni par-dessus une réplique figée
-    const t = premier ? fin : departApres(fin, s, pause, finVoix || undefined);
+    // nouveau sujet (bloc suivant du déroulé) : un vrai temps de respiration en plus (09/12/2026, test n° 11 : « aucune pause »)
+    const nouveauBloc = !premier && s.origine === "deroule" && blocPrec != null && s.bloc !== blocPrec;
+    const t = premier ? fin : departApres(fin, s, pause, finVoix || undefined) + (nouveauBloc ? Number(pauseBloc || 0) : 0);
+    if (s.origine === "deroule") blocPrec = s.bloc;
     const nouv = new Date(Math.max(t, now + 2000)).toISOString();
     if (s.debut_prevu !== nouv) await db.from("pc_segments").update({ debut_prevu: nouv }).eq("id", s.id);
     heures.set(s.id, Date.parse(nouv)); premier = false; finVoix = finParole(s, Date.parse(nouv));
