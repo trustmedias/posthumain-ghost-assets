@@ -7076,6 +7076,11 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function pcRepeindre() {
     if (enStudio() && S.tab === 'bureau') { var f = S.root && S.root.querySelector('.floor'); if (f) f.innerHTML = studioSVG(); var g = S.root && S.root.querySelector('.st-cards'); if (g) g.innerHTML = studioCartes(); }
     var foc = document.activeElement; if (foc && foc.id === 'st-mic-sel') return; // liste des micros ouverte : on ne la referme pas
+    // micro en réécoute ou à l'envoi (09/12/2026) : la repeinture recréait le lecteur toutes les quelques secondes (« je n'entendais rien »)
+    // et aurait effacé le texte corrigé ; seul le contexte (où ma voix va tomber) se met à jour
+    if (S.doc && S.doc.kind === 'studio' && S.doc.id === 'micro' && S.pcMic && (S.pcMic.etat === 'pret' || S.pcMic.etat === 'envoi')) {
+      var cx = S.root && S.root.querySelector('#st-mic-ctx'), r0 = pcR(); if (cx && r0) cx.innerHTML = pcMicroContexte(r0); return;
+    }
     if (S.doc && S.doc.kind === 'studio' && PC_FIGES.indexOf(S.doc.id) < 0) paintDoc();
   }
   (function pcBoucle() {
@@ -7230,13 +7235,17 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     h += '<p class="meta">Votes « on veut Jonathan » pour cette émission : <b>' + (r.votes_jonathan || 0) + '</b> / ' + esc(String(cfg.jonathan.seuil_votes)) + '</p>';
     if (!ouvert) return h + '<div class="warn">Le micro s’ouvre seulement pendant le direct.</div>';
     var m = S.pcMic, fin = pcFinProche(r);
-    h += pcMicroContexte(r);
+    h += '<div id="st-mic-ctx">' + pcMicroContexte(r) + '</div>';
     if (fin.ferme && !m) return h + '<div class="warn">🔒 ' + (fin.conclusion ? 'La conclusion a commencé : le micro est fermé jusqu’à la prochaine émission.' : 'L’émission arrive à sa conclusion : le micro est fermé (votre voix tomberait dans le verdict).') + '</div>';
     if (fin.ferme && m) h += '<div class="warn">⚠️ L’émission arrive à sa conclusion : envoyez tout de suite, sinon votre voix ne passera pas.</div>';
     // micro (07/12/2026, Jonathan) : « Prendre la parole » enregistre tout de suite ; le choix du micro, l'onde et « on vous entend »
     // servent de test pendant l'enregistrement (un autre micro choisi = l'enregistrement repart dessus)
     if (m && m.etat === 'ouverture') h += '<div class="st-mic"><div class="st-small">Ouverture du micro… (autorisez-le si le navigateur le demande)</div></div>';
-    else if (m && m.etat === 'pret') h += '<div class="st-mic"><div class="st-small">Réécoutez-vous avant d’envoyer :</div><audio controls preload="auto" src="' + esc(m.url) + '" style="width:100%"></audio><div class="st-row"><button class="st-micb on" data-act="pc-micro-envoyer">📡 Envoyer à l’antenne</button></div><div class="st-row"><button class="btn small" data-act="pc-micro-recommencer">Recommencer</button><button class="btn small" data-act="pc-micro-annuler">Supprimer</button></div></div>';
+    // réécoute + transcription AVANT l'envoi, comme sur la page publique (09/12/2026, Jonathan : « je n'entendais rien, et je ne voyais
+    // la transcription qu'après l'envoi »). Le texte corrigé est celui que les IA utilisent ; la voix passe telle quelle.
+    else if (m && m.etat === 'pret') h += '<div class="st-mic"><div class="st-small">Réécoutez-vous avant d’envoyer :</div><audio controls preload="auto" src="' + esc(m.url) + '" style="width:100%"></audio>' +
+      (m.trans === 'cours' ? '<div class="st-small">✍️ Transcription en cours… (vous pouvez déjà envoyer)</div>' : '<label class="st-small" for="st-mic-txt" style="display:block;margin-top:10px">Ce que les IA vont comprendre — corrigez si besoin (votre voix, elle, passe telle quelle) :</label><textarea id="st-mic-txt" rows="4" maxlength="1000" style="width:100%;font:inherit;padding:8px;box-sizing:border-box">' + esc(m.texte || '') + '</textarea>' + (m.transErr ? '<div class="st-small">⚠️ ' + esc(m.transErr) + ' Écrivez en quelques mots ce que vous avez dit, ou envoyez tel quel.</div>' : '')) +
+      '<div class="st-row"><button class="st-micb on" data-act="pc-micro-envoyer">📡 Envoyer à l’antenne</button></div><div class="st-row"><button class="btn small" data-act="pc-micro-recommencer">Recommencer</button><button class="btn small" data-act="pc-micro-annuler">Supprimer</button></div></div>';
     else if (m && m.etat === 'envoi') h += '<div class="st-mic"><div class="st-small">📡 Envoi à l’antenne…</div></div>';
     else if (m && m.etat === 'enreg') h += '<div class="st-mic"><button class="st-micb on" data-act="pc-micro" aria-pressed="true">⏹️ Terminer</button><div class="st-mic-tete"><span class="st-small" id="st-mic-t">● Enregistrement… ' + pcDuree(Date.now() - m.t0) + ' (3 min au plus)</span><span class="st-mic-etat" id="st-mic-etat">Parlez…</span></div><canvas class="st-onde" id="st-onde" width="640" height="84" aria-hidden="true"></canvas>' + pcMicsHTML(m) + '<div class="st-row"><button class="btn small" data-act="pc-micro-recommencer">Recommencer</button><button class="btn small" data-act="pc-micro-annuler">Annuler sans envoyer</button></div></div>';
     else h += '<div class="st-mic"><button class="st-micb" data-act="pc-micro" aria-pressed="false">🎙️ Prendre la parole</button><div class="st-small">L’enregistrement démarre tout de suite : vérifiez sur l’onde qu’on vous entend (sinon, changez de micro). « Terminer », réécoutez-vous, puis « Envoyer à l’antenne ». Le son des pages /podcast ouvertes dans ce navigateur est coupé pendant l’enregistrement.</div></div>';
@@ -7461,7 +7470,21 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (l.length < 2) return l.length ? '<div class="st-small">Micro : ' + esc(l[0].label || 'micro par défaut') + '</div>' : '';
     return '<label class="st-mic-sel">Micro <select class="in" id="st-mic-sel">' + l.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === m.micro ? ' selected' : '') + '>' + esc(d.label || ('Micro ' + (i + 1))) + '</option>'; }).join('') + '</select></label>';
   }
-  function pcMicPeindre() { pcRepeindre(); if (S.doc && S.doc.kind === 'studio') paintDoc(); }
+  function pcMicPeindre() { var m = S.pcMic, k = m && m.etat; if (k === 'pret' || k === 'envoi') { var t = S.root && S.root.querySelector('#st-mic-txt'); if (t) m.texte = t.value; } pcRepeindre(); if (S.doc && S.doc.kind === 'studio') paintDoc(); }
+  // transcription dès « Terminer » (comme la page publique) : le texte s'affiche avant l'envoi
+  function pcMicroTranscrire(m) {
+    m.trans = 'cours';
+    var rd = new FileReader();
+    rd.onload = function () {
+      var ck = S.clicking; S.clicking = null; var p = pcApi({ action: 'micro_transcrire', audio: String(rd.result).split(',')[1] || '', mime: m.type, duree_ms: m.duree }); S.clicking = ck;
+      p.then(function (r) {
+        if (S.pcMic !== m) return;
+        m.trans = 'fait'; if (r && r.ok && r.texte) m.texte = r.texte; else m.transErr = (r && r.why) || 'Transcription impossible.';
+        if (m.etat === 'pret') pcMicPeindre();
+      }, function () { if (S.pcMic !== m) return; m.trans = 'fait'; m.transErr = 'Transcription impossible.'; if (m.etat === 'pret') pcMicPeindre(); });
+    };
+    rd.readAsDataURL(m.blob);
+  }
   // son des pages /podcast ouvertes dans ce navigateur coupé pendant l'enregistrement (sans écouteurs, le micro reprendrait l'émission)
   function pcSourdine(oui) { try { if (!S.pcBC) S.pcBC = new BroadcastChannel('posthumain-plateau'); S.pcBC.postMessage({ type: 'sourdine', muet: !!oui }); } catch (e) { /* navigateur sans BroadcastChannel */ } }
   function pcMicLiberer(m) { if (m && m.url) { try { URL.revokeObjectURL(m.url); } catch (e) { /* rien */ } } }
@@ -7555,6 +7578,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         if (lame && m.pcm.length) { try { blob = pcVersMp3(m.pcm, m.frequence); type = 'audio/mpeg'; } catch (e) { /* on garde l'enregistrement du navigateur */ } }
         if (S.pcMic !== m) return;
         S.pcMic = { etat: 'pret', blob: blob, type: type, duree: duree, url: URL.createObjectURL(blob), micro: m.micro };
+        pcMicroTranscrire(S.pcMic);
         pcMicPeindre();
       });
     };
@@ -7568,10 +7592,11 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // envoi de l'enregistrement réécouté ; en cas d'échec il reste là, prêt à repartir
   function pcMicroEnvoyer() {
     var m = S.pcMic; if (!m || m.etat !== 'pret') return;
+    var tx = S.root && S.root.querySelector('#st-mic-txt'); if (tx) m.texte = tx.value;
     m.etat = 'envoi'; pcMicPeindre();
     var rd = new FileReader();
     rd.onload = function () {
-      var ck = S.clicking; S.clicking = null; var p = pcApi({ action: 'micro', audio: String(rd.result).split(',')[1] || '', mime: m.type, duree_ms: m.duree }); S.clicking = ck;
+      var ck = S.clicking; S.clicking = null; var p = pcApi({ action: 'micro', audio: String(rd.result).split(',')[1] || '', mime: m.type, duree_ms: m.duree, texte: String(m.texte || '').trim() }); S.clicking = ck;
       p.then(function (r) {
         if (r && r.ok) { pcMicLiberer(m); if (S.pcMic === m) S.pcMic = null; pcMicPeindre(); toast('🎙️ À l’antenne juste après la réplique en cours.' + (r.texte ? ' Les IA ont compris : « ' + r.texte.slice(0, 80) + ' »' : '')); pcCharger(); }
         else { if (S.pcMic === m) m.etat = 'pret'; pcMicPeindre(); toast('⚠️ ' + ((r && r.why) || 'Envoi impossible.'), true); }

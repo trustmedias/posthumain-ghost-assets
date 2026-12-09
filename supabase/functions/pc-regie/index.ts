@@ -304,6 +304,15 @@ Deno.serve(async (req) => {
       await db.from("pc_emissions").update({ chat_moderation: mod }).eq("id", e.id);
       return json({ ok: true, moderation: mod }, 200, h);
     }
+    // transcription seule (09/12/2026) : la régie montre le texte AVANT l'envoi, comme la page publique ; rien n'est enregistré
+    if (action === "micro_transcrire") {
+      if (!e || e.statut !== "direct") return json({ ok: false, why: "Le micro ne s'ouvre que pendant le direct." }, 409, h);
+      const mime = String(b.mime || "audio/webm").slice(0, 60);
+      const bin = atob(String(b.audio || "")); const oct = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
+      if (oct.length < 2000) return json({ ok: false, why: "Enregistrement vide." }, 400, h);
+      try { return json({ ok: true, texte: await transcrire(oct, mime, Number(b.duree_ms) || 0, e.id) }, 200, h); }
+      catch (err) { return json({ ok: false, why: "Transcription impossible : " + court((err as Error)?.message || err, 120) }, 200, h); }
+    }
     if (action === "micro") {
       if (!e || e.statut !== "direct") return json({ ok: false, why: "Le micro ne s'ouvre que pendant le direct." }, 409, h);
       // l'émission arrive à sa conclusion : trop tard (la voix arriverait dans le verdict)
@@ -315,8 +324,9 @@ Deno.serve(async (req) => {
       if (oct.length < 2000) return json({ ok: false, why: "Enregistrement vide." }, 400, h);
       const ext = /mp4|m4a|aac/.test(mime) ? "m4a" : /mpeg|mp3/.test(mime) ? "mp3" : /ogg/.test(mime) ? "ogg" : "webm";
       const url = await deposer(nomFichier("e" + e.id + "/jonathan", ext), oct, mime.split(";")[0]);
-      let texte = "";
-      try { texte = await transcrire(oct, mime, Number(b.duree_ms) || 0, e.id); } catch (err) { await journal(e.id, "alerte", "Transcription du micro impossible : " + court((err as Error)?.message || err, 160)); }
+      // le texte relu (et corrigé) dans la régie passe en premier ; sinon on transcrit ici, comme avant
+      let texte = propre(b.texte, 1000);
+      if (!texte) { try { texte = await transcrire(oct, mime, Number(b.duree_ms) || 0, e.id); } catch (err) { await journal(e.id, "alerte", "Transcription du micro impossible : " + court((err as Error)?.message || err, 160)); } }
       await db.from("pc_questions").insert({ emission_id: e.id, source: "jonathan", auteur_nom: "Jonathan", texte: texte || "(intervention de Jonathan, transcription indisponible)", statut: "acceptee", priorite: 10,
         audio_url: url, audio_type: ext === "mp3" ? "mp3" : ext, duree_ms: Math.max(1000, Math.min(180000, Number(b.duree_ms) || 15000)), premium: true });
       await realisateur({ action: "passage", id: e.id });
