@@ -113,8 +113,9 @@ export const DEFAUT = {
   chat: { actif: true, longueur_max: 140, intervalle_s: 8, max_heure: 40, reactions: ["😂", "🔥", "🤯", "👏", "🤔", "👎"],
     animateur: { actif: true, toutes_s: 120, min_messages: 5, max_par_emission: 6 } },
   // Dynamique du plateau (reprise des leçons du Brenda Cole Show, 06/12/2026) : on se coupe la parole, on rit derrière.
-  // 09/12/2026 (test n° 11 : « elles ne s'arrêtent jamais, aucune pause ») : moins de coupures, un vrai souffle entre deux répliques, une pause plus longue à chaque nouveau sujet
-  dynamique: { interruptions_pct: 6, chevauchements_pct: 6, rires_pct: 20, chevauche_ms: [150, 400], interruption_ms: [550, 950], pause_ms: 350, pause_bloc_ms: 1200, rires_volume: 0.28 },
+  // 09/12/2026 : coupures et chevauchements gardés (Jonathan : « la coupure de parole, c'est naturel, ça doit rester ») ; un vrai souffle
+  // entre deux répliques et une pause plus longue à chaque nouveau sujet ; tout se règle dans le Studio (Dynamique du plateau)
+  dynamique: { interruptions_pct: 12, chevauchements_pct: 10, rires_pct: 20, chevauche_ms: [150, 400], interruption_ms: [550, 950], pause_ms: 350, pause_bloc_ms: 1200, rires_volume: 0.28 },
   voix_modele: "eleven_v4",
   voix_modele_direct: "eleven_v4_turbo",
   balises: ["[laughs]", "[chuckles]", "[sighs]", "[surprised]", "[excited]", "[sarcastic]", "[curious]", "[whispers]", "[interrupting]", "[clears throat]"],
@@ -128,9 +129,10 @@ export const DEFAUT = {
   } as Record<string, number | number[]>,
   personnages: [
     { id: "opus", nom: "Opus", genre: "m", role: "maitre", fournisseur: "anthropic", modele: "claude-opus-5-5", voix: "R2zfCl7xyI0UyX6zoGu4", gain: 1, emoji: "🎙️", couleur: "#00ff77", marque: "Anthropic",
-      caractere: "Maître de cérémonie. Chaleureux, vif, distribue la parole, fait les transitions, coupe volontiers la parole pour relancer, recadre avec humour, glisse la promo de Posthumain au bon moment, sans jamais faire de tunnel publicitaire.",
-      // 09/12/2026 : l'ancien défaut (« ajoute des précautions avant chaque phrase ») devenait un tic à chaque réplique (« avec toutes les précautions d'usage »)
-      defaut: "Se prend un peu pour un présentateur du journal de 20 heures : les autres le charrient quand il devient trop solennel.", actif: true },
+      caractere: "Maître de cérémonie au ton de présentateur dynamique. Chaleureux, vif, distribue la parole, fait les transitions, coupe volontiers la parole pour relancer, recadre avec humour, glisse la promo de Posthumain au bon moment, sans jamais faire de tunnel publicitaire.",
+      // 09/12/2026 : l'ancien défaut (« ajoute des précautions avant chaque phrase ») devenait un tic à chaque réplique ; Jonathan aime
+      // le côté présentateur dynamique (c'est une qualité) et les coupures de parole : le défaut va dans ce sens
+      defaut: "Un peu trop pressé de relancer : il coupe parfois la parole au mauvais moment, et les autres le lui font remarquer.", actif: true },
     { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", voix: "r77acJhQ7tAysM3mQTBA", // Paula (accent parisien), choisie par Jonathan le 07/12/2026 : l'ancienne voix dérivait vers un accent canadien gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
       caractere: "Chroniqueuse enthousiaste et rapide, toujours partante, adore les grandes annonces et les chiffres qui claquent, rit facilement.",
       defaut: "Reste très sûre d'elle, même quand elle se trompe, et s'emballe vite pour une annonce.", actif: true },
