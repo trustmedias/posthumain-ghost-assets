@@ -1674,7 +1674,12 @@ async function mailRecapSiDu(c: Config) {
 // couverture (podcast/medias/ du dépôt), encarts vert vif ciblés abonnés / gratuits. Refait le 07/12/2026 (Jonathan : images au rendu
 // actuel — têtes de robots, chat —, toutes les fonctions, plus vendeur).
 export async function mailLancement(c: Config) {
-  const prochaine = prochaineDate(c), quand = prochaine ? dateFr(prochaine) : "très bientôt";
+  // date de la première émission fixée à la main (09/12/2026, Jonathan : « la première, ce sera samedi », alors que mercredi tombait
+  // le jour même) : réglage mail.premiere (AAAA-MM-JJ) de pc_reglages ; s'il est passé, on reprend la prochaine date du calendrier
+  const premiere = String((c.mail as Record<string, unknown>).premiere || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const [hp, mp] = String(c.heure || "20:00").split(":").map(Number);
+  const fixee = premiere ? zurich(+premiere[1], +premiere[2], +premiere[3], hp || 20, mp || 0) : null;
+  const prochaine = fixee && fixee.getTime() > Date.now() ? fixee : prochaineDate(c), quand = prochaine ? dateFr(prochaine) : "très bientôt";
   const url = `${SITE}/podcast/?ref=mail-lancement`;
   const horaire = `${c.jours.map((x) => JOURS[x]).join(" et ")} à ${String(c.heure || "20:00").replace(":", " h ").replace(" h 00", " h")}`;
   const minutes = (s: number) => { const m = Math.max(1, Math.round(Number(s || 0) / 60)); return `${m} minute${m > 1 ? "s" : ""}`; };
