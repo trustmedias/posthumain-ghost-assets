@@ -309,8 +309,10 @@
     if (type === 'manitou-go') h = '<p class="pc-kicker">Invocation</p><h2 class="pc-h2">Invoquer Fable</h2><p class="pc-gris">Le plus gros modèle d’Anthropic : il parle peu, tranche net… et coûte une fortune. Une seule invocation par émission : soyez inspiré.</p>' +
       '<div class="pc-form"><label for="pc-manitou-q">Votre question (facultative)</label><textarea id="pc-manitou-q" maxlength="280" placeholder="Sans question, il tranchera le débat en cours."></textarea></div>' +
       '<button type="button" class="pc-btn" data-act="manitou-go">Invoquer</button>';
+    if (type === 'fiche') { var fi = FICHES[S.fiche]; if (!fi) { S.fenetre = null; return; }
+      h = ficheContenu(fi.a, true) + (fi.choisir && S.onglet === 'questions' && (fi.a.id) ? '<button type="button" class="pc-btn secondaire" data-act="fiche-choisir" data-id="' + esc(fi.a.id) + '">Poser une question sur cet article</button>' : ''); }
     var v = document.createElement('div'); v.className = 'pc-voile'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
-    v.innerHTML = '<div class="pc-fenetre"><button type="button" class="pc-x" data-act="fermer" aria-label="Fermer">✕</button>' + h + '</div>';
+    v.innerHTML = '<div class="pc-fenetre' + (type === 'fiche' ? ' pc-fiche' : '') + '"><button type="button" class="pc-x" data-act="fermer" aria-label="Fermer">✕</button>' + h + '</div>';
     coque.appendChild(v);
   }
 
@@ -626,9 +628,10 @@
     if (P.replay) P.segs.forEach(function (s) { if (!s.fond && s.debut && debutBloc[s.bloc] == null) debutBloc[s.bloc] = Date.parse(s.debut) - P.replay.t0; });
     return '<ol class="pc-sommaire">' + (e.sommaire || []).map(function (b, i) {
       var cl = b.bloc === bloc ? 'cours' : (bloc >= 0 && b.bloc < bloc ? 'fait' : '');
-      var corps = '<span class="n">' + String(i + 1).padStart(2, '0') + '</span><span>' + esc(b.titre) + '</span>' + (b.verrou ? '<span class="cad">▣ premium</span>' : '');
-      if (P.replay && debutBloc[b.bloc] != null && !b.verrou) return '<li class="' + cl + '"><button type="button" class="saut" data-act="chapitre" data-pos="' + debutBloc[b.bloc] + '">' + corps + '</button></li>';
-      return '<li class="' + cl + (b.verrou ? ' verrou' : '') + '">' + corps + '</li>';
+      var k = b.article ? ficheCle(b.article, false) : '', fa = k ? ' data-fiche="' + k + '"' : '';
+      var corps = '<span class="n">' + String(i + 1).padStart(2, '0') + '</span><span class="tt">' + esc(b.titre) + '</span>' + (b.verrou ? '<span class="cad">▣ premium</span>' : '');
+      if (P.replay && debutBloc[b.bloc] != null && !b.verrou) return '<li class="' + cl + '"' + fa + '><button type="button" class="saut" data-act="chapitre" data-pos="' + debutBloc[b.bloc] + '">' + corps + '</button>' + ficheBouton(k, b.article && b.article.titre) + '</li>';
+      return '<li class="' + cl + (b.verrou ? ' verrou' : '') + '"' + fa + '>' + corps + ficheBouton(k, b.article && b.article.titre) + '</li>';
     }).join('') + '</ol>';
   }
   function sousTitreHTML() {
@@ -923,6 +926,36 @@
   function couperPistes(E) { try { if (E && E.flux) E.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* rien */ } try { if (E && E.ctx && E.ctx.state !== 'closed') E.ctx.close().catch(function () {}); } catch (e) { /* rien */ } } // le micro tout à fait libéré avant de relancer le son
   function arreterEnreg(geste) { var E = S.enreg; if (E && E.etat === 'enreg' && E.rec && E.rec.state !== 'inactive') { E.rec.stop(); if (geste) { couperPistes(E); relancerSon(); } else P.aRelancer = true; } } // fin automatique (durée max) : au prochain toucher
   function vignette(u) { return u ? String(u).replace(/\/content\/images\/(?!size\/)/, '/content/images/size/w300/') : ''; }
+  // ---------------------------------------------------------------- fiche d'un article (09/12/2026, Jonathan : « on ne voit qu'un début de titre,
+  // aucun moyen de savoir de quoi parle l'article ») : sur ordinateur, une bulle au survol, placée là où elle tient (jamais hors de l'écran,
+  // jamais par-dessus la souris) ; partout, un bouton ⓘ ouvre la fiche (titre complet, sous-titre, lien vers l'article dans un nouvel onglet).
+  // La bulle et la fiche flottent au-dessus de la page (position fixe) : rien ne bouge dans la mise en page.
+  var FICHES = {};
+  function ficheCle(a, choisir) { if (!a || !a.titre) return ''; var k = 'f' + String(a.id || a.url || a.titre).replace(/[^a-z0-9]/gi, '').slice(-24); FICHES[k] = { a: a, choisir: !!choisir }; return k; }
+  function ficheContenu(a, grande) {
+    var url = a.url ? String(a.url) : '';
+    return (a.image ? '<div class="pc-fiche-img"><img src="' + esc(vignette(a.image).replace('/size/w300/', grande ? '/size/w600/' : '/size/w300/')) + '" alt="" loading="lazy"></div>' : '') +
+      '<p class="pc-fiche-k">' + (a.premium ? '<span class="pc-pastille prem">premium</span> ' : '') + 'Article Posthumain</p>' +
+      '<p class="pc-fiche-t">' + esc(a.titre) + '</p>' + (a.sous_titre ? '<p class="pc-fiche-s">' + esc(a.sous_titre) + '</p>' : '') +
+      (url ? '<a class="pc-fiche-l" href="' + esc(url) + '" target="_blank" rel="noopener">Lire l’article <span aria-hidden="true">↗</span></a>' : '');
+  }
+  function ficheBouton(k, nom) { return k ? '<button type="button" class="pc-i" data-act="fiche" data-fiche="' + k + '" aria-label="Voir l’article' + (nom ? ' « ' + esc(nom) + ' »' : '') + '">i</button>' : ''; }
+  var BULLE = { el: null, cible: null, t: 0, survol: window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches };
+  function bulleCacher() { clearTimeout(BULLE.t); BULLE.cible = null; if (BULLE.el) BULLE.el.classList.remove('on'); }
+  function bulleMontrer(cible, x) {
+    var f = FICHES[cible.getAttribute('data-fiche')]; if (!f) return;
+    if (!BULLE.el) {
+      BULLE.el = document.createElement('div'); BULLE.el.className = 'pc-bulle'; BULLE.el.setAttribute('role', 'tooltip'); coque.appendChild(BULLE.el);
+      BULLE.el.addEventListener('mouseenter', function () { clearTimeout(BULLE.t); });
+      BULLE.el.addEventListener('mouseleave', function () { BULLE.t = setTimeout(bulleCacher, 180); });
+    }
+    BULLE.cible = cible; BULLE.el.innerHTML = ficheContenu(f.a, false);
+    var r = cible.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(340, W - 16);
+    BULLE.el.style.width = w + 'px'; BULLE.el.style.left = '0px'; BULLE.el.style.top = '-9999px'; BULLE.el.classList.add('on');
+    var h = BULLE.el.offsetHeight, gauche = Math.max(8, Math.min((x == null ? r.left : x - 40), W - w - 8));
+    var dessous = r.bottom + 8 + h <= H - 8 || r.top - 8 - h < 8; // en dessous si ça tient, sinon au-dessus
+    BULLE.el.style.left = Math.round(gauche) + 'px'; BULLE.el.style.top = Math.round(dessous ? Math.min(r.bottom + 8, H - h - 8) : r.top - 8 - h) + 'px';
+  }
   function vueQuestions() {
     var d = S.d || {}, r = role(), e = d.emission, A = S.arts;
     if (!A) chargerArticles();
@@ -931,7 +964,8 @@
     var h = '<section class="pc-carte"><h2 class="pc-h2">Posez votre question au plateau</h2><p class="pc-gris" style="margin-top:4px">' + (direct ? 'Sur un des articles débattus en ce moment : la question passe à l’antenne pendant le direct.' : finit ? 'L’émission se termine : les questions pour ce direct sont closes. Vous pouvez déjà en poser une pour la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + ', sur les articles du jour ci-dessous.' : 'Sur un des articles du jour : les IA y répondront à la prochaine émission' + (A && A.prochaine && A.prochaine.debut ? ', ' + esc(dateTxt(A.prochaine.debut)) + ' à ' + esc(heureTxt(A.prochaine.debut)) : '') + '.') + '</p>';
     // le direct qui se termine : ses articles restent visibles mais grisés, impossibles à choisir
     if (A && A.closes && A.closes.length) h += '<div class="pc-closes"><p class="pc-etape ferme"><span>✕</span>Débattus ce soir · questions closes</p>' + A.closes.map(function (x) {
-      return '<div class="pc-art ferme" aria-disabled="true">' + (x.image ? '<img src="' + esc(vignette(x.image)) + '" alt="" width="46" height="46" loading="lazy">' : '<span class="pc-art-ph">//</span>') + '<span class="t">' + esc(x.titre) + '</span><span class="pc-pastille">clos</span></div>';
+      var k = ficheCle(x, false);
+      return '<div class="pc-art-l"><div class="pc-art ferme" aria-disabled="true" data-fiche="' + k + '">' + (x.image ? '<img src="' + esc(vignette(x.image)) + '" alt="" width="46" height="46" loading="lazy">' : '<span class="pc-art-ph">//</span>') + '<span class="t">' + esc(x.titre) + '</span><span class="pc-pastille">clos</span></div>' + ficheBouton(k, x.titre) + '</div>';
     }).join('') + '</div>';
     h += '<p class="pc-etape"><span>1</span>' + (A && A.closes && A.closes.length ? 'Pour la prochaine émission : choisissez l’article' : 'Choisissez l’article') + '</p>';
     if (!A) h += '<div class="pc-squelette"></div><div class="pc-squelette" style="width:80%"></div>';
@@ -939,9 +973,10 @@
     else {
       var choisi = A.l.filter(function (x) { return x.id === S.artChoisi; })[0];
       h += '<div class="pc-arts' + (choisi ? ' choisi' : '') + '" role="radiogroup" aria-label="Article concerné">' + (choisi ? [choisi] : A.l).map(function (x) {
-        return '<button type="button" class="pc-art' + (choisi ? ' on' : '') + '" role="radio" aria-checked="' + (!!choisi) + '" data-act="art" data-id="' + esc(x.id) + '">' +
+        var k = ficheCle(x, !choisi);
+        return '<div class="pc-art-l"><button type="button" class="pc-art' + (choisi ? ' on' : '') + '" role="radio" aria-checked="' + (!!choisi) + '" data-act="art" data-id="' + esc(x.id) + '" data-fiche="' + k + '">' +
           (x.image ? '<img src="' + esc(vignette(x.image)) + '" alt="" width="46" height="46" loading="lazy">' : '<span class="pc-art-ph">//</span>') +
-          '<span class="t">' + esc(x.titre) + '</span>' + (x.premium ? '<span class="pc-pastille prem">premium</span>' : '') + (choisi ? '<span class="ok" aria-hidden="true">✓</span>' : '') + '</button>';
+          '<span class="t">' + esc(x.titre) + '</span>' + (x.premium ? '<span class="pc-pastille prem">premium</span>' : '') + (choisi ? '<span class="ok" aria-hidden="true">✓</span>' : '') + '</button>' + ficheBouton(k, x.titre) + '</div>';
       }).join('') + '</div>' + (choisi ? '<button type="button" class="pc-lien pc-changer" data-act="art-changer">Changer d’article</button>' : '');
       if (choisi) {
         h += '<p class="pc-etape"><span>2</span>Votre question</p><div class="pc-form">' + vocalHTML() +
@@ -1366,6 +1401,17 @@
 
   // ---------------------------------------------------------------- interactions
   var payantPose = false;
+  if (BULLE.survol) {
+    sh.addEventListener('mouseover', function (ev) {
+      var c = ev.target.closest && ev.target.closest('[data-fiche]:not(.pc-i)');
+      if (!c) { if (BULLE.cible && !(BULLE.el && BULLE.el.contains(ev.target))) { clearTimeout(BULLE.t); BULLE.t = setTimeout(bulleCacher, 180); } return; }
+      if (c === BULLE.cible) { clearTimeout(BULLE.t); return; }
+      clearTimeout(BULLE.t); var x = ev.clientX;
+      BULLE.t = setTimeout(function () { if (c.isConnected) bulleMontrer(c, x); }, BULLE.cible ? 60 : 280);
+    });
+    sh.addEventListener('mouseout', function (ev) { var c = ev.target.closest && ev.target.closest('[data-fiche]'); if (c && !(ev.relatedTarget && c.contains(ev.relatedTarget))) { clearTimeout(BULLE.t); BULLE.t = setTimeout(function () { if (!BULLE.el || !BULLE.el.matches(':hover')) bulleCacher(); }, 180); } });
+    coque.addEventListener('scroll', bulleCacher, { passive: true }); window.addEventListener('resize', bulleCacher);
+  }
   sh.addEventListener('click', function (ev) {
     if (P.aRelancer && !(S.enreg && S.enreg.etat === 'enreg')) relancerSon(); // fin de micro sans geste : ce toucher relance le son
     var a = ev.target.closest && ev.target.closest('a[data-portal]');
@@ -1376,6 +1422,8 @@
     var act = b.getAttribute('data-act');
     if (act === 'mode') { if (window.PHTheme) window.PHTheme.toggle(); else majMode(MODE === 'light' ? 'dark' : 'light'); return; }
     if (act === 'fermer') { fenetre(null); return; }
+    if (act === 'fiche') { ev.preventDefault(); ev.stopPropagation(); bulleCacher(); S.fiche = b.getAttribute('data-fiche'); fenetre('fiche'); return; }
+    if (act === 'fiche-choisir') { fenetre(null); S.artChoisi = b.getAttribute('data-id'); LS.set('phpc-art', S.artChoisi); dessiner(); setTimeout(function () { var t = sh.getElementById('pc-q'); if (t) t.focus(); }, 30); return; }
     if (act === 'tg-question') { var tq = String(S.texte || '').trim(); if (tq && navigator.clipboard) navigator.clipboard.writeText(tq).then(function () { toast('Question copiée : collez-la au bot.'); }, function () { /* copie refusée : le bot s'ouvre quand même */ }); return; } // pas de preventDefault : le lien ouvre Telegram
     if (act === 'reac') { reagir(b.getAttribute('data-r'), b); return; }
     if (act === 'chat-bas') { chatRendre(); return; }

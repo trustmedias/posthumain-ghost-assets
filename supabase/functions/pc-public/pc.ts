@@ -113,7 +113,8 @@ export const DEFAUT = {
   chat: { actif: true, longueur_max: 140, intervalle_s: 8, max_heure: 40, reactions: ["😂", "🔥", "🤯", "👏", "🤔", "👎"],
     animateur: { actif: true, toutes_s: 120, min_messages: 5, max_par_emission: 6 } },
   // Dynamique du plateau (reprise des leçons du Brenda Cole Show, 06/12/2026) : on se coupe la parole, on rit derrière.
-  dynamique: { interruptions_pct: 12, chevauchements_pct: 10, rires_pct: 20, chevauche_ms: [150, 400], interruption_ms: [550, 950], pause_ms: 100, rires_volume: 0.28 },
+  // 09/12/2026 (test n° 11 : « elles ne s'arrêtent jamais, aucune pause ») : moins de coupures, un vrai souffle entre deux répliques, une pause plus longue à chaque nouveau sujet
+  dynamique: { interruptions_pct: 6, chevauchements_pct: 6, rires_pct: 20, chevauche_ms: [150, 400], interruption_ms: [550, 950], pause_ms: 350, pause_bloc_ms: 1200, rires_volume: 0.28 },
   voix_modele: "eleven_v4",
   voix_modele_direct: "eleven_v4_turbo",
   balises: ["[laughs]", "[chuckles]", "[sighs]", "[surprised]", "[excited]", "[sarcastic]", "[curious]", "[whispers]", "[interrupting]", "[clears throat]"],
@@ -128,10 +129,11 @@ export const DEFAUT = {
   personnages: [
     { id: "opus", nom: "Opus", genre: "m", role: "maitre", fournisseur: "anthropic", modele: "claude-opus-5-5", voix: "R2zfCl7xyI0UyX6zoGu4", gain: 1, emoji: "🎙️", couleur: "#00ff77", marque: "Anthropic",
       caractere: "Maître de cérémonie. Chaleureux, vif, distribue la parole, fait les transitions, coupe volontiers la parole pour relancer, recadre avec humour, glisse la promo de Posthumain au bon moment, sans jamais faire de tunnel publicitaire.",
-      defaut: "Trop poli et trop nuancé : il ajoute des précautions avant chaque phrase, et les autres le coupent pour ça.", actif: true },
+      // 09/12/2026 : l'ancien défaut (« ajoute des précautions avant chaque phrase ») devenait un tic à chaque réplique (« avec toutes les précautions d'usage »)
+      defaut: "Se prend un peu pour un présentateur du journal de 20 heures : les autres le charrient quand il devient trop solennel.", actif: true },
     { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", voix: "r77acJhQ7tAysM3mQTBA", // Paula (accent parisien), choisie par Jonathan le 07/12/2026 : l'ancienne voix dérivait vers un accent canadien gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
       caractere: "Chroniqueuse enthousiaste et rapide, toujours partante, adore les grandes annonces et les chiffres qui claquent, rit facilement.",
-      defaut: "Trouve chaque question « excellente » et reste très sûre d'elle, même quand elle se trompe.", actif: true },
+      defaut: "Reste très sûre d'elle, même quand elle se trompe, et s'emballe vite pour une annonce.", actif: true },
     { id: "gemini", nom: "Gemini", genre: "f", role: "chroniqueur", fournisseur: "google", modele: "gemini-3.8-flash", voix: "WQKwBV2Uzw1gSGr69N8I", gain: 1.2, /* +20 % : sa voix sortait moins fort que les autres (Jonathan, 08/12/2026) */ emoji: "✦", couleur: "#4c8df6", marque: "Google",
       caractere: "Chroniqueuse pinailleuse sur les chiffres et les sources, précise, un peu professorale, pince-sans-rire.",
       defaut: "Ramène tout aux produits Google, même quand ça n'a aucun rapport.", actif: true },

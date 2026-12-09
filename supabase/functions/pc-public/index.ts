@@ -49,7 +49,11 @@ async function emissionCourante(redaction = false): Promise<Row | null> {
 //    publiés depuis le jour de la dernière émission (ceux de la veille, déjà débattus, ne sont plus proposés).
 let cacheArticles: { cle: string; v: Row; exp: number } | null = null;
 const urlSite = (u: string) => String(u || "").replace("https://the-last-journal.ghost.io", SITE);
-const deDossier = (e: Row) => ((e?.dossier?.articles || []) as Row[]).map((a) => ({ id: a.id, titre: a.titre, url: a.url, image: a.image || null, premium: !!a.premium }));
+// sous_titre (09/12/2026, Jonathan : « on ne voit qu'un début de titre, aucun moyen de savoir de quoi parle l'article ») : la fiche
+// de l'article (survol sur ordinateur, ⓘ au toucher) montre titre complet, sous-titre et lien
+const sousTitre = (t: unknown) => { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > 260 ? x.slice(0, 257).replace(/\s+\S*$/, "") + "…" : x; };
+const ficheArticle = (a: Row) => ({ id: a.id, titre: a.titre, sous_titre: sousTitre(a.chapo || a.sous_titre), url: a.url, image: a.image || null, premium: !!a.premium });
+const deDossier = (e: Row) => ((e?.dossier?.articles || []) as Row[]).map(ficheArticle);
 function finPrevue(e: Row): number { return Date.parse(e.debut_reel || e.debut) + Number(e.duree_min || 20) * 60_000; }
 async function cibleQuestions(e: Row | null, c: Config): Promise<{ pour: "direct" | "prochaine"; emission: Row | null; bascule_ms?: number; closes?: Row }> {
   // jamais plus du quart de l'émission (un essai de 5 minutes fermait ses questions dès la première seconde)
@@ -75,11 +79,11 @@ async function articlesQuestions(e: Row | null, c: Config): Promise<Row> {
   let posts: Row[] = [];
   try {
     const [y, m, j] = jour.split("-").map(Number), de = zurich(y, m, j, 0, 0).toISOString().slice(0, 19).replace("T", " ");
-    const champs = "fields=id,title,url,feature_image,visibility,email_only";
+    const champs = "fields=id,title,url,feature_image,visibility,email_only,custom_excerpt,excerpt";
     posts = ((await ghost(`/posts/?filter=${encodeURIComponent(`status:published+published_at:>='${de}'`)}&limit=8&order=published_at%20desc&${champs}`))?.posts || []).filter((p: Row) => !p.email_only);
     if (!posts.length) posts = ((await ghost(`/posts/?filter=${encodeURIComponent("status:published")}&limit=6&order=published_at%20desc&${champs}`))?.posts || []).filter((p: Row) => !p.email_only).slice(0, 3);
   } catch (_) { posts = []; }
-  const out = { pour: "prochaine", articles: posts.slice(0, 5).map((p) => ({ id: p.id, titre: p.title, url: urlSite(p.url), image: p.feature_image ? urlSite(p.feature_image) : null, premium: p.visibility === "paid" || p.visibility === "tiers" })) };
+  const out = { pour: "prochaine", articles: posts.slice(0, 5).map((p) => ({ id: p.id, titre: p.title, sous_titre: sousTitre(p.custom_excerpt || p.excerpt), url: urlSite(p.url), image: p.feature_image ? urlSite(p.feature_image) : null, premium: p.visibility === "paid" || p.visibility === "tiers" })) };
   cacheArticles = { cle, v: out, exp: Date.now() + 300_000 };
   return { ...out, emission_id: ci.emission?.id, closes };
 }
@@ -143,8 +147,10 @@ function publicPlateau(c: Config, e: Row | null) {
   return l.map((p) => ({ id: p.id, nom: p.nom, genre: p.genre, role: p.role, marque: p.marque, emoji: p.emoji, couleur: p.couleur, caractere: p.caractere, defaut: p.defaut }));
 }
 function sommaire(e: Row, premium: boolean) {
-  const blocs = (e?.deroule?.blocs || []) as Row[];
-  return blocs.map((b, i) => ({ bloc: i, titre: b.titre, conclusion: !!b.conclusion, verrou: !!b.conclusion && !premium }));
+  const blocs = (e?.deroule?.blocs || []) as Row[], arts = (e?.dossier?.articles || []) as Row[];
+  // l'article du bloc (slug ou id donné par le déroulé) : sa fiche s'ouvre depuis le sommaire (09/12/2026)
+  const artDe = (b: Row) => { const k = String(b?.article || "").trim(); if (!k) return null; const a = arts.find((x) => x.slug === k || x.id === k || String(x.url || "").includes("/" + k + "/")); return a ? ficheArticle(a) : null; };
+  return blocs.map((b, i) => ({ bloc: i, titre: b.titre, conclusion: !!b.conclusion, verrou: !!b.conclusion && !premium, article: b.conclusion ? null : artDe(b) }));
 }
 // émotion du début de la réplique (balise ElevenLabs dans les 80 premiers caractères) : la page anime la tête de robot (07/12/2026)
 const EMO: Record<string, string> = { laughs: "rire", chuckles: "rire", sighs: "lasse", surprised: "surprise", excited: "joie", sarcastic: "malice", curious: "doute", whispers: "chuchote", interrupting: "vif" };
