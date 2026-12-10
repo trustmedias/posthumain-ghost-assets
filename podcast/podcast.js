@@ -175,7 +175,7 @@
         src.start(quand, off);
         P.lances = P.lances || {}; P.lances[s.id] = true;
         P.sources[s.id] = { src: src, deb: deb, quand: quand, g: g, v: g.gain.value };
-        couperPar(s);
+        couperPar(s); garder(s);
         src.onended = function () { if (P.sources[s.id] && P.sources[s.id].src === src) delete P.sources[s.id]; };
       });
     });
@@ -195,6 +195,31 @@
       var od = Date.parse(o.debut), of = od + Number(o.duree || 0);
       if (s.coupe && od < deb && of > deb) baisser(P.sources[o.id], q + (deb - maintenant()) / 1000); // s coupe o
       if (o.coupe && od > deb && od < fin) baisser(P.sources[s.id], q + (od - maintenant()) / 1000);  // o coupera s
+    });
+  }
+  // GARDE « jamais deux voix en même temps » (10/12/2026, Jonathan : « je n'ai pas envie que ça bugue chez tout le monde ») : dernier
+  // filet, dans la page elle-même, quoi que dise le programme reçu. Si deux voix doivent se recouvrir plus qu'une coupure de parole
+  // voulue (GARDE_MS de voix superposée, mesurée sur la parole et non sur le fichier), celle qui a commencé la première se tait
+  // en douceur une seconde après le départ de l'autre : on n'entend jamais deux IA parler ensemble plus d'une seconde et demie.
+  // Génériques et couche de fond (rires) hors jeu. Chaque intervention est comptée (SY.gardes) et remonte au serveur.
+  var GARDE_MS = 1500;
+  function taire(e, t) {
+    if (!e || !e.g || e.tue) return; e.tue = true;
+    var t0 = Math.max(P.ctx.currentTime, t);
+    try { e.g.gain.cancelScheduledValues(t0); e.g.gain.setTargetAtTime(0, t0, 0.15); } catch (x) { /* rien */ }
+  }
+  function voixDe(s) { var d = Date.parse(s.debut), p = s.parole; return Array.isArray(p) && p.length === 2 && p[1] > p[0] ? [d + Number(p[0]), d + Number(p[1])] : [d, d + Math.max(0, Number(s.duree || 0) - 250)]; }
+  function garder(s) {
+    if (s.fond || s.generique || s.origine === 'jingle' || !P.sources[s.id]) return;
+    var a = voixDe(s), q = P.ctx.currentTime, now = maintenant();
+    P.segs.forEach(function (o) {
+      if (o.fond || o.generique || o.origine === 'jingle' || o.id === s.id || !o.debut || !P.sources[o.id]) return;
+      var b = voixDe(o);
+      if (Math.min(a[1], b[1]) - Math.max(a[0], b[0]) <= GARDE_MS) return;
+      var premiere = b[0] <= a[0] ? o : s, seconde = premiere === o ? s : o;
+      if (P.sources[premiere.id].tue) return;
+      taire(P.sources[premiere.id], q + (voixDe(seconde)[0] - now) / 1000 + 1);
+      SY.gardes = (SY.gardes || 0) + 1;
     });
   }
   function creerCtx() {
@@ -1339,7 +1364,7 @@
   var enCharge = false;
   // compteur de synchronisation (08/12/2026) : sur chaque téléphone, les répliques arrivées après leur heure (« retards ») et celles
   // déjà jouées puis déplacées plus tard par le serveur (« décalées » : entendues trop tôt) ; envoyé avec la présence, toutes les 30 s.
-  var SY = { lignes: 0, retards: 0, decalees: 0, max_ms: 0 };
+  var SY = { lignes: 0, retards: 0, decalees: 0, max_ms: 0, gardes: 0 };
   // fenetre = la réponse couvre tout ce qui est à venir (direct, rechargement partiel) : une réplique à venir qui n'y est plus a été
   // retirée par le serveur (recalée plus tard, test n° 11 du 08/12/2026) ; absente DEUX fois de suite (un cache du serveur peut avoir
   // 1,5 s de retard) et pas encore commencée, elle quitte la page, et son son programmé d'avance est annulé.
