@@ -7,7 +7,8 @@
         de la fonction Supabase wl-portrait, qui ne renvoie que des articles publiés et réservés aux abonnés : jamais un article gratuit.
         Abonné payant : le titre devient « Vous avez peut-être manqué cette interview » (il ne rate rien, mais ne l'a peut-être pas vue).
         Elle passe EN PREMIER (28/11/2026) : c'est elle qui vend l'abonnement toute l'année, elle ne doit pas arriver trop tard.
-     2. « Offrez Posthumain » (offrir/encart.html), jusqu'à Noël (CADEAU_JUSQUAU).
+     2. « Offrez Posthumain » (offrir/encart.html), jusqu'à Noël (CADEAU_JUSQUAU) ; pour les non-abonnés, jusqu'au 24/12 à minuit,
+        l'encart promo de Noël (encarts/noel.html, PROMO_JUSQUAU) prend sa place.
      3. Une 2e interview, d'un AUTRE chercheur (et si possible d'un autre article), seulement dans les articles longs (LONG paragraphes), vers les deux tiers.
    Quelle interview (01/12/2026) : rayon de l'article d'abord, puis tirage de Thompson sur les mesures (vus, clics, abonnements) de wl-portrait.
    Règles de placement (Jonathan, 28/11/2026) :
@@ -27,6 +28,11 @@
   var LONG = 16;                      // 🎛️ paragraphes de texte au moins pour qu'un article reçoive une 2e interview
   var ATTENTE = 4000;                 // 🎛️ ms : si la liste des interviews ne répond pas, on place le reste sans elle
   var CADEAU_JUSQUAU = '2026-12-26';  // 🎛️ l'encart « Offrez Posthumain pour Noël » s'arrête tout seul ce jour-là
+  // 🎛️ promo de Noël (10/12/2026, Jonathan : 1 € par mois pendant 3 mois ou 49 € la 1re année, jusqu'au 24/12 à minuit) : les lecteurs
+  // NON abonnés voient l'encart promo (encarts/noel.html) à la place de l'encart cadeau ; les abonnés gardent l'encart cadeau.
+  // Date de Zurich : la promo s'arrête à minuit heure suisse, pas à minuit UTC.
+  var PROMO_JUSQUAU = '2026-12-25';
+  var jourZurich = function () { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } };
   var INTERVIEWS = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/wl-portrait';
   var SRC = (document.currentScript && document.currentScript.src) || '';
   var BASE = SRC.replace(/encarts\/articles\.js(\?.*)?$/, '');
@@ -123,19 +129,21 @@
     if (!c || c.querySelector('.gh-post-upgrade-cta,[data-ph-teaser-full],[data-ph-teaser-cut],.kg-gated-block')) return;
     if (document.querySelector('#ph-offrir-encart,[data-ph-encart]')) return;
     var places = emplacements(c); if (!places.length) return;
-    var cadeau = new Date().toISOString().slice(0, 10) < CADEAU_JUSQUAU;
+    var cadeau = new Date().toISOString().slice(0, 10) < CADEAU_JUSQUAU, promo = jourZurich() < PROMO_JUSQUAU;
     Promise.all([
       auPlus(fetch(INTERVIEWS).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }), ATTENTE),
       texte(BASE + 'encarts/interview.html'),
       cadeau ? texte(BASE + 'offrir/encart.html') : '',
-      auPlus(fetch('/members/api/member/', { credentials: 'same-origin' }).then(function (r) { return r.status === 200 ? r.json() : null; }).catch(function () { return null; }), ATTENTE)
+      auPlus(fetch('/members/api/member/', { credentials: 'same-origin' }).then(function (r) { return r.status === 200 ? r.json() : null; }).catch(function () { return null; }), ATTENTE),
+      promo ? texte(BASE + 'encarts/noel.html') : ''
     ]).then(function (v) {
-      var gabarit = String(v[1] || ''), htmlCadeau = sansCommentaires(v[2]), payant = !!(v[3] && v[3].paid);
+      var gabarit = String(v[1] || ''), htmlCadeau = sansCommentaires(v[2]), payant = !!(v[3] && v[3].paid), htmlPromo = payant ? '' : sansCommentaires(v[4]);
       var l = gabarit.trim() ? ordre(v[0] && v[0].encarts, rayonsArticle((v[0] && v[0].rayons) || {})) : [];
       // Ce qu'on a à montrer, dans l'ordre ; chaque encart prend la première place libre à ECART paragraphes du précédent.
       var suite = [];
       if (l[0]) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'haut' });
-      if (htmlCadeau) suite.push({ id: 'ph-encart-cadeau', html: htmlCadeau });
+      if (htmlPromo) suite.push({ id: 'ph-encart-noel', html: htmlPromo, suivi: 'ref=site-encart-noel' });
+      else if (htmlCadeau) suite.push({ id: 'ph-encart-cadeau', html: htmlCadeau });
       // 2e interview : un autre chercheur, et de préférence d'un autre article premium (01/12/2026 : un article peut avoir plusieurs
       // interviews, une fiche par chercheur ; deux encarts vers le même article seraient redondants). À défaut, le même article.
       var url0 = l[0] && l[0].url, deux = l.slice(1).filter(function (e) { return e.url !== url0; })[0] || l[1];
@@ -148,7 +156,7 @@
         while (k < places.length && (places[k].rang < min || vu(places[k].apres))) k++;
         if (k >= places.length) return;
         var place = places[k]; rang = place.rang; k++;
-        if (!x.e) { var Rc = poser(place.apres, x.id, x.html); if (Rc) suivre(Rc, 'utm_source=posthumain&utm_medium=encart_article&utm_campaign=offrir_noel'); return; }
+        if (!x.e) { var Rc = poser(place.apres, x.id, x.html); if (Rc) suivre(Rc, x.suivi || 'utm_source=posthumain&utm_medium=encart_article&utm_campaign=offrir_noel'); return; }
         var e = x.e, q = String(e.question || '').trim(), genre = e.genre === 'article' ? 'article premium' : 'enquête'; // actu premium : « article premium », enquête premium : « enquête »
         var champs = { BANDEAU: payant ? 'Vous avez peut-être manqué cette interview' : 'Ce que vous ratez sans l’abonnement premium',
           URL: e.url, GENRE: (genre === 'enquête' ? 'enquête premium' : genre).toUpperCase(), TITRE: e.titre || '', PHOTO: e.photo, NOM: e.nom, FONCTION: e.fonction || '', QUESTION: q,
