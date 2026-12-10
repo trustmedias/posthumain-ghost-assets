@@ -200,9 +200,9 @@
   // GARDE « jamais deux voix en même temps » (10/12/2026, Jonathan : « je n'ai pas envie que ça bugue chez tout le monde ») : dernier
   // filet, dans la page elle-même, quoi que dise le programme reçu. Si deux voix doivent se recouvrir plus qu'une coupure de parole
   // voulue (GARDE_MS de voix superposée, mesurée sur la parole et non sur le fichier), celle qui a commencé la première se tait
-  // en douceur une seconde après le départ de l'autre : on n'entend jamais deux IA parler ensemble plus d'une seconde et demie.
+  // en douceur une seconde après le départ de l'autre : on n'entend jamais deux IA parler ensemble plus de deux secondes.
   // Génériques et couche de fond (rires) hors jeu. Chaque intervention est comptée (SY.gardes) et remonte au serveur.
-  var GARDE_MS = 1500;
+  var GARDE_MS = 2000; // 🎛️ 10/12/2026, Jonathan : 1,5 s ne laissait pas assez de marge au-dessus des coupures de parole voulues (0,95 s au plus)
   function taire(e, t) {
     if (!e || !e.g || e.tue) return; e.tue = true;
     var t0 = Math.max(P.ctx.currentTime, t);
