@@ -517,6 +517,17 @@ Deno.serve(async (req) => {
         auteur_email: email, auteur_nom: pseudo, premium: true, texte, statut, raison: mod.raison || null, verdicts: mod.verdicts, priorite: 2, article_id: art?.id || null, article_titre: art?.titre || null,
         ...(vocal ? { audio_url: vocal.url, audio_type: vocal.type, duree_ms: vocal.duree_ms, transcription: vocal.transcription || null, voix_antenne: voixAntenne, audio_gain: vocal.gain } : {}) }).select("id").limit(1);
       if (error) return json({ ok: false, why: "Enregistrement impossible, réessayez." }, 500, h);
+      // afflux d'invocations (10/12/2026, Jonathan : « et si 20 abonnés invoquent Fable en même temps ? ») : le contrôle du haut se fait
+      // AVANT la modération (quelques secondes), donc 20 invocations simultanées le passaient toutes. On recompte une fois enregistré :
+      // seules les premières (par ordre d'arrivée) gardent leur place, les suivantes sont écartées et l'abonné le sait tout de suite.
+      if (action === "manitou" && statut !== "ecartee" && data?.[0]?.id && e) {
+        const { count: avant } = await db.from("pc_questions").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("source", "manitou")
+          .neq("statut", "ecartee").lt("id", data[0].id);
+        if ((avant || 0) + Number(e.manitou_utilise || 0) >= c.manitou.interventions_max) {
+          await db.from("pc_questions").update({ statut: "ecartee", raison: "Fable déjà invoqué par un autre abonné" }).eq("id", data[0].id);
+          return json({ ok: false, why: "Un abonné a déjà invoqué Fable pendant cette émission." }, 409, h);
+        }
+      }
       return json({ ok: true, id: data?.[0]?.id, statut, raison: mod.raison, direct: !!e && e.statut === "direct" && cible === e.id, attente_s: action === "question" ? Math.max(0, Number((c.questions as Row).attente_s ?? 30)) : undefined }, 200, h);
     }
 

@@ -958,7 +958,14 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   // 2. Grand Manitou
   const ma = qs.find((q: Em) => q.source === "manitou" && q.statut === "acceptee");
   const manitou = c.personnages.find((p) => p.role === "manitou" && p.actif !== false && dispo(p.fournisseur));
-  if (ma && manitou && e.manitou_utilise < c.manitou.interventions_max) {
+  // jamais deux Fable d'affilée (10/12/2026) : si deux abonnés l'invoquent en même temps, le second attend au moins 4 minutes
+  let fableRecent = false;
+  if (ma && manitou && e.manitou_utilise > 0) {
+    const { data: dm } = await db.from("pc_segments").select("debut_prevu").eq("emission_id", e.id).eq("origine", "manitou").order("debut_prevu", { ascending: false, nullsFirst: false }).limit(1);
+    const t = dm?.[0]?.debut_prevu ? Date.parse(dm[0].debut_prevu) : 0;
+    fableRecent = !!t && Date.now() - t < 4 * 60_000;
+  }
+  if (ma && manitou && e.manitou_utilise < c.manitou.interventions_max && !fableRecent) {
     const avant = Number(e.cout_usd || 0);
     const seg = await inserer(e, [
       // qui l'a invoqué est toujours dit à l'antenne (07/12/2026, Jonathan : « sinon ils ne savent pas que c'est grâce à eux qu'il parle ») ;
