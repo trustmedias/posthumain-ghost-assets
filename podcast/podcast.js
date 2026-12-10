@@ -27,8 +27,14 @@
     '<main class="pc-page" id="pc"><div class="pc-carte"><div class="pc-squelette" style="width:40%"></div><div class="pc-squelette"></div><div class="pc-squelette" style="width:70%"></div></div></main></div>';
   var coque = sh.querySelector('.pc-coque'), root = sh.getElementById('pc'), nav = sh.querySelector('.pc-onglets');
   var lienCss = sh.querySelector('link');
-  var montre = false; function montrer() { if (montre) return; montre = true; coque.classList.add('pret'); }
-  new Promise(function (ok) { lienCss.addEventListener('load', ok); lienCss.addEventListener('error', ok); }).then(function () { setTimeout(montrer, 60); });
+  // la page n'apparaît qu'une fois DESSINÉE avec ses données (10/12/2026, Jonathan : « gros souci de CLS au chargement : la barre de menu
+  // grandit et l'encart devient grand ») : avant, elle se montrait dès la feuille de style chargée, avec un squelette de 130 px et un menu
+  // vide, puis tout sautait à l'arrivée des données (encart de 130 à 830 px, menu de 13 à 63 px). Le voile sombre de l'en-tête
+  // (podcast/head.html) couvre l'attente ; serveur lent : le squelette se montre quand même au bout de 3,5 s.
+  var montre = false, cssPret = false, dessinPret = false;
+  function montrer() { if (montre) return; montre = true; coque.classList.add('pret'); }
+  function montrerSiPret() { if (cssPret && dessinPret) requestAnimationFrame(function () { requestAnimationFrame(montrer); }); }
+  new Promise(function (ok) { lienCss.addEventListener('load', ok); lienCss.addEventListener('error', ok); }).then(function () { cssPret = true; montrerSiPret(); setTimeout(montrer, 3500); });
   setTimeout(montrer, 6000);
   var SOLEIL = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   var LUNE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
@@ -1084,7 +1090,7 @@
       '<section class="pc-carte"><p class="pc-kicker">Questions fréquentes</p><div class="pc-faq">' + Q.map(function (q, i) { return '<details class="pc-faq-q"><summary><span class="n">' + String(i + 1).padStart(2, '0') + '</span>' + q[0] + '</summary><div class="pc-faq-r">' + q[1] + '</div></details>'; }).join('') + '</div></section>' +
       '</article>';
   }
-  function dessiner() { dessiner0(); try { majAttentes(); majHaut(); } catch (e) { /* jamais bloquant */ } }
+  function dessiner() { dessiner0(); try { majAttentes(); majHaut(); } catch (e) { /* jamais bloquant */ } if (!dessinPret) { dessinPret = true; montrerSiPret(); } }
   // hauteur de ce qui reste collé en haut (barre, et menu d'onglets sur ordinateur) : le panneau de droite se colle juste dessous
   function majHaut() { var bh = sh.querySelector('.pc-barre'), h = (bh ? bh.offsetHeight : 56) + (window.innerWidth >= 860 && nav ? nav.offsetHeight : 0); if (coque && coque.style.getPropertyValue('--h-haut') !== h + 'px') coque.style.setProperty('--h-haut', h + 'px'); }
   function dessiner0() {
