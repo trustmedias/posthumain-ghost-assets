@@ -6,6 +6,7 @@
 //    lance le direct, insère les questions du public, les interventions de Jonathan et du Grand Manitou, puis assemble le replay.
 // Le travail se fait en tâche de fond (la réponse part tout de suite) ; un verrou par émission empêche deux passages en même temps.
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
+import { corriger, recouvrements } from "./garde.ts";
 import {
   alerte, attendre, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS,
   nomFichier, parler, plateau, telegramEnvoyer, messagesTelegram, prevenirChefs, soldeDeepseek, creditsVoix, CAR_PAR_MINUTE, finProche, FICHE_POSTHUMAIN, reglage, sansBalises, sauverConfig, sauverReglage, secret, SITE, voixDispo, waitUntil, zurich,
@@ -614,6 +615,22 @@ async function replanifier(e: Em, c?: Config) {
     heures.set(s.id, Date.parse(nouv)); premier = false; finVoix = finParole(s, Date.parse(nouv));
     fin = Math.max(fin, Date.parse(nouv) + Number(s.duree_ms || 0));
   }
+  // GARDE « jamais deux voix en même temps » (10/12/2026, garde.ts) : on relit les heures finales sans supposer que le calcul du dessus
+  // a raison. Une réplique pas encore commencée qui recouvrirait une voix d'avant est repoussée après elle, MÊME figée : quelques
+  // téléphones l'entendront à l'ancienne heure (leur propre garde baisse alors la voix recouverte), c'est moins grave que deux voix
+  // ensemble pour tout le monde. Chaque intervention de la garde est notée au journal : si elle parle, il y a un défaut à corriger.
+  try {
+    const parId = new Map(segs.map((s) => [s.id, s] as const));
+    const plan = [...heures.entries()].filter(([id]) => parId.get(id)?.origine !== "jingle").map(([id, t]) => ({ id, debut: t, finParole: finParole(parId.get(id)!, t), deplacable: t > now + 1500 && parId.get(id)!.statut === "pret" }));
+    const avant = recouvrements(plan);
+    if (avant.length) {
+      const corr = corriger(plan, pause);
+      for (const [id, t] of corr) { await db.from("pc_segments").update({ debut_prevu: new Date(t).toISOString() }).eq("id", id); parId.get(id)!.debut_prevu = new Date(t).toISOString(); heures.set(id, t); }
+      const reste = recouvrements(plan.map((x) => { const t = corr.get(x.id) ?? x.debut; return { id: x.id, debut: t, finParole: t + (x.finParole - x.debut) }; })).filter((r) => (heures.get(r.apres) || 0) > now - 15_000);
+      if (corr.size) await journal(e.id, "alerte", `Garde des voix : ${corr.size} réplique(s) repoussée(s) pour éviter deux voix en même temps (pire recouvrement évité : ${(Math.max(...avant.map((r) => r.ms)) / 1000).toFixed(1)} s).`);
+      if (reste.length) await journal(e.id, "alerte", `Garde des voix : deux voix se recouvrent à l'antenne (${(Math.max(...reste.map((r) => r.ms)) / 1000).toFixed(1)} s, répliques ${reste.map((r) => r.avant + "/" + r.apres).join(", ")}) ; les pages baissent la voix recouverte.`);
+    }
+  } catch (err) { console.error("garde des voix", err); /* jamais bloquant */ }
   // Une réplique pas encore prête bloque la suite : les répliques d'après perdent leur ancienne heure (test n° 11, 08/12/2026 : une
   // intervention insérée — Fable — avait pris la place calculée plus tôt pour la réplique suivante du déroulé, qui gardait cette heure :
   // deux voix en même temps). Elles reviennent, recalées, dès que la réplique attendue est prête ou sautée par le filet. Jamais une
