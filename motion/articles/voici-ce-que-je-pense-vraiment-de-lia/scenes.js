@@ -93,7 +93,9 @@
     // surlignage : un trait de feutre se tire sous la formule, d'un seul geste même sur deux lignes
     '.phm-sl{background-image:linear-gradient(rgba(0,255,119,.34),rgba(0,255,119,.34));background-repeat:no-repeat;background-position:0 88%;background-size:calc(var(--p,0)*100%) .52em}',
     'html.white-mode body .phm-tx .phm-sl{background-color:transparent!important;background-image:linear-gradient(rgba(0,163,76,.3),rgba(0,163,76,.3))!important;background-repeat:no-repeat!important;background-position:0 88%!important;background-size:calc(var(--p,0)*100%) .52em!important}',
-    '.phm-fail .phm-dv,.phm-fail .phm-dl{opacity:1!important;transform:none!important}'
+    '.phm-fail .phm-dv,.phm-fail .phm-dl{opacity:1!important;transform:none!important}',
+    // mise en avant du dernier paragraphe : ce qui le suit (le mot de la fin) se rallume dès qu'il entre vraiment dans l'écran
+    '.phm-dim.phm-focus>.phm-fs.phm-fs{opacity:1}'
   ].join('');
   d.head.appendChild(st);
   function esc(x) { var t = d.createElement('i'); t.textContent = x || ''; return t.innerHTML; }
@@ -293,6 +295,34 @@
         if (lien) lien.classList.toggle('pl', e > hl.length);
       },
       leave: function (dir) { if (dir < 0) { rect.setAttribute('stroke-dashoffset', 1); etat = -1; hl.forEach(function (x) { x.classList.remove('on'); }); if (lien) lien.classList.remove('pl'); } }
+    };
+  });
+
+  // Mise en avant du dernier paragraphe (« j'ai peur ») : remplace l'effet focus du moteur pour cet article (11/12/2026, Jonathan :
+  // « ça prend trop de scroll pour que ça redonne de la luminosité au reste de la page, et l'encart de promo en bas n'apparaît pas »).
+  // Le moteur gardait tout estompé tant que le paragraphe n'était pas remonté bien au-dessus du milieu de l'écran : le mot de la fin
+  // traçait son cadre dans le noir. Ici : 1. le paragraphe qui suit se rallume seul dès qu'il est entré de 22 % dans l'écran ;
+  // 2. toute la page se rallume quand ce paragraphe atteint la ligne où son cadre commence (deux tiers de l'écran), ou quand le
+  // paragraphe mis en avant a passé le milieu de l'écran. Rien d'autre ne change (mêmes classes, même fondu).
+  M.register('focus', function (s, api) {
+    api.root.classList.add('phm-dim');
+    s.els.forEach(function (e) { e.classList.add('phm-ft'); });
+    var suite = s.els[s.els.length - 1].nextElementSibling, n = 0;
+    while (suite && n++ < 6 && (suite.classList.contains('ph-motion') || !suite.getClientRects().length)) suite = suite.nextElementSibling;
+    // filet : si le lecteur saute loin d'un coup (lien, ancre), le moteur n'appelle plus la scène ; on rallume alors la page ici
+    window.addEventListener('scroll', function () {
+      if (!s._f) return;
+      var r = s.els[0].getBoundingClientRect(), vh = window.innerHeight;
+      if (r.bottom < -vh || r.top > vh * 2) { s._f = false; api.root.classList.remove('phm-focus'); }
+    }, { passive: true });
+    return {
+      always: true,
+      update: function (p, m) {
+        var c = (m.top + m.bottom) / 2, on = m.top < m.vh * 0.72 && c > m.vh * 0.4, vu = false;
+        if (suite) { var t = suite.getBoundingClientRect().top; vu = t < m.vh * 0.78; if (t < m.vh * 0.66) on = false; }
+        if (on !== s._f) { s._f = on; api.root.classList.toggle('phm-focus', on); }
+        if (suite && vu !== s._v) { s._v = vu; suite.classList.toggle('phm-fs', vu); }
+      }
     };
   });
 
