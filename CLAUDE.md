@@ -64,11 +64,16 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 
 - Plainte de la journaliste : « le lab trouve peu de chercheurs ». Le nœud n8n « Claude — contacts (vivier) » (après « Claude — préparer »,
   source `n8n/writinglab-claude-contacts.js`) demande 6 à 8 personnes en trois cercles (auteurs cités, autres équipes qui publient sur le
-  sujet, voix indépendantes et francophones), 8 recherches web, et écarte la liste `exclure` envoyée par la page (fiches de l'article,
-  archivées comprises, et personnes déjà proposées). Une personne pertinente sans adresse publiée reste proposée.
+  sujet, voix indépendantes et francophones), 8 recherches web, et écarte la liste `exclure` envoyée par la page (fiches de l'article
+  et personnes déjà proposées). Une personne pertinente sans adresse publiée reste proposée.
 - La page prépare les mails des 3 meilleures (adresses publiées d'abord) ; les autres restent dans « 🔭 Autres chercheurs trouvés » de la
   fenêtre Interviews (gardées 7 jours dans le navigateur, `wl-pistes-v1`), avec « ➕ Préparer le mail » et « 🔎 Chercher d'autres
   chercheurs » (nouvelle recherche qui n'en redonne aucun).
+- **Pas toujours les mêmes** (la journaliste : « il propose trop souvent les mêmes personnes ; à force, elles vont se dire qu'elles ne
+  travaillent pas pour nous ») : la page envoie aussi `deja`, les personnes déjà sollicitées pour d'AUTRES articles (`dejaAilleurs`).
+  L'Assistant ne les remet plus dans `contacts` ; seules celles qui travaillent précisément sur le sujet de l'article reviennent, à
+  part, dans `deja_interroges` (2 au plus). La page les montre sous « 💡 Déjà interrogés pour d'autres articles » (« Avez-vous pensé
+  à … ? », avec l'article d'origine et si la personne avait répondu) : jamais de mail préparé d'office pour elles, la journaliste décide.
 
 ## Writinglab : le Correcteur (relecture des brouillons, fonction `wl-relecture`)
 
