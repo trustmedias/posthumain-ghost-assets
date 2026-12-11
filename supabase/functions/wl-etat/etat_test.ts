@@ -47,6 +47,7 @@ Deno.test("rédacteur en chef : tout l'état, mêmes champs et mêmes tris que n
   assertEquals([e.fiches[0].canal, e.fiches[0].canal_choisi, e.fiches[0].copies], ["email+telephone", "email", [{ email: "c@x" }]]);
   assertEquals(e.messages.map((m: any) => m.id), [1, 2]);
   assertEquals(e.messages[0].fichier, { nom: "f.pdf", type: "", taille: 12, categorie: "autres", url: "https://signe" });
+  assertEquals([e.messages[0].cite, e.messages[0].reactions], [null, {}]);
   assertEquals(e.courrier.map((c: any) => [c.mail_id, c.recu_le, c.categorie, c.abonne, c.statut]), [["m3", "2026-11-27", "verifier", "non", "nouveau"], ["m1", "2026-11-26", "verifier", "non", "nouveau"]]);
   assertEquals([e.campagnes[0].offres, e.campagnes[0].statut, e.prospects[0].statut], [["o"], "active", "a_contacter"]);
   assertEquals([e.ghost, e.at], ["ok", "2026-11-27T15:00:00.000Z"]);
