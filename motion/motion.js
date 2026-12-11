@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.3.0', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.3.1', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -76,11 +76,14 @@
     '.ph-motion{display:none!important}',
     '.phm{--b:#0f0f0f;--f:#f4f4f4;--a:#00ff77;--r:#ff4d4d;--pn:rgba(15,15,15,.8)}',
     'html.white-mode .phm{--b:#fff;--f:#111;--a:#00a34c;--r:#d92626;--pn:rgba(255,255,255,.88)}',
-    '#phm-stage{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;color:var(--f)}',
+    // margin:0 : le thème donne une marge haute à chaque enfant du contenu (56 px sur ordinateur), ce qui décalait toute la scène vers le bas
+    // et laissait une bande sans image en haut de l'écran : invisible sur fond noir, un trait net en mode clair (11/12/2026).
+    '#phm-stage{position:fixed;left:0;top:0;width:100vw;height:100vh;margin:0!important;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;color:var(--f)}',
     'html.white-mode body #phm-stage,html.white-mode body #phm-stage *{background-color:transparent!important}',
     '#phm-stage>*{position:absolute;opacity:0;transition:opacity .9s ease;will-change:opacity,transform}',
     '#phm-stage>.phm-on{opacity:var(--o,1)}',
-    '.phm-bd{left:0;top:0;width:100%;height:100%;background-size:cover;background-position:center;transform:scale(calc(1.04 + var(--p,0)*.1))}',
+    // le haut de l'image de fond se fond dans la page (demande de Jonathan : pas de bord net en mode clair)
+    '.phm-bd{left:0;top:0;width:100%;height:100%;background-size:cover;background-position:center;transform:scale(calc(1.04 + var(--p,0)*.1));-webkit-mask-image:linear-gradient(to bottom,transparent 3%,#000 30%);mask-image:linear-gradient(to bottom,transparent 3%,#000 30%)}',
     '.phm-bd:after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;background:var(--b);opacity:var(--veil,.62)}',
     '.phm-fl{width:var(--s,220px);height:auto}',
     '.phm-over{background-color:var(--pn)!important;box-shadow:0 0 0 12px var(--pn);border-radius:2px;transition:background-color .6s ease,box-shadow .6s ease}',
