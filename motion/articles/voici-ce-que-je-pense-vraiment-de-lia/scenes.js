@@ -79,7 +79,8 @@
   M.register('ouverture', function (s, api) {
     // mot, gauche %, haut %, taille, vitesse de dérive
     var W = [['ÉCRIRE', 5, 9, 1, 0.9], ['CODER', 63, 19, 0.82, 1.5], ['COMPOSER', 42, 66, 1.08, 0.7], ['MONTER', 3, 57, 0.9, 1.3], ['PLAIDER', 57, 41, 1, 1.1],
-      ['DIAGNOSTIQUER', 8, 83, 0.78, 1.6], ['TRADUIRE', 29, 29, 0.7, 0.8], ['DESSINER', 68, 77, 0.88, 1.2], ['ENSEIGNER', 20, 47, 0.74, 1.4], ['ANALYSER', 50, 4, 0.7, 1]];
+      ['DIAGNOSTIQUER', 8, 83, 0.78, 1.6], ['TRADUIRE', 29, 29, 0.7, 0.8], ['DESSINER', 68, 77, 0.88, 1.2], ['ENSEIGNER', 20, 47, 0.74, 1.4], ['ANALYSER', 50, 4, 0.7, 1],
+      ['CONSEILLER', 54, 91, 0.72, 1.15], ['CALCULER', 72, 58, 0.7, 0.95]];   // deux de plus le 11/12/2026, quand la liste de l'article s'est allongée
     var h = '<div style="left:0;top:0;width:100%;height:100%;--o:1">';
     W.forEach(function (w) { h += '<span class="phm-ow" style="left:' + w[1] + '%;top:' + w[2] + '%;font-size:calc(' + w[3] + ' * clamp(26px,6.4vw,92px))"><b>' + w[0] + '</b><i></i></span>'; });
     var el = api.h(h + '</div>'), sp = el.querySelectorAll('.phm-ow');
@@ -88,7 +89,7 @@
       update: function (p) {
         var vh = window.innerHeight;
         for (var i = 0; i < sp.length; i++) {
-          var k = api.clamp((p - 0.34 - i * 0.045) / 0.07);
+          var k = api.clamp((p - 0.34 - i * 0.04) / 0.07);
           sp[i].style.transform = 'translate3d(0,' + ((0.5 - p) * W[i][4] * vh * 0.55 + k * 26).toFixed(1) + 'px,0) rotate(' + (k * (i % 2 ? 2.2 : -2.2)).toFixed(2) + 'deg)';
           sp[i].style.setProperty('--k', k.toFixed(2));
         }
@@ -414,11 +415,12 @@
     };
   });
 
-  // Le mécanisme : le savoir-faire de cinq métiers quitte ceux qui l'avaient et va se loger dans les modèles.
+  // Le mécanisme : le savoir-faire des métiers cités dans le paragraphe quitte ceux qui l'avaient et va se loger dans les modèles.
+  // Mêmes métiers que la phrase de l'article (11/12/2026 : « experts Excel » était trop précis, liste allongée).
   M.register('aspiration', function (s, api) {
-    var f = api.figure(256), L = ['vidéastes', 'rédacteurs', 'développeurs', 'experts Excel', 'administratifs'], h = cap('Où part le savoir-faire'), svg = '', i, k;
+    var f = api.figure(256), L = ['vidéastes', 'rédacteurs', 'développeurs', 'graphistes', 'traducteurs', 'comptables', 'assistants'], h = cap('Où part le savoir-faire'), svg = '', i, k;
     // repère du schéma : 100 × 100 sur la zone située sous le titre (haut 30 px, hauteur 180 px)
-    var Y = L.map(function (x, n) { return 10 + n * 20; }), C = L.map(function (x, n) { return [[35, Y[n]], [53, Y[n]], [52, 50], [70, 50]]; });
+    var Y = L.map(function (x, n) { return 8 + n * 14; }), C = L.map(function (x, n) { return [[35, Y[n]], [53, Y[n]], [52, 50], [70, 50]]; });
     L.forEach(function (x, n) {
       h += '<div class="lb" style="position:absolute;left:0;width:32%;text-align:right;top:' + (30 + Y[n] * 1.8 - 9) + 'px;white-space:nowrap">' + x + '</div>';
       svg += '<path d="M' + C[n][0] + ' C' + C[n][1] + ' ' + C[n][2] + ' ' + C[n][3] + '" fill="none" stroke-width="1" stroke-opacity=".3" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>';
