@@ -84,9 +84,12 @@ const SORT_CREE = "&sort%5B0%5D%5Bfield%5D=CreatedAt&sort%5B0%5D%5Bdirection%5D=
 // 11/12/2026 (Jonathan) : un seul premium par semaine, publié le dimanche à 9 h (heure de Zurich) qui suit sa création au Radar.
 // Même règle que l'Usine (« Batch — publie les articles ») : renvoie true tant qu'un premium ne doit pas encore partir.
 // deno-lint-ignore no-explicit-any
+// 11/12/2026 (Jonathan) : l'enquête du public (URL https://posthumain.com/vote) part un JEUDI, jamais le 1er jeudi du mois (best-of).
 function premiumRetenu(x: any, now: Date): boolean {
-  if (!x || x.type !== "premium" || !x.cree) return false;
+  if (!x || x.type !== "premium") return false;
   const parts = (d: Date) => { const o: Record<string, string> = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(d).forEach((p) => { o[p.type] = p.value; }); return o; };
+  if (String(x.url || "").indexOf("https://posthumain.com/vote") === 0) { const z = parts(now); return !(z.weekday === "Thu" && +z.day > 7); }
+  if (!x.cree) return false;
   const c = parts(new Date(x.cree)), n = parts(now);
   const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(c.weekday) + 1, add = ((7 - wd) % 7) || 7;
   const du = new Date(Date.UTC(+c.year, +c.month - 1, +c.day + add));
@@ -626,7 +629,7 @@ Deno.serve(async (req) => {
       const r0 = await air("Radar" + q("AND({Status}='approved',NOT({GhostPostId}=''))", "&maxRecords=10"));
       // 11/12/2026 : un premium approuvé ne part que le dimanche à 9 h qui suit sa proposition au Radar : avant, il n'est pas « en attente ».
       const attente = (r0.records || []).map(sujet).filter((x: any) => !premiumRetenu(x, now));
-      if (!attente.length) return out({ ok: false, why: (r0.records || []).length ? "l’enquête premium approuvée ne part que le dimanche à 9 h : rien d’autre à publier" : "aucun article approuvé en attente de publication" });
+      if (!attente.length) return out({ ok: false, why: (r0.records || []).length ? "l’enquête premium approuvée attend son jour (dimanche 9 h pour le premium de la semaine, un jeudi hors 1er jeudi du mois pour l’enquête du public) : rien d’autre à publier" : "aucun article approuvé en attente de publication" });
       const last = Date.parse(await reglage("batch_lance_le")) || 0;
       if (Date.now() - last < 10 * 60e3) return out({ ok: false, why: "publication déjà lancée il y a moins de 10 minutes : actualisez le Marbre" });
       await db.from("wl_reglages").upsert({ cle: "batch_lance_le", valeur: now.toISOString(), updated_at: now.toISOString() }, { onConflict: "cle" });
