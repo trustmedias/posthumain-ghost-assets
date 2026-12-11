@@ -223,3 +223,26 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   « Claude — canal ») : source `n8n/writinglab-claude-actu-premium.js`, à recopier dans le nœud si elle change. Elle ajoute un principe
   à la consigne de l'Assistant (pas de filtre après coup) et ne bloque jamais : sans paywall ou sans paragraphe après lui, rien ne change.
 - Enquêtes premium et articles gratuits : placement des citations inchangé.
+
+## Articles animés au défilement : Motion (11/12/2026)
+
+- Idée de Jonathan : un article qui porte le tag interne `#motion` s'anime au défilement (cartes de chiffres, mots barrés, fonds,
+  schémas). Moteur `motion/motion.js` (effets génériques, garde-fous vieux téléphones), packs sur mesure par article dans
+  `motion/articles/<slug>/` copiés dans le bucket Supabase `motion` par la fonction `motion-sync`. Tout est décrit dans `motion/README.md`.
+- Le moteur n'est PAS dans le Code injection du site : chaque article animé porte sa propre carte chargeur, épinglée par commit
+  (un article déjà transformé garde sa version du moteur). Ne l'ajouter au footer que si Jonathan le demande.
+- **Paywall d'abord** : un effet ne touche que du texte d'article ; paywall, amorces, encarts, cartes d'abonnement, prompts et sources
+  verrouillées ne sont jamais animés ni estompés, rien ne s'étend au-delà du paywall, et tout fond s'efface quand il entre dans l'écran.
+  Ghost ne sert pas ce qui suit le paywall à un non-abonné : configuration et chargeur se posent donc TOUT EN HAUT de l'article.
+- **Bouton « ✨ Transformer en article animé »** (onglet Articles du Writinglab, rédacteur en chef seul, capacité `article_motion` du
+  Correcteur) : fonction `wl-motion`. L'IA (Opus 5.5, environ 0,10 €) choisit où poser les effets génériques ; `motion.ts` refuse tout
+  chiffre ou mot absent du paragraphe ; seul le Lexical est écrit (blocs existants intacts), avec le tag. Table `wl_motion`
+  (`lexical_avant` = l'article sans Motion). « Retirer » enlève exactement ce qui a été posé. Un article publié change tout de suite.
+  Une mise en scène faite à la main (`[motion-config … pack=…]`, colonne `sur_mesure`) ne se remplace ni ne se retire depuis le lab.
+- **Encart du mail** : carte « e-mail seulement » tout en haut de l'article, vert vif et texte noir, « Expérience interactive : nous
+  conseillons vivement d'ouvrir cet article dans le navigateur → » (`encartMail`, table et styles en ligne, police sans guillemets).
+  Ghost l'envoie avec l'article : ni l'Usine ni n8n ne sont concernés, et un article sans `#motion` n'en a pas. Article payant : abonnés
+  payants seulement. Le lien est `/p/<uuid>/`, que Ghost redirige vers l'adresse définitive une fois l'article publié.
+- Les balises posées par le lab sont dans l'attribut `data-motion` d'un div vide (aucun texte dans l'extrait, le RSS ou la recherche).
+- Déploiement de `wl-motion` : `index.ts`, `motion.ts`, `equipe.ts` (copie identique), `verify_jwt` désactivé. Changer le moteur des
+  prochains articles = `MOTEUR_COMMIT` dans `motion.ts` puis redéploiement. Tests : `deno test supabase/functions/wl-motion/motion_test.ts`.

@@ -1,0 +1,193 @@
+// Writinglab — wl-motion (11/12/2026) : le bouton « ✨ Transformer en article animé » des articles du lab.
+// Demande de Jonathan : un bouton, sous n'importe quel article, réservé pour l'instant au rédacteur en chef, qui transforme un article
+// normal en article animé au défilement (tag #motion, moteur motion/motion.js) ; et, dans le mail d'un article animé, un encart vert
+// tout en haut qui conseille de l'ouvrir dans le navigateur.
+//
+// Rien ne passe par l'Usine ni par n8n : l'encart du mail est une carte « e-mail seulement » rangée dans l'article lui-même. Ghost
+// l'envoie avec l'article au moment de la publication ; un article sans tag #motion n'en a pas.
+//
+// Corps JSON : { token, action, post_id? }. Rédacteur en chef vérifié ici (jeton du membre Ghost + table wl_equipe).
+//  - liste : état des articles animés (table wl_motion).
+//  - transformer { post_id } : répond tout de suite, puis en tâche de fond : l'IA lit l'article et propose où poser les effets
+//    (effets génériques du moteur seulement), le plan est contrôlé (motion.ts : aucun chiffre ni mot absent du paragraphe), l'article
+//    est relu dans Ghost juste avant l'écriture, puis seul le Lexical est envoyé (blocs existants intacts) avec le tag #motion.
+//    Brouillon, article programmé ou publié. Un article publié change donc tout de suite sur le site.
+//  - retirer { post_id } : enlève tout ce que le Motion a posé (cartes reconnues une à une) et le tag.
+// Une mise en scène faite à la main (configuration avec pack=, comme l'édito du 11/12/2026) n'est jamais remplacée ni retirée d'ici.
+// Déploiement : index.ts, motion.ts, equipe.ts (copie identique à celle des autres fonctions), verify_jwt désactivé.
+// Tests hors ligne : deno test supabase/functions/wl-motion/motion_test.ts
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { type Membre, parEmail } from "./equipe.ts";
+import { appliquer, estMotion, lire, message, MOTEUR_COMMIT, normaliserPlan, OUTIL, paragraphes, retirer, systeme, TAG, TAG_SLUG } from "./motion.ts";
+
+const env = (k: string) => (Deno.env.get(k) || "").trim();
+const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const SITE = "https://posthumain.com";
+const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
+const MODELE = "claude-opus-5-5";
+const TARIF = { in: 4, out: 20 }; // USD par million (Opus 5.5)
+const ghostUrl = () => (env("GHOST_ADMIN_API_URL") || "https://the-last-journal.ghost.io").replace(/\/+$/g, "");
+
+function cors(req: Request) {
+  const o = req.headers.get("origin") || "";
+  return { "Access-Control-Allow-Origin": ORIGINES.includes(o) ? o : ORIGINES[0], "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type", "Vary": "Origin" };
+}
+const b64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+const b64uEnc = (b: Uint8Array | string) => btoa(typeof b === "string" ? b : String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+// deno-lint-ignore no-explicit-any
+let jwksCache: { at: number; keys: any[] } | null = null;
+async function membre(token: string): Promise<Membre | null> {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) return null;
+  // deno-lint-ignore no-explicit-any
+  let header: any, payload: any;
+  try { header = JSON.parse(new TextDecoder().decode(b64u(parts[0]))); payload = JSON.parse(new TextDecoder().decode(b64u(parts[1]))); } catch { return null; }
+  const hashes: Record<string, string> = { RS256: "SHA-256", RS384: "SHA-384", RS512: "SHA-512" };
+  if (!hashes[header.alg]) return null;
+  if (!jwksCache || Date.now() - jwksCache.at > 3600e3) { const r = await fetch(SITE + "/members/.well-known/jwks.json"); if (!r.ok) return null; jwksCache = { at: Date.now(), keys: (await r.json()).keys || [] }; }
+  // deno-lint-ignore no-explicit-any
+  const jwk = jwksCache.keys.find((k: any) => !header.kid || k.kid === header.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: header.alg, ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: hashes[header.alg] }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+  if (!ok || !payload.exp || payload.exp * 1000 < Date.now()) return null;
+  if (payload.iss && !/^https:\/\/(posthumain\.com|the-last-journal\.ghost\.io)\//.test(String(payload.iss))) return null;
+  return await parEmail(db, String(payload.sub || ""));
+}
+
+// ---------- Ghost Admin ----------
+async function ghostToken() {
+  const [id, secret] = env("GHOST_ADMIN_API_KEY").split(":");
+  if (!id || !secret) throw new Error("clé Admin Ghost absente des secrets Supabase (GHOST_ADMIN_API_KEY)");
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64uEnc(JSON.stringify({ alg: "HS256", typ: "JWT", kid: id })), body = b64uEnc(JSON.stringify({ iat: now, exp: now + 300, aud: "/admin/" }));
+  const k = await crypto.subtle.importKey("raw", Uint8Array.from(secret.match(/.{2}/g)!.map((h) => parseInt(h, 16))), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return head + "." + body + "." + b64uEnc(new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(head + "." + body))));
+}
+// deno-lint-ignore no-explicit-any
+async function ghost(path: string, method = "GET", body?: unknown): Promise<any> {
+  const r = await fetch(ghostUrl() + "/ghost/api/admin/" + path, { method, signal: AbortSignal.timeout(20000), headers: { Authorization: "Ghost " + (await ghostToken()), "Accept-Version": "v5.0", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error("Ghost " + r.status + " " + String(j?.errors?.[0]?.message || j?.errors?.[0]?.context || "").slice(0, 200)), { statut: r.status });
+  return j;
+}
+// deno-lint-ignore no-explicit-any
+async function lirePost(id: string): Promise<any> {
+  if (!/^[a-f0-9]{24}$/.test(id)) throw new Error("identifiant d’article invalide");
+  const p = (await ghost(`posts/${id}/?formats=lexical&include=tags&fields=id,uuid,title,status,visibility,updated_at,feature_image,email_only,lexical`)).posts?.[0];
+  if (!p) throw new Error("article introuvable dans Ghost");
+  if (!p.lexical) throw new Error("cet article n’a pas de contenu Lexical");
+  return p;
+}
+// deno-lint-ignore no-explicit-any
+const surMesure = (lex: any) => lex.root.children.some((n: any) => estMotion(n) && /motion-config[^\]]*\bpack=/.test(String(n.html || "")));
+// deno-lint-ignore no-explicit-any
+const sansTag = (tags: any[]) => (tags || []).filter((t) => t.slug !== TAG_SLUG).map((t) => ({ id: t.id }));
+// deno-lint-ignore no-explicit-any
+async function avecTag(tags: any[]) {
+  if ((tags || []).some((t) => t.slug === TAG_SLUG)) return (tags || []).map((t) => ({ id: t.id }));
+  let existant = ""; try { existant = String((await ghost(`tags/slug/${TAG_SLUG}/?fields=id`)).tags?.[0]?.id || ""); } catch (_) { existant = ""; }
+  return [...(tags || []).map((t) => ({ id: t.id })), existant ? { id: existant } : { name: TAG }];
+}
+
+// ---------- IA ----------
+// deno-lint-ignore no-explicit-any
+async function proposer(titre: string, fil: string, aImage: boolean): Promise<{ effets: any[]; usage: any; modele: string }> {
+  if (!env("ANTHROPIC_API_KEY")) throw new Error("clé Anthropic absente");
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(125000),
+    headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODELE, max_tokens: 9000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: systeme(), tools: [OUTIL], tool_choice: { type: "auto" },
+      messages: [{ role: "user", content: message(titre, fil, aImage) }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("Claude " + r.status + " " + String(j?.error?.message || "").slice(0, 160));
+  // deno-lint-ignore no-explicit-any
+  const outil = (j.content || []).find((c: any) => c.type === "tool_use" && c.name === OUTIL.name);
+  if (!outil || !Array.isArray(outil.input?.effets)) throw new Error("l’IA n’a pas rendu de mise en scène");
+  return { effets: outil.input.effets, usage: j.usage || null, modele: String(j.model || MODELE) };
+}
+// deno-lint-ignore no-explicit-any
+const maj = (post_id: string, v: Record<string, any>) => db.from("wl_motion").update({ ...v, updated_at: new Date().toISOString() }).eq("post_id", post_id);
+
+// La transformation, en tâche de fond. Toute erreur est écrite dans wl_motion : l'article n'est modifié qu'à la toute dernière étape.
+async function travail(post_id: string, qui: string) {
+  try {
+    const post = await lirePost(post_id);
+    const lex = lire(post.lexical);
+    if (surMesure(lex)) throw new Error("cet article a une mise en scène faite à la main : le bouton ne la remplace pas");
+    retirer(lex);
+    const { paras, fil } = paragraphes(lex);
+    if (paras.length < 5) throw new Error("article trop court pour une mise en scène (5 paragraphes au moins)");
+    const ia = await proposer(String(post.title || ""), fil, !!post.feature_image);
+    let cout = 0;
+    if (ia.usage) {
+      const tin = Number(ia.usage.input_tokens || 0), tout = Number(ia.usage.output_tokens || 0);
+      cout = Math.round(((tin * TARIF.in + tout * TARIF.out) / 1e6) * 0.92 * 1e5) / 1e5;
+      try { await db.from("wl_couts").insert({ membre: qui, usage: "motion", modele: ia.modele, tokens_in: tin, tokens_out: tout, cout_eur: cout }); } catch (_) { /* comptage facultatif */ }
+    }
+    const { effets, refus } = normaliserPlan(ia.effets, paras, { image: String(post.feature_image || "") });
+    if (effets.length < 2) throw new Error("pas assez de passages à mettre en scène dans cet article");
+    // l'article est relu juste avant l'écriture : chaque effet retrouve son paragraphe par son texte
+    const frais = await lirePost(post_id), lex2 = lire(frais.lexical);
+    if (surMesure(lex2)) throw new Error("cet article a une mise en scène faite à la main : le bouton ne la remplace pas");
+    const sans = lire(frais.lexical); retirer(sans);
+    const r = appliquer(lex2, effets, { uuid: String(frais.uuid), visibilite: String(frais.visibility) });
+    if (r.poses < 2) throw new Error("l’article a changé pendant la mise en scène : relancez");
+    await ghost(`posts/${post_id}/`, "PUT", { posts: [{ lexical: JSON.stringify(lex2), tags: await avecTag(frais.tags), updated_at: frais.updated_at }] });
+    await maj(post_id, { statut: "actif", nb: r.poses, nb_gratuit: r.gratuits, erreur: null, cout_eur: cout, moteur: MOTEUR_COMMIT, lexical_avant: JSON.stringify(sans),
+      plan: { effets: effets.map((e) => ({ p: e.p, fx: e.fx, zone: e.zone, balise: e.balise })), refus, perdus: r.perdus } });
+  } catch (e) {
+    await maj(post_id, { statut: "erreur", erreur: String((e as Error)?.message || e).slice(0, 300) });
+  }
+}
+// deno-lint-ignore no-explicit-any
+const enFond = (p: Promise<unknown>) => { try { (globalThis as any).EdgeRuntime.waitUntil(p.catch(() => null)); } catch (_) { p.catch(() => null); } };
+
+Deno.serve(async (req) => {
+  const h = { ...cors(req), "Content-Type": "application/json", "Cache-Control": "no-store" };
+  if (req.method === "OPTIONS") return new Response(null, { headers: h });
+  const out = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s, headers: h });
+  if (req.method !== "POST") return out({ ok: false, why: "method" }, 405);
+  // deno-lint-ignore no-explicit-any
+  let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
+  const qui = await membre(String(b.token || "")).catch(() => null);
+  if (!qui) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
+  if (!qui.chef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
+  try {
+    if (b.action === "liste") {
+      const { data, error } = await db.from("wl_motion").select("post_id,statut,nb,nb_gratuit,erreur,uuid,sur_mesure,updated_at").neq("statut", "retire").limit(500);
+      if (error) return out({ ok: false, why: "lecture impossible" }, 500);
+      const articles: Record<string, unknown> = {};
+      for (const x of data || []) {
+        const bloque = x.statut === "en_cours" && Date.now() - Date.parse(String(x.updated_at)) > 6 * 60000;
+        articles[x.post_id] = { statut: bloque ? "erreur" : x.statut, nb: x.nb || 0, gratuits: x.nb_gratuit || 0, erreur: bloque ? "la mise en scène n’a pas abouti : relancez" : x.erreur || "", sur_mesure: !!x.sur_mesure,
+          apercu: x.uuid ? SITE + "/p/" + x.uuid + "/" : "" };
+      }
+      return out({ ok: true, articles });
+    }
+    const post_id = String(b.post_id || "");
+    if (b.action === "transformer") {
+      const post = await lirePost(post_id);
+      if (post.email_only || !["draft", "scheduled", "published"].includes(String(post.status))) return out({ ok: false, why: "cet article ne peut pas être animé (mail seul ou déjà envoyé)" });
+      if (surMesure(lire(post.lexical))) return out({ ok: false, why: "cet article a une mise en scène faite à la main : le bouton ne la remplace pas" });
+      const { data: d0 } = await db.from("wl_motion").select("statut,updated_at").eq("post_id", post_id).limit(1);
+      if (d0 && d0[0] && d0[0].statut === "en_cours" && Date.now() - Date.parse(String(d0[0].updated_at)) < 6 * 60000) return out({ ok: true, deja: true, statut: "en_cours" });
+      const { error } = await db.from("wl_motion").upsert({ post_id, statut: "en_cours", titre: String(post.title || "").slice(0, 300), uuid: String(post.uuid), erreur: null, par: qui.id, sur_mesure: false, updated_at: new Date().toISOString() }, { onConflict: "post_id" });
+      if (error) return out({ ok: false, why: "enregistrement impossible" }, 500);
+      enFond(travail(post_id, qui.id));
+      return out({ ok: true, statut: "en_cours" });
+    }
+    if (b.action === "retirer") {
+      const post = await lirePost(post_id), lex = lire(post.lexical);
+      if (surMesure(lex)) return out({ ok: false, why: "cet article a une mise en scène faite à la main : elle ne se retire pas d’ici" });
+      const n = retirer(lex);
+      // deno-lint-ignore no-explicit-any
+      const avaitTag = (post.tags || []).some((t: any) => t.slug === TAG_SLUG);
+      if (n || avaitTag) await ghost(`posts/${post_id}/`, "PUT", { posts: [{ lexical: JSON.stringify(lex), tags: sansTag(post.tags), updated_at: post.updated_at }] });
+      await maj(post_id, { statut: "retire", erreur: null });
+      return out({ ok: true, retirees: n });
+    }
+    return out({ ok: false, why: "action inconnue" }, 400);
+  } catch (e) {
+    return out({ ok: false, why: String((e as Error)?.message || e).slice(0, 300) });
+  }
+});
