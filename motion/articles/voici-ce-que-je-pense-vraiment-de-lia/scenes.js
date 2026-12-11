@@ -419,9 +419,9 @@
   // Le mécanisme : le savoir-faire des métiers cités dans le paragraphe quitte ceux qui l'avaient et va se loger dans les modèles.
   // Mêmes métiers que la phrase de l'article (11/12/2026 : « experts Excel » était trop précis, liste allongée).
   M.register('aspiration', function (s, api) {
-    var f = api.figure(256), L = ['vidéastes', 'rédacteurs', 'développeurs', 'graphistes', 'traducteurs', 'comptables', 'assistants'], h = cap('Où part le savoir-faire'), svg = '', i, k;
+    var f = api.figure(256), L = ['vidéastes', 'rédacteurs', 'développeurs', 'graphistes', 'traducteurs', 'juristes', 'comptables', 'assistants'], h = cap('Où part le savoir-faire'), svg = '', i, k;
     // repère du schéma : 100 × 100 sur la zone située sous le titre (haut 30 px, hauteur 180 px)
-    var Y = L.map(function (x, n) { return 8 + n * 14; }), C = L.map(function (x, n) { return [[35, Y[n]], [53, Y[n]], [52, 50], [70, 50]]; });
+    var Y = L.map(function (x, n) { return 8 + n * 12; }), C = L.map(function (x, n) { return [[35, Y[n]], [53, Y[n]], [52, 50], [70, 50]]; });
     L.forEach(function (x, n) {
       h += '<div class="lb" style="position:absolute;left:0;width:32%;text-align:right;top:' + (30 + Y[n] * 1.8 - 9) + 'px;white-space:nowrap">' + x + '</div>';
       svg += '<path d="M' + C[n][0] + ' C' + C[n][1] + ' ' + C[n][2] + ' ' + C[n][3] + '" fill="none" stroke-width="1" stroke-opacity=".3" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>';
