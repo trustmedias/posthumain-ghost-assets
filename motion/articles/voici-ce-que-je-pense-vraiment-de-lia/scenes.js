@@ -12,9 +12,11 @@
     // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
     'html.white-mode #phm-stage .phm-snake{filter:brightness(.45) saturate(1.5)}',
     '.phm-ow{position:absolute;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.04em;line-height:1;will-change:transform}',
-    // les paragraphes passent sur un voile (panneaux du moteur) : les mots peuvent être francs sans gêner la lecture
-    '.phm-ow b{font-weight:700;opacity:calc(.3 - var(--k,0)*.22)}',
-    '.phm-ow i{position:absolute;left:-3%;right:-3%;top:50%;border-top:.085em solid var(--r);opacity:.55;transform-origin:0 50%;transform:scaleX(var(--k,0))}',
+    // Discrets : à .3 ils gênaient la lecture (Jonathan, 11/12/2026). Encore plus légers sur téléphone, où ils passent sous le texte.
+    '.phm-ow b{font-weight:700;opacity:calc(.12 - var(--k,0)*.085)}',
+    '.phm-ow i{position:absolute;left:-3%;right:-3%;top:50%;border-top:.085em solid var(--r);transform-origin:0 50%;transform:scaleX(var(--k,0))}',
+    '.phm-ow i{opacity:.4}',
+    '@media (max-width:700px){.phm-ow b{opacity:calc(.085 - var(--k,0)*.06)}.phm-ow i{opacity:.3}}',
     '.phm-fl span{position:absolute;left:50%;top:50%;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;font-size:clamp(30px,9.4vw,150px);line-height:1;opacity:.17;will-change:transform,letter-spacing}'
   ].join('');
   d.head.appendChild(st);
