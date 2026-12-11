@@ -3724,7 +3724,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       if (r && r.ok) S.mo = r.articles || {}; else if (!S.mo) S.mo = {};
       Object.keys(S.mo).forEach(function (k) { // une mise en scène qui vient de finir s'annonce
         var x = S.mo[k]; if (!avant[k] || avant[k].statut !== 'en_cours') return;
-        if (x.statut === 'actif') toast('✨ Article animé : ' + x.nb + ' effet' + pl(x.nb) + ' posé' + pl(x.nb) + '.');
+        if (x.statut === 'actif' && x.erreur) toast('⚠️ ' + x.erreur, true);
+        else if (x.statut === 'actif') toast('✨ Article animé : ' + x.nb + ' effet' + pl(x.nb) + '.');
         else if (x.statut === 'erreur') toast('⚠️ Mise en scène : ' + (x.erreur || 'échec'), true);
       });
       var f = document.activeElement;
@@ -3734,42 +3735,58 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     }, function () { S.moLd = null; if (!S.mo) S.mo = {}; });
     return S.moLd;
   }
-  // bouton ou état « article animé » d'un article (onglet Articles)
+  // bouton ou état « article animé » d'un article (onglet Articles). Deux temps (Jonathan, 11/12/2026) : d'abord un APERÇU léger et
+  // peu coûteux, qui suffit à certains articles ; ensuite, à la demande, « Augmenter » fait travailler l'IA davantage pour une mise en
+  // scène riche (une cinquantaine d'effets pour un long article). « Tout enlever » refait un article normal.
   function moBouton(a) {
     if (!D().me.chef || !a || !a.id) return '';
     if (!S.mo) { moCharger(); return ''; }
-    var x = S.mo[a.id], id = esc(a.id);
+    var x = S.mo[a.id], id = esc(a.id), b = function (act, label, tip) { return ' <button class="btn small" data-act="' + act + '" data-id="' + id + '" title="' + tip + '">' + label + '</button>'; };
     if (x && x.statut === 'en_cours') return '<span class="tag">✨ mise en scène en cours…</span>';
+    var err = x && x.erreur ? ' <span class="tag r">⚠️ ' + esc(x.erreur) + '</span>' : '';
     if (x && x.statut === 'actif') return '<span class="tag g">✨ animé · ' + x.nb + ' effet' + pl(x.nb) + '</span>' + (x.apercu ? ' <a href="' + esc(x.apercu) + '" target="_blank" rel="noopener" data-stop="1">voir</a>' : '') +
-      (x.sur_mesure ? ' <span class="tag">sur mesure</span>' : ' <button class="btn small" data-act="mo-lancer" data-id="' + id + '" title="L’IA refait toute la mise en scène de cet article">🔁 Refaire</button> <button class="btn small" data-act="mo-retirer" data-id="' + id + '" title="Enlève les effets, l’encart du mail et le tag #motion ; le texte ne change pas">Retirer</button>');
-    return '<button class="btn small" data-act="mo-lancer" data-id="' + id + '" title="Cartes de chiffres, mots barrés, fond, intertitres numérotés : l’IA choisit où les poser, sans toucher au texte">' + (x && x.statut === 'erreur' ? '✨ Relancer la mise en scène' : '✨ Transformer en article animé') + '</button>' +
-      (x && x.statut === 'erreur' && x.erreur ? ' <span class="tag r">⚠️ ' + esc(x.erreur) + '</span>' : '');
+      (x.sur_mesure ? ' <span class="tag">sur mesure</span>' :
+        (x.niveau !== 'riche' ? b('mo-augmenter', '➕ Augmenter les effets', 'L’IA garde l’aperçu et ajoute des effets : environ un paragraphe sur deux, une cinquantaine pour un long article') : '') +
+        b('mo-lancer', '🔁 Refaire', 'Repart de zéro : un nouvel aperçu léger') +
+        b('mo-retirer', '🗑 Tout enlever', 'Enlève les effets, l’encart du mail, les fichiers de l’article et le tag #motion : l’article redevient normal')) + err;
+    return b('mo-lancer', x && x.statut === 'erreur' ? '✨ Relancer l’aperçu Motion' : '✨ Générer un aperçu Motion', 'Premier jet léger : cartes de chiffres, mots barrés, fond, intertitres numérotés. L’IA choisit où les poser, sans toucher au texte').trim() + err;
+  }
+  function moAppel(postId, action, lance) {
+    return moApi({ action: action, post_id: postId }).then(function (r) {
+      if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible pour le moment'), true); return r; }
+      toast(r.deja ? '✨ La mise en scène de cet article est déjà en cours.' : lance);
+      S.mo = S.mo || {}; S.mo[postId] = { statut: 'en_cours' };
+      if (S.tab === 'articles') render();
+      clearTimeout(S.moT); S.moT = setTimeout(moCharger, 8000);
+      return r;
+    });
   }
   function moLancer(postId, sansConfirmer) {
-    var a = art(postId), t = a ? a.titre : 'cet article', ck = S.clicking;
-    var go = function () {
-      S.clicking = ck;
-      return moApi({ action: 'transformer', post_id: postId }).then(function (r) {
-        if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'transformation impossible'), true); return r; }
-        toast(r.deja ? '✨ La mise en scène de cet article est déjà en cours.' : '✨ Mise en scène lancée : une à deux minutes.');
-        S.mo = S.mo || {}; S.mo[postId] = { statut: 'en_cours' };
-        if (S.tab === 'articles') render();
-        clearTimeout(S.moT); S.moT = setTimeout(moCharger, 8000);
-        return r;
-      });
-    };
+    var a = art(postId), t = a ? a.titre : 'cet article', ck = S.clicking, deja = S.mo && S.mo[postId] && S.mo[postId].statut === 'actif';
+    var go = function () { S.clicking = ck; return moAppel(postId, 'transformer', '✨ Aperçu Motion lancé : une à deux minutes.'); };
     if (sansConfirmer) return go();
-    return confirmer('Transformer en article animé ?\n\n« ' + t + ' »\n\nL’IA choisit où poser les effets (cartes de chiffres, mots barrés, fond, intertitres numérotés) sans toucher au texte. Le tag #motion est ajouté, et le mail de l’article reçoit en tête l’encart « Expérience interactive ». Une à deux minutes, environ 0,10 €. Tout se retire d’un clic.' +
+    return confirmer((deja ? 'Refaire l’aperçu Motion ?' : 'Générer un aperçu Motion ?') + '\n\n« ' + t + ' »\n\n' +
+      (deja ? 'La mise en scène actuelle est remplacée par un nouvel aperçu léger.' : 'Un premier jet léger : l’IA choisit où poser les effets (cartes de chiffres, mots barrés, fond, intertitres numérotés) sans toucher au texte.') +
+      ' Le tag #motion est ajouté, et le mail de l’article reçoit en tête l’encart « Expérience interactive ». Une à deux minutes, environ 0,10 €. Vous pourrez ensuite augmenter les effets, ou tout enlever.' +
       (a && a.statut === 'published' ? '\n\n⚠️ Cet article est publié : il changera tout de suite sur le site.' : '')).then(function (ok) { if (ok) return go(); });
+  }
+  function moAugmenter(postId) {
+    var a = art(postId), t = a ? a.titre : 'cet article', ck = S.clicking, x = (S.mo && S.mo[postId]) || {};
+    return confirmer('Augmenter les effets ?\n\n« ' + t + ' »\n\nL’IA garde les ' + (x.nb || 0) + ' effets de l’aperçu et en ajoute pour arriver à une mise en scène riche : environ un paragraphe sur deux, une cinquantaine d’effets pour un long article. Une à deux minutes, environ 0,15 €.' +
+      (a && a.statut === 'published' ? '\n\n⚠️ Cet article est publié : il changera tout de suite sur le site.' : '')).then(function (ok) {
+      if (!ok) return;
+      S.clicking = ck;
+      return moAppel(postId, 'augmenter', '✨ Augmentation lancée : une à deux minutes.');
+    });
   }
   function moRetirer(postId) {
     var a = art(postId), t = a ? a.titre : 'cet article', ck = S.clicking;
-    return confirmer('Retirer la mise en scène ?\n\n« ' + t + ' »\n\nLes effets, l’encart du mail et le tag #motion sont enlevés. Le texte ne change pas.').then(function (ok) {
+    return confirmer('Tout enlever ?\n\n« ' + t + ' »\n\nLes effets, l’encart du mail, les fichiers de l’article et le tag #motion sont enlevés : il redevient un article normal. Le texte ne change pas.').then(function (ok) {
       if (!ok) return;
       S.clicking = ck;
       return moApi({ action: 'retirer', post_id: postId }).then(function (r) {
         if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'retrait impossible'), true); return r; }
-        toast('✨ Mise en scène retirée.');
+        toast('✨ Motion enlevé : l’article est redevenu normal.');
         if (S.mo) delete S.mo[postId];
         if (S.tab === 'articles') render();
         return r;
@@ -6534,6 +6551,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'cv-lancer': masquerTip(); cvLancer(id); break;
       case 'mo-lancer': masquerTip(); moLancer(id); break;
       case 'mo-retirer': masquerTip(); moRetirer(id); break;
+      case 'mo-augmenter': masquerTip(); moAugmenter(id); break;
       case 'rl-voir': masquerTip(); rlOuvrir(id); break;
       case 'rl-fermer': rlFermer(); break;
       case 'rl-valider': rlValider(); break;
