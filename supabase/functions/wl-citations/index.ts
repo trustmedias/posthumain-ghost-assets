@@ -70,7 +70,7 @@ async function citEcheance(c: any, f: any): Promise<any> {
   const c2 = (data && data[0]) || null;
   if (!c2) { const { data: d2 } = await db.from("wl_citations").select("*").eq("fiche_id", c.fiche_id).limit(1); return (d2 && d2[0]) || c; }
   if (r.auto) {
-    const nom = String(f.contact_nom || "le contact"), envoi = dateLongue(new Date(r.envoyee_le), false);
+    const nom = String(f.contact_nom || "le contact"), envoi = dateLongue(new Date(String(r.envoyee_le)), false);
     hist.push({ t: r.patch.validee_le, e: "citations auto-validées par non-réponse : " + nom + " n’a pas répondu à la demande de relecture envoyée le " + envoi + " (" + CIT_JOURS + " jours)", par: "assistant" });
     await db.from("wl_fiches").update({ historique: JSON.stringify(hist.slice(-60)) }).eq("fiche_id", f.fiche_id);
     try {
