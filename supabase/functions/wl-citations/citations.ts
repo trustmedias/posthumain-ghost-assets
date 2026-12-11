@@ -91,7 +91,8 @@ export function envoiDe(c: any, hist: any[]): string | null {
 
 // Où en est la validation à l'instant « now » ? Ne modifie rien : renvoie le changement à enregistrer (ou null).
 // deno-lint-ignore no-explicit-any
-export function bilanValidation(c: any, f: any, hist: any[], now: Date) {
+// deno-lint-ignore no-explicit-any
+export function bilanValidation(c: any, f: any, hist: any[], now: Date): { patch: any; auto?: boolean; envoyee_le?: string } | null {
   if (!c || c.etat !== "a_valider") return null;
   const env = envoiDe(c, hist);
   // deno-lint-ignore no-explicit-any
