@@ -1,5 +1,5 @@
 /* Pack Motion — « Voici ce que je pense vraiment de l'IA » (édito, déc. 2026).
-   Scènes sur mesure, appelées par les balises [motion ouverture|filigrane|chute|serpent|ascenseur|tremplin|echelles|partage|cerveau|convergence] de l'article.
+   Scènes sur mesure, appelées par les balises [motion ouverture|filigrane|chute|serpent|ascenseur|tunnel|tremplin|echelles|partage|cerveau|convergence] de l'article.
    Couleurs : toujours var(--a) (vert) et var(--r) (rouge), que le moteur adapte au mode clair. Dans la scène, jamais de couleur de fond
    (le mode clair du site les efface) : traits et bordures seulement. */
 (function () {
@@ -8,7 +8,9 @@
   var uid = 0, d = document;
   var st = d.createElement('style');
   st.textContent = [
-        // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
+        // sortie du tunnel en mode clair : l'image sombre est inversée (fond clair, traits foncés), sinon c'est une tache noire sur la page
+    'html.white-mode #phm-stage .phm-tn .e{filter:invert(1) hue-rotate(180deg)}',
+    // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
     'html.white-mode #phm-stage .phm-snake{filter:brightness(.45) saturate(1.5)}',
     '.phm-ow{position:absolute;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.04em;line-height:1;will-change:transform}',
     // Discrets : à .3 ils gênaient la lecture (Jonathan, 11/12/2026). Encore plus légers sur téléphone, où ils passent sous le texte.
@@ -88,6 +90,39 @@
         else y = 0;
         cab.style.transform = 'translate3d(0,' + (-y).toFixed(1) + 'px,0)';
         cab.style.borderColor = p >= 0.5 ? 'var(--r)' : 'var(--a)';
+      }
+    };
+  });
+
+  // Le bout du tunnel (2e version, 11/12/2026). La première était laide et agressive, et sa lumière blanche au fond évoquait la mort
+  // (Jonathan : « bonne idée, à améliorer drastiquement »). Ici : un vrai tunnel en perspective (voûtes et lignes de fuite, traits
+  // fins et peu contrastés) dans lequel on avance lentement en descendant, et au bout, pas de lumière : la sortie grandit et laisse
+  // voir ce qui attend dehors (image tunnel.jpg). Une seule couche bouge par transformation : léger pour un téléphone.
+  M.register('tunnel', function (s, api) {
+    var N = 14, arcs = '', i;
+    // section du tunnel : deux murs droits et une voûte
+    for (i = 0; i < N; i++) arcs += '<path d="M-1,1 L-1,-0.15 A1,1 0 0 1 1,-0.15 L1,1 Z" fill="none" stroke-width="1.2" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>';
+    var fuites = [[-1, 1], [1, 1], [-1, -0.15], [1, -0.15], [-0.71, -0.86], [0.71, -0.86], [0, -1.15]].map(function (q) {
+      return '<line x1="0" y1="0" x2="' + (q[0] * 60) + '" y2="' + (q[1] * 60) + '" stroke-width="1" vector-effect="non-scaling-stroke" stroke-opacity=".09" style="stroke:var(--a)"/>';
+    }).join('');
+    var S = 'max(118vh,118vw)';
+    var el = api.h('<div class="phm-tn" style="left:0;top:0;width:100%;height:100%;--o:1">' +
+      '<div class="e" style="position:absolute;left:50%;top:54%;width:' + S + ';height:' + S + ';margin:calc(' + S + '/-2) 0 0 calc(' + S + '/-2);background-size:cover;background-position:50% 58%;' +
+      '-webkit-mask-image:radial-gradient(closest-side,#000 52%,transparent 96%);mask-image:radial-gradient(closest-side,#000 52%,transparent 96%);opacity:0;transform:scale(.1);will-change:transform,opacity"></div>' +
+      '<svg viewBox="-10 -10 20 20" preserveAspectRatio="xMidYMid slice" style="position:absolute;left:0;top:4%;width:100%;height:100%;overflow:visible">' + fuites + arcs + '</svg></div>');
+    var fin = el.querySelector('.e'), A = el.querySelectorAll('path'), loaded = false;
+    return {
+      solo: el,
+      near: function () { if (loaded) return; loaded = true; fin.style.backgroundImage = 'url("' + api.url('tunnel.jpg') + '")'; },
+      update: function (p) {
+        var ph = (p * 3) % 1, e = p * p * (3 - 2 * p), k, j;
+        for (j = 0; j < A.length; j++) {
+          k = j + ph; // chaque voûte avance d'un rang puis laisse sa place : on marche vers le fond
+          A[j].setAttribute('transform', 'scale(' + (0.42 * Math.pow(1.33, k)).toFixed(3) + ')');
+          A[j].setAttribute('stroke-opacity', (api.clamp(k / 3) * api.clamp((N - k) / 4) * 0.27).toFixed(3)); // brume au fond, fondu au bord
+        }
+        fin.style.transform = 'scale(' + (0.1 + 0.92 * e).toFixed(3) + ')';
+        fin.style.opacity = api.clamp(p * 3.2).toFixed(2);
       }
     };
   });
