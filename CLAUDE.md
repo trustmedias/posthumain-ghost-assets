@@ -228,6 +228,21 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   à la consigne de l'Assistant (pas de filtre après coup) et ne bloque jamais : sans paywall ou sans paragraphe après lui, rien ne change.
 - Enquêtes premium et articles gratuits : placement des citations inchangé.
 
+## Sources repliables (essai du 11/12/2026)
+
+- Idée de Jonathan : la liste des sources, interminable, cache la fin de l'article et les commentaires (aucun commentaire reçu). Elle est
+  donc FERMÉE par défaut ; un clic sur un appel de note `[N]` l'ouvre puis le navigateur saute à la source comme avant. Rien ne se
+  referme tout seul (il craint les bugs) : le lecteur referme par la barre, par « Masquer les sources » en bas de liste, ou par
+  « ↩ Reprendre la lecture », qui le ramène à l'appel de note puis referme la liste (elle est alors sous l'écran : rien ne saute).
+- À l'essai sur UN article (l'édito « Voici ce que je pense vraiment de l'IA ») avant de généraliser. Dans l'article : la carte HTML des
+  sources est dédoublée. Carte « e-mail seulement » = la liste `<ol>` d'origine, inchangée (les mails ne bougent pas). Carte « web
+  seulement » = `<details class="ph-sources"><summary>…</summary><ol>…</ol>…</details>` suivie du contenu de `sources/repli.html`
+  (styles + script, source unique). Le titre « Sources principales » reste un paragraphe normal au-dessus.
+- Fermée dès le HTML (`<details>` sans `open`) : aucun repli au chargement, donc aucun décalage de page. Mesuré : CLS 0.
+- Avant de généraliser (Usine, anciens articles) : vérifier ce qui lit la liste des sources dans la page ou dans Ghost
+  (`encarts/articles.js` « jamais près des sources », `wl-relecture` et ses liens, `wl-motion` qui s'arrête aux sources), et déplacer le
+  script dans le pied de page du site plutôt que dans chaque carte.
+
 ## Articles animés au défilement : Motion (11/12/2026)
 
 - Idée de Jonathan : un article qui porte le tag interne `#motion` s'anime au défilement (cartes de chiffres, mots barrés, fonds,
