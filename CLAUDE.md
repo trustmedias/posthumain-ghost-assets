@@ -239,6 +239,16 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   chiffre ou mot absent du paragraphe ; seul le Lexical est écrit (blocs existants intacts), avec le tag. Table `wl_motion`
   (`lexical_avant` = l'article sans Motion). « Retirer » enlève exactement ce qui a été posé. Un article publié change tout de suite.
   Une mise en scène faite à la main (`[motion-config … pack=…]`, colonne `sur_mesure`) ne se remplace ni ne se retire depuis le lab.
+- **Deux temps** (11/12/2026, Jonathan : un premier jet doit rester léger et peu coûteux, certains articles n'ont besoin que de ça) :
+  1. « ✨ Générer un aperçu Motion » = action `transformer`, niveau `leger` (une douzaine d'effets) ; 2. « ➕ Augmenter les effets » =
+  action `augmenter`, niveau `riche` : les effets déjà posés sont relus DANS l'article (`existants`) et gardés, l'IA en ajoute jusqu'à
+  `cibleRiche` (environ un effet pour 95 mots, référence : l'édito du 11/12/2026, 48 effets pour 4 500 mots). Un échec d'« Augmenter »
+  laisse l'article animé comme avant. « 🗑 Tout enlever » = action `retirer` : cartes, tag et fichiers du bucket `motion/<slug>/`.
+- **Core Web Vitals** : le moteur n'insère un bloc (figure, carte sous le paragraphe sur téléphone, carte verrouillée) que SOUS l'écran
+  du lecteur, jamais dedans ni au-dessus, et n'ajoute aucune hauteur aux intertitres. Mesuré le 11/12/2026 : CLS 0 au chargement
+  (avant cette règle, 0,26 à 0,72 pour un lecteur déjà descendu). Toute nouvelle scène : `transform` / `opacity` seulement.
+- `motion-sync` lit le pack au commit en tête de main et rend `version` ; mettre `pack="scenes.js?v=<version>"` dans la configuration
+  de l'article pour que les lecteurs reçoivent tout de suite un pack modifié (le bucket garde 5 minutes de cache).
 - **Encart du mail** : carte « e-mail seulement » tout en haut de l'article, vert vif et texte noir, « Expérience interactive : nous
   conseillons vivement d'ouvrir cet article dans le navigateur → » (`encartMail`, table et styles en ligne, police sans guillemets).
   Ghost l'envoie avec l'article : ni l'Usine ni n8n ne sont concernés, et un article sans `#motion` n'en a pas. Article payant : abonnés

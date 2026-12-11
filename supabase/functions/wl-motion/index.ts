@@ -13,13 +13,17 @@
 //    est relu dans Ghost juste avant l'écriture, puis seul le Lexical est envoyé (blocs existants intacts) avec le tag #motion.
 //    Brouillon, article programmé ou publié. Un article publié change donc tout de suite sur le site.
 //    Article à paywall : une carte verrouillée est posée avant le paywall (un chiffre de la partie payante annoncé SANS sa valeur).
-//  - retirer { post_id } : enlève tout ce que le Motion a posé (cartes reconnues une à une) et le tag.
+//  - augmenter { post_id } (11/12/2026) : deuxième temps, à la demande. Garde les effets déjà posés (relus dans l'article) et fait
+//    travailler l'IA davantage pour atteindre une mise en scène riche (référence : environ un effet pour 95 mots, cibleRiche).
+//    Le premier jet reste léger exprès : il coûte peu et suffit à certains articles.
+//  - retirer { post_id } : « Tout enlever ». Enlève tout ce que le Motion a posé (cartes reconnues une à une), le tag, et les
+//    fichiers de l'article dans le bucket « motion » : l'article redevient un article normal.
 // Une mise en scène faite à la main (configuration avec pack=, comme l'édito du 11/12/2026) n'est jamais remplacée ni retirée d'ici.
 // Déploiement : index.ts, motion.ts, equipe.ts (copie identique à celle des autres fonctions), verify_jwt désactivé.
 // Tests hors ligne : deno test supabase/functions/wl-motion/motion_test.ts
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { type Membre, parEmail } from "./equipe.ts";
-import { appliquer, estMotion, lire, message, MOTEUR_COMMIT, normaliserPlan, OUTIL, paragraphes, retirer, systeme, TAG, TAG_SLUG, verrou } from "./motion.ts";
+import { annoter, appliquer, cibleRiche, type Effet, estMotion, existants, lire, message, MOTEUR_COMMIT, normaliserPlan, OUTIL, paragraphes, retirer, systeme, TAG, TAG_SLUG, verrou } from "./motion.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -75,7 +79,7 @@ async function ghost(path: string, method = "GET", body?: unknown): Promise<any>
 // deno-lint-ignore no-explicit-any
 async function lirePost(id: string): Promise<any> {
   if (!/^[a-f0-9]{24}$/.test(id)) throw new Error("identifiant d’article invalide");
-  const p = (await ghost(`posts/${id}/?formats=lexical&include=tags&fields=id,uuid,title,status,visibility,updated_at,feature_image,email_only,lexical`)).posts?.[0];
+  const p = (await ghost(`posts/${id}/?formats=lexical&include=tags&fields=id,uuid,slug,title,status,visibility,updated_at,feature_image,email_only,lexical`)).posts?.[0];
   if (!p) throw new Error("article introuvable dans Ghost");
   if (!p.lexical) throw new Error("cet article n’a pas de contenu Lexical");
   return p;
@@ -93,11 +97,11 @@ async function avecTag(tags: any[]) {
 
 // ---------- IA ----------
 // deno-lint-ignore no-explicit-any
-async function proposer(titre: string, fil: string, aImage: boolean): Promise<{ effets: any[]; verrou: unknown; usage: any; modele: string }> {
+async function proposer(titre: string, fil: string, aImage: boolean, riche?: { cible: number; deja: number }): Promise<{ effets: any[]; verrou: unknown; usage: any; modele: string }> {
   if (!env("ANTHROPIC_API_KEY")) throw new Error("clé Anthropic absente");
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(125000),
     headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELE, max_tokens: 9000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: systeme(), tools: [OUTIL], tool_choice: { type: "auto" },
+    body: JSON.stringify({ model: MODELE, max_tokens: riche ? 14000 : 9000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: systeme(riche), tools: [OUTIL], tool_choice: { type: "auto" },
       messages: [{ role: "user", content: message(titre, fil, aImage) }] }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("Claude " + r.status + " " + String(j?.error?.message || "").slice(0, 160));
@@ -110,23 +114,30 @@ async function proposer(titre: string, fil: string, aImage: boolean): Promise<{ 
 const maj = (post_id: string, v: Record<string, any>) => db.from("wl_motion").update({ ...v, updated_at: new Date().toISOString() }).eq("post_id", post_id);
 
 // La transformation, en tâche de fond. Toute erreur est écrite dans wl_motion : l'article n'est modifié qu'à la toute dernière étape.
-async function travail(post_id: string, qui: string) {
+// riche = « Augmenter » : les effets déjà posés sont gardés, l'IA en ajoute. Un échec laisse alors l'article et son état tels quels.
+async function travail(post_id: string, qui: string, riche: boolean) {
   try {
     const post = await lirePost(post_id);
     const lex = lire(post.lexical);
     if (surMesure(lex)) throw new Error("cet article a une mise en scène faite à la main : le bouton ne la remplace pas");
+    const brutAvant = riche ? lire(post.lexical) : null;
     retirer(lex);
     const { paras, fil } = paragraphes(lex);
     if (paras.length < 5) throw new Error("article trop court pour une mise en scène (5 paragraphes au moins)");
-    const ia = await proposer(String(post.title || ""), fil, !!post.feature_image);
+    const deja: Effet[] = brutAvant ? existants(brutAvant, paras) : [];
+    if (riche && !deja.length) throw new Error("aucun effet à augmenter : générez d’abord l’aperçu");
+    const cible = cibleRiche(paras);
+    if (riche && deja.length >= cible) throw new Error("cet article a déjà une mise en scène riche (" + deja.length + " effets)");
+    const ia = await proposer(String(post.title || ""), riche ? annoter(fil, deja) : fil, !!post.feature_image, riche ? { cible, deja: deja.length } : undefined);
     let cout = 0;
     if (ia.usage) {
       const tin = Number(ia.usage.input_tokens || 0), tout = Number(ia.usage.output_tokens || 0);
       cout = Math.round(((tin * TARIF.in + tout * TARIF.out) / 1e6) * 0.92 * 1e5) / 1e5;
       try { await db.from("wl_couts").insert({ membre: qui, usage: "motion", modele: ia.modele, tokens_in: tin, tokens_out: tout, cout_eur: cout }); } catch (_) { /* comptage facultatif */ }
     }
-    const { effets, refus } = normaliserPlan(ia.effets, paras, { image: String(post.feature_image || "") });
-    if (effets.length < 2) throw new Error("pas assez de passages à mettre en scène dans cet article");
+    const plan = normaliserPlan(ia.effets, paras, { image: String(post.feature_image || ""), riche, deja });
+    const effets: Effet[] = [...deja, ...plan.effets], refus = plan.refus;
+    if (riche ? !plan.effets.length : effets.length < 2) throw new Error(riche ? "l’IA n’a rien trouvé à ajouter" : "pas assez de passages à mettre en scène dans cet article");
     // carte verrouillée avant le paywall : jamais la valeur, seulement ce que mesure un chiffre de la partie payante (motion.ts, verrou)
     const cadenas = verrou(effets, paras, ia.verrou);
     if (cadenas) effets.push(cadenas);
@@ -137,10 +148,12 @@ async function travail(post_id: string, qui: string) {
     const r = appliquer(lex2, effets, { uuid: String(frais.uuid), visibilite: String(frais.visibility) });
     if (r.poses < 2) throw new Error("l’article a changé pendant la mise en scène : relancez");
     await ghost(`posts/${post_id}/`, "PUT", { posts: [{ lexical: JSON.stringify(lex2), tags: await avecTag(frais.tags), updated_at: frais.updated_at }] });
-    await maj(post_id, { statut: "actif", nb: r.poses, nb_gratuit: r.gratuits, erreur: null, cout_eur: cout, moteur: MOTEUR_COMMIT, lexical_avant: JSON.stringify(sans),
-      plan: { effets: effets.map((e) => ({ p: e.p, fx: e.fx, zone: e.zone, balise: e.balise })), refus, perdus: r.perdus } });
+    const { data: avant } = await db.from("wl_motion").select("cout_eur").eq("post_id", post_id).limit(1);
+    await maj(post_id, { statut: "actif", niveau: riche ? "riche" : "leger", nb: r.poses, nb_gratuit: r.gratuits, erreur: null, cout_eur: (riche ? Number(avant?.[0]?.cout_eur || 0) : 0) + cout, moteur: MOTEUR_COMMIT, lexical_avant: JSON.stringify(sans),
+      plan: { effets: effets.map((e) => ({ p: e.p, fx: e.fx, zone: e.zone, balise: e.balise })), refus, perdus: r.perdus, ajoutes: riche ? plan.effets.length : undefined } });
   } catch (e) {
-    await maj(post_id, { statut: "erreur", erreur: String((e as Error)?.message || e).slice(0, 300) });
+    const why = String((e as Error)?.message || e).slice(0, 300);
+    await maj(post_id, riche ? { statut: "actif", niveau: "leger", erreur: "Augmenter : " + why } : { statut: "erreur", erreur: why });
   }
 }
 // deno-lint-ignore no-explicit-any
@@ -158,12 +171,12 @@ Deno.serve(async (req) => {
   if (!qui.chef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
   try {
     if (b.action === "liste") {
-      const { data, error } = await db.from("wl_motion").select("post_id,statut,nb,nb_gratuit,erreur,uuid,sur_mesure,updated_at").neq("statut", "retire").limit(500);
+      const { data, error } = await db.from("wl_motion").select("post_id,statut,niveau,nb,nb_gratuit,erreur,uuid,sur_mesure,updated_at").neq("statut", "retire").limit(500);
       if (error) return out({ ok: false, why: "lecture impossible" }, 500);
       const articles: Record<string, unknown> = {};
       for (const x of data || []) {
         const bloque = x.statut === "en_cours" && Date.now() - Date.parse(String(x.updated_at)) > 6 * 60000;
-        articles[x.post_id] = { statut: bloque ? "erreur" : x.statut, nb: x.nb || 0, gratuits: x.nb_gratuit || 0, erreur: bloque ? "la mise en scène n’a pas abouti : relancez" : x.erreur || "", sur_mesure: !!x.sur_mesure,
+        articles[x.post_id] = { statut: bloque ? (x.niveau === "attente_riche" ? "actif" : "erreur") : x.statut, niveau: x.niveau === "riche" ? "riche" : "leger", nb: x.nb || 0, gratuits: x.nb_gratuit || 0, erreur: bloque ? "la mise en scène n’a pas abouti : relancez" : x.erreur || "", sur_mesure: !!x.sur_mesure,
           apercu: x.uuid ? SITE + "/p/" + x.uuid + "/" : "" };
       }
       return out({ ok: true, articles });
@@ -175,9 +188,22 @@ Deno.serve(async (req) => {
       if (surMesure(lire(post.lexical))) return out({ ok: false, why: "cet article a une mise en scène faite à la main : le bouton ne la remplace pas" });
       const { data: d0 } = await db.from("wl_motion").select("statut,updated_at").eq("post_id", post_id).limit(1);
       if (d0 && d0[0] && d0[0].statut === "en_cours" && Date.now() - Date.parse(String(d0[0].updated_at)) < 6 * 60000) return out({ ok: true, deja: true, statut: "en_cours" });
-      const { error } = await db.from("wl_motion").upsert({ post_id, statut: "en_cours", titre: String(post.title || "").slice(0, 300), uuid: String(post.uuid), erreur: null, par: qui.id, sur_mesure: false, updated_at: new Date().toISOString() }, { onConflict: "post_id" });
+      const { error } = await db.from("wl_motion").upsert({ post_id, statut: "en_cours", niveau: "leger", titre: String(post.title || "").slice(0, 300), uuid: String(post.uuid), erreur: null, par: qui.id, sur_mesure: false, updated_at: new Date().toISOString() }, { onConflict: "post_id" });
       if (error) return out({ ok: false, why: "enregistrement impossible" }, 500);
-      enFond(travail(post_id, qui.id));
+      enFond(travail(post_id, qui.id, false));
+      return out({ ok: true, statut: "en_cours" });
+    }
+    if (b.action === "augmenter") {
+      const post = await lirePost(post_id);
+      if (surMesure(lire(post.lexical))) return out({ ok: false, why: "cet article a une mise en scène faite à la main : le bouton ne la remplace pas" });
+      const { data: d0 } = await db.from("wl_motion").select("statut,niveau,updated_at").eq("post_id", post_id).limit(1);
+      const x = d0 && d0[0];
+      if (!x || !["actif", "en_cours"].includes(String(x.statut))) return out({ ok: false, why: "générez d’abord l’aperçu Motion de cet article" });
+      if (x.statut === "en_cours" && Date.now() - Date.parse(String(x.updated_at)) < 6 * 60000) return out({ ok: true, deja: true, statut: "en_cours" });
+      // niveau « attente_riche » pendant le travail : s'il n'aboutit pas, l'article reste animé comme avant (voir liste)
+      const { error } = await db.from("wl_motion").update({ statut: "en_cours", niveau: "attente_riche", erreur: null, updated_at: new Date().toISOString() }).eq("post_id", post_id);
+      if (error) return out({ ok: false, why: "enregistrement impossible" }, 500);
+      enFond(travail(post_id, qui.id, true));
       return out({ ok: true, statut: "en_cours" });
     }
     if (b.action === "retirer") {
@@ -187,8 +213,18 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const avaitTag = (post.tags || []).some((t: any) => t.slug === TAG_SLUG);
       if (n || avaitTag) await ghost(`posts/${post_id}/`, "PUT", { posts: [{ lexical: JSON.stringify(lex), tags: sansTag(post.tags), updated_at: post.updated_at }] });
-      await maj(post_id, { statut: "retire", erreur: null });
-      return out({ ok: true, retirees: n });
+      // les fichiers de l'article dans le bucket (aucun pour une mise en scène faite au bouton aujourd'hui ; nettoyage par principe)
+      let fichiers = 0;
+      const slug = String(post.slug || "");
+      if (/^[a-z0-9-]{1,190}$/.test(slug)) {
+        try {
+          const { data: liste } = await db.storage.from("motion").list(slug, { limit: 200 });
+          const chemins = (liste || []).filter((f) => f.name && f.id).map((f) => slug + "/" + f.name);
+          if (chemins.length) { const { error } = await db.storage.from("motion").remove(chemins); if (!error) fichiers = chemins.length; }
+        } catch (_) { /* le retrait de l'article a réussi : le nettoyage du bucket ne doit jamais le faire échouer */ }
+      }
+      await maj(post_id, { statut: "retire", niveau: "leger", erreur: null });
+      return out({ ok: true, retirees: n, fichiers });
     }
     return out({ ok: false, why: "action inconnue" }, 400);
   } catch (e) {

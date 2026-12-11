@@ -1,5 +1,5 @@
 // Tests hors ligne de motion.ts : deno test supabase/functions/wl-motion/motion_test.ts
-import { appliquer, carteBalise, encartMail, estMotion, lire, nombres, normaliserPlan, paragraphes, retirer, sansNombre, segmentMail, verrou } from "./motion.ts";
+import { annoter, appliquer, carteBalise, cibleRiche, encartMail, estMotion, existants, lire, nbMots, nombres, normaliserPlan, paragraphes, retirer, sansNombre, segmentMail, verrou } from "./motion.ts";
 
 function assertEquals(a: unknown, b: unknown) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error("attendu : " + y + "\n obtenu  : " + x); }
 function assert(v: unknown, m = "condition fausse") { if (!v) throw new Error(m); }
@@ -142,4 +142,32 @@ Deno.test("carte verrouillée : écartée si le titre ou la légende porte un no
   assertEquals(verrou(normaliserPlan([{ p: 3, fx: "card", kind: "stat", value: "53", unit: "%", label: "Part du trafic" }], libre).effets, libre, 3), null);
   const gratuite = normaliserPlan([{ p: 0, fx: "card", kind: "stat", value: "5", unit: "%", label: "de revenus perdus" }], paras).effets;
   assertEquals(verrou(gratuite, paras, 0), null);
+});
+
+Deno.test("augmenter : les effets déjà posés sont relus dans l'article, gardés à leur place, et comptés", () => {
+  const lex = article(), { paras, fil } = paragraphes(lex);
+  const premier = normaliserPlan([{ p: 0, fx: "card", kind: "stat", value: "-5", unit: "%", title: "Freelances", label: "de revenus l'année suivante" }, { p: 4, fx: "focus" }], paras).effets;
+  appliquer(lex, premier, POST);
+  // relecture : la configuration, le chargeur et l'encart du mail ne sont pas des effets
+  const propreLex = lire(JSON.stringify(lex)); retirer(propreLex);
+  const paras2 = paragraphes(propreLex).paras, deja = existants(lex, paras2);
+  assertEquals(deja.map((e) => [e.p, e.fx, e.zone]), [[0, "card", "gratuit"], [4, "focus", "payant"]]);
+  assertEquals(deja[0].carte, { unit: "%", title: "Freelances", label: "de revenus l'année suivante" });
+  assert(annoter(fil, deja).includes("[0] (déjà animé : card) Sur Upwork") && annoter(fil, deja).includes("[4] (déjà animé : focus)"));
+  // l'IA propose : un paragraphe déjà pris et un second focus sont refusés, le reste s'ajoute (fade autorisé en riche seulement)
+  const ajout = normaliserPlan([{ p: 0, fx: "evaporate" }, { p: 3, fx: "focus" }, { p: 1, fx: "strike", words: ["Écrire", "coder"] }, { p: 2, fx: "fade" }], paras2, { riche: true, deja });
+  assertEquals(ajout.effets.map((e) => [e.p, e.fx]), [[1, "strike"], [2, "fade"]]);
+  assertEquals(normaliserPlan([{ p: 2, fx: "fade" }], paras2).effets.length, 0);
+  // écriture : tout est reposé une seule fois, anciens et nouveaux
+  const r = appliquer(lex, [...deja, ...ajout.effets], POST);
+  assertEquals([r.poses, r.perdus], [4, 0]);
+  assertEquals(lex.root.children.filter((n: { html?: string }) => /data-motion='\[motion (card|focus|strike|fade)/.test(String(n.html || ""))).length, 4);
+});
+
+Deno.test("niveau riche : la cible suit la longueur (référence : 48 effets pour 4 500 mots)", () => {
+  const para = (n: number) => ({ i: 0, texte: Array(n).fill("mot").join(" "), zone: "gratuit" as const });
+  assertEquals(nbMots([para(50), para(45)]), 95);
+  assertEquals(cibleRiche(Array(90).fill(para(50))), 47);   // 4 500 mots
+  assertEquals(cibleRiche(Array(10).fill(para(50))), 14);   // article court : plancher
+  assertEquals(cibleRiche(Array(200).fill(para(60))), 60);  // plafond
 });
