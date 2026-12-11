@@ -36,9 +36,11 @@
       '.ph-sources>summary .ph-o,.ph-sources[open]>summary .ph-f{display:none}',
       '.ph-sources[open]>summary .ph-o{display:inline}',
       '.ph-sources>ol{margin-top:24px}',
-      '.ph-sources li{scroll-margin-top:90px}',
-      '.ph-sources li.ph-cible{animation:phsrc 2.4s ease-out}',
-      '@keyframes phsrc{0%,35%{box-shadow:-14px 0 0 -10px #00ff77}100%{box-shadow:-14px 0 0 -10px rgba(0,255,119,0)}}',
+      // Trait vert le long de la source visée : décollé du texte de 5 px (Jonathan, 11/12/2026 : il le touchait). Un pseudo-élément en
+      // absolu, pas une ombre : une ombre colle forcément au bord du bloc. Aucune largeur ajoutée, rien ne bouge.
+      '.ph-sources li{scroll-margin-top:90px;position:relative}',
+      '.ph-sources li.ph-cible::before{content:"";position:absolute;left:-9px;top:0;bottom:0;border-left:4px solid #00ff77;animation:phsrc 2.4s ease-out forwards}',
+      '@keyframes phsrc{0%,35%{opacity:1}100%{opacity:0}}',
       '.ph-sources button{font:inherit;font-size:13px;line-height:1.2;background:none;color:inherit;border:1px solid rgba(0,255,119,.38);border-radius:4px;padding:8px 12px;cursor:pointer}',
       '.ph-sources button:hover{border-color:#00ff77}',
       '.ph-sources .ph-retour{display:block;margin-top:10px}',
