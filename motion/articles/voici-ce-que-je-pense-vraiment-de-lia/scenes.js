@@ -9,8 +9,6 @@
   var uid = 0, d = document;
   var st = d.createElement('style');
   st.textContent = [
-    // tunnel : l'œil rouge au bout bat lentement
-    '.phm-tn .oe{animation:phmoe 2.6s ease-in-out infinite}@keyframes phmoe{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.phm-tn .oe{animation:none}}',
     // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
     'html.white-mode #phm-stage .phm-snake{filter:brightness(.45) saturate(1.5)}',
     // À .8 on n'arrivait plus à lire le texte par-dessus (Jonathan, 11/12/2026) : le serpent reste un filigrane.
@@ -188,39 +186,27 @@
     };
   });
 
-  // Le bout du tunnel (3e version, 11/12/2026), tout en dessin. La 1re était laide et sa lumière blanche évoquait la mort ; la 2e
-  // montrait une image au bout, qui se pixelisait en grossissant (Jonathan : « on ne peut pas zoomer autant sur une image, ça doit
-  // n'être que de l'animation, plus représentatif d'un tunnel d'IA obscur »). Ici, rien que des traits, nets à toutes les tailles :
-  // des voûtes en perspective dans lesquelles on avance, des impulsions de données qui filent le long des parois, et au bout une
-  // sortie sombre qui grandit : une ville de serveurs aux fenêtres rouges sous un œil rouge qui bat. Pas de lumière blanche.
+  // Le bout du tunnel (4e version, 11/12/2026), tout en dessin. La 1re était laide et sa lumière blanche évoquait la mort ; la 2e
+  // montrait une image au bout, qui se pixelisait en grossissant ; la 3e y mettait une ville et un œil rouge (Jonathan : « ça n'a rien
+  // à voir, bizarre »). Ici, uniquement le tunnel, et rien au bout : un tunnel de machine, fait de voûtes en fil de fer reliées par
+  // des nœuds comme un réseau, où des impulsions de données filent le long des parois. On avance en lisant, et au fond il n'y a pas
+  // de lumière : le noir grandit et avale le tunnel, voûte après voûte. Des traits seulement, nets à toutes les tailles.
   M.register('tunnel', function (s, api) {
-    var N = 14, arcs = '', i, id = 'phmt' + (++uid), ARC = 'M-1,1 L-1,-0.15 A1,1 0 0 1 1,-0.15 L1,1 Z', seed = 5;
-    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    for (i = 0; i < N; i++) arcs += '<path class="v" d="' + ARC + '" fill="none" stroke-width="1.2" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>';
-    var Q = [[-1, 1], [1, 1], [-1, -0.15], [1, -0.15], [-0.71, -0.86], [0.71, -0.86], [0, -1.15]], fuites = '', flux = '';
+    var N = 14, arcs = '', i, ARC = 'M-1,1 L-1,-0.15 A1,1 0 0 1 1,-0.15 L1,1 Z';
+    var Q = [[-1, 1], [1, 1], [-1, -0.15], [1, -0.15], [-0.71, -0.86], [0.71, -0.86], [0, -1.15]], fuites = '', flux = '', noeuds = '';
     Q.forEach(function (q, n) {
       var L = ' x1="0" y1="0" x2="' + (q[0] * 60) + '" y2="' + (q[1] * 60) + '" vector-effect="non-scaling-stroke" style="stroke:var(--a)"';
-      fuites += '<line' + L + ' stroke-width="1" stroke-opacity=".09"/>';
-      flux += '<line class="fx"' + L + ' stroke-width="1.6" stroke-linecap="round" stroke-opacity=".42" stroke-dasharray="' + (14 + n * 3) + ' ' + (150 + n * 37) + '"/>';
+      fuites += '<line' + L + ' stroke-width="1" stroke-opacity=".1"/>';
+      flux += '<line class="fx"' + L + ' stroke-width="1.8" stroke-linecap="round" stroke-opacity=".5" stroke-dasharray="' + (16 + n * 3) + ' ' + (130 + n * 37) + '"/>';
+      // un nœud là où chaque ligne de fuite croise la voûte : trait de longueur nulle à bout rond, donc un point de taille fixe à l'écran
+      // (un cercle grossirait avec la voûte et finirait en grosse pastille au premier plan)
+      noeuds += '<path d="M' + q[0] + ',' + q[1] + ' l0.0001,0" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-opacity=".7" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>';
     });
-    // la ville au bout : tours de serveurs (largeur, hauteur) posées sur l'horizon, fenêtres rouges
-    var sol = 0.62, x = -0.98, ville = '<path d="M-1,' + sol + ' H1 M0,' + sol + ' L-1,1 M0,' + sol + ' L1,1 M0,' + sol + ' L-0.4,1 M0,' + sol + ' L0.4,1" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="1" vector-effect="non-scaling-stroke"/>';
-    [[.17, .42], [.13, .7], [.2, .34], [.12, .86], [.16, .5], [.1, .3], [.14, .93], [.19, .46], [.12, .74], [.18, .38], [.13, .6], [.16, .45]].forEach(function (t) {
-      var w = t[0], hh = t[1], cx = Math.abs(x + w / 2);
-      if (cx < 0.27) hh = Math.min(hh, 0.36);   // la place de l'œil, au centre
-      ville += '<rect x="' + x.toFixed(3) + '" y="' + (sol - hh).toFixed(3) + '" width="' + w + '" height="' + hh.toFixed(3) + '" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1" vector-effect="non-scaling-stroke"/>';
-      for (var r = 0.07; r < hh - 0.04; r += 0.085) for (var c = 0; c < 2; c++) if (rnd() < 0.5)
-        ville += '<rect x="' + (x + w * (0.22 + c * 0.36)).toFixed(3) + '" y="' + (sol - hh + r).toFixed(3) + '" width="' + (w * 0.2).toFixed(3) + '" height=".03" style="fill:var(--r)" fill-opacity="' + (0.3 + rnd() * 0.4).toFixed(2) + '"/>';
-      x += w + 0.012;
-    });
-    ville += '<circle cx="0" cy="-0.3" r=".34" fill="none" stroke-opacity=".16" stroke-width="1" vector-effect="non-scaling-stroke" style="stroke:var(--r)"/>' +
-      '<circle cx="0" cy="-0.3" r=".19" fill="none" stroke-opacity=".7" stroke-width="1.4" vector-effect="non-scaling-stroke" style="stroke:var(--r)"/>' +
-      '<circle class="oe" cx="0" cy="-0.3" r=".07" fill-opacity=".85" style="fill:var(--r)"/>';
+    for (i = 0; i < N; i++) arcs += '<g class="v"><path d="' + ARC + '" fill="none" stroke-width="1.2" stroke-opacity=".3" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>' + noeuds + '</g>';
     var el = api.h('<div class="phm-tn" style="left:0;top:0;width:100%;height:100%;--o:1">' +
-      '<svg viewBox="-10 -10 20 20" preserveAspectRatio="xMidYMid slice" style="position:absolute;left:0;top:4%;width:100%;height:100%;overflow:visible">' +
-      '<defs><clipPath id="' + id + '"><path d="' + ARC + '"/></clipPath></defs>' + fuites + flux + arcs +
-      '<g class="ex"><path d="' + ARC + '" style="fill:var(--b,#0f0f0f)"/><g clip-path="url(#' + id + ')">' + ville + '</g>' +
-      '<path d="' + ARC + '" fill="none" stroke-width="1.6" stroke-opacity=".6" vector-effect="non-scaling-stroke" style="stroke:var(--r)"/></g></svg></div>');
+      '<svg viewBox="-10 -10 20 20" preserveAspectRatio="xMidYMid slice" style="position:absolute;left:0;top:4%;width:100%;height:100%;overflow:visible">' + fuites + flux + arcs +
+      // le fond : la même voûte, pleine, de la couleur de la page ; elle grandit et recouvre tout ce qui est derrière elle
+      '<g class="ex"><path d="' + ARC + '" style="fill:var(--b,#0f0f0f)"/><path d="' + ARC + '" fill="none" stroke-width="1" stroke-opacity=".22" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/></g></svg></div>');
     var A = el.querySelectorAll('.v'), F = el.querySelectorAll('.fx'), ex = el.querySelector('.ex'), clair = null;
     return {
       solo: el,
@@ -228,15 +214,14 @@
       update: function (p) {
         // mode clair : le site peint chaque paragraphe en blanc opaque ; on rend ceux du passage translucides, sinon le tunnel ne se voit qu'entre les lignes
         var wm = d.documentElement.classList.contains('white-mode'); if (wm !== clair) { clair = wm; api.over(wm); }
-        var ph = (p * 3) % 1, e = p * p * (3 - 2 * p), k, j, sc = 0.42 + 3.2 * e;
+        var ph = (p * 4) % 1, e = p * p * (3 - 2 * p), k, j;
         for (j = 0; j < A.length; j++) {
           k = j + ph; // chaque voûte avance d'un rang puis laisse sa place : on marche vers le fond
           A[j].setAttribute('transform', 'scale(' + (0.42 * Math.pow(1.33, k)).toFixed(3) + ')');
-          A[j].setAttribute('stroke-opacity', (api.clamp(k / 3) * api.clamp((N - k) / 4) * 0.27).toFixed(3)); // brume au fond, fondu au bord
+          A[j].setAttribute('opacity', (api.clamp(k / 3) * api.clamp((N - k) / 4)).toFixed(3)); // brume au fond, fondu au bord
         }
-        for (j = 0; j < F.length; j++) F[j].setAttribute('stroke-dashoffset', (-p * (1500 + j * 260)).toFixed(0)); // les données filent vers nous
-        ex.setAttribute('transform', 'scale(' + sc.toFixed(3) + ')');
-        ex.setAttribute('opacity', (api.clamp(p * 4) * 0.85).toFixed(2));
+        for (j = 0; j < F.length; j++) F[j].setAttribute('stroke-dashoffset', (-p * (1700 + j * 260)).toFixed(0)); // les données filent vers nous
+        ex.setAttribute('transform', 'scale(' + (0.4 + 5.2 * e * e).toFixed(3) + ')');   // le noir gagne lentement, puis de plus en plus vite
       }
     };
   });
@@ -327,6 +312,7 @@
   });
 
   // ---------- Dessins du 11/12/2026 ----------
+  // Rythme : rien ne bouge avant que la figure soit montée d'un bon quart d'écran (p > .25), le temps de finir le paragraphe au-dessus.
   // Jonathan : « pas assez de vraies animations, souvent ce ne sont que des chiffres sur le côté ; il manque des choses qui se
   // dessinent, qui apparaissent, à l'intérieur du texte ». Chaque figure illustre une phrase de l'article, avec ses mots à lui,
   // sans aucun chiffre qui n'y soit pas. Tout bouge par transform / opacity ou par le tracé d'un trait (pas de mise en page).
@@ -347,7 +333,7 @@
     var P = f.querySelectorAll('path'), la = f.querySelector('.a'), lb = f.querySelector('.b'), dot = f.querySelector('.d'), e1 = null, e2 = null;
     return {
       update: function (p) {
-        var t1 = api.clamp((p - 0.18) / 0.26), t2 = api.clamp((p - 0.47) / 0.05);
+        var t1 = api.clamp((p - 0.28) / 0.24), t2 = api.clamp((p - 0.54) / 0.05);
         P[0].setAttribute('stroke-dashoffset', (1 - t1).toFixed(3)); P[1].setAttribute('stroke-dashoffset', (1 - t2).toFixed(3));
         if ((t1 > 0.45) !== e1) { e1 = t1 > 0.45; la.style.opacity = e1 ? 1 : 0; }
         if ((t1 >= 1) !== (dot.style.opacity === '1')) dot.style.opacity = t1 >= 1 ? 1 : 0;
@@ -369,7 +355,7 @@
       update: function (p) {
         var tous = 0;
         for (var i = 0; i < N; i++) {
-          var k = ease(api.clamp(i === PI ? (p - 0.15) / 0.1 : (p - 0.33 - ((i * 5) % N) * 0.008) / 0.1));
+          var k = ease(api.clamp(i === PI ? (p - 0.26) / 0.1 : (p - 0.42 - ((i * 5) % N) * 0.008) / 0.1));
           P[i].style.transform = 'translate3d(0,' + (-52 * k).toFixed(1) + 'px,0)';
           P[i].classList.toggle('up', k > 0.4); if (k > 0.97) tous++;
         }
@@ -404,7 +390,7 @@
     return {
       enter: function () { W = f.clientWidth; },
       update: function (p) {
-        var t = api.clamp((p - 0.16) / 0.36), vivant = t > 0 && t < 1;
+        var t = api.clamp((p - 0.27) / 0.33), vivant = t > 0 && t < 1;
         if (!W) W = f.clientWidth;
         for (var n = 0; n < pts.length; n++) {
           var c = C[n % L.length], ph = (t * 4 + (n % L.length) * 0.19 + Math.floor(n / L.length) / 3) % 1;
@@ -432,7 +418,7 @@
     var B = f.querySelectorAll('.br'), z = f.querySelector('.z'), fin = null;
     return {
       update: function (p) {
-        var t = api.clamp((p - 0.16) / 0.34) * 1.22;
+        var t = api.clamp((p - 0.27) / 0.31) * 1.22;
         for (var n = 0; n < N; n++) if (n !== MID) B[n].style.transform = 'scaleY(' + api.clamp((t - O[n]) / 0.2).toFixed(3) + ')';
         if ((t > 0.5) !== fin) { fin = t > 0.5; z.style.opacity = fin ? 1 : 0; }
       }
@@ -455,7 +441,7 @@
     var bras = f.querySelectorAll('.bras path'), tete = f.querySelector('.tete path'), l1 = f.querySelector('.l1'), l2 = f.querySelector('.l2'), l3 = f.querySelector('.l3'), a = null, b = null;
     return {
       update: function (p) {
-        var t0 = api.clamp((p - 0.14) / 0.14), t1 = api.clamp((p - 0.31) / 0.07), t2 = api.clamp((p - 0.44) / 0.07), i;
+        var t0 = api.clamp((p - 0.25) / 0.13), t1 = api.clamp((p - 0.41) / 0.07), t2 = api.clamp((p - 0.53) / 0.07), i;
         for (i = 0; i < P.length; i++) P[i].setAttribute('stroke-dashoffset', (1 - api.clamp(t0 * 1.6 - i * 0.1)).toFixed(3));
         xb.setAttribute('stroke-dashoffset', (1 - t1).toFixed(3)); xt.setAttribute('stroke-dashoffset', (1 - t2).toFixed(3));
         if ((t1 > 0.5) !== a) { a = t1 > 0.5; for (i = 0; i < bras.length; i++) { bras[i].style.stroke = a ? 'var(--r)' : 'var(--a)'; bras[i].style.opacity = a ? 0.45 : 1; } l1.style.opacity = a ? 1 : 0; l2.style.opacity = a ? 1 : 0; }
@@ -472,7 +458,7 @@
     var q = f.querySelector('.q'), ln = f.querySelectorAll('.ln'), z = f.querySelector('.z'), nq = -1, nl = -1;
     return {
       update: function (p) {
-        var a = Math.round(api.clamp((p - 0.18) / 0.24) * Q.length), b = Math.round(api.clamp((p - 0.45) / 0.09) * (ln.length + 1));
+        var a = Math.round(api.clamp((p - 0.27) / 0.2) * Q.length), b = Math.round(api.clamp((p - 0.49) / 0.09) * (ln.length + 1));
         if (a !== nq) { nq = a; q.textContent = Q.slice(0, a); }
         if (b !== nl) { nl = b; for (var i = 0; i < ln.length; i++) ln[i].classList.toggle('on', i < b); z.style.opacity = b > ln.length ? 1 : 0; }
       }
@@ -487,7 +473,8 @@
     var C = f.querySelectorAll('.cl'), n = f.querySelector('.n'), wd = f.querySelector('.w'), vu = 5;
     return {
       update: function (p) {
-        var k = 5 + Math.round(api.clamp((p - 0.2) / 0.3) * 45);
+        // Jonathan (11/12/2026) : « elle se déclenche trop vite, on n'est pas encore dessus ». Elle attend que la grille soit au milieu de l'écran.
+        var k = 5 + Math.round(api.clamp((p - 0.38) / 0.22) * 45);
         if (k === vu) return;
         for (var j = 5; j < 50; j++) C[j].classList.toggle('on', j < k);
         vu = k; n.textContent = k; wd.textContent = k > 5 ? '· avec l’IA, la main toujours à la pâte' : '· l’artiste seul';
