@@ -1,15 +1,64 @@
 /* Pack Motion — « Voici ce que je pense vraiment de l'IA » (édito, déc. 2026).
-   Scènes sur mesure, appelées par les balises [motion chute|serpent|ascenseur|tunnel …] de l'article. */
+   Scènes sur mesure, appelées par les balises [motion ouverture|filigrane|chute|serpent|ascenseur|tunnel …] de l'article.
+   Couleurs : toujours var(--a) (vert) et var(--r) (rouge), que le moteur adapte au mode clair. Dans la scène, jamais de couleur de fond
+   (le mode clair du site les efface) : traits et bordures seulement. */
 (function () {
   'use strict';
   var M = window.PHMotion; if (!M) return;
-  var uid = 0;
+  var uid = 0, d = document;
+  var st = d.createElement('style');
+  st.textContent = [
+    'html.white-mode #phm-stage{--l0:#00a34c;--l1:#8fdcb1}',
+    // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
+    'html.white-mode #phm-stage .phm-snake{filter:brightness(.45) saturate(1.5)}',
+    '.phm-ow{position:absolute;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.04em;line-height:1;will-change:transform}',
+    // les paragraphes passent sur un voile (panneaux du moteur) : les mots peuvent être francs sans gêner la lecture
+    '.phm-ow b{font-weight:700;opacity:calc(.3 - var(--k,0)*.22)}',
+    '.phm-ow i{position:absolute;left:-3%;right:-3%;top:50%;border-top:.085em solid var(--r);opacity:.55;transform-origin:0 50%;transform:scaleX(var(--k,0))}',
+    '.phm-fl span{position:absolute;left:50%;top:50%;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;font-size:clamp(30px,9.4vw,150px);line-height:1;opacity:.17;will-change:transform,letter-spacing}'
+  ].join('');
+  d.head.appendChild(st);
+  function esc(x) { var t = d.createElement('i'); t.textContent = x || ''; return t.innerHTML; }
+
+  // Ouverture : les savoir-faire en grandes lettres dérivent derrière les premiers paragraphes, chacun à sa vitesse, puis sont barrés
+  // un à un et s'effacent à mesure qu'on descend. C'est la thèse de l'article, montrée avant d'être dite.
+  M.register('ouverture', function (s, api) {
+    // mot, gauche %, haut %, taille, vitesse de dérive
+    var W = [['ÉCRIRE', 5, 9, 1, 0.9], ['CODER', 63, 19, 0.82, 1.5], ['COMPOSER', 42, 66, 1.08, 0.7], ['MONTER', 3, 57, 0.9, 1.3], ['PLAIDER', 57, 41, 1, 1.1],
+      ['DIAGNOSTIQUER', 8, 83, 0.78, 1.6], ['TRADUIRE', 29, 29, 0.7, 0.8], ['DESSINER', 68, 77, 0.88, 1.2], ['ENSEIGNER', 20, 47, 0.74, 1.4], ['ANALYSER', 50, 4, 0.7, 1]];
+    var h = '<div style="left:0;top:0;width:100%;height:100%;--o:1">';
+    W.forEach(function (w) { h += '<span class="phm-ow" style="left:' + w[1] + '%;top:' + w[2] + '%;font-size:calc(' + w[3] + ' * clamp(26px,6.4vw,92px))"><b>' + w[0] + '</b><i></i></span>'; });
+    var el = api.h(h + '</div>'), sp = el.querySelectorAll('.phm-ow');
+    return {
+      solo: el,
+      update: function (p) {
+        var vh = window.innerHeight;
+        for (var i = 0; i < sp.length; i++) {
+          var k = api.clamp((p - 0.34 - i * 0.045) / 0.07);
+          sp[i].style.transform = 'translate3d(0,' + ((0.5 - p) * W[i][4] * vh * 0.55 + k * 26).toFixed(1) + 'px,0) rotate(' + (k * (i % 2 ? 2.2 : -2.2)).toFixed(2) + 'deg)';
+          sp[i].style.setProperty('--k', k.toFixed(2));
+        }
+      }
+    };
+  });
+
+  // Filigrane : un mot géant derrière le paragraphe, dont les lettres se resserrent.  text="IDIOCRATIE 2.0"
+  M.register('filigrane', function (s, api) {
+    var el = api.h('<div class="phm-fl" style="left:0;top:0;width:100%;height:100%;--o:1"><span>' + esc(s.o.text) + '</span></div>'), sp = el.firstChild;
+    return {
+      solo: el,
+      update: function (p) {
+        sp.style.letterSpacing = (0.5 - 0.44 * api.clamp(p * 1.7)).toFixed(3) + 'em';
+        sp.style.transform = 'translate(-50%,-50%) scale(' + (0.9 + p * 0.22).toFixed(3) + ')';
+      }
+    };
+  });
 
   // La Bourse dévisse : une courbe se trace derrière le texte, verte puis rouge.
   M.register('chute', function (s, api) {
     var id = 'phmg' + (++uid);
     var el = api.h('<svg style="left:0;top:0;width:100%;height:100%;--o:.9"><defs><linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0">' +
-      '<stop offset="0" stop-color="#00ff77"/><stop offset=".5" stop-color="#00ff77"/><stop offset="1" stop-color="#ff4d4d"/></linearGradient></defs>' +
+      '<stop offset="0" style="stop-color:var(--a)"/><stop offset=".5" style="stop-color:var(--a)"/><stop offset="1" style="stop-color:var(--r)"/></linearGradient></defs>' +
       '<path class="g" fill="none" stroke="currentColor" stroke-opacity=".07" stroke-width="1"/>' +
       '<path class="w" fill="none" stroke="url(#' + id + ')" stroke-opacity=".16" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>' +
       '<path class="c" fill="none" stroke="url(#' + id + ')" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>');
@@ -29,21 +78,16 @@
     };
   });
 
-  // Le serpent qui se mord la queue : un vrai serpent (image du pack) qui tourne lentement derrière le texte.
-  // L'image est sur fond noir ; le masque en luminance ne garde que le serpent.
+  // Le serpent qui se mord la queue : un vrai serpent (image du pack, fond TRANSPARENT) qui tourne lentement derrière le texte.
+  // Pas de masque CSS : Safari ne connaît pas mask-mode:luminance et montrait le carré noir de l'image en mode clair (11/12/2026).
   M.register('serpent', function (s, api) {
     var S = 'min(86vh,100vw)';
-    var el = api.h('<div style="left:50%;top:50%;width:' + S + ';height:' + S + ';margin:calc(' + S + '/-2) 0 0 calc(' + S + '/-2);--o:.8;' +
-      'background-size:contain;background-repeat:no-repeat;background-position:center;' +
-      '-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;mask-mode:luminance"></div>');
+    var el = api.h('<div class="phm-snake" style="left:50%;top:50%;width:' + S + ';height:' + S + ';margin:calc(' + S + '/-2) 0 0 calc(' + S + '/-2);--o:.8;' +
+      'background-size:contain;background-repeat:no-repeat;background-position:center"></div>');
     var loaded = false;
     return {
       solo: el,
-      near: function () {
-        if (loaded) return; loaded = true;
-        var u = 'url("' + api.url('serpent.jpg') + '")';
-        el.style.backgroundImage = u; el.style.webkitMaskImage = u; el.style.maskImage = u;
-      },
+      near: function () { if (loaded) return; loaded = true; el.style.backgroundImage = 'url("' + api.url('serpent.webp') + '")'; },
       update: function (p) { el.style.transform = 'rotate(' + (p * 160 - 80).toFixed(1) + 'deg)'; }
     };
   });
@@ -52,7 +96,7 @@
   M.register('ascenseur', function (s, api) {
     var el = api.h('<div style="right:9px;top:18vh;width:14px;height:64vh;--o:.9">' +
       '<i style="position:absolute;left:6px;top:0;bottom:0;border-left:2px solid currentColor;opacity:.22"></i>' +
-      '<b style="position:absolute;left:0;bottom:0;width:14px;height:18px;border:2px solid #00ff77;border-radius:2px;box-sizing:border-box;transition:border-color .3s ease"></b></div>');
+      '<b style="position:absolute;left:0;bottom:0;width:14px;height:18px;border:2px solid var(--a);border-radius:2px;box-sizing:border-box;transition:border-color .3s ease"></b></div>');
     var cab = el.querySelector('b'), H = 0;
     return {
       enter: function () { H = window.innerHeight * 0.64 - 18; el.classList.add('phm-on'); },
@@ -63,7 +107,7 @@
         else if (p < 0.6) { t = (p - 0.5) / 0.1; y = (1 - t * t) * 0.86 * H; }
         else y = 0;
         cab.style.transform = 'translate3d(0,' + (-y).toFixed(1) + 'px,0)';
-        cab.style.borderColor = p >= 0.5 ? '#ff4d4d' : '#00ff77';
+        cab.style.borderColor = p >= 0.5 ? 'var(--r)' : 'var(--a)';
       }
     };
   });
@@ -73,7 +117,7 @@
     var N = 10, c = '', id = 'phmt' + (++uid);
     for (var i = 0; i < N; i++) c += '<circle r="10" fill="none" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/>';
     var el = api.h('<svg viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid slice" style="left:0;top:0;width:100%;height:100%;--o:.95">' +
-      '<defs><radialGradient id="' + id + '"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".3" stop-color="#d7ffe9" stop-opacity=".4"/><stop offset="1" stop-color="#d7ffe9" stop-opacity="0"/></radialGradient></defs>' +
+      '<defs><radialGradient id="' + id + '"><stop offset="0" style="stop-color:var(--l0,#fff)" stop-opacity=".95"/><stop offset=".3" style="stop-color:var(--l1,#d7ffe9)" stop-opacity=".4"/><stop offset="1" style="stop-color:var(--l1,#d7ffe9)" stop-opacity="0"/></radialGradient></defs>' +
       c + '<circle class="l" r="80" fill="url(#' + id + ')"/></svg>');
     var rings = el.querySelectorAll('circle:not(.l)'), light = el.querySelector('.l');
     return {
@@ -99,9 +143,9 @@
     var f = api.figure(132);
     f.innerHTML = cap('La fenêtre du tremplin') +
       '<div style="position:absolute;left:4%;right:4%;top:58px;border-top:2px solid currentColor;opacity:.25"></div>' +
-      '<div class="a" style="position:absolute;left:4%;top:56px;width:0;border-top:6px solid #00ff77;border-radius:3px"></div>' +
-      '<div class="b" style="position:absolute;left:73%;top:56px;width:0;border-top:6px solid #ff4d4d;border-radius:3px"></div>' +
-      '<i class="d" style="position:absolute;left:4%;top:49px;margin-left:-10px;border:10px solid #00ff77;border-radius:50%"></i>' +
+      '<div class="a" style="position:absolute;left:4%;top:56px;width:0;border-top:6px solid var(--a);border-radius:3px"></div>' +
+      '<div class="b" style="position:absolute;left:73%;top:56px;width:0;border-top:6px solid var(--r);border-radius:3px"></div>' +
+      '<i class="d" style="position:absolute;left:4%;top:49px;margin-left:-10px;border:10px solid var(--a);border-radius:50%"></i>' +
       '<div style="position:absolute;left:73%;top:22px;transform:translateX(-50%);text-align:center;white-space:nowrap"><b>2027</b> · il se referme</div>' +
       '<div style="position:absolute;left:4%;top:80px"><b>2024</b><br>le tremplin s’ouvre</div>' +
       '<div style="position:absolute;right:4%;top:80px;text-align:right"><b>2028</b><br>à la portée de tous</div>';
@@ -112,7 +156,7 @@
         a.style.width = (Math.min(x, 73) - 4).toFixed(2) + '%';
         b.style.width = Math.max(0, x - 73).toFixed(2) + '%';
         dot.style.left = x.toFixed(2) + '%';
-        dot.style.borderColor = x > 73 ? '#ff4d4d' : '#00ff77';
+        dot.style.borderColor = x > 73 ? 'var(--r)' : 'var(--a)';
       }
     };
   });
@@ -122,7 +166,7 @@
     var f = api.figure(232), h = cap('Les deux échelles');
     [['27%', 'Le talent rare'], ['73%', 'Les études']].forEach(function (L) {
       h += '<div style="position:absolute;left:' + L[0] + ';top:30px;width:84px;height:168px;margin-left:-42px;box-sizing:border-box;border-left:3px solid currentColor;border-right:3px solid currentColor;opacity:.9">';
-      for (var i = 0; i < 7; i++) h += '<i class="r" data-i="' + i + '" style="position:absolute;left:0;right:0;top:' + (10 + i * 23) + 'px;border-top:3px solid #00ff77"></i>';
+      for (var i = 0; i < 7; i++) h += '<i class="r" data-i="' + i + '" style="position:absolute;left:0;right:0;top:' + (10 + i * 23) + 'px;border-top:3px solid var(--a)"></i>';
       h += '</div><div style="position:absolute;left:' + L[0] + ';top:206px;transform:translateX(-50%);white-space:nowrap">' + L[1] + '</div>';
     });
     f.innerHTML = h;
@@ -133,7 +177,7 @@
         for (var i = 0; i < rungs.length; i++) {
           var k = +rungs[i].getAttribute('data-i');
           rungs[i].style.opacity = k === 6 ? 1 : api.clamp(1 - (t - k)).toFixed(2);
-          rungs[i].style.borderTopColor = t > k - 0.6 && k < 6 ? '#ff4d4d' : '#00ff77';
+          rungs[i].style.borderTopColor = t > k - 0.6 && k < 6 ? 'var(--r)' : 'var(--a)';
         }
       }
     };
@@ -144,8 +188,8 @@
     var f = api.figure(112);
     f.innerHTML = cap('Qui capte la valeur · schéma') +
       '<div style="position:absolute;left:0;top:30px"><b>TRAVAIL</b></div><div style="position:absolute;right:0;top:30px"><b>CAPITAL</b></div>' +
-      '<div class="a" style="position:absolute;left:0;top:54px;width:62%;border-top:18px solid #00ff77"></div>' +
-      '<div class="b" style="position:absolute;right:0;top:54px;width:38%;border-top:18px solid #ff4d4d"></div>' +
+      '<div class="a" style="position:absolute;left:0;top:54px;width:62%;border-top:18px solid var(--a)"></div>' +
+      '<div class="b" style="position:absolute;right:0;top:54px;width:38%;border-top:18px solid var(--r)"></div>' +
       '<div style="position:absolute;left:0;right:0;top:84px;opacity:.75">La part du travail recule, celle du capital grandit.</div>';
     var a = f.querySelector('.a'), b = f.querySelector('.b');
     return {
@@ -164,7 +208,7 @@
     for (i = 0; i < N; i++) for (j = i + 1; j < N; j++) { var dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1]; if (dx * dx + dy * dy < 150 * 150) links.push([i, j, rnd()]); }
     links.sort(function (x, y) { return x[2] - y[2]; });
     var svg = '<svg viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" style="position:absolute;left:0;top:14px;height:222px">';
-    links.forEach(function (L) { svg += '<line class="k" x1="' + pts[L[0]][0].toFixed(0) + '" y1="' + pts[L[0]][1].toFixed(0) + '" x2="' + pts[L[1]][0].toFixed(0) + '" y2="' + pts[L[1]][1].toFixed(0) + '" stroke="#00ff77" stroke-width="1.6"/>'; });
+    links.forEach(function (L) { svg += '<line class="k" x1="' + pts[L[0]][0].toFixed(0) + '" y1="' + pts[L[0]][1].toFixed(0) + '" x2="' + pts[L[1]][0].toFixed(0) + '" y2="' + pts[L[1]][1].toFixed(0) + '" style="stroke:var(--a)" stroke-width="1.6"/>'; });
     pts.forEach(function (P) { svg += '<circle cx="' + P[0].toFixed(0) + '" cy="' + P[1].toFixed(0) + '" r="5" fill="currentColor"/>'; });
     f.innerHTML = svg + '</svg><div class="phm-cap x" style="position:absolute;left:0;top:0;transition:opacity .3s ease">Sans outil · connexions denses</div>';
     var L = f.querySelectorAll('.k'), cx = f.querySelector('.x'), keep = 5, late = false;

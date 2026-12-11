@@ -132,3 +132,12 @@ carte « 🔒 Chiffre réservé aux abonnés » : un masque à la place de la va
 expérience interactive est réservée aux abonnés → ». **La valeur n'est jamais dans la balise ni dans la page** (un chiffre flouté se
 lirait dans le code). Affichée seulement au lecteur qui voit le paywall ; un clic vaut un clic sur le bouton du paywall. Le bouton
 du Writinglab la pose tout seul, à partir d'une carte de chiffre de la partie payante dont le titre et la légende sont sans chiffre.
+
+## Mode clair et scène plein écran (1.3.1)
+
+- La scène (`#phm-stage`) est en `margin:0!important` : le thème donne une marge haute à chaque enfant du contenu, ce qui la décalait
+  de 56 px et laissait un bord net en haut de l'écran en mode clair.
+- Le haut d'une image de fond (`backdrop`) se fond dans la page (masque en dégradé).
+- Dans un pack : couleurs `var(--a)` / `var(--r)` (adaptées au mode clair), jamais de couleur de fond dans la scène (le mode clair du
+  site les efface : traits et bordures seulement), et toute image qui tourne ou flotte est à fond TRANSPARENT (WebP ou PNG). Pas de
+  `mask-mode:luminance` : Safari ne le connaît pas et montre le fond de l'image.
