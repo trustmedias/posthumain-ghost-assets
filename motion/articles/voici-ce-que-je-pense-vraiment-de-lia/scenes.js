@@ -1,6 +1,7 @@
 /* Pack Motion — « Voici ce que je pense vraiment de l'IA » (édito, déc. 2026).
    Scènes sur mesure, appelées par les balises [motion ouverture|filigrane|chute|serpent|ascenseur|tunnel|tremplin|echelles|partage|cerveau|convergence|
-   apprentissage|foule|aspiration|maree|humain|prompt|grille|final] de l'article.
+   apprentissage|foule|aspiration|maree|humain|prompt|grille|final] de l'article, et trois effets dans le texte lui-même
+   (dissolution, effondre, surligne : fin du fichier), identiques au téléphone et à l'ordinateur.
    Couleurs : toujours var(--a) (vert) et var(--r) (rouge), que le moteur adapte au mode clair. Dans la scène, jamais de couleur de fond
    (le mode clair du site les efface) : traits et bordures seulement. */
 (function () {
@@ -72,7 +73,27 @@
     '.phm-fig .tm .ln{display:block;height:0;margin:9px 0 0;border-top:2px solid currentColor;opacity:0;transform-origin:0 50%;transform:scaleX(.2);transition:opacity .2s ease,transform .3s ease}',
     '.phm-fig .tm .ln.on{opacity:.38;transform:none}',
     '.phm-fig .tm .cu{display:inline-block;width:8px;height:1em;vertical-align:-2px;border-left:8px solid var(--a);box-sizing:border-box;animation:phmcu 1s steps(2) infinite}',
-    '@keyframes phmcu{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.phm-fig .tm .cu{animation:none}}'
+    '@keyframes phmcu{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.phm-fig .tm .cu{animation:none}}',
+    // --- Effets DANS le texte (11/12/2026, Jonathan : trop d'effets pareils, le texte apparaît ou disparaît, et presque rien sur téléphone) ---
+    // Mots en blocs, lettres en blocs seulement pendant l'effet (largeur du mot figée à ce moment-là : rien ne bouge autour).
+    '.phm-tx{position:relative}',
+    '.phm-dv{display:inline-block;position:relative}',
+    '.phm-dv.phm-dp{display:inline}',
+    '.phm-dv.on{white-space:nowrap}',
+    '.phm-dl{--q:clamp(0,calc((var(--k,0) - var(--d,0))*var(--g,1)),1)}',
+    // dissolution : chaque lettre part en poussière vers le haut, avec quelques grains verts
+    '.phm-dis .phm-dv.on .phm-dl{display:inline-block;transform:translate(calc(var(--x)*var(--q)),calc(var(--y)*var(--q))) rotate(calc(var(--rt)*var(--q))) scale(calc(1 - var(--q)*.45));opacity:calc(1 - var(--q)*1.25)}',
+    '.phm-dis .phm-dp{opacity:calc(1 - var(--k,0)*1.25)}',
+    '.phm-dis .phm-dv.off{opacity:0}',
+    '.phm-dis .phm-dv.on:after{content:"";position:absolute;left:50%;top:45%;width:2px;height:2px;border-radius:50%;pointer-events:none;color:var(--a);box-shadow:-.9em .1em 0 0,-.35em -.3em 0 0,.2em .2em 0 0,.7em -.15em 0 0,1.1em .25em 0 0;transform:translate(calc(var(--sx,6px)*var(--k,0)),calc(var(--k,0)*-2.1em)) scale(calc(.6 + var(--k,0)*.8));opacity:calc(var(--k,0)*(1 - var(--k,0))*3.6)}',
+    // effondrement : les lettres de la formule se décrochent et pendent, en rouge
+    '.phm-ef .phm-dv.on .phm-dl{display:inline-block;transform-origin:0 100%;transform:translate(0,calc(var(--y)*var(--q))) rotate(calc(var(--rt)*var(--q)));transition:color .45s ease}',
+    '.phm-ef.rg .phm-dv.on .phm-dl{color:var(--r)}',
+    'html.white-mode body .phm-ef.rg .phm-dv.on .phm-dl{color:#d92626!important}',
+    // surlignage : un trait de feutre se tire sous la formule, d'un seul geste même sur deux lignes
+    '.phm-sl{background-image:linear-gradient(rgba(0,255,119,.34),rgba(0,255,119,.34));background-repeat:no-repeat;background-position:0 88%;background-size:calc(var(--p,0)*100%) .52em}',
+    'html.white-mode body .phm-tx .phm-sl{background-color:transparent!important;background-image:linear-gradient(rgba(0,163,76,.3),rgba(0,163,76,.3))!important;background-repeat:no-repeat!important;background-position:0 88%!important;background-size:calc(var(--p,0)*100%) .52em!important}',
+    '.phm-fail .phm-dv,.phm-fail .phm-dl{opacity:1!important;transform:none!important}'
   ].join('');
   d.head.appendChild(st);
   function esc(x) { var t = d.createElement('i'); t.textContent = x || ''; return t.innerHTML; }
@@ -549,6 +570,197 @@
         var t = api.clamp((p - 0.28) / 0.4), cut = t * (L.length - keep) * 1.05;
         for (var n = 0; n < L.length; n++) L[n].setAttribute('stroke-opacity', n >= L.length - keep ? 0.75 : (api.clamp(n + 1 - cut) * 0.75).toFixed(2));
         if ((t > 0.6) !== late) { late = t > 0.6; cx.textContent = late ? 'Avec ChatGPT · connexions les plus faibles' : 'Sans outil · connexions denses'; }
+      }
+    };
+  });
+
+  // ================= Effets dans le texte : dissolution, effondrement, surlignage =================
+  // Ils vivent dans les mots eux-mêmes, donc pareils au téléphone et à l'ordinateur. Aucun n'ajoute ni ne retire de hauteur.
+  function alea(a, b) { return a + Math.random() * (b - a); }
+  // Découpe en mots, chacun en bloc en ligne (sa largeur ne change pas, donc aucune ligne ne bouge ; passer de texte à bloc au moment
+  // de l'effet déplaçait les boîtes de 4 px et comptait comme un saut de page, mesuré le 11/12/2026).
+  // Piège : entre deux morceaux collés sans espace (« délai » en gras + « . », « [ » + « 1 » + « ] »), le navigateur s'autorise un
+  // retour à la ligne dès que l'un des deux est un bloc (vu : « ]. » seul en début de ligne). Donc, à chaque collage : la ponctuation
+  // qui suit un mot en gras ou en italique entre dans ce mot ; dans tous les autres cas (liens, appels de note) les deux morceaux
+  // restent du texte ordinaire (classe phm-dp), qui s'estompe sans bouger. Les espaces insécables ne coupent pas (« 20 % », « mot »).
+  // Un mot composé se coupe après son trait d'union, comme dans le texte d'origine.
+  var LET = /[0-9A-Za-z\u00C0-\u024F]/;
+  function mots(el) {
+    var tw = d.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n, T = [], out = [], par = [];
+    while ((n = tw.nextNode())) {
+      var liste = []; par.push({ node: n, liste: liste });
+      n.nodeValue.split(/([ \t\n\r]+)/).forEach(function (part) {
+        if (!part) return;
+        var sp = /^[ \t\n\r]+$/.test(part);
+        (sp ? [part] : (part.match(/[^-]+-?|-/g) || [part])).forEach(function (x, j) { var t = { t: x, sp: sp, node: n, suite: j > 0 }; liste.push(t); T.push(t); });
+      });
+    }
+    for (var i = 1; i < T.length; i++) {
+      var A = T[i - 1], B = T[i];
+      if (A.sp || B.sp || B.suite || A.vide) continue;
+      var pa = A.node.parentNode;
+      if (!LET.test(B.t) && !A.inl && pa !== el && pa !== B.node.parentNode && !(pa.closest && pa.closest('a'))) { A.t += B.t; B.vide = true; }
+      else { A.inl = true; B.inl = true; }
+    }
+    par.forEach(function (o) {
+      if (!o.liste.length) return;
+      var frag = d.createDocumentFragment();
+      o.liste.forEach(function (t) {
+        if (t.vide) return;
+        if (t.sp) { frag.appendChild(d.createTextNode(t.t)); return; }
+        var sp = d.createElement('span'); sp.className = t.inl ? 'phm-dv phm-dp' : 'phm-dv'; sp.textContent = t.t; sp._p = !!t.inl; frag.appendChild(sp); out.push(sp);
+      });
+      o.node.parentNode.replaceChild(frag, o.node);
+    });
+    return out;
+  }
+  // Garde-fou : un mot en bloc est parfois un rien plus large que le même mot en texte ; à certaines largeurs d'écran, le dernier mot
+  // d'une ligne ne tient alors plus et le paragraphe gagne une ligne (vu à 517 px). Dans ce cas la découpe est défaite et le paragraphe
+  // reste tel quel, sans effet : jamais une ligne de plus ou de moins à cause d'une animation.
+  function sansBouger(el, f) {
+    var h = el.offsetHeight, avant = el.innerHTML, r = f();
+    if (el.offsetHeight !== h) { el.innerHTML = avant; return null; }
+    return r;
+  }
+  // La ponctuation collée juste après une formule entre dans la formule (sinon elle pourrait partir seule à la ligne suivante).
+  function colle(f) {
+    var nx = f.nextSibling, m = nx && nx.nodeType === 3 && /^[^\s0-9A-Za-z\u00C0-\u024F]+/.exec(nx.nodeValue);
+    if (!m || !f.lastChild || f.lastChild.nodeType !== 3) return;
+    f.lastChild.nodeValue += m[0]; nx.nodeValue = nx.nodeValue.slice(m[0].length);
+  }
+  // Découpe un mot en lettres, au dernier moment (le mot est alors figé à sa largeur : les lettres en blocs perdent le crénage).
+  function lettres(w, f) {
+    var t = w.textContent, cs = Array.from(t); w.textContent = '';
+    cs.forEach(function (c, i) { var l = d.createElement('span'); l.className = 'phm-dl'; l.textContent = c; f(l, i, cs.length); w.appendChild(l); });
+    w._l = true;
+  }
+  function allume(w, k) {
+    if (!w._on) { w._on = true; w.style.width = w._w.toFixed(2) + 'px'; w.classList.add('on'); }
+    w.style.setProperty('--k', k);
+  }
+  function eteins(w) { if (w._on || w._p) { w._on = false; w.classList.remove('on'); w.style.width = ''; w.style.removeProperty('--k'); } }
+  // Les formules visées : words="a|b" sur la balise, sinon le gras du paragraphe.
+  function formules(el, o) {
+    var out = [];
+    if (o.words) String(o.words).split('|').filter(Boolean).forEach(function (term) {
+      var tw = d.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = tw.nextNode())) {
+        var i = n.nodeValue.indexOf(term); if (i < 0) continue;
+        var mid = n.splitText(i); mid.splitText(term.length);
+        var sp = d.createElement('span'); sp.textContent = term; mid.parentNode.replaceChild(sp, mid); out.push(sp); break;
+      }
+    });
+    else [].forEach.call(el.querySelectorAll('strong,b'), function (b) { out.push(b); });
+    return out;
+  }
+  // Bas du bandeau collé en haut de l'écran (0 s'il n'y en a pas) : le texte doit avoir fini de se dissoudre avant de passer dessous.
+  function bandeau() {
+    try {
+      var e = d.elementFromPoint(window.innerWidth / 2, 6), b = 0;
+      while (e && e !== d.body && e !== d.documentElement) {
+        var p = getComputedStyle(e).position;
+        if (p === 'fixed' || p === 'sticky') { b = e.getBoundingClientRect().bottom; break; }
+        e = e.parentElement;
+      }
+      return b > 0 && b < window.innerHeight * 0.3 ? b : 0;
+    } catch (err) { return 0; }
+  }
+
+  // Dissolution (idée de Jonathan, 11/12/2026) : le paragraphe se lit normalement ; quand il arrive tout en haut de l'écran, sur le
+  // point de sortir, ses lettres partent en poussière, ligne après ligne. Si on remonte, il se reforme. Ce qu'on a mis des années à
+  // apprendre s'évapore sous les yeux du lecteur. Lié au défilement, sans minuterie : rien ne se dissout tant qu'on lit.
+  M.register('dissolution', function (s, api) {
+    var P = [];
+    s.els.forEach(function (el) {
+      var w = sansBouger(el, function () { return mots(el); });
+      if (!w) return;
+      el.classList.add('phm', 'phm-tx', 'phm-dis');
+      w.forEach(function (x) { x._j = alea(0, 22); x.style.setProperty('--sx', alea(-10, 16).toFixed(0) + 'px'); });
+      P.push({ el: el, w: w, k: [], off: null, h: -1, etat: 0 });
+    });
+    if (!P.length) return {};
+    var cle = '', Y0 = 0, Y1 = 0;
+    function grain(l) {
+      var dd = alea(0, 0.42);
+      l.style.setProperty('--d', dd.toFixed(2)); l.style.setProperty('--g', (1 / (1 - dd)).toFixed(2));
+      l.style.setProperty('--x', alea(-12, 20).toFixed(0) + 'px'); l.style.setProperty('--y', alea(-36, -12).toFixed(0) + 'px');
+      l.style.setProperty('--rt', alea(-42, 42).toFixed(0) + 'deg');
+    }
+    return {
+      always: true,
+      update: function (p, m) {
+        var c = window.innerWidth + 'x' + m.vh;
+        if (c !== cle) { cle = c; Y1 = bandeau() + 10; Y0 = Y1 + Math.max(92, m.vh * 0.15); P.forEach(function (o) { o.off = null; }); }
+        P.forEach(function (o) {
+          var r = o.el.getBoundingClientRect(), i, n = o.w.length;
+          // loin sous la ligne : tout est intact ; loin au-dessus : tout est parti. On ne recalcule rien.
+          if (r.top > Y0 + 30) { if (o.etat !== 1) { o.etat = 1; for (i = 0; i < n; i++) { eteins(o.w[i]); o.w[i].classList.remove('off'); o.k[i] = 0; } } return; }
+          if (r.bottom < Y1 - 40) { if (o.etat !== 2) { o.etat = 2; for (i = 0; i < n; i++) { eteins(o.w[i]); o.w[i].classList.add('off'); o.k[i] = 1; } } return; }
+          o.etat = 0;
+          var hh = Math.round(r.height);
+          if (!o.off || o.h !== hh) { o.h = hh; o.off = o.w.map(function (x) { return x.offsetTop; }); }
+          var nk = [], ch = [];
+          for (i = 0; i < n; i++) {
+            var w = o.w[i], k = Math.round(api.clamp((Y0 - w._j - (r.top + o.off[i])) / (Y0 - w._j - Y1)) * 40) / 40;
+            nk[i] = k; if (k !== o.k[i]) ch.push(i);
+          }
+          // toutes les mesures d'abord, toutes les écritures ensuite
+          ch.forEach(function (i) { var w = o.w[i]; if (nk[i] > 0 && nk[i] < 1 && !w._on && !w._p) w._w = w.getBoundingClientRect().width; });
+          ch.forEach(function (i) {
+            var w = o.w[i], k = nk[i]; o.k[i] = k;
+            if (k > 0 && k < 1 && w._p) { w.classList.remove('off'); w.style.setProperty('--k', k); }
+            else if (k > 0 && k < 1) { if (!w._l) lettres(w, grain); w.classList.remove('off'); allume(w, k); }
+            else { eteins(w); w.classList.toggle('off', k >= 1); }
+          });
+        });
+      }
+    };
+  });
+
+  // Effondrement : les lettres d'une formule (le gras, ou words="…") se décrochent une à une et restent pendues, en rouge.
+  // Pour ce qui s'effondre dans le texte : un prix, un revenu, une valeur. Part à hauteur des yeux, donc après lecture.
+  M.register('effondre', function (s, api) {
+    var W = [];
+    var E = [];
+    s.els.forEach(function (el) {
+      var w = sansBouger(el, function () { var x = []; formules(el, s.o).forEach(function (f) { colle(f); x = x.concat(mots(f).filter(function (y) { return !y._p; })); }); return x; });
+      if (w && w.length) { el.classList.add('phm', 'phm-tx', 'phm-ef'); E.push(el); W = W.concat(w); }
+    });
+    if (!W.length) return {};
+    var tot = 0, vu = 0; W.forEach(function (w) { w._n0 = tot; tot += w.textContent.length; });
+    function accroche(w) {
+      return function (l, i) {
+        var dd = (w._n0 + i) / Math.max(1, tot) * 0.62;
+        l.style.setProperty('--d', dd.toFixed(3)); l.style.setProperty('--g', (1 / (1 - dd)).toFixed(2));
+        // la formule s'affaisse comme une courbe qui plonge : chaque lettre tombe un peu plus bas que la précédente, et penche
+        var t = (w._n0 + i) / Math.max(1, tot - 1);
+        l.style.setProperty('--y', (2 + 13 * Math.pow(t, 1.35) + alea(-1, 1)).toFixed(1) + 'px'); l.style.setProperty('--rt', (2 + 9 * t + alea(-3, 3)).toFixed(0) + 'deg');
+      };
+    }
+    return {
+      always: true,
+      update: function (p, m) {
+        var k = Math.round(api.clamp((m.vh * (+s.o.at || 0.5) - W[0].getBoundingClientRect().top) / (m.vh * 0.2)) * 50) / 50;
+        if (k === vu) return; vu = k;
+        if (k > 0) W.forEach(function (w) { if (!w._on) w._w = w.getBoundingClientRect().width; });
+        W.forEach(function (w) { if (k > 0) { if (!w._l) lettres(w, accroche(w)); allume(w, k); } else eteins(w); });
+        E.forEach(function (el) { el.classList.toggle('rg', k > 0.45); });
+      }
+    };
+  });
+
+  // Surlignage : un trait de feutre vert se tire sous la formule (le gras, ou words="…") pendant qu'on la lit, et y reste.
+  M.register('surligne', function (s, api) {
+    var F = [];
+    s.els.forEach(function (el) { el.classList.add('phm', 'phm-tx'); formules(el, s.o).forEach(function (f) { f.classList.add('phm-sl'); F.push(f); }); });
+    if (!F.length) return {};
+    var vu = -1;
+    return {
+      always: true,
+      update: function (p, m) {
+        var k = Math.round(api.clamp((m.vh * (+s.o.at || 0.6) - F[0].getBoundingClientRect().top) / (m.vh * 0.16)) * 50) / 50;
+        if (k === vu) return; vu = k;
+        F.forEach(function (f, i) { f.style.setProperty('--p', api.clamp(k * (1 + i * 0.5) - i * 0.5).toFixed(2)); });
       }
     };
   });
