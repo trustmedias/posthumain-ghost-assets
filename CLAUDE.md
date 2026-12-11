@@ -124,6 +124,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   commit complet (`…@<COMMIT>/encarts/articles.js`). Une évolution du script ne se voit sur le site qu'après avoir changé ce commit.
 - Avant toute modification du Code injection : sauvegarder l'ancienne version complète dans la table Supabase `site_sauvegardes`
   (`cle`, `sha256`, `contenu`) et vérifier que l'empreinte correspond à ce que Ghost renvoie ; puis écrire ancienne version + ajout.
+  Outil (11/12/2026) : fonction `site-sauvegarde` (rédacteur en chef seulement, `{ token, cle, motif }`) : Supabase lit le réglage dans
+  Ghost et le range avec son empreinte ; elle n'écrit jamais dans Ghost. Déploiement : `index.ts`, `equipe.ts`, `verify_jwt` désactivé.
 - Brief du soir (29/11/2026) : l'encart interview est aussi en bas du brief, juste avant la signature (nœud n8n « Publie les briefs » du
   workflow « Posthumain — Radar + Usine articles », source `n8n/usine-publie-briefs.js`). L'encart est FABRIQUÉ par `wl-portrait`
   (GET `?rendu=mail&exclure=…&ref=…`, `remplirEncart` dans portrait.ts, gabarit lu au commit déployé) : toute évolution se fait dans le
