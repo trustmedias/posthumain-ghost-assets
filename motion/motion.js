@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.0.0', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.0.1', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -77,8 +77,9 @@
     '.phm-pan{transition:background-color .6s ease,box-shadow .6s ease}',
     // cartes
     '.phm-card{box-sizing:border-box;border:1px solid rgba(0,255,119,.3);border-left:3px solid var(--a);background:rgba(0,255,119,.06);padding:14px 16px;border-radius:4px;font-family:"Fira Mono",Menlo,Consolas,monospace;color:var(--f);opacity:0;transform:translate3d(0,26px,0);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}',
-    '.phm-card.phm-side{position:absolute;margin:0;transform:translate3d(70px,0,0) rotate(2deg)}',
-    '.phm-card.phm-side.phm-left{transform:translate3d(-70px,0,0) rotate(-2deg)}',
+    // grid-column : dans un thème en grille (gh-canvas), une carte absolue se repère sinon sur la colonne du texte
+    '.phm-card.phm-side{position:absolute;margin:0;grid-column:1/-1!important;transform:translate3d(40px,0,0) rotate(2deg)}',
+    '.phm-card.phm-side.phm-left{transform:translate3d(-40px,0,0) rotate(-2deg)}',
     '.phm-card.phm-flow{margin:1.3em 0}',
     '.phm-card.phm-in{opacity:1;transform:none}',
     '.phm-card.phm-alert{border-color:rgba(255,77,77,.32);border-left-color:var(--r);background:rgba(255,77,77,.06)}',
@@ -307,10 +308,10 @@
         cards.forEach(function (c) {
           var t = c.s.els[c.s.els.length - 1], r = t.getBoundingClientRect(), o = c.s.o;
           var right = W - r.right, left = r.left, side = o.side === 'left' ? 'left' : 'right';
-          if ((side === 'right' ? right : left) < 250) side = side === 'right' ? 'left' : 'right';
+          if ((side === 'right' ? right : left) < 300) side = side === 'right' ? 'left' : 'right';
           var room = side === 'right' ? right : left;
-          if (room >= 250) {
-            var cw = Math.min(260, room - 48);
+          if (room >= 300) {
+            var cw = Math.min(260, room - 92);   // 28 de marge + 40 de course d'entrée + 24 de bord
             c.el.classList.remove('phm-flow'); c.el.classList.add('phm-side'); c.el.classList.toggle('phm-left', side === 'left');
             if (c.el.parentNode !== root) root.appendChild(c.el);
             c.el.style.width = cw + 'px';
