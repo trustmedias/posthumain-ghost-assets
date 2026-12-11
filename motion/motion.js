@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.3.1', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.3.2', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -134,8 +134,11 @@
     '.phm-cap{letter-spacing:.09em;text-transform:uppercase;opacity:.6;font-size:11px}',
     'html.white-mode body .phm-fig,html.white-mode body .phm-fig *{background-color:transparent!important}',
     // intertitres numérotés + barre de lecture
-    '.phm-h:before{content:attr(data-phm-n);display:block;font:700 12px/1 "Fira Mono",Menlo,Consolas,monospace;letter-spacing:.16em;color:#00ff77;margin-bottom:12px;opacity:0;transform:translate3d(-16px,0,0);transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1)}',
-    '.phm-h:after{content:"";display:block;width:64px;height:2px;margin-top:14px;background:#00ff77;transform-origin:0 50%;transform:scaleX(0);transition:transform .9s cubic-bezier(.2,.8,.2,1) .15s}',
+    // Numéro et filet posés EN ABSOLU dans les marges de l'intertitre : en bloc, ils ajoutaient ~40 px à chaque intertitre au moment
+    // où le moteur démarre, donc un décalage de toute la page pour un lecteur déjà descendu (CLS mesuré le 11/12/2026).
+    '.phm-h{position:relative}',
+    '.phm-h:before{content:attr(data-phm-n);position:absolute;left:0;bottom:100%;margin-bottom:10px;font:700 12px/1 "Fira Mono",Menlo,Consolas,monospace;letter-spacing:.16em;color:#00ff77;opacity:0;transform:translate3d(-16px,0,0);transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1)}',
+    '.phm-h:after{content:"";position:absolute;left:0;top:100%;margin-top:9px;width:64px;height:2px;background:#00ff77;transform-origin:0 50%;transform:scaleX(0);transition:transform .9s cubic-bezier(.2,.8,.2,1) .15s}',
     '.phm-h.phm-in:before{opacity:1;transform:none}',
     '.phm-h.phm-in:after{transform:scaleX(1)}',
     'html.white-mode .phm-h:before{color:#00843d}html.white-mode .phm-h:after{background:#00a34c}',
@@ -375,7 +378,12 @@
           // bloc de hauteur fixe posé sous le passage : la scène s'anime alors selon la position de ce bloc
           figure: function (hgt) {
             var f = d.createElement('div'); f.className = 'phm phm-fig'; f.setAttribute('aria-hidden', 'true'); f.style.height = hgt + 'px';
-            var last = els[els.length - 1]; last.parentNode.insertBefore(f, last.nextSibling); s.els = [f]; s.fig = f; return f;
+            var last = els[els.length - 1];
+            // Core Web Vitals : un bloc ne s'insère dans le texte que SOUS l'écran du lecteur. Dans l'écran ou au-dessus (lecteur déjà
+            // descendu : rechargement, retour en arrière, défilement avant la fin du chargement), la figure est abandonnée pour cette
+            // lecture : mieux vaut une figure en moins qu'une page qui saute.
+            if (!sous(last)) { s.skip = true; return f; }
+            last.parentNode.insertBefore(f, last.nextSibling); s.els = [f]; s.fig = f; return f;
           }
         };
         try {
@@ -390,6 +398,8 @@
       var prog = null;
       if (conf.progress) { prog = d.createElement('div'); prog.id = 'phm-prog'; prog.setAttribute('aria-hidden', 'true'); d.body.appendChild(prog); }
 
+      // vrai si ce qui suit e commence sous l'écran : y insérer un bloc ne déplace rien de visible
+      function sous(e) { return e.getBoundingClientRect().bottom > w.innerHeight; }
       // placement des cartes : marge si la place existe, sinon sous le paragraphe
       function layout() {
         var W = d.documentElement.clientWidth, rr = root.getBoundingClientRect();
@@ -408,7 +418,8 @@
           } else {
             c.el.classList.remove('phm-side', 'phm-left'); c.el.classList.add('phm-flow');
             c.el.style.width = ''; c.el.style.top = ''; c.el.style.left = '';
-            if (t.nextElementSibling !== c.el) t.parentNode.insertBefore(c.el, t.nextSibling);
+            // même règle que les figures : jamais d'insertion dans l'écran du lecteur ni au-dessus (la carte attend, ou est abandonnée)
+            if (t.nextElementSibling !== c.el) { if (r.bottom > w.innerHeight) t.parentNode.insertBefore(c.el, t.nextSibling); else if (c.el.parentNode) c.el.parentNode.removeChild(c.el); }
           }
         });
       }

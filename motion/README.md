@@ -147,3 +147,15 @@ du Writinglab la pose tout seul, à partir d'une carte de chiffre de la partie p
 `motion-sync` lit les fichiers au commit en tête de `main` (et non à l'adresse « main », en cache 5 minutes chez GitHub) et rend
 `version`. Le bucket sert chaque fichier avec 5 minutes de cache : pour que les lecteurs reçoivent tout de suite un pack modifié,
 changer la balise de configuration de l'article en `pack="scenes.js?v=<version>"`.
+
+## Core Web Vitals (1.3.2)
+
+Mesuré le 11/12/2026 (Chrome, 390 px et 1440 px, lecteur en haut de page ou déjà descendu) : CLS 0 au chargement.
+
+- Tout ce qui s'anime est en `transform` / `opacity`, sur une couche fixe derrière le texte : aucun effet sur la mise en page.
+- Un bloc (figure, carte sous le paragraphe sur téléphone, carte verrouillée) ne s'insère dans le texte que SOUS l'écran du lecteur.
+  Dans l'écran ou au-dessus, il est abandonné pour cette lecture. Avant cette règle, un lecteur déjà descendu (rechargement, retour
+  en arrière) subissait un CLS de 0,26 à 0,72.
+- Numéro et filet des intertitres en absolu dans leurs marges (ils n'ajoutent aucune hauteur).
+- Dans une figure, préférer `transform` à `width` / `left` : ces derniers comptent comme un (minuscule) décalage.
+- Le texte de l'article reste dans le HTML servi par Ghost, intact : rien n'est caché ni ajouté pour les moteurs.
