@@ -19,7 +19,9 @@
     '.phm-ow i{position:absolute;left:-3%;right:-3%;top:50%;border-top:.085em solid var(--r);transform-origin:0 50%;transform:scaleX(var(--k,0))}',
     // barre rouge adoucie le 11/12/2026 (Jonathan : le mot est assez estompé, mais la barre ressort trop) : de .4 à .22
     '.phm-ow i{opacity:.22}',
-    '@media (max-width:700px){.phm-ow b{opacity:calc(.085 - var(--k,0)*.06)}.phm-ow i{opacity:.17}}',
+    // Téléphone et tablette tenue droite : pas de marges, les mots passent SOUS le texte, dont le voile en cache déjà les quatre
+    // cinquièmes. Ils y sont donc nettement plus marqués qu'à l'ordinateur (Jonathan, 11/12/2026 : à .085 on ne les voyait plus).
+    '@media (max-width:700px),(max-width:1100px) and (orientation:portrait){.phm-ow b{opacity:calc(.34 - var(--k,0)*.22)}.phm-ow i{opacity:.5}}',
     '.phm-fl span{position:absolute;left:50%;top:0;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;font-size:clamp(30px,9.4vw,150px);line-height:1;opacity:.075;will-change:transform,letter-spacing}',
     '@media (max-width:700px){.phm-fl span{opacity:.055}}',
     // ascenseur (2e version) : --w = largeur de la cabine, --c = sa couleur du moment
