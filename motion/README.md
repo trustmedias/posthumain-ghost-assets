@@ -124,3 +124,11 @@ Un article premium animé doit vendre l'abonnement, jamais le gêner :
 `<div class="ph-motion" data-motion='[motion card kind=stat value="-5" unit="%"]' style="display:none"></div>` vaut la même balise
 écrite en texte. C'est la forme posée par le bouton « ✨ Motion » du Writinglab (fonction `wl-motion`) : un div vide ne laisse aucun
 texte dans l'extrait automatique de Ghost, le flux RSS ou la recherche.
+
+## Carte verrouillée avant le paywall (1.3.0)
+
+`[motion lock unit="%" title="Salariés surveillés" label="Part de ceux qui se disent stressés"]` pose, sous le paragraphe visé, une
+carte « 🔒 Chiffre réservé aux abonnés » : un masque à la place de la valeur, ce que le chiffre mesure, puis « La suite de cette
+expérience interactive est réservée aux abonnés → ». **La valeur n'est jamais dans la balise ni dans la page** (un chiffre flouté se
+lirait dans le code). Affichée seulement au lecteur qui voit le paywall ; un clic vaut un clic sur le bouton du paywall. Le bouton
+du Writinglab la pose tout seul, à partir d'une carte de chiffre de la partie payante dont le titre et la légende sont sans chiffre.
