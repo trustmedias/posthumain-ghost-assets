@@ -1,0 +1,82 @@
+# Posthumain Motion — articles animés au défilement
+
+Un article s'anime s'il porte le **tag interne `#motion`** et contient des **balises `[motion …]`**.
+Sans le tag, sans balise, sur un vieux téléphone ou en lecture « mouvement réduit », l'article se lit normalement.
+
+## Les pièces
+
+| Quoi | Où |
+|---|---|
+| Moteur + effets de base | `motion/motion.js` (ce dépôt, servi par jsDelivr, épinglé par commit) |
+| Pack d'un article (scènes sur mesure, images) | source : `motion/articles/<slug>/` ; servi par le bucket Supabase public `motion/<slug>/` |
+| Recopie du pack vers le bucket | fonction Supabase `motion-sync` (POST `{ "slug": "…" }`, lit la branche **main** uniquement) |
+
+## Écrire une balise
+
+Dans Ghost, une **carte HTML** juste avant le paragraphe visé :
+
+```html
+<div class="ph-motion" style="display:none">[motion card kind=stat value="-27" unit="%" title="Nvidia" label="en un mois"]</div>
+```
+
+- La balise s'applique au paragraphe qui suit. `span=3` : aux 3 éléments suivants. `until=h2` : jusqu'au prochain intertitre.
+- Plusieurs balises peuvent viser le même paragraphe (les mettre à la suite).
+- Mettre ces cartes en « web seulement » ; le `display:none` les cache de toute façon dans les mails.
+- Mode rapide : un paragraphe ordinaire contenant seulement `[motion …]` marche aussi, mais il se voit dans les mails et sans JavaScript.
+
+En tête d'article, une balise de réglage (facultative) :
+
+```html
+<div class="ph-motion" style="display:none">[motion-config slug=mon-article pack=scenes.js]</div>
+```
+
+`slug` : dossier du pack (par défaut, le slug de l'URL). `pack` : fichier JS de scènes sur mesure à charger. `base` : autre adresse de pack.
+
+## Effets de base
+
+| Balise | Effet | Options |
+|---|---|---|
+| `fade` | le paragraphe apparaît en glissant | `dir=up\|left\|right` |
+| `evaporate` | le texte se condense à l'arrivée, s'évapore en sortant, revient si on remonte | |
+| `words` | les mots s'allument au fil de la lecture | |
+| `strike` | des mots sont barrés un à un | `words="mot 1\|mot 2"` |
+| `card` | carte qui entre par la marge (ordinateur) ou sous le paragraphe (téléphone) | `kind=stat value= unit=` · `kind=bar a= b= la= lb=` · `kind=dots on= of=` · `kind=image img=` ; `title=` `label=` `tone=alert` `side=left` |
+| `backdrop` | image de fond plein écran pendant le passage | `img=` `veil=0.62` `span=` |
+| `float` | image qui flotte derrière le texte | `img=` `x=` `y=` `size=` `speed=` `rot=` `opacity=` |
+| `focus` | tout s'efface autour du paragraphe | |
+
+`img=` : nom de fichier du pack (bucket) ou adresse complète.
+
+## Scène sur mesure (pack)
+
+`motion/articles/<slug>/scenes.js` :
+
+```js
+PHMotion.register('maScene', function (scene, api) {
+  var el = api.h('<div style="left:0;top:0;width:100%;height:100%">…</div>'); // posé dans le fond fixe
+  return {
+    solo: el,                       // fond : le moteur l'affiche seul, quand le passage est au milieu de l'écran
+    enter: function () {}, leave: function () {},
+    update: function (p, m) {}      // p : 0 → 1 pendant la traversée de l'écran ; m.read, m.center, m.vh
+  };
+});
+```
+
+Puis `[motion maScene span=2]` dans l'article. Lister les fichiers dans `manifest.json`
+(`"scenes.js"`, ou `{ "name": "photo.webp", "url": "https://…" }` pour une image à aller chercher), fusionner sur main, lancer `motion-sync`.
+
+## Garde-fous
+
+- Pas d'animation si : `prefers-reduced-motion`, économie de données, moins de 3 Go de mémoire ou de 4 cœurs déclarés, iOS < 15.
+- `?motion=off` coupe tout ; `?motion=on` force (essais).
+- Aucune insertion au-dessus du lecteur : les cartes sont posées au chargement, les fonds sont fixes (pas de CLS).
+- Une erreur dans une scène remet tout le texte en clair (classe `phm-fail`).
+- Mode clair (`html.white-mode`) : couleurs prévues, à vérifier à l'œil sur chaque nouvel effet.
+
+## Mise en service sur le site
+
+Une ligne dans le Code injection (footer), épinglée par commit complet, après sauvegarde dans `site_sauvegardes` :
+
+```html
+<script>if(document.body.classList.contains('tag-hash-motion')){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@<COMMIT>/motion/motion.js';s.defer=true;document.head.appendChild(s)}</script>
+```
