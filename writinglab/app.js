@@ -2217,7 +2217,16 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function mbZ(d) { var pz = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(d).forEach(function (x) { pz[x.type] = x.value; });
     return { y: +pz.year, m: +pz.month, d: +pz.day, hm: parseInt(pz.hour, 10) * 60 + parseInt(pz.minute, 10), wd: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(pz.weekday) + 1 }; }
   // Premium pas encore à publier : renvoie le jour de sa publication (« dimanche 20 décembre »), sinon '' (actu, ou premium à publier).
+  // Enquête du public (URL https://posthumain.com/vote, 11/12/2026) : un jeudi, jamais le 1er jeudi du mois (best-of), au batch de 18 h 30.
+  function mbVote(x) { return !!x && x.type === 'premium' && String(x.url || '').indexOf('https://posthumain.com/vote') === 0; }
   function mbDu(x) {
+    var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    if (mbVote(x)) {
+      var z = mbZ(new Date()); if (z.wd === 4 && z.d > 7) return '';
+      var j = new Date(Date.UTC(z.y, z.m - 1, z.d));
+      do { j.setUTCDate(j.getUTCDate() + 1); } while (j.getUTCDay() !== 4 || j.getUTCDate() <= 7);
+      return 'jeudi ' + j.getUTCDate() + ' ' + MOIS[j.getUTCMonth()];
+    }
     if (!x || x.type !== 'premium' || !x.cree) return '';
     var c = mbZ(new Date(x.cree)), n = mbZ(new Date()), add = ((7 - c.wd) % 7) || 7;
     var du = new Date(Date.UTC(c.y, c.m - 1, c.d + add)), k = function (y, m, d, hm) { return ((y * 100 + m) * 100 + d) * 10000 + hm; };
@@ -2229,7 +2238,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     return hm < lot ? 'avant' : hm < 21 * 60 ? 'attente' : hm < 21 * 60 + 5 ? 'verrou' : 'tard';
   }
   function mbQuand(x) {
-    var du = mbDu(x); if (du) return 'part le ' + du + ' à 9 h';
+    var du = mbDu(x); if (du) return 'part le ' + du + (mbVote(x) ? ' au batch de 18 h 30' : ' à 9 h');
     var p = mbSoir(), dim = mbZ(new Date()).wd === 7;
     return p === 'avant' ? (dim ? 'publié au passage de 9 h' : 'publié au batch de 18 h 30') : p === 'attente' ? 'publication automatique à 21 h' : p === 'verrou' ? 'publication de 21 h en cours' : 'publié au prochain batch';
   }
@@ -6398,7 +6407,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         break;
       case 'mb-approuver':
         var b11 = ((S.marbre || {}).brouillons || []).filter(function (x) { return x.id === id; })[0], ck11 = S.clicking;
-        confirmer('Approuver ce brouillon ?\n\n' + (b11 ? '« ' + ((b11.post || {}).titre || b11.titre) + ' »\n\n' : '') + (mbDu(b11) ? 'Enquête premium : elle part par email le ' + mbDu(b11) + ' à 9 h (le premium de la semaine ne part que le dimanche). Rien à faire d’ici là.' : mbSoir() === 'avant' ? 'Il sera publié au batch du soir (18 h 30), comme avec le lien Approuver de Telegram.' : mbSoir() === 'tard' ? 'Il est plus de 21 h : il attendra le prochain batch de 18 h 30, sauf si vous cliquez ensuite « 🚀 Publier maintenant ».' : 'Le batch de 18 h 30 est passé : il sera publié automatiquement à 21 h, ou tout de suite avec « 🚀 Publier maintenant ».')).then(function (ok) { if (!ok) return; S.clicking = ck11;
+        confirmer('Approuver ce brouillon ?\n\n' + (b11 ? '« ' + ((b11.post || {}).titre || b11.titre) + ' »\n\n' : '') + (mbDu(b11) ? (mbVote(b11) ? 'Enquête du public : elle part par email le ' + mbDu(b11) + ' au batch de 18 h 30 (un jeudi, jamais le 1er du mois). Rien à faire d’ici là.' : 'Enquête premium : elle part par email le ' + mbDu(b11) + ' à 9 h (le premium de la semaine ne part que le dimanche). Rien à faire d’ici là.') : mbSoir() === 'avant' ? 'Il sera publié au batch du soir (18 h 30), comme avec le lien Approuver de Telegram.' : mbSoir() === 'tard' ? 'Il est plus de 21 h : il attendra le prochain batch de 18 h 30, sauf si vous cliquez ensuite « 🚀 Publier maintenant ».' : 'Le batch de 18 h 30 est passé : il sera publié automatiquement à 21 h, ou tout de suite avec « 🚀 Publier maintenant ».')).then(function (ok) { if (!ok) return; S.clicking = ck11;
           radarApi({ action: 'approuver', id: id }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; } toast('✅ Approuvé : ' + mbQuand(b11) + '.'); chargerMarbre(); });
         });
         break;
