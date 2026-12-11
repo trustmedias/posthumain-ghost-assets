@@ -696,9 +696,14 @@
     } catch (err) { return 0; }
   }
 
-  // Dissolution (idée de Jonathan, 11/12/2026) : le paragraphe se lit normalement ; quand il arrive tout en haut de l'écran, sur le
-  // point de sortir, ses lettres partent en poussière, ligne après ligne. Si on remonte, il se reforme. Ce qu'on a mis des années à
-  // apprendre s'évapore sous les yeux du lecteur. Lié au défilement, sans minuterie : rien ne se dissout tant qu'on lit.
+  // Dissolution (idée de Jonathan, 11/12/2026) : le paragraphe se lit normalement ; quand il arrive dans le haut de l'écran, ses
+  // lettres partent en poussière, ligne après ligne. Si on remonte, il se reforme. Ce qu'on a mis des années à apprendre s'évapore
+  // sous les yeux du lecteur. Lié au défilement, sans minuterie : rien ne se dissout tant qu'on lit.
+  // Zone de dissolution (11/12/2026, Jonathan : « il se dissout alors qu'il est tout en haut, il faudrait un peu avant ») : une ligne
+  // commence à partir vers le quart haut de l'écran et a disparu à 8 % du haut (avant : de 15 % au bord).
+  // avec=focus : le paragraphe accompagne la mise en avant du dernier paragraphe (Jonathan : « il se dissolvait dans le noir, on ne
+  // le voyait jamais »). Il reste allumé tant que la page est estompée, et se dissout de haut en bas dès qu'on descend un peu,
+  // où qu'il soit dans l'écran ; il a fini avant que la page se rallume.
   M.register('dissolution', function (s, api) {
     var P = [];
     s.els.forEach(function (el) {
@@ -709,7 +714,7 @@
       P.push({ el: el, w: w, k: [], off: null, h: -1, etat: 0 });
     });
     if (!P.length) return {};
-    var cle = '', Y0 = 0, Y1 = 0;
+    var cle = '', Y0 = 0, Y1 = 0, avec = s.o.avec === 'focus', ft = null;
     function grain(l) {
       var dd = alea(0, 0.42);
       l.style.setProperty('--d', dd.toFixed(2)); l.style.setProperty('--g', (1 / (1 - dd)).toFixed(2));
@@ -720,18 +725,27 @@
       always: true,
       update: function (p, m) {
         var c = window.innerWidth + 'x' + m.vh;
-        if (c !== cle) { cle = c; Y1 = bandeau() + 10; Y0 = Y1 + Math.max(92, m.vh * 0.15); P.forEach(function (o) { o.off = null; }); }
+        if (c !== cle) { cle = c; Y1 = bandeau() + Math.max(10, m.vh * 0.08); Y0 = Y1 + Math.max(120, m.vh * 0.19); P.forEach(function (o) { o.off = null; }); }
+        var g = 0;
+        if (avec) {
+          ft = ft || api.root.querySelector('.phm-ft');
+          if (ft) g = api.clamp((m.vh * 0.72 - ft.getBoundingClientRect().top) / (m.vh * 0.18));
+          var lit = api.root.classList.contains('phm-focus');
+          if (lit !== s._lit) { s._lit = lit; P.forEach(function (o) { o.el.classList.toggle('phm-fs', lit); }); }
+        }
         P.forEach(function (o) {
           var r = o.el.getBoundingClientRect(), i, n = o.w.length;
           // loin sous la ligne : tout est intact ; loin au-dessus : tout est parti. On ne recalcule rien.
-          if (r.top > Y0 + 30) { if (o.etat !== 1) { o.etat = 1; for (i = 0; i < n; i++) { eteins(o.w[i]); o.w[i].classList.remove('off'); o.k[i] = 0; } } return; }
+          if (r.top > Y0 + 30 && g <= 0) { if (o.etat !== 1) { o.etat = 1; for (i = 0; i < n; i++) { eteins(o.w[i]); o.w[i].classList.remove('off'); o.k[i] = 0; } } return; }
           if (r.bottom < Y1 - 40) { if (o.etat !== 2) { o.etat = 2; for (i = 0; i < n; i++) { eteins(o.w[i]); o.w[i].classList.add('off'); o.k[i] = 1; } } return; }
           o.etat = 0;
           var hh = Math.round(r.height);
           if (!o.off || o.h !== hh) { o.h = hh; o.off = o.w.map(function (x) { return x.offsetTop; }); }
           var nk = [], ch = [];
           for (i = 0; i < n; i++) {
-            var w = o.w[i], k = Math.round(api.clamp((Y0 - w._j - (r.top + o.off[i])) / (Y0 - w._j - Y1)) * 40) / 40;
+            var w = o.w[i], k = api.clamp((Y0 - w._j - (r.top + o.off[i])) / (Y0 - w._j - Y1));
+            if (g > 0) k = Math.max(k, api.clamp((g * (hh + 90) - o.off[i] - w._j) / 70));
+            k = Math.round(k * 40) / 40;
             nk[i] = k; if (k !== o.k[i]) ch.push(i);
           }
           // toutes les mesures d'abord, toutes les écritures ensuite
