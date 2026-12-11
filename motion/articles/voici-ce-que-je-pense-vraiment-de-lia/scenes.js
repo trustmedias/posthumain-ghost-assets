@@ -198,18 +198,19 @@
   // à voir, bizarre »). Ici, uniquement le tunnel, et rien au bout : un tunnel de machine, fait de voûtes en fil de fer reliées par
   // des nœuds comme un réseau, où des impulsions de données filent le long des parois. On avance en lisant, et au fond il n'y a pas
   // de lumière : le noir grandit et avale le tunnel, voûte après voûte. Des traits seulement, nets à toutes les tailles.
+  // Traits adoucis d'un bon tiers le 11/12/2026 (Jonathan : « ça perturbe trop la lecture »).
   M.register('tunnel', function (s, api) {
     var N = 14, arcs = '', i, ARC = 'M-1,1 L-1,-0.15 A1,1 0 0 1 1,-0.15 L1,1 Z';
     var Q = [[-1, 1], [1, 1], [-1, -0.15], [1, -0.15], [-0.71, -0.86], [0.71, -0.86], [0, -1.15]], fuites = '', flux = '', noeuds = '';
     Q.forEach(function (q, n) {
       var L = ' x1="0" y1="0" x2="' + (q[0] * 60) + '" y2="' + (q[1] * 60) + '" vector-effect="non-scaling-stroke" style="stroke:var(--a)"';
-      fuites += '<line' + L + ' stroke-width="1" stroke-opacity=".1"/>';
-      flux += '<line class="fx"' + L + ' stroke-width="1.8" stroke-linecap="round" stroke-opacity=".5" stroke-dasharray="' + (16 + n * 3) + ' ' + (130 + n * 37) + '"/>';
+      fuites += '<line' + L + ' stroke-width="1" stroke-opacity=".06"/>';
+      flux += '<line class="fx"' + L + ' stroke-width="1.6" stroke-linecap="round" stroke-opacity=".3" stroke-dasharray="' + (16 + n * 3) + ' ' + (130 + n * 37) + '"/>';
       // un nœud là où chaque ligne de fuite croise la voûte : trait de longueur nulle à bout rond, donc un point de taille fixe à l'écran
       // (un cercle grossirait avec la voûte et finirait en grosse pastille au premier plan)
-      noeuds += '<path d="M' + q[0] + ',' + q[1] + ' l0.0001,0" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-opacity=".7" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>';
+      noeuds += '<path d="M' + q[0] + ',' + q[1] + ' l0.0001,0" fill="none" stroke-width="4" stroke-linecap="round" stroke-opacity=".4" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>';
     });
-    for (i = 0; i < N; i++) arcs += '<g class="v"><path d="' + ARC + '" fill="none" stroke-width="1.2" stroke-opacity=".3" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>' + noeuds + '</g>';
+    for (i = 0; i < N; i++) arcs += '<g class="v"><path d="' + ARC + '" fill="none" stroke-width="1.2" stroke-opacity=".18" vector-effect="non-scaling-stroke" style="stroke:var(--a)"/>' + noeuds + '</g>';
     var el = api.h('<div class="phm-tn" style="left:0;top:0;width:100%;height:100%;--o:1">' +
       '<svg viewBox="-10 -10 20 20" preserveAspectRatio="xMidYMid slice" style="position:absolute;left:0;top:4%;width:100%;height:100%;overflow:visible">' + fuites + flux + arcs +
       // le fond : la même voûte, pleine, de la couleur de la page ; elle grandit et recouvre tout ce qui est derrière elle

@@ -13,6 +13,7 @@
    Quelle interview (01/12/2026) : rayon de l'article d'abord, puis tirage de Thompson sur les mesures (vus, clics, abonnements) de wl-portrait.
    Règles de placement (Jonathan, 28/11/2026) :
      - articles gratuits seulement : jamais sur un premium ni un actu premium, jamais sur une page ;
+     - jamais sur un article qui porte le tag interne #sans-encarts ;
      - après le sommaire (« Dans cet article : » + sa liste), au plus tôt après le 3e paragraphe qui le suit (MIN_PARAGRAPHES) ;
      - jamais à côté d'une image, d'un graphique, d'un titre, d'un autre encart, ni dans ou près des sources ;
      - deux encarts ne se touchent jamais : au moins ECART paragraphes de texte entre eux ;
@@ -125,6 +126,8 @@
   function go() {
     var B = document.body && document.body.classList;
     if (!B || !B.contains('post-template') || B.contains('tag-premium') || B.contains('tag-actu-premium')) return;
+    // Tag interne « #sans-encarts » sur l'article (11/12/2026, Jonathan) : aucun encart automatique, ni cadeau ni interview.
+    if (B.contains('tag-hash-sans-encarts') || B.contains('tag-hash-sans-encart')) return;
     var c = document.querySelector('.gh-content');
     if (!c || c.querySelector('.gh-post-upgrade-cta,[data-ph-teaser-full],[data-ph-teaser-cut],.kg-gated-block')) return;
     if (document.querySelector('#ph-offrir-encart,[data-ph-encart]')) return;
