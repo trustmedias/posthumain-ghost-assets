@@ -31,6 +31,20 @@ En tête d'article, une balise de réglage (facultative) :
 ```
 
 `slug` : dossier du pack (par défaut, le slug de l'URL). `pack` : fichier JS de scènes sur mesure à charger. `base` : autre adresse de pack.
+`titles=1` : numérote et souligne tous les intertitres. `progress=1` : barre de lecture en haut de l'écran.
+
+## Quand un effet se déclenche
+
+Un effet part quand le haut du paragraphe arrive à hauteur des yeux, pas dès qu'il entre dans l'écran.
+La ligne se règle par balise avec `at=` (0 = haut de l'écran, 1 = bas) :
+
+| Effet | Ligne par défaut |
+|---|---|
+| texte (`strike`, `words`), scènes sur mesure | 0.6 |
+| apparitions (`fade`, `evaporate`) | 0.72 – 0.74 |
+| fonds (`backdrop`, scènes `solo`) | 0.62 |
+| cartes et chiffres (`card`) | 0.58, mesuré sur le centre de la carte elle-même |
+| figures | 0.8 pour apparaître, puis animation liée au défilement autour du milieu de l'écran |
 
 ## Effets de base
 
@@ -44,6 +58,7 @@ En tête d'article, une balise de réglage (facultative) :
 | `backdrop` | image de fond plein écran pendant le passage | `img=` `veil=0.62` `span=` |
 | `float` | image qui flotte derrière le texte | `img=` `x=` `y=` `size=` `speed=` `rot=` `opacity=` |
 | `focus` | tout s'efface autour du paragraphe | |
+| `title` | numéro et filet qui se tracent sur un intertitre (automatique sur tous les `h2` avec `titles=1`) | |
 
 `img=` : nom de fichier du pack (bucket) ou adresse complète.
 
@@ -59,6 +74,16 @@ PHMotion.register('maScene', function (scene, api) {
     enter: function () {}, leave: function () {},
     update: function (p, m) {}      // p : 0 → 1 pendant la traversée de l'écran ; m.read, m.center, m.vh
   };
+});
+```
+
+Figure dans le fil du texte (bloc de hauteur fixe posé sous le paragraphe, réservé au chargement) :
+
+```js
+PHMotion.register('maFigure', function (scene, api) {
+  var f = api.figure(180);          // hauteur en px ; f est un <div> à remplir (HTML ou SVG)
+  f.innerHTML = '…';
+  return { update: function (p) {} }; // p suit la traversée de l'écran par la figure
 });
 ```
 

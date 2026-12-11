@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.0.1', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.1.0', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -45,7 +45,7 @@
     return { config: !!m[1], fx: o.fx || o.type || fx, o: o };
   }
   function isMarker(e) {
-    return e.classList.contains('ph-motion') || e.classList.contains('phm-card') || e.id === 'phm-stage' ||
+    return e.classList.contains('ph-motion') || e.classList.contains('phm-card') || e.classList.contains('phm-fig') || e.id === 'phm-stage' ||
       /^(SCRIPT|STYLE)$/.test(e.tagName) || (e.children.length === 1 && e.querySelector('.ph-motion') && !e.textContent.replace(/\[[^\]]*\]/g, '').trim());
   }
   function topChild(n, root) { while (n.parentElement && n.parentElement !== root) n = n.parentElement; return n; }
@@ -103,6 +103,19 @@
     'html.white-mode body .phm-bar i:first-child,html.white-mode body .phm-in .phm-dots i.phm-lit{background-color:#d92626!important}',
     'html.white-mode body .phm-bar i:last-child{background-color:#00a34c!important}',
     'html.white-mode body .phm-over{background-color:rgba(255,255,255,.88)!important}',
+    // figures posées dans le fil du texte
+    '.phm-fig{position:relative;box-sizing:border-box;margin:1.9em 0;color:var(--f);font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1.35;opacity:0;transform:translate3d(0,20px,0);transition:opacity .7s ease,transform .9s cubic-bezier(.2,.8,.2,1)}',
+    '.phm-fig.phm-in{opacity:1;transform:none}',
+    '.phm-fig svg{display:block;width:100%;height:100%;overflow:visible}',
+    '.phm-cap{letter-spacing:.09em;text-transform:uppercase;opacity:.6;font-size:11px}',
+    'html.white-mode body .phm-fig,html.white-mode body .phm-fig *{background-color:transparent!important}',
+    // intertitres numérotés + barre de lecture
+    '.phm-h:before{content:attr(data-phm-n);display:block;font:700 12px/1 "Fira Mono",Menlo,Consolas,monospace;letter-spacing:.16em;color:#00ff77;margin-bottom:12px;opacity:0;transform:translate3d(-16px,0,0);transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1)}',
+    '.phm-h:after{content:"";display:block;width:64px;height:2px;margin-top:14px;background:#00ff77;transform-origin:0 50%;transform:scaleX(0);transition:transform .9s cubic-bezier(.2,.8,.2,1) .15s}',
+    '.phm-h.phm-in:before{opacity:1;transform:none}',
+    '.phm-h.phm-in:after{transform:scaleX(1)}',
+    'html.white-mode .phm-h:before{color:#00843d}html.white-mode .phm-h:after{background:#00a34c}',
+    '#phm-prog{position:fixed;left:0;top:0;width:100%;height:3px;background:#00ff77;transform-origin:0 50%;transform:scaleX(0);z-index:9999;pointer-events:none}',
     // texte
     '.phm-fade{opacity:0;transform:translate3d(var(--dx,0),var(--dy,22px),0);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}',
     '.phm-fade.phm-in{opacity:1;transform:none}',
@@ -162,15 +175,15 @@
         if (s.o.dir === 'left') { e.style.setProperty('--dx', '-40px'); e.style.setProperty('--dy', '0px'); }
         if (s.o.dir === 'right') { e.style.setProperty('--dx', '40px'); e.style.setProperty('--dy', '0px'); }
       });
-      return { enter: function () { s.els.forEach(function (e) { e.classList.add('phm-in'); }); } };
+      return { line: 0.74, enter: function () { s.els.forEach(function (e) { e.classList.add('phm-in'); }); } };
     },
     // Le texte se condense à l'arrivée, s'évapore en sortant par le haut, revient si on remonte.
     evaporate: function (s) {
       s.els.forEach(function (e) { words(e); e.classList.add('phm-ev'); });
       return {
-        always: true,
+        always: true, line: 0.72,
         update: function (p, m) {
-          var inn = m.top < m.vh * 0.86, gone = m.bottom < m.vh * 0.2;
+          var inn = m.top < m.vh * m.line, gone = m.bottom < m.vh * 0.18;
           s.els.forEach(function (e) { e.classList.toggle('phm-in', inn); e.classList.toggle('phm-gone', gone); });
         }
       };
@@ -238,22 +251,34 @@
       if (o.label) h += '<div class="phm-l">' + esc(o.label) + '</div>';
       el.innerHTML = h;
       cards.push({ el: el, s: s });
+      var shown = false;
+      function show() {
+        shown = true; el.classList.add('phm-in');
+        if (done) return; done = true;
+        if (o.kind === 'bar') { var b = el.querySelectorAll('.phm-bar i'); b[0].style.flexBasis = o.a + '%'; b[1].style.flexBasis = o.b + '%'; }
+        else if (!o.kind || o.kind === 'stat') countUp(el.querySelector('.phm-v'), o.value, o.unit);
+      }
+      // Un chiffre ne part que lorsque la carte elle-même arrive à hauteur des yeux (at=0.58 par défaut).
       return {
-        enter: function () {
-          el.classList.add('phm-in');
-          if (done) return; done = true;
-          if (o.kind === 'bar') { var b = el.querySelectorAll('.phm-bar i'); b[0].style.flexBasis = o.a + '%'; b[1].style.flexBasis = o.b + '%'; }
-          else if (!o.kind || o.kind === 'stat') countUp(el.querySelector('.phm-v'), o.value, o.unit);
-        },
-        leave: function (dir) { if (dir < 0) el.classList.remove('phm-in'); }
+        always: true,
+        update: function (p, m) {
+          var r = el.getBoundingClientRect(), c = (r.top + r.bottom) / 2;
+          if (!shown && c < m.vh * (+o.at || 0.58) && r.bottom > 0) show();
+          else if (shown && r.top > m.vh * 0.96) { shown = false; el.classList.remove('phm-in'); }
+        }
       };
     },
     // Tout s'efface autour du paragraphe.
     focus: function (s, api) {
       api.root.classList.add('phm-dim');
       s.els.forEach(function (e) { e.classList.add('phm-ft'); });
-      return { always: true, update: function (p, m) { var on = m.center > 0.62; if (on !== s._f) { s._f = on; api.root.classList.toggle('phm-focus', on); } } };
+      return { always: true, update: function (p, m) { var on = m.center > 0.66; if (on !== s._f) { s._f = on; api.root.classList.toggle('phm-focus', on); } } };
     }
+  };
+  // Intertitre : numéro et filet qui se tracent (posé sur tous les h2 par [motion-config titles=1]).
+  BASE.title = function (s) {
+    var h = s.els[0]; h.classList.add('phm-h'); if (s.o.n) h.setAttribute('data-phm-n', s.o.n);
+    return { line: 0.78, enter: function () { h.classList.add('phm-in'); } };
   };
   for (var k in BASE) if (!API.fx[k]) API.fx[k] = BASE[k];
 
@@ -289,18 +314,30 @@
         var kids = root.children, at = r.o.at.trim();
         for (var i = 0; i < kids.length; i++) if (!isMarker(kids[i]) && kids[i].textContent.trim().indexOf(at) === 0) { marks.push({ start: kids[i], r: r }); break; }
       });
-      marks.forEach(function (mk) {
-        var factory = API.fx[mk.r.fx]; if (!factory) return;
-        var first = mk.start || topChild(mk.m, root).nextElementSibling;
-        var els = targetsFrom(first, mk.r.o); if (!els.length) return;
-        var s = { fx: mk.r.fx, o: mk.r.o, els: els, on: false };
+      function make(fx, o, els) {
+        var factory = API.fx[fx]; if (!factory || !els.length) return;
+        var s = { fx: fx, o: o, els: els, on: false };
         var api = {
           root: root, stage: stage, url: url, clamp: clamp,
           h: function (html) { var t = d.createElement('div'); t.innerHTML = html; var e = t.firstElementChild; stage.appendChild(e); return e; },
-          over: function (on) { els.forEach(function (e) { e.classList.add('phm', 'phm-pan'); e.classList.toggle('phm-over', on); }); }
+          over: function (on) { els.forEach(function (e) { e.classList.add('phm', 'phm-pan'); e.classList.toggle('phm-over', on); }); },
+          // bloc de hauteur fixe posé sous le passage : la scène s'anime alors selon la position de ce bloc
+          figure: function (hgt) {
+            var f = d.createElement('div'); f.className = 'phm phm-fig'; f.setAttribute('aria-hidden', 'true'); f.style.height = hgt + 'px';
+            var last = els[els.length - 1]; last.parentNode.insertBefore(f, last.nextSibling); s.els = [f]; s.fig = f; return f;
+          }
         };
-        try { s.h = factory(s, api) || {}; s._over = api.over; scenes.push(s); } catch (err) { /* une scène ratée ne bloque pas les autres */ }
-      });
+        try {
+          s.h = factory(s, api) || {}; s._over = api.over;
+          // ligne de déclenchement : où le haut du passage doit arriver dans l'écran (0 = haut, 1 = bas)
+          s.line = +o.at || s.h.line || (s.fig ? 0.8 : 0.6);
+          scenes.push(s);
+        } catch (err) { /* une scène ratée ne bloque pas les autres */ }
+      }
+      marks.forEach(function (mk) { make(mk.r.fx, mk.r.o, targetsFrom(mk.start || topChild(mk.m, root).nextElementSibling, mk.r.o)); });
+      if (conf.titles) [].forEach.call(root.querySelectorAll('h2'), function (h, i) { make('title', { n: (i < 9 ? '0' : '') + (i + 1) }, [h]); });
+      var prog = null;
+      if (conf.progress) { prog = d.createElement('div'); prog.id = 'phm-prog'; prog.setAttribute('aria-hidden', 'true'); d.body.appendChild(prog); }
 
       // placement des cartes : marge si la place existe, sinon sous le paragraphe
       function layout() {
@@ -330,20 +367,22 @@
       function frame() {
         ticking = false; if (dead) return;
         try {
-          var vh = w.innerHeight, i, s;
+          var vh = w.innerHeight, i, s, rr = prog && root.getBoundingClientRect();
+          if (prog) prog.style.transform = 'scaleX(' + clamp((vh * 0.5 - rr.top) / rr.height).toFixed(4) + ')';
           for (i = 0; i < scenes.length; i++) { s = scenes[i]; s._t = s.els[0].getBoundingClientRect().top; s._b = s.els[s.els.length - 1].getBoundingClientRect().bottom; }
           for (i = 0; i < scenes.length; i++) {
             s = scenes[i];
             var hgt = s._b - s._t, p = clamp((vh - s._t) / (vh + hgt));
-            var m = { vh: vh, top: s._t, bottom: s._b, read: clamp((vh * 0.82 - s._t) / (vh * 0.45 + hgt)), center: 1 - Math.min(1, Math.abs((s._t + s._b) / 2 - vh / 2) / (vh * 0.5 + hgt / 2)) };
+            var line = s.line;
+            var m = { vh: vh, top: s._t, bottom: s._b, line: line, read: clamp((vh * line - s._t) / (vh * 0.42 + hgt)), center: 1 - Math.min(1, Math.abs((s._t + s._b) / 2 - vh / 2) / (vh * 0.5 + hgt / 2)) };
             var near = s._b > -vh && s._t < vh * 2;
             // une scène de fond (solo) ne s'allume que quand son passage occupe le milieu de l'écran
-            var on = s.h.solo ? (s._t < vh * 0.7 && s._b > vh * 0.32) : (s._t < vh * 0.84 && s._b > vh * 0.12);
+            var on = s.h.solo ? (s._t < vh * (+s.o.at || 0.62) && s._b > vh * 0.3) : (s._t < vh * line && s._b > vh * 0.1);
             s._c = m.center;
             if (near && s.h.near) s.h.near();
-            if (on && !s.on) { s.on = true; if (s.h.enter) s.h.enter(); }
+            if (on && !s.on) { s.on = true; if (s.fig) s.fig.classList.add('phm-in'); if (s.h.enter) s.h.enter(); }
             if ((on || (s.h.always && near)) && s.h.update) s.h.update(p, m);
-            if (!on && s.on) { s.on = false; if (s.h.leave) s.h.leave(s._t >= vh * 0.84 ? -1 : 1); }
+            if (!on && s.on) { s.on = false; if (s.h.leave) s.h.leave(s._t >= vh * line ? -1 : 1); }
           }
           // une seule scène de fond visible à la fois : celle qui est la plus au centre
           var best = null;
