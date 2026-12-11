@@ -17,7 +17,17 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ erreur: "POST attendu" }, 405);
   const { slug } = await req.json().catch(() => ({}));
   if (!/^[a-z0-9-]{1,120}$/.test(slug || "")) return json({ erreur: "slug invalide" }, 400);
-  const base = `https://raw.githubusercontent.com/${REPO}/main/motion/articles/${slug}/`;
+  // raw.githubusercontent.com/…/main/… garde l'ancien fichier en cache environ 5 minutes après une fusion : une synchro lancée
+  // juste après recopiait l'ancien pack (11/12/2026, le tunnel refait n'apparaissait pas). On demande donc à GitHub le commit en
+  // tête de main, puis on lit les fichiers À CE COMMIT (adresse figée, jamais périmée). La source reste main et seulement main ;
+  // si GitHub ne répond pas, on retombe sur l'adresse « main ».
+  let ref = "main";
+  try {
+    const t = await fetch(`https://api.github.com/repos/${REPO}/commits/main`, { headers: { Accept: "application/vnd.github.sha", "User-Agent": "posthumain-motion-sync" }, signal: AbortSignal.timeout(8000) });
+    const sha = t.ok ? (await t.text()).trim() : "";
+    if (/^[0-9a-f]{40}$/.test(sha)) ref = sha;
+  } catch (_) { /* repli sur main */ }
+  const base = `https://raw.githubusercontent.com/${REPO}/${ref}/motion/articles/${slug}/`;
   const man = await fetch(base + "manifest.json", { cache: "no-store" });
   if (!man.ok) return json({ erreur: "manifest introuvable sur main", statut: man.status }, 404);
   const { files = [] } = await man.json();
@@ -39,5 +49,6 @@ Deno.serve(async (req: Request) => {
     const { error } = await sb.storage.from("motion").upload(`${slug}/${name}`, buf, { contentType: type, upsert: true, cacheControl: "300" });
     fichiers.push({ name, octets: buf.length, erreur: error?.message });
   }
-  return json({ slug, fichiers });
+  // version : à mettre dans la balise de configuration (pack="scenes.js?v=<version>") pour que les lecteurs reçoivent tout de suite le nouveau pack
+  return json({ slug, version: ref.slice(0, 7), fichiers });
 });

@@ -141,3 +141,9 @@ du Writinglab la pose tout seul, à partir d'une carte de chiffre de la partie p
 - Dans un pack : couleurs `var(--a)` / `var(--r)` (adaptées au mode clair), jamais de couleur de fond dans la scène (le mode clair du
   site les efface : traits et bordures seulement), et toute image qui tourne ou flotte est à fond TRANSPARENT (WebP ou PNG). Pas de
   `mask-mode:luminance` : Safari ne le connaît pas et montre le fond de l'image.
+
+## Publier un pack sans attendre le cache
+
+`motion-sync` lit les fichiers au commit en tête de `main` (et non à l'adresse « main », en cache 5 minutes chez GitHub) et rend
+`version`. Le bucket sert chaque fichier avec 5 minutes de cache : pour que les lecteurs reçoivent tout de suite un pack modifié,
+changer la balise de configuration de l'article en `pack="scenes.js?v=<version>"`.
