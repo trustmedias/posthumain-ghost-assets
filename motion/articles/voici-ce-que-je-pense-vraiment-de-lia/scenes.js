@@ -79,7 +79,10 @@
     '.phm-tx{position:relative}',
     '.phm-dv{display:inline-block;position:relative}',
     '.phm-dv.phm-dp{display:inline}',
-    '.phm-dv.on{white-space:nowrap}',
+    '.phm-dg{position:absolute;left:0;top:0;white-space:nowrap;display:none;pointer-events:none;-webkit-user-select:none;user-select:none}',
+    '.phm-dv.on>.phm-dg{display:block}',
+    '.phm-dv.on>.phm-do{visibility:hidden}',
+    'html.white-mode body .phm-tx .phm-dg{background-color:transparent!important}',
     '.phm-dl{--q:clamp(0,calc((var(--k,0) - var(--d,0))*var(--g,1)),1)}',
     // dissolution : chaque lettre part en poussière vers le haut, avec quelques grains verts
     '.phm-dis .phm-dv.on .phm-dl{display:inline-block;transform:translate(calc(var(--x)*var(--q)),calc(var(--y)*var(--q))) rotate(calc(var(--rt)*var(--q))) scale(calc(1 - var(--q)*.45));opacity:calc(1 - var(--q)*1.25)}',
@@ -94,6 +97,8 @@
     '.phm-sl{background-image:linear-gradient(rgba(0,255,119,.34),rgba(0,255,119,.34));background-repeat:no-repeat;background-position:0 88%;background-size:calc(var(--p,0)*100%) .52em}',
     'html.white-mode body .phm-tx .phm-sl{background-color:transparent!important;background-image:linear-gradient(rgba(0,163,76,.3),rgba(0,163,76,.3))!important;background-repeat:no-repeat!important;background-position:0 88%!important;background-size:calc(var(--p,0)*100%) .52em!important}',
     '.phm-fail .phm-dv,.phm-fail .phm-dl{opacity:1!important;transform:none!important}',
+    '.phm-fail .phm-do{visibility:visible!important}',
+    '.phm-fail .phm-dg{display:none!important}',
     // mise en avant du dernier paragraphe : ce qui le suit (le mot de la fin) se rallume dès qu'il entre vraiment dans l'écran
     '.phm-dim.phm-focus>.phm-fs.phm-fs{opacity:1}'
   ].join('');
@@ -298,12 +303,15 @@
     };
   });
 
-  // Mise en avant du dernier paragraphe (« j'ai peur ») : remplace l'effet focus du moteur pour cet article (11/12/2026, Jonathan :
-  // « ça prend trop de scroll pour que ça redonne de la luminosité au reste de la page, et l'encart de promo en bas n'apparaît pas »).
-  // Le moteur gardait tout estompé tant que le paragraphe n'était pas remonté bien au-dessus du milieu de l'écran : le mot de la fin
-  // traçait son cadre dans le noir. Ici : 1. le paragraphe qui suit se rallume seul dès qu'il est entré de 22 % dans l'écran ;
-  // 2. toute la page se rallume quand ce paragraphe atteint la ligne où son cadre commence (deux tiers de l'écran), ou quand le
-  // paragraphe mis en avant a passé le milieu de l'écran. Rien d'autre ne change (mêmes classes, même fondu).
+  // Mise en avant du dernier paragraphe (« j'ai peur ») : remplace l'effet focus du moteur pour cet article (11/12/2026).
+  // Trois retours de Jonathan le même soir, d'où ces seuils :
+  // 1. « l'encart de promo en bas n'apparaît pas » : le mot de la fin se rallume seul, un peu après le début de la mise en avant
+  //    (le moteur le laissait estompé pendant que son cadre se traçait) ;
+  // 2. « ça prend trop de scroll pour redonner de la luminosité » : la page se rallume quand le mot de la fin arrive au tiers haut
+  //    de l'écran, ou quand le paragraphe mis en avant sort par le haut ;
+  // 3. « il se met en évidence beaucoup trop tôt, on n'arrive pas à lire les deux paragraphes du dessus » : la mise en avant ne
+  //    commence que quand le paragraphe est monté à 40 % de l'écran (FOCUS_DEBUT), donc quand ceux du dessus ont été lus.
+  var FOCUS_DEBUT = 0.4;
   M.register('focus', function (s, api) {
     api.root.classList.add('phm-dim');
     s.els.forEach(function (e) { e.classList.add('phm-ft'); });
@@ -318,8 +326,8 @@
     return {
       always: true,
       update: function (p, m) {
-        var c = (m.top + m.bottom) / 2, on = m.top < m.vh * 0.72 && c > m.vh * 0.4, vu = false;
-        if (suite) { var t = suite.getBoundingClientRect().top; vu = t < m.vh * 0.78; if (t < m.vh * 0.66) on = false; }
+        var c = (m.top + m.bottom) / 2, on = m.top < m.vh * FOCUS_DEBUT && c > m.vh * 0.18, vu = false;
+        if (suite) { var t = suite.getBoundingClientRect().top; vu = t < m.vh * 0.85 && m.top < m.vh * (FOCUS_DEBUT - 0.08); if (t < m.vh * 0.32) on = false; }
         if (on !== s._f) { s._f = on; api.root.classList.toggle('phm-focus', on); }
         if (suite && vu !== s._v) { s._v = vu; suite.classList.toggle('phm-fs', vu); }
       }
@@ -638,7 +646,10 @@
       o.liste.forEach(function (t) {
         if (t.vide) return;
         if (t.sp) { frag.appendChild(d.createTextNode(t.t)); return; }
-        var sp = d.createElement('span'); sp.className = t.inl ? 'phm-dv phm-dp' : 'phm-dv'; sp.textContent = t.t; sp._p = !!t.inl; frag.appendChild(sp); out.push(sp);
+        var sp = d.createElement('span'); sp.className = t.inl ? 'phm-dv phm-dp' : 'phm-dv'; sp._p = !!t.inl; sp._t = t.t;
+        if (t.inl) sp.textContent = t.t;
+        else { var o2 = d.createElement('span'); o2.className = 'phm-do'; o2.textContent = t.t; sp.appendChild(o2); }
+        frag.appendChild(sp); out.push(sp);
       });
       o.node.parentNode.replaceChild(frag, o.node);
     });
@@ -658,17 +669,22 @@
     if (!m || !f.lastChild || f.lastChild.nodeType !== 3) return;
     f.lastChild.nodeValue += m[0]; nx.nodeValue = nx.nodeValue.slice(m[0].length);
   }
-  // Découpe un mot en lettres, au dernier moment (le mot est alors figé à sa largeur : les lettres en blocs perdent le crénage).
+  // Les lettres d'un mot, créées au dernier moment dans un calque posé PAR-DESSUS le mot, hors du flux (11/12/2026). Le mot lui-même
+  // (.phm-do) ne change jamais : il est seulement rendu invisible pendant que ses lettres bougent. Avant, les lettres remplaçaient
+  // le texte du mot et sa largeur était figée à la main : sur le site (Fira Mono, lignes pleines au dixième de pixel près), un mot
+  // redevenu libre était un rien plus large, la ligne ne tenait plus et le paragraphe gagnait une ligne pour de bon. Mesuré sur
+  // l'aperçu à 390 px : +27 px sur deux paragraphes, CLS 0,92 en descendant l'article. Désormais rien de ce qui s'anime ne compte
+  // dans la mise en page.
   function lettres(w, f) {
-    var t = w.textContent, cs = Array.from(t); w.textContent = '';
-    cs.forEach(function (c, i) { var l = d.createElement('span'); l.className = 'phm-dl'; l.textContent = c; f(l, i, cs.length); w.appendChild(l); });
-    w._l = true;
+    var cs = Array.from(w._t), g = d.createElement('span'); g.className = 'phm-dg'; g.setAttribute('aria-hidden', 'true');
+    cs.forEach(function (c, i) { var l = d.createElement('span'); l.className = 'phm-dl'; l.textContent = c; f(l, i, cs.length); g.appendChild(l); });
+    w.appendChild(g); w._l = true;
   }
   function allume(w, k) {
-    if (!w._on) { w._on = true; w.style.width = w._w.toFixed(2) + 'px'; w.classList.add('on'); }
+    if (!w._on) { w._on = true; w.classList.add('on'); }
     w.style.setProperty('--k', k);
   }
-  function eteins(w) { if (w._on || w._p) { w._on = false; w.classList.remove('on'); w.style.width = ''; w.style.removeProperty('--k'); } }
+  function eteins(w) { if (w._on || w._p) { w._on = false; w.classList.remove('on'); w.style.removeProperty('--k'); } }
   // Les formules visées : words="a|b" sur la balise, sinon le gras du paragraphe.
   function formules(el, o) {
     var out = [];
@@ -729,7 +745,7 @@
         var g = 0;
         if (avec) {
           ft = ft || api.root.querySelector('.phm-ft');
-          if (ft) g = api.clamp((m.vh * 0.72 - ft.getBoundingClientRect().top) / (m.vh * 0.18));
+          if (ft) g = api.clamp((m.vh * FOCUS_DEBUT - ft.getBoundingClientRect().top) / (m.vh * 0.16));
           var lit = api.root.classList.contains('phm-focus');
           if (lit !== s._lit) { s._lit = lit; P.forEach(function (o) { o.el.classList.toggle('phm-fs', lit); }); }
         }
@@ -748,8 +764,6 @@
             k = Math.round(k * 40) / 40;
             nk[i] = k; if (k !== o.k[i]) ch.push(i);
           }
-          // toutes les mesures d'abord, toutes les écritures ensuite
-          ch.forEach(function (i) { var w = o.w[i]; if (nk[i] > 0 && nk[i] < 1 && !w._on && !w._p) w._w = w.getBoundingClientRect().width; });
           ch.forEach(function (i) {
             var w = o.w[i], k = nk[i]; o.k[i] = k;
             if (k > 0 && k < 1 && w._p) { w.classList.remove('off'); w.style.setProperty('--k', k); }
@@ -771,7 +785,7 @@
       if (w && w.length) { el.classList.add('phm', 'phm-tx', 'phm-ef'); E.push(el); W = W.concat(w); }
     });
     if (!W.length) return {};
-    var tot = 0, vu = 0; W.forEach(function (w) { w._n0 = tot; tot += w.textContent.length; });
+    var tot = 0, vu = 0; W.forEach(function (w) { w._n0 = tot; tot += Array.from(w._t).length; });
     function accroche(w) {
       return function (l, i) {
         var dd = (w._n0 + i) / Math.max(1, tot) * 0.62;
@@ -786,7 +800,6 @@
       update: function (p, m) {
         var k = Math.round(api.clamp((m.vh * (+s.o.at || 0.5) - W[0].getBoundingClientRect().top) / (m.vh * 0.2)) * 50) / 50;
         if (k === vu) return; vu = k;
-        if (k > 0) W.forEach(function (w) { if (!w._on) w._w = w.getBoundingClientRect().width; });
         W.forEach(function (w) { if (k > 0) { if (!w._l) lettres(w, accroche(w)); allume(w, k); } else eteins(w); });
         E.forEach(function (el) { el.classList.toggle('rg', k > 0.45); });
       }
