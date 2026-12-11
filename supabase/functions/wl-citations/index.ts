@@ -189,9 +189,9 @@ Deno.serve(async (req) => {
         const sujet = (/^\s*(re|tr|fwd?)\s*:/i.test(base) ? base : "Re: " + base).slice(0, 300);
         const nomA = dest === destContact ? nom : String((copiesF.find((x) => x.email === dest) || {}).nom || "");
         const corps = mailRelecture({ nom: nomA, titre: String(f.article_titre || ""), en, passages: liste.map(passage), echeance: ech });
-        hist.push({ t: now.toISOString(), e: "relecture des citations demandée à " + nom + " (mail préparé, à valider ; réponse attendue d’ici le " + dateLongue(ech, false) + ")", par: me.id });
+        hist.push({ t: now.toISOString(), e: "passages envoyés à " + nom + " pour relecture (mail préparé, à valider ; ne bloque pas l’insertion, corrections éventuelles après coup)", par: me.id });
         // Rangé comme une réponse dans le fil (mêmes colonnes que wl-tel suite_rediger) : relu, puis « Valider et envoyer » dans la fiche.
-        await db.from("wl_fiches").update({ suite_sujet: sujet, suite_corps: corps, suite_consigne: "Demande de relecture des citations (texte fixe, passages recopiés à l’identique).", suite_a: dest, suite_cc: cc, suite_prete_le: now.toISOString(), historique: JSON.stringify(hist.slice(-60)) }).eq("fiche_id", f.fiche_id);
+        await db.from("wl_fiches").update({ suite_sujet: sujet, suite_corps: corps, suite_consigne: "Passages envoyés pour relecture (texte fixe, recopiés à l’identique ; ne bloque pas l’insertion).", suite_a: dest, suite_cc: cc, suite_prete_le: now.toISOString(), historique: JSON.stringify(hist.slice(-60)) }).eq("fiche_id", f.fiche_id);
         patch = { etat: "a_valider", demandee_le: now.toISOString(), envoyee_le: null, echeance: ech.toISOString(), validee_le: null, validation_mode: null, validee_par: null };
         mail = { sujet, corps, a: dest, cc };
       } else if (etape === "deja_envoyee") {
@@ -200,7 +200,7 @@ Deno.serve(async (req) => {
         const derniere = envoyees.length ? new Date(String(envoyees[envoyees.length - 1].le || "")) : null;
         const le = dl && !isNaN(dl.getTime()) && dl <= now && now.getTime() - dl.getTime() < 30 * 864e5 ? dl : derniere && !isNaN(derniere.getTime()) ? derniere : now;
         patch = { etat: "a_valider", demandee_le: le.toISOString(), envoyee_le: le.toISOString(), echeance: echeanceDe(le).toISOString(), validee_le: null, validation_mode: null, validee_par: null };
-        ev = "citations envoyées à " + nom + " pour relecture le " + dateLongue(le, false) + " (indiqué par " + me.nom + ") : sans réponse, validation automatique après " + CIT_JOURS + " jours";
+        ev = "citations envoyées à " + nom + " pour relecture le " + dateLongue(le, false) + " (indiqué par " + me.nom + ") : corrections éventuelles après coup";
       } else if (etape === "validee") {
         patch = { etat: "validees", validee_le: now.toISOString(), validation_mode: "contact", validee_par: me.id };
         ev = "citations validées par " + nom + " (confirmé par " + me.nom + ")";
