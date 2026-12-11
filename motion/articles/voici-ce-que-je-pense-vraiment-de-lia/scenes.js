@@ -17,8 +17,9 @@
     // Discrets : à .3 ils gênaient la lecture (Jonathan, 11/12/2026). Encore plus légers sur téléphone, où ils passent sous le texte.
     '.phm-ow b{font-weight:700;opacity:calc(.12 - var(--k,0)*.085)}',
     '.phm-ow i{position:absolute;left:-3%;right:-3%;top:50%;border-top:.085em solid var(--r);transform-origin:0 50%;transform:scaleX(var(--k,0))}',
-    '.phm-ow i{opacity:.4}',
-    '@media (max-width:700px){.phm-ow b{opacity:calc(.085 - var(--k,0)*.06)}.phm-ow i{opacity:.3}}',
+    // barre rouge adoucie le 11/12/2026 (Jonathan : le mot est assez estompé, mais la barre ressort trop) : de .4 à .22
+    '.phm-ow i{opacity:.22}',
+    '@media (max-width:700px){.phm-ow b{opacity:calc(.085 - var(--k,0)*.06)}.phm-ow i{opacity:.17}}',
     '.phm-fl span{position:absolute;left:50%;top:0;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;font-size:clamp(30px,9.4vw,150px);line-height:1;opacity:.075;will-change:transform,letter-spacing}',
     '@media (max-width:700px){.phm-fl span{opacity:.055}}',
     // ascenseur (2e version) : --w = largeur de la cabine, --c = sa couleur du moment
