@@ -44,8 +44,13 @@
     'html.white-mode body .phm-fin .fr,html.white-mode body .phm-fin .fr *{background-color:transparent!important}',
     '.phm-fin .hl{text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:3px;text-underline-offset:5px;transition:color .5s ease,text-decoration-color .5s ease}',
     '.phm-fin .hl.on{color:var(--a);text-decoration-color:var(--a)}',
-    '.phm-fin a{border-radius:3px}.phm-fin a.pl{animation:phmpl 1.5s ease-out 3}',
-    '@keyframes phmpl{0%{box-shadow:0 0 0 0 rgba(0,255,119,.6)}100%{box-shadow:0 0 0 16px rgba(0,255,119,0)}}@media (prefers-reduced-motion:reduce){.phm-fin a.pl{animation:none}}',
+    // Lien du mot de la fin : un halo doux qui respire, puis reste légèrement allumé. Avant : une ombre nette qui grossissait autour du
+    // lien, soit un rectangle qui pulse (Jonathan, 11/12/2026 : « moche, je veux plus soft, plus estompé »). Ici, uniquement du flou.
+    '.phm-fin a{transition:text-shadow 1.2s ease}',
+    '.phm-fin a.pl{text-shadow:0 0 12px rgba(0,255,119,.45);animation:phmpl 2.8s ease-in-out 3}',
+    '@keyframes phmpl{0%,100%{text-shadow:0 0 12px rgba(0,255,119,.45)}50%{text-shadow:0 0 6px rgba(0,255,119,.95),0 0 22px rgba(0,255,119,.8),0 0 44px rgba(0,255,119,.45)}}',
+    'html.white-mode body .phm-fin a.pl{text-shadow:0 0 12px rgba(0,163,76,.5)}',
+    '@media (prefers-reduced-motion:reduce){.phm-fin a.pl{animation:none}}',
     // figures dessinées dans le fil du texte
     // pas de vector-effect ici : avec pathLength, les tirets seraient comptés en pixels d'écran et le trait ne se tracerait plus juste
     '.phm-fig .dz{fill:none;stroke-linecap:round;stroke-linejoin:round}',
@@ -237,7 +242,7 @@
   // Le mot de la fin (11/12/2026, Jonathan : « déçu qu'il n'y ait pas un effet de mise en évidence sur le mot pour finir, sans
   // publicité ; autant se servir du motion pour attirer l'attention dessus, avec un bon seuil »). Quand le paragraphe arrive à hauteur
   // des yeux : un cadre vert se trace autour de lui, les mots donnés (words="…|…") s'allument et se soulignent l'un après l'autre,
-  // puis le lien bat trois fois. Le cadre est posé en absolu dans le paragraphe : aucune hauteur ajoutée, aucun saut de page.
+  // puis un halo doux respire trois fois autour du lien. Le cadre est posé en absolu dans le paragraphe : aucune hauteur ajoutée, aucun saut de page.
   M.register('final', function (s, api) {
     var p = s.els[0], mots = (s.o.words || '').split('|').filter(Boolean), hl = [], lien = p.querySelector('a'), etat = -1;
     p.classList.add('phm', 'phm-fin');
