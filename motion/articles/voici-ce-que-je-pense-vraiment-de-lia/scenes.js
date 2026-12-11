@@ -50,11 +50,11 @@
     // pas de vector-effect ici : avec pathLength, les tirets seraient comptés en pixels d'écran et le trait ne se tracerait plus juste
     '.phm-fig .dz{fill:none;stroke-linecap:round;stroke-linejoin:round}',
     '.phm-fig .fd{transition:opacity .45s ease}',
-    '.phm-fig .pp{position:absolute;width:14px;margin-left:-7px;height:38px;will-change:transform;--c:currentColor;opacity:.45;transition:opacity .3s ease}',
+    // bonshommes : tête, corps, bras sous la tête, jambes ; bras levés quand ils ont sauté (avant : un trait sous les pieds, illisible)
+    '.phm-fig .pp{position:absolute;width:18px;margin-left:-9px;height:40px;will-change:transform;--c:currentColor;opacity:.45;transition:opacity .3s ease}',
     '.phm-fig .pp.up{--c:var(--a);opacity:1}',
-    '.phm-fig .pp:before{content:"";position:absolute;left:1px;top:0;width:12px;height:12px;box-sizing:border-box;border:2px solid var(--c);border-radius:50%}',
-    '.phm-fig .pp:after{content:"";position:absolute;left:6px;top:13px;height:19px;border-left:2px solid var(--c)}',
-    '.phm-fig .pp u{position:absolute;left:-3px;right:-3px;top:34px;border-top:2px solid var(--c)}',
+    '.phm-fig .pp svg{display:block;width:18px;height:40px;overflow:visible;fill:none;stroke:var(--c);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+    '.phm-fig .pp .bh{opacity:0}.phm-fig .pp.up .bh{opacity:1}.phm-fig .pp.up .bb{opacity:0}',
     '.phm-fig .pt{position:absolute;left:0;top:0;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;box-sizing:border-box;border:3.5px solid var(--a);border-radius:50%;opacity:0;will-change:transform}',
     '.phm-fig .br{position:absolute;bottom:0;border-left:3px solid var(--r);transform-origin:50% 100%;transform:scaleY(0);will-change:transform}',
     '.phm-fig .cl{position:absolute;width:8%;height:22px;box-sizing:border-box;border:1.5px solid var(--a);border-radius:2px;opacity:0;transform:scale(.4);transition:opacity .25s ease,transform .35s cubic-bezier(.2,1.4,.4,1)}',
@@ -386,7 +386,7 @@
     var f = api.figure(190), N = 13, PI = 3, h = cap('L’avantage') +
       '<div style="position:absolute;left:0;right:0;top:50px;border-top:1px dashed currentColor;opacity:.3"></div>' +
       '<div class="fd lv" style="position:absolute;right:0;top:32px;opacity:.75">au-dessus du lot</div>';
-    for (var i = 0; i < N; i++) h += '<i class="pp" style="left:' + (4 + i * 7.66).toFixed(2) + '%;top:104px"><u></u></i>';
+    for (var i = 0; i < N; i++) h += '<i class="pp" style="left:' + (4 + i * 7.66).toFixed(2) + '%;top:100px"><svg viewBox="0 0 18 40"><circle cx="9" cy="6" r="5"/><path d="M9,11 V25 M9,25 L4,38 M9,25 L14,38"/><path class="bb" d="M2,22 L9,15 L16,22"/><path class="bh" d="M2,8 L9,16 L16,8"/></svg></i>';
     f.innerHTML = h + '<div class="fd tx" style="position:absolute;left:0;right:0;top:152px">Seuls montent ceux qui sautent les premiers.</div>';
     var P = f.querySelectorAll('.pp'), lv = f.querySelector('.lv'), tx = f.querySelector('.tx'), fin = null;
     function ease(t) { return t * t * (3 - 2 * t); }
@@ -491,7 +491,7 @@
 
   // Demander, pas faire : une demande se tape lettre par lettre, la réponse tombe toute faite.
   M.register('prompt', function (s, api) {
-    var f = api.figure(190), Q = 'rédige ma dissertation à ma place', h = cap('Illettrisme 2.0') + '<div class="tm"><span style="color:var(--a)">&gt;</span> <span class="q"></span><i class="cu"></i>';
+    var f = api.figure(208), Q = 'rédige-moi une super dissertation sur l’illettrisme', h = cap('Illettrisme 2.0') + '<div class="tm"><span style="color:var(--a)">&gt;</span> <span class="q"></span><i class="cu"></i>';
     [92, 100, 84, 97, 61].forEach(function (wd) { h += '<i class="ln" style="width:' + wd + '%"></i>'; });
     f.innerHTML = h + '<div class="fd z" style="margin-top:14px;opacity:0;color:var(--r)"><b>Appris à demander, pas à faire.</b></div></div>';
     var q = f.querySelector('.q'), ln = f.querySelectorAll('.ln'), z = f.querySelector('.z'), nq = -1, nl = -1;

@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.3.2', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.4.0', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -95,6 +95,9 @@
     '.phm-card.phm-side.phm-left{transform:translate3d(-40px,0,0) rotate(-2deg)}',
     '.phm-card.phm-flow{margin:1.3em 0}',
     '.phm-card.phm-in{opacity:1;transform:none}',
+    // carte de marge qui accompagne le lecteur (1.4.0) : décalage vertical par transformation seulement, sans transition pendant le suivi
+    '.phm-card.phm-side.phm-in{transform:translate3d(0,var(--y,0px),0)}',
+    '.phm-card.phm-suit{transition:opacity .6s ease!important}',
     '.phm-card.phm-alert{border-color:rgba(255,77,77,.32);border-left-color:var(--r);background:rgba(255,77,77,.06)}',
     '.phm-k{font-size:11px;letter-spacing:.09em;text-transform:uppercase;opacity:.62;margin-bottom:8px;line-height:1.3}',
     '.phm-v{font-size:40px;line-height:1;font-weight:700;color:var(--a);letter-spacing:-.02em;white-space:nowrap}',
@@ -284,7 +287,8 @@
       else h += '<div class="phm-v">' + esc(o.value) + (o.unit ? ' ' + esc(o.unit) : '') + '</div>';
       if (o.label) h += '<div class="phm-l">' + esc(o.label) + '</div>';
       el.innerHTML = h;
-      cards.push({ el: el, s: s });
+      var rec = { el: el, s: s, run: 0 }, cy = 0;
+      cards.push(rec);
       var shown = false;
       function show() {
         shown = true; el.classList.add('phm-in');
@@ -299,6 +303,11 @@
           var r = el.getBoundingClientRect(), c = (r.top + r.bottom) / 2;
           if (!shown && c < m.vh * (+o.at || 0.64) && r.bottom > 0) show();
           else if (shown && r.top > m.vh * 0.96) { shown = false; el.classList.remove('phm-in'); }
+          // Suivi (1.4.0, idée de Jonathan) : dans la marge, quand la voie est libre (rec.run, calculé par layout), la carte reste à hauteur
+          // des yeux pendant que le texte défile, puis lâche et repart avec la page. follow=0 sur la balise pour l'interdire.
+          var y = 0;
+          if (rec.run > 0 && shown) y = Math.max(0, Math.min(rec.run, m.vh * 0.24 - (r.top - cy)));
+          if (y !== cy) { cy = y; el.style.setProperty('--y', y.toFixed(1) + 'px'); el.classList.toggle('phm-suit', y > 0); }
         }
       };
     },
@@ -421,6 +430,19 @@
             // même règle que les figures : jamais d'insertion dans l'écran du lecteur ni au-dessus (la carte attend, ou est abandonnée)
             if (t.nextElementSibling !== c.el) { if (r.bottom > w.innerHeight) t.parentNode.insertBefore(c.el, t.nextSibling); else if (c.el.parentNode) c.el.parentNode.removeChild(c.el); }
           }
+        });
+        // Course libre de chaque carte de marge : jusqu'à la carte suivante du même côté, la fin de la section (prochain intertitre)
+        // ou le paywall, et jamais plus de 90 % d'un écran. Moins de 140 px de voie libre : la carte ne suit pas.
+        var vh = w.innerHeight, pwl = d.querySelector(STOP), fin = (pwl ? pwl.getBoundingClientRect().top - rr.top : rr.height) - 24;
+        var marge = cards.filter(function (c) { c.run = 0; return c.el.classList.contains('phm-side'); });
+        marge.forEach(function (c) { c.y0 = parseFloat(c.el.style.top) || 0; c.hh = c.el.offsetHeight; });
+        marge.sort(function (a, b) { return a.y0 - b.y0; });
+        marge.forEach(function (c, i) {
+          var lim = fin, n, e = c.s.els[c.s.els.length - 1].nextElementSibling, g = c.el.classList.contains('phm-left');
+          for (n = i + 1; n < marge.length; n++) if (marge[n].el.classList.contains('phm-left') === g) { lim = Math.min(lim, marge[n].y0 - 28); break; }
+          for (; e; e = e.nextElementSibling) if (e.tagName === 'H2') { lim = Math.min(lim, e.getBoundingClientRect().top - rr.top - 16); break; }
+          var run = Math.min(vh * 0.9, lim - (c.y0 + c.hh));
+          if (run >= 140 && c.s.o.follow !== '0') c.run = run;
         });
       }
       layout();

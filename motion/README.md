@@ -148,6 +148,14 @@ du Writinglab la pose tout seul, à partir d'une carte de chiffre de la partie p
 `version`. Le bucket sert chaque fichier avec 5 minutes de cache : pour que les lecteurs reçoivent tout de suite un pack modifié,
 changer la balise de configuration de l'article en `pack="scenes.js?v=<version>"`.
 
+## Cartes qui suivent le lecteur (1.4.0)
+
+Sur ordinateur, une carte de marge (chiffre, barres, points) accompagne le lecteur : elle reste à hauteur des yeux pendant que le
+texte défile, puis lâche et repart avec la page. Elle ne suit que si la voie est libre : jusqu'à la carte suivante du même côté, la
+fin de la section (prochain intertitre) ou le paywall, et jamais plus de 90 % d'un écran ; moins de 140 px de voie libre, elle ne
+bouge pas. Décalage par `transform` seulement (aucun saut de page). `follow=0` sur la balise l'interdit. Sur téléphone, la carte est
+sous son paragraphe et ne suit pas.
+
 ## Core Web Vitals (1.3.2)
 
 Mesuré le 11/12/2026 (Chrome, 390 px et 1440 px, lecteur en haut de page ou déjà descendu) : CLS 0 au chargement.
