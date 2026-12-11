@@ -244,9 +244,12 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   rechargée ou retour arrière : il attend que le navigateur ait placé le lecteur (sans cela, une arrivée sur l'ancre des commentaires
   donnait un décalage de 0,05) ; sources derrière un paywall : pas dans la page, `paywall-sources.js` garde la main.
 - Essais (page d'essai, 1440 et 390 px) : 18 cas, CLS 0 partout. Toute évolution : rejouer ces cas avant de changer le commit du footer.
-- L'édito « Voici ce que je pense vraiment de l'IA » (premier essai) porte sa propre carte `<details class="ph-sources">` + le contenu
-  de `sources/repli.html` (carte « web seulement », la liste d'origine restant en carte « e-mail seulement ») ; le script du site le
-  reconnaît et n'y touche pas. Ne pas reproduire ce montage ailleurs.
+- Clic sur un appel de note : le script ouvre la liste et y conduit le lecteur lui-même, SANS écrire `#source-N` dans l'adresse (bug vu
+  par Jonathan le 11/12/2026 : avec l'ancre, recharger la page après être remonté renvoyait sur la source, sans le bouton « Reprendre la
+  lecture »). Liste non repliée (ancien article) ou source absente (paywall) : saut d'ancre d'origine, inchangé.
+- L'édito « Voici ce que je pense vraiment de l'IA » (premier essai) porte sa propre carte `<details class="ph-sources">` avec ses styles
+  (carte « web seulement », la liste d'origine restant en carte « e-mail seulement ») ; le script du site le reconnaît, ne replie rien
+  et lui apporte seulement ses gestes. Ne pas reproduire ce montage ailleurs.
 
 ## Articles animés au défilement : Motion (11/12/2026)
 

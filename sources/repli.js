@@ -13,7 +13,8 @@
  *   - seulement si elle est entièrement SOUS l'écran au moment où le script passe (jamais de saut devant le lecteur : Core Web
  *     Vitals) ; arrivée sur une ancre, page rechargée ou retour arrière : on attend que le navigateur ait placé le lecteur ;
  *   - sources derrière un paywall : elles ne sont pas dans la page, rien à replier (paywall-sources.js propose l'abonnement) ;
- *   - article qui porte déjà sa propre liste repliable (carte <details class="ph-sources">, voir sources/repli.html) : rien à faire.
+ *   - article qui porte déjà sa propre liste repliable (carte <details class="ph-sources"> avec ses styles, l'édito du 11/12/2026) :
+ *     rien à replier, le script lui apporte seulement ses gestes.
  * Chargement : <script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@<COMMIT>/sources/repli.js" defer></script>
  * Essai sur un ancien article : ajouter ?sources=repli à son adresse.
  * ========================================================================== */
@@ -47,13 +48,14 @@
     ].join('');
 
     function boite(e) { return e && e.closest ? e.closest('details.ph-sources') : null; }
+    function style() { if (d.getElementById('ph-sources-style')) return; var s = d.createElement('style'); s.id = 'ph-sources-style'; s.textContent = CSS; d.head.appendChild(s); }
 
     // ---------- 1. Replier la liste ----------
     function replier() {
       var B = d.body && d.body.classList;
       if (!B || !B.contains('post-template')) return false;
       var c = d.querySelector('.gh-content'); if (!c) return false;
-      if (c.querySelector('details.ph-sources')) return false;                       // l'article porte déjà la sienne
+      if (c.querySelector('details.ph-sources')) return false;                       // l'article porte déjà la sienne (avec ses styles)
       var forcer = /[?&]sources=repli\b/.test(w.location.search), m = d.querySelector('meta[property="article:published_time"]');
       if (!forcer && m && m.content && String(m.content).slice(0, 10) < DEPUIS) return false;
       var li = c.querySelector('ol > li[id^="source-"]'), ol = li && li.parentNode;
@@ -62,7 +64,7 @@
       if (n < MINI) return false;
       if (/^#source-/.test(w.location.hash)) return false;                           // le lecteur arrive sur une source : liste laissée ouverte
       if (ol.getBoundingClientRect().top <= w.innerHeight + 40) return false;        // dans l'écran ou au-dessus : rien ne doit sauter
-      var s = d.createElement('style'); s.id = 'ph-sources-style'; s.textContent = CSS; d.head.appendChild(s);
+      style();
       var det = d.createElement('details'); det.className = 'ph-sources';
       var sum = d.createElement('summary');
       sum.innerHTML = '<i>▸</i><span class="ph-f">Afficher les ' + n + ' sources</span><span class="ph-o">Masquer les sources</span>';
@@ -92,7 +94,14 @@
       try {
         var t = e.target; if (!t || !t.closest) return;
         var a = t.closest('a[href^="#source-"]');
-        if (a) { var c = d.getElementById(a.getAttribute('href').slice(1)); if (c) montrer(c, a); return; }   // le saut d'ancre du navigateur suit
+        if (a) {
+          // Source rangée dans la liste repliable : on l'ouvre et on y conduit le lecteur nous-mêmes, SANS écrire #source-N dans l'adresse.
+          // Bug vu par Jonathan le 11/12/2026 : avec l'ancre dans l'adresse, recharger la page après être remonté renvoyait sur la source,
+          // et sans le bouton « Reprendre la lecture ». Liste non repliable ou source absente (paywall) : comportement d'origine, intact.
+          var c = d.getElementById(a.getAttribute('href').slice(1));
+          if (c && montrer(c, a)) { e.preventDefault(); c.scrollIntoView({ block: 'start' }); }
+          return;
+        }
         var r = t.closest('.ph-retour');
         if (r) {
           var li = r.closest('li'), ap = li && li._phAppel, b = boite(r);
@@ -104,9 +113,11 @@
         if (f) { var bb = boite(f); if (bb) { bb.open = false; bb.scrollIntoView({ block: 'center' }); } }
       } catch (_) { /* jamais d'erreur sur un clic du lecteur */ }
     }
-    function arrivee() {
+    function arrivee(ev) {
       try {
         if (!/^#source-[\w-]+$/.test(w.location.hash)) return;
+        var nav = (w.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+        if (!ev && nav.type && nav.type !== 'navigate') return;   // page rechargée ou retour arrière : on laisse le navigateur replacer le lecteur
         var c = d.getElementById(w.location.hash.slice(1));
         if (c && montrer(c, null)) c.scrollIntoView();
       } catch (_) { /* rien */ }
@@ -125,7 +136,10 @@
       if (d.readyState === 'complete') apres(); else w.addEventListener('load', apres);
     }
     function go() {
-      try { quand(); } catch (_) { /* la liste reste comme avant */ }
+      try {
+        var c = d.querySelector('.gh-content');
+        if (c && c.querySelector('details.ph-sources')) arrivee(); else quand();   // liste déjà repliable dans l'article : seulement les gestes
+      } catch (_) { /* la liste reste comme avant */ }
       d.addEventListener('click', clic);
       w.addEventListener('hashchange', arrivee);
       w.addEventListener('beforeprint', function () { try { var b = d.querySelector('details.ph-sources'); if (b) b.open = true; } catch (_) { /* rien */ } });
