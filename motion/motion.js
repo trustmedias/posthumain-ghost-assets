@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.1.1', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.2.0', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -49,10 +49,20 @@
       /^(SCRIPT|STYLE)$/.test(e.tagName) || (e.children.length === 1 && e.querySelector('.ph-motion') && !e.textContent.replace(/\[[^\]]*\]/g, '').trim());
   }
   function topChild(n, root) { while (n.parentElement && n.parentElement !== root) n = n.parentElement; return n; }
+  // Paywall et blocs de vente (11/12/2026) : un effet ne touche QUE du texte d'article (paragraphes, intertitres, listes, citations,
+  // images). Tout le reste (paywall, amorces, encarts, cartes d'abonnement, prompts, sources verrouillées, cartes HTML) n'est jamais
+  // une cible : il est sauté, et rien ne s'étend au-delà du paywall.
+  var STOP = '.gh-post-upgrade-cta';
+  var KEEP = STOP + ',[data-ph-teaser-full],[data-ph-teaser-cut],[data-ph-encart],[data-ph-prompt],[data-ph-source],.kg-cta-card,.kg-signup-card,.kg-button-card,.kg-product-card';
+  function eligible(e) {
+    if (e.tagName === 'FIGURE') return /kg-image-card|kg-gallery-card/.test(e.className);
+    return /^(P|H2|H3|H4|UL|OL|BLOCKQUOTE)$/.test(e.tagName) && !e.matches(KEEP) && !e.closest(KEEP) && !e.querySelector(KEEP);
+  }
   function targetsFrom(start, o) {
     var out = [], e = start, span = +o.span || 1;
     while (e) {
-      if (!isMarker(e)) {
+      if (e.matches(STOP) || e.querySelector(STOP)) break;
+      if (!isMarker(e) && eligible(e)) {
         if (o.until ? (out.length && e.matches(o.until)) : out.length >= span) break;
         out.push(e);
       }
@@ -128,6 +138,10 @@
     '.phm-dim>*{transition:opacity .7s ease,transform .7s ease}',
     '.phm-dim.phm-focus>*:not(.phm-ft){opacity:.13}',
     '.phm-dim.phm-focus>.phm-ft{transform:scale(1.035)}',
+    // Le paywall a toujours la priorité : dès qu'il entre dans l'écran, plus aucun fond, voile ni estompage.
+    '.phm-pw.phm-dim.phm-focus>*{opacity:1!important;transform:none!important}',
+    '.phm-pw #phm-stage>*{opacity:0!important;transition:opacity .4s ease!important}',
+    '.phm-pw .phm-over{background-color:transparent!important;box-shadow:none!important}',
     '.phm-fail .phm-w,.phm-fail .phm-fade,.phm-fail .phm-card,.phm-fail>*{opacity:1!important;filter:none!important;transform:none!important}'
   ].join('\n');
 
@@ -337,8 +351,8 @@
           scenes.push(s);
         } catch (err) { /* une scène ratée ne bloque pas les autres */ }
       }
-      marks.forEach(function (mk) { make(mk.r.fx, mk.r.o, targetsFrom(mk.start || topChild(mk.m, root).nextElementSibling, mk.r.o)); });
-      if (conf.titles) [].forEach.call(root.querySelectorAll('h2'), function (h, i) { make('title', { n: (i < 9 ? '0' : '') + (i + 1) }, [h]); });
+      marks.forEach(function (mk) { var t = targetsFrom(mk.start || topChild(mk.m, root).nextElementSibling, mk.r.o); if (t.length) make(mk.r.fx, mk.r.o, t); });
+      if (conf.titles) [].filter.call(root.querySelectorAll('h2'), function (h) { return !h.closest(KEEP) && !h.closest('.ph-motion'); }).forEach(function (h, i) { make('title', { n: (i < 9 ? '0' : '') + (i + 1) }, [h]); });
       var prog = null;
       if (conf.progress) { prog = d.createElement('div'); prog.id = 'phm-prog'; prog.setAttribute('aria-hidden', 'true'); d.body.appendChild(prog); }
 
@@ -367,10 +381,12 @@
       layout();
 
       var ticking = false, dead = false;
+      var pw = d.querySelector(STOP), guard = false;
       function frame() {
         ticking = false; if (dead) return;
         try {
           var vh = w.innerHeight, i, s, rr = prog && root.getBoundingClientRect();
+          if (pw) { var pr = pw.getBoundingClientRect(), g = pr.top < vh * 0.92 && pr.bottom > 0; if (g !== guard) { guard = g; root.classList.toggle('phm-pw', g); } }
           if (prog) prog.style.transform = 'scaleX(' + clamp((vh * 0.5 - rr.top) / rr.height).toFixed(4) + ')';
           for (i = 0; i < scenes.length; i++) { s = scenes[i]; s._t = s.els[0].getBoundingClientRect().top; s._b = s.els[s.els.length - 1].getBoundingClientRect().bottom; }
           for (i = 0; i < scenes.length; i++) {
