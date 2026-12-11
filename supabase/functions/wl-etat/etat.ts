@@ -36,6 +36,13 @@ export type Sources = {
   maintenant?: string;
 };
 
+// Réactions de l'Interphone : { membre: emoji } (colonne jsonb, ou texte JSON si la ligne vient de n8n).
+function reactionsDe(v: any): Record<string, string> {
+  let o: any = v; if (typeof o === "string") { try { o = JSON.parse(o); } catch { o = null; } }
+  const r: Record<string, string> = {};
+  if (o && typeof o === "object" && !Array.isArray(o)) for (const [k, e] of Object.entries(o)) if (typeof e === "string" && e) r[k] = e;
+  return r;
+}
 export function assembler(s: Sources) {
   const chef = s.moi.role === "chef";
   const g = s.ghost || {};
@@ -62,9 +69,11 @@ export function assembler(s: Sources) {
     copies: r.copies == null ? null : J(r.copies, []),
     canal: canalDe(brutes[r.fiche_id]), canal_choisi: String(brutes[r.fiche_id].reponse_canal || "") }));
   fiches.sort((x: any, y: any) => String(y.maj).localeCompare(String(x.maj)));
-  const messages = s.messages.filter((m: any) => m && (m.texte || m.fichier_path))
+  const messages = s.messages.filter((m: any) => m && !m.supprime_le && (m.texte || m.fichier_path))
     .map((m: any) => ({ id: m.id, auteur: m.auteur, nom: m.nom, texte: m.texte || "", article_id: m.article_id || "", article_titre: m.article_titre || "", le: m.createdAt,
-      fichier: m.fichier_path ? { nom: m.fichier_nom || "fichier", type: m.fichier_type || "", taille: Number(m.fichier_taille) || 0, categorie: m.categorie || "autres", url: m.fichier_url || "" } : null }))
+      fichier: m.fichier_path ? { nom: m.fichier_nom || "fichier", type: m.fichier_type || "", taille: Number(m.fichier_taille) || 0, categorie: m.categorie || "autres", url: m.fichier_url || "" } : null,
+      // 11/12/2026 : réponses et réactions de l'Interphone (wl-interphone) ; « maj » sert de curseur à la page pour ne relire que ce qui a changé
+      maj: m.updatedAt || m.createdAt, cite: m.reply_to_id ? { id: m.reply_to_id, nom: m.reply_nom || "", extrait: m.reply_extrait || "" } : null, reactions: reactionsDe(m.reactions) }))
     .sort((x: any, y: any) => String(x.le).localeCompare(String(y.le)));
   // 23/10/2026 (audit démo) : le courrier de subs@ / redaction@ et la prospection ne quittent le serveur que pour le rédacteur en chef.
   const courrier = !chef ? [] : s.courrier.filter((c: any) => c && c.mail_id && c.statut !== "archivé").map((c: any) => ({

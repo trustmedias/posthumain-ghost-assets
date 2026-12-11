@@ -1,0 +1,32 @@
+// Writinglab — vivier de chercheurs (11/12/2026, plainte de la journaliste : « le lab trouve peu de chercheurs », ex. l'enquête
+// premium sur la télépathie et la puce de Musk). Nœud « Claude — contacts (vivier) » du workflow « Posthumain — Writinglab (la
+// rédaction) », placé juste après « Claude — préparer » : source ici, à recopier dans le nœud si elle change.
+// Avant : 2 à 5 noms, surtout les auteurs des travaux cités, 5 recherches web, et chaque relance redonnait les mêmes personnes
+// (la page n'en gardait que 3). Maintenant : un vivier de 6 à 8 personnes en trois cercles, 8 recherches, et les personnes déjà
+// proposées ou contactées pour l'article (liste « exclure » envoyée par la page) sont écartées : « 🔎 Chercher d'autres chercheurs »
+// apporte du neuf. Ne bloque jamais : hors mode « contacts », ou si la demande n'a pas la forme attendue, rien ne change.
+const j = $json || {};
+if (!j.ok || j.mode !== 'contacts' || !j.body || !Array.isArray(j.body.messages) || !j.body.messages[0]) return [{ json: j }];
+const avant = String(j.body.messages[0].content || '');
+const cut = avant.indexOf('\n\nTrouve 2 à 5 personnes');
+if (cut < 0) return [{ json: j }];
+let p = {}; try { p = $('Accès').first().json.p || {}; } catch (e) { p = {}; }
+const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
+const m = avant.match(/N’invente ni ne devine jamais une adresse\. ([\s\S]*?)\nJSON :/);
+const uneAdresse = m ? m[1] : '';
+const exclure = (Array.isArray(p.exclure) ? p.exclure : []).map((x) => clip(x, 160).trim()).filter(Boolean).slice(0, 60);
+const user = avant.slice(0, cut)
+  + (exclure.length ? '\n\nDÉJÀ PROPOSÉES OU CONTACTÉES POUR CET ARTICLE (ne les redonne pas, même sous une autre adresse) :\n- ' + exclure.join('\n- ') : '')
+  + '\n\nConstitue un vivier de 6 à 8 personnes que la journaliste pourrait interroger pour cet article. Un sujet très couvert a forcément beaucoup de spécialistes : ne t’arrête pas aux noms cités dans l’article. Cherche dans trois cercles :\n'
+  + '1. les auteurs des études ou travaux cités (auteur principal ou correspondant) ;\n'
+  + '2. les chercheurs qui publient sur CE sujet précis sans être cités : autres équipes et laboratoires du domaine dans le monde, auteurs d’articles scientifiques récents (PubMed, Google Scholar, arXiv, revues), chercheurs interrogés par d’autres médias sur ce sujet, équipes concurrentes ou partenaires académiques des entreprises dont parle l’article ;\n'
+  + '3. des voix indépendantes, francophones quand c’est possible (France, Suisse, Belgique, Québec) : universitaires, cliniciens, éthiciens ou spécialistes reconnus qui n’ont pas participé aux travaux.\n'
+  + 'Préfère les chercheurs et universitaires, qui répondent aux journalistes, aux porte-parole d’entreprise, qui répondent rarement. Varie les institutions. '
+  + 'Vérifie avec la recherche web qui ils sont et leur poste actuel. Classe-les du plus pertinent au moins pertinent ; dans « pourquoi », dis en une phrase ce qu’elle ou il peut apporter à l’article.\n'
+  + 'Adresse e-mail : seulement une adresse PROFESSIONNELLE publiée officiellement (page de l’université ou du labo, article scientifique « corresponding author »), avec l’URL où elle figure ; '
+  + 'sinon laisse "" et indique dans "ou_trouver" comment la joindre (formulaire, service presse, page du labo…) : une personne pertinente sans adresse publiée reste dans la liste. N’invente ni ne devine jamais une adresse. ' + uneAdresse
+  + '\nJSON : {"contacts":[{"nom":"…","role":"…","institution":"…","pourquoi":"ce qu’elle ou il peut apporter, en une phrase","email":"…","source_email":"url ou chaîne vide","profil_url":"page officielle de la personne ou chaîne vide","ou_trouver":"…","langue":"fr ou en"}]}'
+  + '\n\nRéponds UNIQUEMENT avec le JSON demandé, sans texte autour.';
+const body = Object.assign({}, j.body, { max_tokens: Math.max(Number(j.body.max_tokens) || 0, 6000), messages: [{ role: 'user', content: user }],
+  tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 8 }] });
+return [{ json: Object.assign({}, j, { body }) }];

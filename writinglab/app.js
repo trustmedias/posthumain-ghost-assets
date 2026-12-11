@@ -227,7 +227,8 @@
           toast('📬 ' + neufs.length + ' nouveau' + (neufs.length > 1 ? 'x' : '') + ' mail' + pl(neufs.length) + ' pour Julien'); }
       }
       var premier = !S.data;
-      S.data = normaliserFiches(d); render(); chargerPieces();
+      ipLiens(d && d.messages);
+      S.data = normaliserFiches(d); S.ipCurseur = ipCurseur(); render(); chargerPieces();
       if (premier) chargerVu();
       if (premier) citApi({ action: 'citations_echeances' }).then(null, function () {}); // 31/10/2026 : notait les relectures ; 11/12/2026 : ne fait plus qu'enregistrer la date d'envoi (plus d'auto-validation)
       if (premier) consVerifier(); // engagement de confidentialité : écran bloquant tant que le serveur n'a pas confirmé la signature
@@ -473,7 +474,8 @@
 CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt button.pt-r{padding:9px 12px!important;border:1px solid #3a3026!important;border-radius:999px!important;background:#0f0d0b!important;color:#f3ece0!important;-webkit-text-fill-color:#f3ece0!important;font:inherit;font-size:14px!important;font-weight:500!important;line-height:1.2;box-shadow:none!important;cursor:pointer}#wl .pt button.pt-r.pt-on{border:2px solid #00ff77!important;background:#0d2017!important;padding:8px 11px!important}#wl .pt button.pt-r:focus-visible{border-color:#00ff77!important}"; // rayon de l'interview (studio photo)
   CSS += PHL_CSS.porte; // porte de couloir vers l'autre lab (shared/lab-core.js)
   CSS += "#wl .ob-voile{position:fixed;inset:0;z-index:3998900;background:transparent;cursor:default}#wl .ob-voile.plein{background:rgba(5,4,3,.72)}#wl .ob-trou{position:fixed;z-index:3998910;left:50%;top:50%;width:0;height:0;border-radius:14px;pointer-events:none;opacity:0;box-shadow:0 0 0 200vmax rgba(5,4,3,.72);transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),opacity .2s}#wl .ob-trou.on{opacity:1;outline:2px solid #00ff77;outline-offset:2px;animation:wlObHalo 1.6s ease-in-out infinite}@keyframes wlObHalo{0%,100%{outline-color:rgba(0,255,119,.95);filter:drop-shadow(0 0 0 rgba(0,255,119,0))}50%{outline-color:rgba(0,255,119,.45);filter:drop-shadow(0 0 14px rgba(0,255,119,.45))}}#wl .ob-carte{position:fixed;z-index:3998950;right:20px;bottom:20px;width:min(400px,calc(100vw - 32px));max-height:min(72vh,620px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 18px 14px;border-radius:18px;background:#14110c;border:1px solid rgba(0,255,119,.4);box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 6px rgba(0,255,119,.06);color:#f3ece0;outline:none;box-sizing:border-box;animation:wlObIn .35s cubic-bezier(.2,.8,.2,1)}#wl .ob-carte.haut{bottom:auto;top:20px}@keyframes wlObIn{from{opacity:0;transform:translateY(16px) scale(.98)}}#wl .ob-tete{display:flex;align-items:center;gap:10px}#wl .ob-em{font-size:30px;line-height:1}#wl .ob-n{font:700 12px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.12em;color:#00ff77}#wl .ob-ap{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,176,32,.16);color:#ffc861;border:1px solid rgba(255,176,32,.45)}#wl button.ob-x{margin-left:auto;width:34px;height:34px;padding:0!important;border-radius:10px!important;border:1px solid rgba(255,255,255,.14)!important;background:transparent!important;color:#f3ece0!important;font-size:16px!important;line-height:1!important;cursor:pointer;box-shadow:none!important}#wl .ob-barre{position:relative;height:5px;margin:10px 0 12px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}#wl .ob-barre i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#18b45f,#00ff77);transition:width .35s ease}#wl h2.ob-t{margin:0 0 6px!important;font:800 19px/1.25 Inter,system-ui,sans-serif!important;color:#f3ece0!important;letter-spacing:normal!important;text-transform:none!important;text-shadow:none!important}#wl .ob-c{font-size:15px;line-height:1.55}#wl .ob-c p{margin:0 0 8px!important;color:#e9e1d2!important;font-size:15px!important;line-height:1.55!important;text-shadow:none!important}#wl ul.ob-ul{margin:4px 0 8px 18px!important;padding:0!important}#wl ul.ob-ul li{margin:3px 0!important;color:#e9e1d2!important;font-size:14.5px!important;line-height:1.45!important}#wl ul.ob-ul li b{color:#f3ece0!important}#wl .ob-c p.ob-ex{padding:8px 10px;border-radius:10px;background:rgba(0,255,119,.07);border:1px solid rgba(0,255,119,.25);font-size:14px!important;font-style:italic}#wl .ob-c p.ob-note{padding:8px 10px;border-radius:10px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.35);font-size:14px!important}#wl .ob-b{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}#wl .ob-sp{flex:1}#wl button.ob-btn{min-height:40px;padding:8px 14px!important;border-radius:12px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.05)!important;color:#f3ece0!important;font:700 14px Inter,system-ui,sans-serif!important;cursor:pointer;box-shadow:none!important;text-transform:none!important;letter-spacing:normal!important}#wl button.ob-btn.ob-go{background:#00ff77!important;border-color:#00ff77!important;color:#05170d!important}#wl button.ob-lien{padding:6px 4px!important;border:none!important;background:transparent!important;color:rgba(243,236,224,.6)!important;font:600 13.5px Inter,system-ui,sans-serif!important;text-decoration:underline;cursor:pointer;box-shadow:none!important}#wl .ob-conf{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.38);font-size:14px;line-height:1.45}#wl .ob-carte .ob-b{position:sticky;bottom:-14px;margin-bottom:-14px;padding:10px 0 14px;background:inherit}@media (max-width:640px){#wl .ob-carte{left:10px;right:10px;bottom:10px;width:auto;max-height:56vh;padding:14px 14px 12px}#wl .ob-d{display:none}#wl h2.ob-t{font-size:17px!important}#wl .ob-c p,#wl ul.ob-ul li{font-size:14px!important}}@media (prefers-reduced-motion:reduce){#wl .ob-trou,#wl .ob-trou.on,#wl .ob-carte,#wl .ob-barre i{transition:none;animation:none}}"; // visite guidée (onboarding), bloc ob- : voir obDemarrer
-  CSS += "#wl:not(#phx) .wrap:has(> .ip){padding-bottom:0!important}#wl:not(#phx) .ip{display:flex;flex-direction:column;max-width:880px;min-height:340px;margin:2px auto 0;border:1px solid var(--x-l1,rgba(255,255,255,.08));border-radius:20px;background:var(--x-bg1,#0f0d0a);box-shadow:var(--x-sh2,0 18px 40px -16px rgba(0,0,0,.7));overflow:hidden}#wl:not(#phx) .ip-top{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:11px 14px 11px 18px;border-bottom:1px solid var(--x-l1,rgba(255,255,255,.08));background:var(--x-bg2,#14110c)}#wl:not(#phx) .ip-ti{min-width:0}#wl:not(#phx) .ip-ti b{display:block;font-size:15px;font-weight:700;letter-spacing:-.012em;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip-ti span{display:block;font-size:12px;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .seg.ip-f{margin:0!important}#wl:not(#phx) .seg.ip-f button{padding:6px 12px!important;font-size:12.5px!important}#wl:not(#phx) .ip-fw{position:relative;flex:1 1 auto;min-height:0;display:flex}#wl:not(#phx) .ip .chat{flex:1 1 auto;min-height:0;max-width:none!important;display:flex;flex-direction:column;gap:0!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 16px}#wl:not(#phx) .ip .chat>:first-child{margin-top:auto}#wl:not(#phx) .ip-p{display:flex;flex-direction:column}#wl:not(#phx) button.ip-g{display:flex!important;align-items:center;gap:10px;width:100%!important;height:auto!important;margin:8px 0 0!important;padding:9px 12px!important;border-radius:12px!important;border:1px solid var(--x-l1,rgba(255,255,255,.08))!important;background:var(--x-s1,rgba(255,255,255,.03))!important;color:var(--x-tx2,rgba(243,236,224,.7))!important;-webkit-text-fill-color:currentColor!important;font:500 12.5px var(--x-font,Inter,system-ui,sans-serif)!important;text-align:left;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer;transition:background .15s,border-color .15s,color .15s!important}#wl:not(#phx) button.ip-g:hover{background:var(--x-s2,rgba(255,255,255,.05))!important;border-color:var(--x-l2,rgba(255,255,255,.12))!important;color:var(--x-tx,#f3ece0)!important}#wl:not(#phx) button.ip-g.on{position:sticky;top:4px;z-index:3;background:var(--x-glass,rgba(16,13,9,.85))!important;backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-color:var(--x-l2,rgba(255,255,255,.12))!important}#wl:not(#phx) .ip-g b{flex:0 0 auto;font-size:13.5px;font-weight:650;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip-c{flex:0 0 auto;display:inline-block;width:12px;text-align:center;font-size:17px;line-height:1;color:var(--x-tx3,rgba(243,236,224,.5));transition:transform .2s}#wl:not(#phx) .ip-g.on .ip-c{transform:rotate(90deg)}#wl:not(#phx) .ip-m{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip-e{flex:0 0 auto;margin-left:auto;font-size:12px;white-space:nowrap;color:var(--x-tx3,rgba(243,236,224,.5));font-variant-numeric:tabular-nums}#wl:not(#phx) .ip-nl{flex:0 0 auto;padding:1px 8px;border-radius:99px;background:var(--x-acc,#00ff77);color:var(--x-accon,#04140b);font-size:11px;font-weight:800}#wl:not(#phx) .ip-b{display:flex;flex-direction:column;padding:2px 0 4px}#wl:not(#phx) .ip-j{display:flex;justify-content:center;margin:14px 0 4px}#wl:not(#phx) .ip-j span{padding:3px 11px;border-radius:99px;background:var(--x-s2,rgba(255,255,255,.05));border:1px solid var(--x-l1,rgba(255,255,255,.08));font-size:11.5px;font-weight:600;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip-new{display:flex;align-items:center;gap:10px;margin:12px 0 2px}#wl:not(#phx) .ip-new::before,#wl:not(#phx) .ip-new::after{content:'';flex:1;height:1px;background:rgba(255,95,115,.55)}#wl:not(#phx) .ip-new span{font-size:11.5px;font-weight:700;color:#ff8d9b}#wl:not(#phx) .ip .bub{max-width:min(80%,640px)!important;margin-top:10px;padding:8px 12px!important;font-size:14.5px;line-height:1.5}#wl:not(#phx) .ip .bub.suite{margin-top:3px}#wl:not(#phx) .ip .bub.me.suite{border-top-right-radius:6px!important}#wl:not(#phx) .ip .bub:not(.me).suite{border-top-left-radius:6px!important}#wl:not(#phx) .ip .bub .who{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin-bottom:2px;font-size:12px;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip .bub .who b{font-weight:650;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip .bub.bot .who b{color:var(--x-ambt,#ffcf8a)}#wl:not(#phx) .ip-h{font-variant-numeric:tabular-nums}#wl:not(#phx) .ip-art{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wl:not(#phx) .ip-vide{margin:auto;padding:40px 0;text-align:center;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) button.ip-bas{position:absolute;right:18px;bottom:14px;z-index:4;display:grid!important;place-items:center;width:40px!important;height:40px!important;padding:0!important;border-radius:50%!important;border:1px solid var(--x-l2,rgba(255,255,255,.14))!important;background:var(--x-bg3,#1b1712)!important;color:var(--x-tx,#f3ece0)!important;-webkit-text-fill-color:currentColor!important;font-size:17px!important;line-height:1!important;box-shadow:var(--x-sh2,0 10px 30px rgba(0,0,0,.5))!important;cursor:pointer;opacity:0;transform:translateY(8px) scale(.9);pointer-events:none;transition:opacity .2s,transform .2s!important}#wl:not(#phx) button.ip-bas.on{opacity:1;transform:none;pointer-events:auto}#wl:not(#phx) button.ip-bas span{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--x-acc,#00ff77);color:var(--x-accon,#04140b);-webkit-text-fill-color:currentColor;font-size:11px;font-weight:800;line-height:18px}#wl:not(#phx) .ip .ecrit{margin:0;padding:2px 18px 4px;min-height:0;font-size:12px}#wl:not(#phx) .ip .ecrit:empty{display:none}#wl:not(#phx) .ip .composer{position:static!important;max-width:none!important;padding:10px 12px 12px!important;background:var(--x-bg2,#14110c)!important;border-top:1px solid var(--x-l1,rgba(255,255,255,.08))}#wl:not(#phx) .ip .composer textarea.in{min-height:48px!important;max-height:30vh;resize:none!important}#wl:not(#phx) .ip-ac{gap:6px!important;margin-top:8px;flex-wrap:wrap}#wl:not(#phx) .ip-lie{display:flex;align-items:center;gap:6px;font-size:12.5px!important}#wl:not(#phx) .ip-k{font-size:11.5px;color:var(--x-tx3,rgba(243,236,224,.5))}@media (max-width:640px){#wl:not(#phx) .ip{border-radius:16px}#wl:not(#phx) .ip-top{padding:9px 10px 9px 14px}#wl:not(#phx) .ip-ti span,#wl:not(#phx) .ip-k{display:none}#wl:not(#phx) .ip .chat{padding:2px 10px 14px}#wl:not(#phx) .ip .bub{max-width:88%!important}#wl:not(#phx) .ip-e{display:none}}"; // 📞 Interphone : fil de messagerie rangé par périodes (04/12/2026), bloc ip- : voir chatListe / ipBrancher
+  CSS += "#wl:not(#phx) .wrap:has(> .ip){padding-bottom:0!important}#wl:not(#phx) .ip{display:flex;flex-direction:column;max-width:880px;min-height:340px;margin:2px auto 0;border:1px solid var(--x-l1,rgba(255,255,255,.08));border-radius:20px;background:var(--x-bg1,#0f0d0a);box-shadow:var(--x-sh2,0 18px 40px -16px rgba(0,0,0,.7));overflow:hidden}#wl:not(#phx) .ip-top{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:11px 14px 11px 18px;border-bottom:1px solid var(--x-l1,rgba(255,255,255,.08));background:var(--x-bg2,#14110c)}#wl:not(#phx) .ip-ti{min-width:0}#wl:not(#phx) .ip-ti b{display:block;font-size:15px;font-weight:700;letter-spacing:-.012em;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip-ti span{display:block;font-size:12px;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .seg.ip-f{margin:0!important}#wl:not(#phx) .seg.ip-f button{padding:6px 12px!important;font-size:12.5px!important}#wl:not(#phx) .ip-fw{position:relative;flex:1 1 auto;min-height:0;display:flex}#wl:not(#phx) .ip .chat{flex:1 1 auto;min-height:0;max-width:none!important;display:flex;flex-direction:column;gap:0!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 16px}#wl:not(#phx) .ip .chat>:first-child{margin-top:auto}#wl:not(#phx) .ip-p{display:flex;flex-direction:column}#wl:not(#phx) button.ip-g{display:flex!important;align-items:center;gap:10px;width:100%!important;height:auto!important;margin:8px 0 0!important;padding:9px 12px!important;border-radius:12px!important;border:1px solid var(--x-l1,rgba(255,255,255,.08))!important;background:var(--x-s1,rgba(255,255,255,.03))!important;color:var(--x-tx2,rgba(243,236,224,.7))!important;-webkit-text-fill-color:currentColor!important;font:500 12.5px var(--x-font,Inter,system-ui,sans-serif)!important;text-align:left;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer;transition:background .15s,border-color .15s,color .15s!important}#wl:not(#phx) button.ip-g:hover{background:var(--x-s2,rgba(255,255,255,.05))!important;border-color:var(--x-l2,rgba(255,255,255,.12))!important;color:var(--x-tx,#f3ece0)!important}#wl:not(#phx) button.ip-g.on{position:sticky;top:4px;z-index:3;background:var(--x-glass,rgba(16,13,9,.85))!important;backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-color:var(--x-l2,rgba(255,255,255,.12))!important}#wl:not(#phx) .ip-g b{flex:0 0 auto;font-size:13.5px;font-weight:650;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip-c{flex:0 0 auto;display:inline-block;width:12px;text-align:center;font-size:17px;line-height:1;color:var(--x-tx3,rgba(243,236,224,.5));transition:transform .2s}#wl:not(#phx) .ip-g.on .ip-c{transform:rotate(90deg)}#wl:not(#phx) .ip-m{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip-e{flex:0 0 auto;margin-left:auto;font-size:12px;white-space:nowrap;color:var(--x-tx3,rgba(243,236,224,.5));font-variant-numeric:tabular-nums}#wl:not(#phx) .ip-nl{flex:0 0 auto;padding:1px 8px;border-radius:99px;background:var(--x-acc,#00ff77);color:var(--x-accon,#04140b);font-size:11px;font-weight:800}#wl:not(#phx) .ip-b{display:flex;flex-direction:column;padding:2px 0 4px}#wl:not(#phx) .ip-j{display:flex;justify-content:center;margin:14px 0 4px}#wl:not(#phx) .ip-j span{padding:3px 11px;border-radius:99px;background:var(--x-s2,rgba(255,255,255,.05));border:1px solid var(--x-l1,rgba(255,255,255,.08));font-size:11.5px;font-weight:600;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip-new{display:flex;align-items:center;gap:10px;margin:12px 0 2px}#wl:not(#phx) .ip-new::before,#wl:not(#phx) .ip-new::after{content:'';flex:1;height:1px;background:rgba(255,95,115,.55)}#wl:not(#phx) .ip-new span{font-size:11.5px;font-weight:700;color:#ff8d9b}#wl:not(#phx) .ip .bub{max-width:min(80%,640px)!important;margin-top:10px;padding:8px 12px!important;font-size:14.5px;line-height:1.5}#wl:not(#phx) .ip .bub.suite{margin-top:3px}#wl:not(#phx) .ip .bub.me.suite{border-top-right-radius:6px!important}#wl:not(#phx) .ip .bub:not(.me).suite{border-top-left-radius:6px!important}#wl:not(#phx) .ip .bub .who{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin-bottom:2px;font-size:12px;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ip .bub .who b{font-weight:650;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip .bub.bot .who b{color:var(--x-ambt,#ffcf8a)}#wl:not(#phx) .ip-h{font-variant-numeric:tabular-nums}#wl:not(#phx) .ip-art{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wl:not(#phx) .ip-vide{margin:auto;padding:40px 0;text-align:center;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) button.ip-bas{position:absolute;right:18px;bottom:14px;z-index:4;display:grid!important;place-items:center;width:40px!important;height:40px!important;padding:0!important;border-radius:50%!important;border:1px solid var(--x-l2,rgba(255,255,255,.14))!important;background:var(--x-bg3,#1b1712)!important;color:var(--x-tx,#f3ece0)!important;-webkit-text-fill-color:currentColor!important;font-size:17px!important;line-height:1!important;box-shadow:var(--x-sh2,0 10px 30px rgba(0,0,0,.5))!important;cursor:pointer;opacity:0;transform:translateY(8px) scale(.9);pointer-events:none;transition:opacity .2s,transform .2s!important}#wl:not(#phx) button.ip-bas.on{opacity:1;transform:none;pointer-events:auto}#wl:not(#phx) button.ip-bas span{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--x-acc,#00ff77);color:var(--x-accon,#04140b);-webkit-text-fill-color:currentColor;font-size:11px;font-weight:800;line-height:18px}#wl:not(#phx) .ip .ecrit{position:absolute;left:12px;bottom:10px;z-index:5;margin:0;padding:5px 12px;min-height:0;border-radius:99px;background:var(--x-bg3,#1b1712);border:1px solid rgba(0,255,119,.35);box-shadow:0 6px 18px rgba(0,0,0,.5);font-size:12.5px;font-weight:600;pointer-events:none}#wl:not(#phx) .ip .ecrit:empty{display:none}#wl:not(#phx) .ip .composer{position:static!important;max-width:none!important;padding:10px 12px 12px!important;background:var(--x-bg2,#14110c)!important;border-top:1px solid var(--x-l1,rgba(255,255,255,.08))}#wl:not(#phx) .ip .composer textarea.in{min-height:48px!important;max-height:30vh;resize:none!important}#wl:not(#phx) .ip-ac{gap:6px!important;margin-top:8px;flex-wrap:wrap}#wl:not(#phx) .ip-lie{display:flex;align-items:center;gap:6px;font-size:12.5px!important}#wl:not(#phx) .ip-k{font-size:11.5px;color:var(--x-tx3,rgba(243,236,224,.5))}@media (max-width:640px){#wl:not(#phx) .ip{border-radius:16px}#wl:not(#phx) .ip-top{padding:9px 10px 9px 14px}#wl:not(#phx) .ip-ti span,#wl:not(#phx) .ip-k{display:none}#wl:not(#phx) .ip .chat{padding:2px 10px 14px}#wl:not(#phx) .ip .bub{max-width:88%!important}#wl:not(#phx) .ip-e{display:none}}"; // 📞 Interphone : fil de messagerie rangé par périodes (04/12/2026), bloc ip- : voir chatListe / ipBrancher
+  CSS += "#wl:not(#phx) .ip .bub{position:relative}#wl:not(#phx) .ip .bub .ip-tx{white-space:pre-wrap;word-wrap:break-word}#wl:not(#phx) .ip .bub.ip-flash{animation:ipFlash 1.6s ease}@keyframes ipFlash{0%,30%{box-shadow:0 0 0 3px rgba(0,255,119,.55)}100%{box-shadow:0 0 0 0 rgba(0,255,119,0)}}#wl:not(#phx) button.ip-cite{display:flex!important;flex-direction:column;align-items:flex-start;gap:1px;width:100%!important;height:auto!important;margin:2px 0 6px!important;padding:5px 9px!important;border:0!important;border-left:3px solid var(--x-acc,#00ff77)!important;border-radius:8px!important;background:rgba(255,255,255,.06)!important;color:var(--x-tx2,rgba(243,236,224,.75))!important;-webkit-text-fill-color:currentColor!important;font:400 12.5px/1.35 var(--x-font,Inter,system-ui,sans-serif)!important;text-align:left;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer;white-space:normal}#wl:not(#phx) button.ip-cite b{font-weight:650;font-size:12px;color:var(--x-tx,#f3ece0)}#wl:not(#phx) button.ip-cite span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#wl:not(#phx) .ip-rx{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 -2px;white-space:normal}#wl:not(#phx) button.ip-rc{display:inline-flex!important;align-items:center;gap:3px;width:auto!important;height:24px!important;min-height:0!important;margin:0!important;padding:0 7px!important;border-radius:99px!important;border:1px solid var(--x-l2,rgba(255,255,255,.14))!important;background:rgba(0,0,0,.25)!important;color:var(--x-tx,#f3ece0)!important;-webkit-text-fill-color:currentColor!important;font:500 13px/1 var(--x-font,Inter,system-ui,sans-serif)!important;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer}#wl:not(#phx) button.ip-rc b{font-size:11.5px;font-weight:700}#wl:not(#phx) button.ip-rc.on{border-color:var(--x-acc,#00ff77)!important;background:rgba(0,255,119,.14)!important}#wl:not(#phx) .ip-ac2{position:absolute;top:-12px;right:8px;z-index:2;display:flex;gap:2px;padding:2px;border-radius:99px;background:var(--x-bg3,#1b1712);border:1px solid var(--x-l2,rgba(255,255,255,.14));box-shadow:0 6px 16px rgba(0,0,0,.45);opacity:0;transform:translateY(3px);pointer-events:none;transition:opacity .12s,transform .12s;white-space:nowrap}#wl:not(#phx) .ip .bub.me .ip-ac2{right:auto;left:8px}#wl:not(#phx) .ip-ac2 button{display:grid!important;place-items:center;width:28px!important;height:24px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:99px!important;background:transparent!important;color:var(--x-tx,#f3ece0)!important;-webkit-text-fill-color:currentColor!important;font:500 15px/1 var(--x-font,Inter,system-ui,sans-serif)!important;box-shadow:none!important;cursor:pointer}#wl:not(#phx) .ip-ac2 button:hover{background:rgba(255,255,255,.1)!important}@media (hover:hover){#wl:not(#phx) .ip .bub:hover .ip-ac2,#wl:not(#phx) .ip .bub:focus-within .ip-ac2{opacity:1;transform:none;pointer-events:auto}}#wl:not(#phx) .ip .bub{-webkit-touch-callout:none}@media (hover:none){#wl:not(#phx) .ip .bub{-webkit-user-select:none;user-select:none}}#wl:not(#phx) .ip-menu{position:absolute;z-index:6;display:flex;flex-direction:column;min-width:210px;padding:6px;border-radius:14px;background:var(--x-bg3,#1b1712);border:1px solid var(--x-l2,rgba(255,255,255,.14));box-shadow:0 18px 40px rgba(0,0,0,.6);animation:ipMenu .14s ease}@keyframes ipMenu{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}#wl:not(#phx) .ip-em{display:flex;gap:2px;justify-content:space-between;padding:2px 2px 6px;margin-bottom:4px;border-bottom:1px solid var(--x-l1,rgba(255,255,255,.08))}#wl:not(#phx) .ip-em button{display:grid!important;place-items:center;width:36px!important;height:36px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:10px!important;background:transparent!important;font-size:21px!important;line-height:1!important;box-shadow:none!important;cursor:pointer;transition:transform .1s}#wl:not(#phx) .ip-em button:hover{transform:scale(1.18);background:rgba(255,255,255,.08)!important}#wl:not(#phx) .ip-em button.on{background:rgba(0,255,119,.16)!important}#wl:not(#phx) button.ip-mi{display:block!important;width:100%!important;height:auto!important;margin:0!important;padding:9px 10px!important;border:0!important;border-radius:9px!important;background:transparent!important;color:var(--x-tx,#f3ece0)!important;-webkit-text-fill-color:currentColor!important;font:500 14px var(--x-font,Inter,system-ui,sans-serif)!important;text-align:left;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer}#wl:not(#phx) button.ip-mi:hover{background:rgba(255,255,255,.07)!important}#wl:not(#phx) button.ip-mi.rouge{color:#ff8d9b!important}#wl:not(#phx) .ip-rep{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:7px 8px 7px 11px;border-radius:10px;border-left:3px solid var(--x-acc,#00ff77);background:rgba(255,255,255,.05)}#wl:not(#phx) .ip-rep-t{flex:1;min-width:0;display:flex;flex-direction:column;font-size:12.5px;color:var(--x-tx2,rgba(243,236,224,.7))}#wl:not(#phx) .ip-rep-t b{font-weight:650;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ip-rep-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wl:not(#phx) .ip-rep button{flex:0 0 auto;display:grid!important;place-items:center;width:28px!important;height:28px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.08)!important;color:var(--x-tx,#f3ece0)!important;-webkit-text-fill-color:currentColor!important;font-size:13px!important;box-shadow:none!important;cursor:pointer}"; // 📞 Interphone : réponses, réactions, menu des bulles (11/12/2026)
   CSS += "#wl:not(#phx) .chip.art .ec-k{display:inline-block;margin-right:2px;padding:1px 6px;border-radius:6px;background:rgba(255,190,92,.16);font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}#wl:not(#phx) .ec-a{display:flex;gap:14px;align-items:flex-start;padding:12px;border-radius:16px;border:1px solid var(--x-l1,rgba(255,255,255,.08));background:var(--x-s1,rgba(255,255,255,.03))}#wl:not(#phx) .ec-a img,#wl:not(#phx) .ec-ph{flex:0 0 auto;width:104px;height:70px;border-radius:10px;object-fit:cover;background:var(--x-s2,rgba(255,255,255,.05));display:grid;place-items:center;font-size:26px}#wl:not(#phx) .ec-b{min-width:0}#wl:not(#phx) .ec-b>b{display:block;font-size:15.5px;line-height:1.3;letter-spacing:-.012em;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ec-t{margin:6px 0 4px}#wl:not(#phx) .ec-s{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 0}#wl:not(#phx) .ec-s>div{padding:10px 12px;border-radius:12px;border:1px solid var(--x-l1,rgba(255,255,255,.08));background:var(--x-s1,rgba(255,255,255,.03))}#wl:not(#phx) .ec-s b{display:block;font-size:20px;line-height:1.1;color:var(--x-tx,#f3ece0)}#wl:not(#phx) .ec-s span{font-size:12px;color:var(--x-tx3,rgba(243,236,224,.5))}#wl:not(#phx) .ec-av{margin-top:10px}#wl:not(#phx) .ec-act{display:flex;flex-wrap:wrap;gap:8px}#wl:not(#phx) ul.ec-u{list-style:none;margin:0!important;padding:0!important;display:flex;flex-direction:column;gap:8px}#wl:not(#phx) ul.ec-u li{display:flex;gap:12px;align-items:flex-start;margin:0!important;padding:10px 12px;border-radius:12px;background:var(--x-s1,rgba(255,255,255,.03));border:1px solid var(--x-l1,rgba(255,255,255,.08));font-size:13.5px;line-height:1.5;color:var(--x-tx2,rgba(243,236,224,.7))}#wl:not(#phx) ul.ec-u li>span{flex:0 0 auto;font-size:18px;line-height:1.3}#wl:not(#phx) ul.ec-u li b{display:block;font-size:13.5px;color:var(--x-tx,#f3ece0)}"; // 📰 carte « Article en cours » (04/12/2026), bloc ec- : voir panelEnCours
   CSS += "#wl:not(#phx) .rl-fix{margin:8px 0 6px;padding:9px 12px;border-radius:10px;border-left:3px solid #ff9f1a;background:rgba(255,159,26,.12);color:#ffd08a;font-size:14.5px;line-height:1.5}#wl:not(#phx) .rl-fix b{color:#ffb44d}#wl:not(#phx) mark.rl-mk{background:rgba(255,159,26,.2);color:inherit;border-bottom:2px solid #ff9f1a;border-radius:3px;padding:0 2px}#wl:not(#phx) .rl-leg{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px dashed rgba(255,159,26,.45);background:rgba(255,159,26,.05)}#wl:not(#phx) .rl-leg-h{font-weight:700;font-size:13.5px;margin-bottom:4px}#wl:not(#phx) textarea.rl-leg-t{min-height:64px!important;margin-top:6px!important;font-size:15px!important}"; // ✏️ Correcteur : « À corriger » en orange et légende des graphiques (04/12/2026)
   CSS += "#wl:not(#phx) .rl-leg-l{font-size:12px;font-weight:700;letter-spacing:.02em;opacity:.7;margin-top:4px}#wl:not(#phx) .rl-leg-a{font-size:14px;line-height:1.5;margin-top:2px}#wl:not(#phx) button.rl-lien{background:none!important;border:0!important;padding:4px 2px!important;color:inherit!important;-webkit-text-fill-color:currentColor!important;opacity:.7;text-decoration:underline;font:500 13px Inter,system-ui,sans-serif!important;cursor:pointer;box-shadow:none!important}";
@@ -513,6 +515,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     "#wl .st-int{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:12px;margin:0 0 14px;font-size:15px;color:#1f1a12}#wl .st-int.test{background:#fff6e0;border:1px dashed #e0a020}#wl .st-int.public{background:#e6f6ec;border:1px solid #7cc79a}#wl .st-int>div{flex:1 1 220px}" +
     "#wl .st-mic{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}#wl .st-mic-test,#wl .st-mic{width:100%}#wl .st-mic-tete{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%}#wl .st-mic-tete b{font:800 12px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#1f1a12}#wl .st-mic-etat{margin-left:auto;font:600 13.5px Inter,sans-serif;color:#6b6152}#wl .st-mic-etat.ok{color:#0a7a45}#wl .st-mic-etat.moyen{color:#9a6400}#wl .st-mic-etat.ko{color:#a3122a}#wl .st-onde{display:block;width:100%;height:64px;background:#fff;border:1px solid #d8cfbd;border-radius:8px}#wl .st-mic-sel{display:flex;align-items:center;gap:8px;width:100%;font:600 13px Inter,sans-serif;color:#4a4236}#wl .st-mic-sel select{flex:1;min-width:0}#wl .paper .st-micb{width:220px;max-width:100%;min-height:64px;border-radius:999px!important;border:0!important;background:#1f1a12!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:700 17px Inter,sans-serif!important;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer}#wl .paper .st-micb.on{background:#d42a44!important;animation:stmic 1.2s ease-in-out infinite}@keyframes stmic{50%{box-shadow:0 0 0 10px rgba(212,42,68,.18)}}#wl .st-micb.ld{opacity:.6}";
   var CSS_CLAIR_MAIN = "#wl.wl-clair .floor svg rect[fill=\"#0a0806\"]{fill:#ddd5c6}\n#wl.wl-clair .floor svg rect[fill=\"#100d09\"]{fill:#e9e2d5}\n#wl.wl-clair .floor svg rect[fill=\"#16110b\"]{fill:#f7f0e4}\n#wl.wl-clair .floor svg rect[fill=\"#0b1216\"]{fill:#ebf2f6}\n#wl.wl-clair .floor svg rect[fill=\"#120e19\"]{fill:#f1ecf7}\n#wl.wl-clair .floor svg rect[fill=\"#0c1414\"]{fill:#e9f4f3}\n#wl.wl-clair .floor svg rect[fill=\"#0f140c\"]{fill:#eff5e9}\n#wl.wl-clair .floor svg rect[fill=\"#0c0f16\"]{fill:#ebeef7}\n#wl.wl-clair .floor svg rect[fill=\"#0a0d0b\"]{fill:#eef2ef}\n#wl.wl-clair .floor svg rect[fill=\"#16100c\"]{fill:#f8efe7}\n#wl.wl-clair .floor svg rect[fill=\"#110d07\"]{fill:#f5efe3}\n#wl.wl-clair .floor svg rect[fill=\"#08120f\"]{fill:#e7f4ef}\n#wl.wl-clair .floor svg rect[stroke=\"rgba(243,236,224,.16)\"]{stroke:rgba(31,26,18,.2)}\n#wl.wl-clair .floor svg path[stroke=\"rgba(0,0,0,.6)\"]{stroke:rgba(60,45,20,.1)}\n#wl.wl-clair .floor svg path[stroke=\"rgba(255,190,90,.18)\"]{stroke:rgba(150,100,30,.38)}\n#wl.wl-clair .floor svg pattern path[stroke=\"rgba(255,255,255,.035)\"]{stroke:rgba(31,26,18,.06)}\n#wl.wl-clair .floor svg pattern path[stroke=\"rgba(255,190,90,.05)\"]{stroke:rgba(150,100,30,.12)}\n#wl.wl-clair .tip,#wl.wl-clair .paper{box-shadow:0 12px 40px rgba(60,45,20,.22)}\n#wl.wl-clair :where(p,li,b,strong,em,i,figcaption,code,pre){color:inherit!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair :where(h1,h2,h3,h4,h5,h6){color:rgba(31,26,18,.82)!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair a:not(.btn):not(.chip){color:#0a7a45!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}\n#wl.wl-clair p.muted,#wl.wl-clair p.hint,#wl.wl-clair p.cz-s{color:rgba(31,26,18,.68)!important;-webkit-text-fill-color:currentColor!important}\n#wl.wl-clair .mls-btn,#wl.wl-clair .mls-av{color:#fff!important;-webkit-text-fill-color:#fff!important}";
+  CSS_CLAIR_MAIN += "\n#wl.wl-clair .ip-ac2,#wl.wl-clair .ip-menu{background:#fffaf1!important;border-color:rgba(31,26,18,.14)!important}#wl.wl-clair button.ip-cite,#wl.wl-clair .ip-rep{background:rgba(31,26,18,.06)!important}#wl.wl-clair button.ip-rc{background:rgba(31,26,18,.05)!important;border-color:rgba(31,26,18,.15)!important}#wl.wl-clair .ip-ac2 button:hover,#wl.wl-clair button.ip-mi:hover,#wl.wl-clair .ip-em button:hover{background:rgba(31,26,18,.07)!important}#wl.wl-clair .ip .ecrit{background:rgba(247,240,228,.92)}"; // 📞 Interphone (réponses, réactions) en mode clair (11/12/2026)
   CSS_CLAIR_MAIN += "\n#wl.wl-clair .ml .ml-save{background:linear-gradient(180deg,transparent,rgba(247,240,228,.96) 30%)}\n#wl.wl-clair .ml label.ml-l{color:rgba(31,26,18,.85)}\n#wl.wl-clair .ml .ml-b,#wl.wl-clair .ml .ml-col{border-color:rgba(31,26,18,.15)}"; // ✉️ Mails marketing en mode clair
   CSS_CLAIR_MAIN += "\n#wl.wl-clair .rl-d del{background:rgba(200,30,60,.12)!important;color:#9b1c33!important;-webkit-text-fill-color:currentColor!important;text-decoration-color:rgba(155,28,51,.7)!important}#wl.wl-clair .rl-d ins{background:rgba(10,122,69,.14)!important;color:#08552f!important;-webkit-text-fill-color:currentColor!important}"; // 🖍️ Correcteur : barré/ajouté lisibles sur le papier
   CSS_CLAIR_MAIN += "\n#wl.wl-clair .ob-trou{box-shadow:0 0 0 200vmax rgba(24,18,10,.58)!important;outline-color:#0a7a45!important}#wl.wl-clair .ob-voile.plein{background:rgba(24,18,10,.58)!important}#wl.wl-clair .ob-carte{box-shadow:0 24px 70px rgba(40,30,15,.35),0 0 0 6px rgba(10,122,69,.08)!important}"; // visite guidée : le projecteur reste sombre en mode clair
@@ -1141,7 +1144,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       h += '<div class="pp-pg' + (enCours(p) ? ' on' : '') + '"><div class="pp-bar"><i style="width:' + prepPct(p) + '%"></i></div><div class="pp-meta"><span class="pp-el">' + mmss((fin ? (p.fin || Date.now()) : Date.now()) - p.t0) + '</span><span>' +
         (p.etat === 'ok' ? (nKo ? '✓ terminé · ' + nKo + ' à reprendre' : '✓ terminé') : p.etat === 'ko' ? '✕ interrompu' : p.etat === 'contacts' ? 'recherche : souvent 40 s à 1 min 30' : nOk + ' / ' + cs.length + ' mails prêts') + '</span></div></div><ol class="pp-log r">';
       var att = PREP_ATTENTE[Math.floor((Date.now() - p.t0) / 7000) % PREP_ATTENTE.length];
-      h += prepEtape(p.etat === 'contacts' ? 'run' : cs.length ? 'ok' : 'ko', '🔎', 'Recherche des chercheurs', p.etat === 'contacts' ? '<span class="pp-att">L’Assistant ' + esc(att) + '…</span>' : cs.length ? esc(cs.length + ' retenu' + pl(cs.length) + (p.trouves > cs.length ? ' sur ' + p.trouves + ' trouvés' : '') + ' · d’abord les adresses publiées') : esc(p.why || 'personne de sûr trouvé'));
+      h += prepEtape(p.etat === 'contacts' ? 'run' : cs.length ? 'ok' : 'ko', '🔎', 'Recherche des chercheurs', p.etat === 'contacts' ? '<span class="pp-att">L’Assistant ' + esc(att) + '…</span>' : cs.length ? esc(cs.length + ' mail' + pl(cs.length) + ' préparé' + pl(cs.length) + (p.trouves > cs.length ? ' sur ' + p.trouves + ' chercheurs trouvés (les autres sont plus bas)' : '') + ' · d’abord les adresses publiées') : esc(p.why || 'personne de sûr trouvé'));
       h += '</ol>';
       if (cs.length) h += '<div class="pp-cts">' + cs.map(function (c, k) { return prepLigneContact(id, c, k); }).join('') + '</div>';
       if (p.etat === 'ko' && !cs.length) h += '<div class="box warn" style="margin:12px 0">⚠️ ' + esc(p.why || 'La recherche n’a pas abouti') + '.<div class="row" style="margin-top:10px"><button class="btn small go" data-act="express" data-id="' + esc(id) + '"' + (S.busy.assistant ? ' disabled' : '') + '>↻ Relancer la recherche</button></div></div>';
@@ -1160,6 +1163,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     } else if (!p) {
       h += '<p class="muted" style="margin-top:14px">Aucune demande d’interview pour cet article.</p>' + (a ? '<div class="row"><button class="btn small go" data-act="express" data-id="' + esc(id) + '"' + (S.busy.assistant ? ' disabled' : '') + '>⚡ Préparer les interviews</button></div>' : '');
     }
+    if (a && (fs.length || (p && p.etat !== 'contacts') || pistesDe(id).liste.length)) h += pistesHTML(id);
     return h + '</div>';
   }
   // Chaque seconde pendant la recherche : chrono, barre et phrase d'attente mis à jour en place (rien ne saute à l'écran).
@@ -1213,25 +1217,93 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var ok = (p.contacts || []).filter(function (c) { return c.etat === 'ok'; }).length, ko = (p.contacts || []).filter(function (c) { return c.etat === 'ko'; }).length;
     if (!(S.doc && S.doc.kind === 'prep' && S.doc.id === id)) toast('⚡ ' + ok + ' mail' + pl(ok) + ' prêt' + pl(ok) + (ko ? ', ' + ko + ' à reprendre' : '') + ' : touchez « 📬 Voir les mails ».', !!ko && !ok);
   }
+  function contactPrep(id, c) {
+    var em = okMail(c.email) ? String(c.email).trim().toLowerCase() : '';
+    var ail = em ? dejaContacte(em).filter(function (f) { return f.article_id !== id; })[0] : null;
+    return { nom: String(c.nom).slice(0, 160), profil_url: /^https?:\/\//i.test(String(c.profil_url || '').trim()) ? String(c.profil_url).trim().slice(0, 500) : '', role: String(c.role || '').slice(0, 200), institution: String(c.institution || '').slice(0, 200), email: em, source_email: String(c.source_email || '').slice(0, 300),
+      ou_trouver: String(c.ou_trouver || '').slice(0, 300), langue: c.langue === 'en' ? 'en' : 'fr', pourquoi: String(c.pourquoi || '').slice(0, 400),
+      deja: ail ? (ail.envoye_le ? 'le ' + day(ail.envoye_le) + ' pour « ' + (ail.article_titre || 'un autre article') + ' »' : 'pour « ' + (ail.article_titre || 'un autre article') + ' »') : '' };
+  }
+  // Personnes à ne pas redonner : toutes celles qui ont une fiche pour cet article (archivées comprises), celles en préparation et
+  // celles déjà proposées. Envoyées à l'Assistant (« exclure ») et filtrées ici en plus, au cas où.
+  function prepExclure(id) {
+    var l = [];
+    D().fiches.forEach(function (f) { if (f.article_id === id) l.push([f.contact.nom, f.contact.email].filter(Boolean).join(' <') + (f.contact.email ? '>' : '')); });
+    var p = S.preps && S.preps[id]; (p && p.contacts || []).concat(pistesDe(id).liste).forEach(function (c) { l.push([c.nom, c.email].filter(Boolean).join(' <') + (c.email ? '>' : '')); });
+    return l.filter(Boolean).slice(0, 60);
+  }
+  function dejaConnu(id, c) {
+    var em = okMail(c.email) ? String(c.email).trim().toLowerCase() : '', n = norm(c.nom);
+    var meme = function (nom, mail) { return (em && String(mail || '').toLowerCase() === em) || (n && norm(nom) === n); };
+    if (D().fiches.some(function (f) { return f.article_id === id && meme(f.contact.nom, f.contact.email); })) return true;
+    var p = S.preps && S.preps[id]; if (p && (p.contacts || []).some(function (x) { return meme(x.nom, x.email); })) return true;
+    return pistesDe(id).liste.some(function (x) { return meme(x.nom, x.email); });
+  }
+  // « Autres chercheurs trouvés » : gardés 7 jours par article dans ce navigateur.
+  var PISTES_LS = 'wl-pistes-v1';
+  function pistesTout() {
+    if (!S.pistes) { var o = null; try { o = JSON.parse(LS.get(PISTES_LS) || 'null'); } catch (e) { o = null; } S.pistes = {};
+      Object.keys(o || {}).forEach(function (k) { if (o[k] && Date.now() - Number(o[k].t || 0) < 7 * 864e5) { o[k].cherche = false; S.pistes[k] = o[k]; } }); }
+    return S.pistes;
+  }
+  function pistesDe(id) { var t = pistesTout(); return t[id] = t[id] || { t: Date.now(), liste: [], publie: true, nb: 3 }; }
+  function pistesSauver() { var t = pistesTout(), o = {}; Object.keys(t).forEach(function (k) { if (t[k].liste.length || t[k].cherche) o[k] = { t: t[k].t, liste: t[k].liste, publie: t[k].publie, nb: t[k].nb }; }); LS.set(PISTES_LS, Object.keys(o).length ? JSON.stringify(o) : null); }
+  function pistesAjouter(id, l) {
+    var pi = pistesDe(id), n = 0;
+    (l || []).forEach(function (c) { if (!c || !c.nom || dejaConnu(id, c)) return; pi.liste.push(contactPrep(id, c)); n++; });
+    pi.t = Date.now(); pistesSauver(); return n;
+  }
+  function chercherPlus(id) {
+    var pi = pistesDe(id); if (pi.cherche) return;
+    pi.cherche = true; pi.t0 = Date.now(); prepMaj();
+    work('assistant', 'cherche d’autres chercheurs', api('contacts', { article_id: id, exclure: prepExclure(id) })).then(function (r) {
+      pi.cherche = false;
+      var n = pistesAjouter(id, (r.contacts || []).filter(function (c) { return c && c.nom; }).sort(function (a, b) { return (okMail(b.email) ? 1 : 0) - (okMail(a.email) ? 1 : 0); }));
+      prepMaj(); toast(n ? '🔭 ' + n + ' nouveau' + (n > 1 ? 'x' : '') + ' chercheur' + pl(n) + ' proposé' + pl(n) + '.' : 'Personne de nouveau : l’Assistant n’a retrouvé que des personnes déjà proposées.', !n);
+    }, function () { pi.cherche = false; prepMaj(); });
+  }
+  // Préparer le mail d'une personne proposée : même chemin que la préparation (questions puis mail), dans la même fenêtre.
+  function preparerPiste(cle) {
+    var x = String(cle).split('|'), id = x[0], pi = pistesDe(id), k = Number(x[1]), c = pi.liste[k]; if (!c) return;
+    pi.liste.splice(k, 1); pistesSauver();
+    var p = prepEtat(id);
+    if (!p || p.etat === 'ko' || p.etat === 'ok') { p = S.preps[id] = { t0: Date.now(), publie: pi.publie !== false, nb: pi.nb === 5 ? 5 : 3, etat: 'cours', contacts: (p && p.contacts) || [], trouves: (p && p.trouves) || 0 }; }
+    c.etat = 'attente'; p.contacts.push(c); p.etat = 'cours'; p.fin = 0; S.prepVif = (S.prepVif || 0) + 1; prepMaj(); prepTicker();
+    prepFile(id, p, [c]).then(function () { S.prepVif = Math.max(0, S.prepVif - 1); if ((p.contacts || []).every(function (y) { return ['ok', 'ko', 'deja'].indexOf(y.etat) >= 0; })) prepConclure(id, p); });
+  }
+  function pistesHTML(id) {
+    var pi = pistesDe(id), p = S.preps && S.preps[id], occupe = enCours(p) && p.etat === 'contacts';
+    var h = '<div class="pp-h" style="margin-top:16px"><b>🔭 Autres chercheurs trouvés' + (pi.liste.length ? ' (' + pi.liste.length + ')' : '') + '</b></div>';
+    if (pi.liste.length) h += '<p class="muted" style="margin:2px 0 8px">Proposés par l’Assistant, pas encore contactés. « ➕ Préparer le mail » écrit les questions et le mail (rien ne part sans votre validation).</p><div class="pp-cts">' +
+      pi.liste.map(function (c, k) {
+        var adr = (c.email ? '✉️ ' + esc(c.email) + sourceAdresse(c.source_email) : '🔍 adresse à trouver' + (c.ou_trouver ? ' : ' + esc(String(c.ou_trouver).slice(0, 140)) : ''));
+        return '<div class="pp-ct"><div class="pp-ct-h"><b>' + nomLien(c.nom, c.profil_url, c.institution) + '</b><span>' + esc([c.role, c.institution].filter(Boolean).join(', ')) + '</span></div>' +
+          (c.pourquoi ? '<div class="pp-ct-m">' + esc(c.pourquoi) + '</div>' : '') + '<div class="pp-ct-m">' + adr + (c.deja ? ' · <span class="tag a">déjà contacté : ' + esc(c.deja) + '</span>' : '') + '</div>' +
+          '<div class="row" style="margin-top:8px;gap:6px"><button class="btn small go" data-act="prep-piste" data-id="' + esc(id + '|' + k) + '">➕ Préparer le mail</button><button class="btn small" data-act="prep-piste-x" data-id="' + esc(id + '|' + k) + '">Écarter</button></div></div>';
+      }).join('') + '</div>';
+    h += '<div class="row" style="margin-top:10px">' + (pi.cherche ? '<span class="muted">⏳ L’Assistant cherche d’autres chercheurs (souvent 40 s à 1 min 30)…</span>' :
+      '<button class="btn small" data-act="prep-plus" data-id="' + esc(id) + '"' + (occupe ? ' disabled' : '') + '>🔎 Chercher d’autres chercheurs</button>') + '</div>';
+    return h;
+  }
   function lancerPrep(id, publie, nb) {
     prepRelire();
     var p = S.preps[id] = { t0: Date.now(), publie: publie !== false, nb: nb === 5 ? 5 : 3, etat: 'contacts', contacts: [] }; S.prepVif = (S.prepVif || 0) + 1;
     S.art = id; LS.set('wl-article', id); pubOubli('x:' + id);
     prepMaj(); voirMails(id); prepTicker();
-    api('contacts', { article_id: id }).then(function (r) {
+    // 11/12/2026 (plainte de la journaliste : « le lab trouve peu de chercheurs ») : l'Assistant cherche 6 à 8 personnes, en excluant
+    // celles déjà contactées pour l'article ; les mails des 3 meilleures sont préparés, les autres restent proposées (« Autres
+    // chercheurs trouvés », un clic pour préparer leur mail), et « 🔎 Chercher d'autres chercheurs » relance sans redonner les mêmes.
+    var pi0 = pistesDe(id); pi0.publie = p.publie; pi0.nb = p.nb; pistesSauver();
+    api('contacts', { article_id: id, exclure: prepExclure(id) }).then(function (r) {
       var l = (r.contacts || []).filter(function (c) { return c && c.nom; });
       var avec = l.filter(function (c) { return okMail(c.email); }), sans = l.filter(function (c) { return !okMail(c.email); });
       var pick = (avec.length ? avec : sans).slice(0, 3), dejaIci = D().fiches.filter(function (f) { return f.article_id === id && f.statut !== 'archivé'; });
       p.trouves = l.length;
       p.contacts = pick.map(function (c) {
-        var em = okMail(c.email) ? String(c.email).trim().toLowerCase() : '';
-        var ici = dejaIci.filter(function (f) { return (em && String(f.contact.email || '').toLowerCase() === em) || norm(f.contact.nom) === norm(c.nom); })[0];
-        var ail = em ? dejaContacte(em).filter(function (f) { return f.article_id !== id; })[0] : null;
-        return { nom: String(c.nom).slice(0, 160), profil_url: /^https?:\/\//i.test(String(c.profil_url || '').trim()) ? String(c.profil_url).trim().slice(0, 500) : '', role: String(c.role || '').slice(0, 200), institution: String(c.institution || '').slice(0, 200), email: em, source_email: String(c.source_email || '').slice(0, 300),
-          ou_trouver: String(c.ou_trouver || '').slice(0, 300), langue: c.langue === 'en' ? 'en' : 'fr', pourquoi: String(c.pourquoi || '').slice(0, 400),
-          deja: ail ? (ail.envoye_le ? 'le ' + day(ail.envoye_le) + ' pour « ' + (ail.article_titre || 'un autre article') + ' »' : 'pour « ' + (ail.article_titre || 'un autre article') + ' »') : '',
-          etat: ici ? 'deja' : 'attente', fiche_id: ici ? ici.fiche_id : '' };
+        var x = contactPrep(id, c), ici = dejaIci.filter(function (f) { return (x.email && String(f.contact.email || '').toLowerCase() === x.email) || norm(f.contact.nom) === norm(x.nom); })[0];
+        x.etat = ici ? 'deja' : 'attente'; x.fiche_id = ici ? ici.fiche_id : ''; return x;
       });
+      pistesAjouter(id, avec.concat(sans).filter(function (c) { return pick.indexOf(c) < 0; }));
       if (!p.contacts.length) { p.etat = 'ko'; p.fin = Date.now(); p.why = 'personne de sûr trouvé pour cet article : passez par l’Assistant'; prepMaj(); return; }
       p.etat = 'cours'; prepMaj();
       return prepFile(id, p, p.contacts.filter(function (c) { return c.etat === 'attente'; })).then(function () { prepConclure(id, p); });
@@ -1403,13 +1475,31 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var recap = m.auteur === 'secretaire' && /^⏰ Relances prêtes/.test(m.texte || ''); // récapitulatif quotidien des relances (04/12/2026)
     var btns = recap ? '<div class="row" style="margin-top:8px"><button class="btn small" data-act="open-ag" data-ag="secretaire">📮 Voir les relances</button></div>' : m.auteur === 'compta' ? '<div class="row" style="margin-top:8px">' + (/^\s*(🧾|💸)/.test(m.texte || '') || /facture/i.test((m.texte || '').slice(0, 40)) ? '<button class="btn small" data-act="voir-facture">🧾 Voir la facture</button>' : '<button class="btn small" data-act="pieces">🪙 Ouvrir les pièces</button>') + '</div>' : bot && m.article_id ? '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">' + (art(m.article_id) ? '<button class="btn small" data-act="pick-art" data-id="' + esc(m.article_id) + '">📰 Ouvrir l’enquête</button>' : '') +
       (art(m.article_id) || D().fiches.some(function (f) { return f.article_id === m.article_id; }) ? btnMails(m.article_id) : '') + '</div>' : '';
-    var who = suite ? '' : '<div class="who"><b>' + esc(m.nom) + '</b><span class="ip-h">' + esc(m.le ? hm(m.le) : '') + '</span>' + (m.article_titre && !bot ? '<span class="ip-art">📰 ' + esc(m.article_titre) + '</span>' : '') + '</div>';
-    return '<div class="bub' + (m.auteur === me ? ' me' : '') + (bot ? ' bot' : '') + (suite ? ' suite' : '') + '"' + (suite && m.le ? ' title="' + esc(hm(m.le)) + '"' : '') + '>' + who + (m.texte ? esc(m.texte).replace(/\n/g, '<br>') : '') + (m.fichier ? fichierHTML(m.fichier) : '') + btns + '</div>';
+    var att = m.tmp ? (m.ko ? '⚠️ pas envoyé' : '⏳ envoi…') : '';
+    var who = suite && !att ? '' : '<div class="who"><b>' + esc(m.nom) + '</b><span class="ip-h">' + esc(att || (m.le ? hm(m.le) : '')) + '</span>' + (m.article_titre && !bot ? '<span class="ip-art">📰 ' + esc(m.article_titre) + '</span>' : '') + '</div>';
+    // 11/12/2026 (sur le modèle d'Unlinkit) : citation du message auquel on répond, réactions, et boutons réagir / répondre.
+    var cite = m.cite ? '<button type="button" class="ip-cite" data-act="ip-aller" data-id="' + esc(m.cite.id) + '"><b>↩ ' + esc(m.cite.nom || 'Message') + '</b><span>' + esc(m.cite.extrait || 'message retiré') + '</span></button>' : '';
+    var acts = m.tmp ? (m.ko ? '<div class="row" style="margin-top:6px"><button class="btn small" data-act="ip-renvoyer" data-id="' + esc(m.tmp) + '">↻ Renvoyer</button></div>' : '') :
+      '<span class="ip-ac2"><button type="button" data-act="ip-menu" data-id="' + esc(m.id) + '" aria-label="Réagir" title="Réagir">☺</button><button type="button" data-act="ip-repondre" data-id="' + esc(m.id) + '" aria-label="Répondre" title="Répondre">↩</button></span>';
+    return '<div class="bub' + (m.auteur === me ? ' me' : '') + (bot ? ' bot' : '') + (suite ? ' suite' : '') + (m.tmp ? ' attente' + (m.ko ? ' ko' : '') : '') + '" data-key="' + (m.tmp ? 't' + esc(m.tmp) : 'm' + esc(m.id)) + '"' + (m.tmp ? '' : ' data-mid="' + esc(m.id) + '"') + (suite && m.le && !att ? ' title="' + esc(hm(m.le)) + '"' : '') + '>' +
+      who + cite + (m.texte ? '<div class="ip-tx">' + esc(m.texte).replace(/\n/g, '<br>') + '</div>' : '') + (m.fichier ? (m.tmp ? '<div>📎 ' + esc(m.fichier.nom) + '</div>' : fichierHTML(m.fichier)) : '') + btns + ipReactions(m) + acts + '</div>';
+  }
+  // Réactions sous la bulle : une pastille par emoji, avec le nombre et les prénoms au survol ; la sienne est en couleur.
+  function ipReactions(m) {
+    var r = m.reactions || {}, me = D().me.id, par = {};
+    Object.keys(r).forEach(function (k) { var e = r[k]; if (IP_EMOJIS.indexOf(e) < 0) return; (par[e] = par[e] || []).push(k); });
+    var l = IP_EMOJIS.filter(function (e) { return par[e]; });
+    if (!l.length) return '';
+    return '<div class="ip-rx">' + l.map(function (e) {
+      var qui = par[e].map(function (k) { return String(membre(k).nom || k).split(' ')[0]; });
+      return '<button type="button" class="ip-rc' + (par[e].indexOf(me) >= 0 ? ' on' : '') + '" data-act="ip-reagir" data-id="' + esc(m.id + '|' + e) + '" title="' + esc(qui.join(', ')) + '">' + e + (par[e].length > 1 ? '<b>' + par[e].length + '</b>' : '') + '</button>';
+    }).join('') + '</div>';
   }
   function chatListe() {
     var me = D().me.id, auj = ipJour(Date.now()), filtre = S.ipFiltre || 'tout';
     var vu = S.ipVuEntree != null ? S.ipVuEntree : vuId();
-    var ms = D().messages.filter(function (m) { return filtre === 'tout' || (filtre === 'lab' ? ipEstBot(m) : !ipEstBot(m)); });
+    var att = (S.enAttente || []).map(function (p) { return { tmp: p.tmp, ko: p.ko, auteur: me, nom: D().me.nom || '', texte: p.texte, fichier: p.fichier ? { nom: p.fichier } : null, cite: p.cite || null, le: p.le }; });
+    var ms = D().messages.filter(function (m) { return filtre === 'tout' || (filtre === 'lab' ? ipEstBot(m) : !ipEstBot(m)); }).concat(filtre === 'lab' ? [] : att);
     var per = {}, ordre = [];
     ms.forEach(function (m) {
       var p = ipPeriode(m.le || Date.now(), auj);
@@ -1428,25 +1518,22 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       var tete = '<button type="button" class="ip-g' + (ouv ? ' on' : '') + '" data-act="ip-grp" data-id="' + esc(k) + '" aria-expanded="' + (ouv ? 'true' : 'false') + '"><span class="ip-c" aria-hidden="true">›</span><b>' + esc(g.p.t) + '</b>' +
         '<span class="ip-m">' + g.ms.length + ' message' + pl(g.ms.length) + (ouv ? '' : ' · ' + esc(gens.slice(0, 3).join(', ') + (gens.length > 3 ? '…' : ''))) + '</span>' +
         (g.nonlus ? '<span class="ip-nl">' + g.nonlus + ' nouveau' + (g.nonlus > 1 ? 'x' : '') + '</span>' : '') + '<span class="ip-e">' + esc(etendue) + '</span></button>';
-      if (!ouv) return '<section class="ip-p" data-k="' + esc(k) + '">' + tete + '</section>';
+      if (!ouv) return '<section class="ip-p" data-k="' + esc(k) + '" data-key="p' + esc(k) + '">' + tete.replace('<button ', '<button data-key="h" ') + '</section>';
       var corps = '', jour = null, prec = null;
       g.ms.forEach(function (m) {
         var j = m.le ? ipJour(m.le).n : null;
         if (j !== jour) {
           jour = j; prec = null;
           var lib = j === auj.n ? 'Aujourd’hui' : j === auj.n - 1 ? 'Hier' : m.le ? fJourLong.format(new Date(m.le)) : '';
-          corps += '<div class="ip-j"><span>' + esc(lib.charAt(0).toUpperCase() + lib.slice(1)) + '</span></div>';
+          corps += '<div class="ip-j" data-key="j' + esc(j) + '"><span>' + esc(lib.charAt(0).toUpperCase() + lib.slice(1)) + '</span></div>';
         }
-        if (!sepFait && m.auteur !== me && (Number(m.id) || 0) > vu) { sepFait = true; prec = null; corps += '<div class="ip-new" id="wl-ip-new"><span>Nouveaux messages</span></div>'; }
-        var suite = prec && prec.auteur === m.auteur && !m.fichier && Date.parse(m.le) - Date.parse(prec.le) < 10 * 60000;
+        if (!sepFait && m.auteur !== me && (Number(m.id) || 0) > vu) { sepFait = true; prec = null; corps += '<div class="ip-new" id="wl-ip-new" data-key="nv"><span>Nouveaux messages</span></div>'; }
+        var suite = prec && prec.auteur === m.auteur && !m.fichier && !m.cite && Date.parse(m.le) - Date.parse(prec.le) < 10 * 60000;
         corps += ipBulle(m, suite); prec = m;
       });
-      return '<section class="ip-p on" data-k="' + esc(k) + '">' + tete + '<div class="ip-b">' + corps + '</div></section>';
+      return '<section class="ip-p on" data-k="' + esc(k) + '" data-key="p' + esc(k) + '">' + tete.replace('<button ', '<button data-key="h" ') + '<div class="ip-b" data-key="b">' + corps + '</div></section>';
     }).join('');
-    h += (S.enAttente || []).map(function (p) {
-      return '<div class="bub me attente' + (p.ko ? ' ko' : '') + '"><div class="who"><b>' + esc(D().me.nom || '') + '</b><span class="ip-h">' + (p.ko ? '⚠️ pas envoyé' : '⏳ envoi…') + '</span></div>' + (p.texte ? esc(p.texte).replace(/\n/g, '<br>') : '') + (p.fichier ? '<div>📎 ' + esc(p.fichier) + '</div>' : '') + '</div>';
-    }).join('');
-    return h || '<div class="ip-vide">' + (filtre === 'tout' ? 'Pas encore de message.' : 'Aucun message dans ce filtre.') + '</div>';
+    return h || '<div class="ip-vide" data-key="vide">' + (filtre === 'tout' ? 'Pas encore de message.' : 'Aucun message dans ce filtre.') + '</div>';
   }
   function ipFil() { return S.root && S.root.querySelector('.ip .chat'); }
   function ipEnBas(c) { return c.scrollTop + c.clientHeight >= c.scrollHeight - 80; }
@@ -1466,7 +1553,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   }
   function ipBrancher(premier) {
     var c = ipFil(); if (!c) return;
-    ipTaille();
+    ipTaille(); ipGestes(c); ipAjuster();
     if (!c.dataset.br) {
       c.dataset.br = '1'; var att = false;
       c.addEventListener('scroll', function () { if (att) return; att = true; requestAnimationFrame(function () { att = false; ipMajBas(); }); }, { passive: true });
@@ -1486,7 +1573,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function majChat(forcerBas) {
     var c = ipFil(); if (!c) return;
     var bas = ipEnBas(c), avant = c.scrollHeight, haut = c.scrollTop, nAvant = c.querySelectorAll('.bub').length;
-    c.innerHTML = chatListe(); majEcrit();
+    ipPoser(c); majEcrit();
     var nApres = c.querySelectorAll('.bub').length;
     if (forcerBas || bas) c.scrollTop = c.scrollHeight;
     else { c.scrollTop = haut; if (nApres > nAvant && c.scrollHeight > avant) S.ipNouv = (S.ipNouv || 0) + (nApres - nAvant); }
@@ -1498,10 +1585,216 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var g = c.querySelector('.ip-p[data-k="' + k + '"]'), ouvert = !!(g && g.classList.contains('on'));
     var avant = g ? g.getBoundingClientRect().top : 0;
     S.ipOuv = S.ipOuv || {}; S.ipOuv[k] = !ouvert;
-    c.innerHTML = chatListe(); majEcrit();
+    ipPoser(c); majEcrit();
     var g2 = c.querySelector('.ip-p[data-k="' + k + '"]');
     if (g2) c.scrollTop += g2.getBoundingClientRect().top - avant;
     ipMajBas();
+  }
+  // ================= Interphone rapide (11/12/2026) =================
+  // Jonathan : « hyper lent, ça charge pendant 10 ans, tout saute quand le message apparaît, et on ne peut ni réagir ni répondre ».
+  // 1) Le message part par wl-interphone (Supabase) : il est enregistré et rendu tout de suite, les pushs partent derrière. Plus de
+  //    relecture de tout le lab après chaque message : la page ne relit que les messages changés (action « lire », curseur updated_at).
+  //    n8n (mode « ecrire ») ne sert plus qu'en secours si la fonction ne répond pas.
+  // 2) Le fil se met à jour EN PLACE (ipPoser) : chaque bulle a sa clé, seules celles qui changent sont refaites ; le message en
+  //    attente est déjà à sa place dans le fil et le message enregistré le remplace au même endroit. Les liens signés des pièces jointes
+  //    sont gardés tant qu'ils sont valables, pour que les images ne se rechargent pas à chaque relecture.
+  // 3) Répondre et réagir comme dans la messagerie d'Unlinkit : survol (☺ réagir, ↩ répondre), appui long ou clic droit sur une bulle
+  //    pour le menu complet (6 réactions, Répondre, Copier, Retirer ses propres messages).
+  var IP_FN = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/wl-interphone', IP_EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
+  function ipApi(body, deja) {
+    return PHL.supa(IP_FN, body).then(function (r) {
+      if (!deja && r && r.refus && /jeton expiré|signature fausse|jeton illisible/.test(String(r.why || ''))) { if (PHL.jetonPerime) PHL.jetonPerime(); return ipApi(body, true); }
+      return r || { ok: false };
+    });
+  }
+  // Mise à jour d'un élément par clés (data-key) : les enfants identiques ne sont pas touchés, les autres sont refaits ou déplacés.
+  function ipCles(el) { var k = el.children; if (!k.length) return false; for (var i = 0; i < k.length; i++) if (!k[i].hasAttribute('data-key')) return false; return true; }
+  function ipMorph(a, b) {
+    if (a.tagName !== b.tagName) { a.parentNode.replaceChild(b, a); return b; }
+    var i, at;
+    for (i = a.attributes.length - 1; i >= 0; i--) { at = a.attributes[i].name; if (!b.hasAttribute(at)) a.removeAttribute(at); }
+    for (i = 0; i < b.attributes.length; i++) { at = b.attributes[i]; if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); }
+    if (ipCles(b) && ipCles(a)) ipListe(a, b); else if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML;
+    return a;
+  }
+  function ipListe(pa, pb) {
+    var vus = {}, n, k;
+    Array.prototype.slice.call(pa.children).forEach(function (c) { var x = c.getAttribute('data-key'); if (x && !vus[x]) vus[x] = c; else pa.removeChild(c); });
+    Array.prototype.slice.call(pb.children).forEach(function (nb, pos) {
+      k = nb.getAttribute('data-key'); n = vus[k]; delete vus[k];
+      var ici = pa.children[pos] || null;
+      if (n) { if (!n.isEqualNode(nb)) n = ipMorph(n, nb); if (n !== ici) pa.insertBefore(n, ici); }
+      else pa.insertBefore(nb, ici);
+    });
+    Object.keys(vus).forEach(function (x) { if (vus[x].parentNode === pa) pa.removeChild(vus[x]); });
+  }
+  function ipPoser(c) {
+    var t = document.createElement('div'); t.innerHTML = chatListe();
+    if (ipCles(t) && (ipCles(c) || !c.children.length)) ipListe(c, t); else c.innerHTML = t.innerHTML;
+  }
+  // Liens signés (1 h) des pièces jointes : on garde le premier reçu pendant 50 minutes (une image ne se recharge pas à chaque relecture).
+  function ipLiens(liste) {
+    S.ipUrl = S.ipUrl || {};
+    (liste || []).forEach(function (m) {
+      if (!m || !m.fichier || !m.fichier.url) return;
+      var g = S.ipUrl[m.id];
+      if (g && Date.now() - g.at < 3000000) m.fichier.url = g.url; else S.ipUrl[m.id] = { url: m.fichier.url, at: Date.now() };
+    });
+  }
+  function ipCurseur() { return D().messages.reduce(function (a, m) { return m.maj && String(m.maj) > a ? String(m.maj) : a; }, S.ipCurseur || ''); }
+  // Messages reçus de wl-interphone : ajoutés, remplacés ou retirés dans l'état, sans relire le reste du lab.
+  function ipFusion(liste) {
+    if (!S.data) return false;
+    var l = D().messages, ch = false;
+    ipLiens(liste);
+    (liste || []).forEach(function (m) {
+      if (!m || m.id == null) return;
+      var i = -1; for (var j = 0; j < l.length; j++) if (String(l[j].id) === String(m.id)) { i = j; break; }
+      if (m.supprime || (!m.texte && !m.fichier)) { if (i >= 0) { l.splice(i, 1); ch = true; } }
+      else if (i >= 0) { if (JSON.stringify(l[i]) !== JSON.stringify(m)) { l[i] = m; ch = true; } }
+      else { l.push(m); ch = true; }
+      if (m.maj && String(m.maj) > (S.ipCurseur || '')) S.ipCurseur = String(m.maj);
+    });
+    if (ch) l.sort(function (x, y) { return String(x.le).localeCompare(String(y.le)); });
+    return ch;
+  }
+  function ipAffiche() {
+    if (!S.root) return;
+    if (S.tab === 'interphone' && ipFil()) { majChat(); majClasseurCompte(); marquerVu(); }
+    var tb = S.root.querySelector('.tabs'); if (tb) tb.innerHTML = tabs();
+  }
+  // Relecture des seuls messages changés (temps réel, retour sur la page). Si la fonction ne répond pas : relecture complète, comme avant.
+  function ipSync() {
+    if (!S.data) return refresh(true);
+    if (S.ipSyncEnCours) { S.ipSyncEncore = true; return S.ipSyncEnCours; }
+    S.ipSyncEnCours = ipApi({ action: 'lire', depuis: ipCurseur() }).then(function (r) {
+      if (!r || r.ok !== true || !Array.isArray(r.messages)) return refresh(true);
+      if (ipFusion(r.messages)) ipAffiche();
+    }).then(function () { S.ipSyncEnCours = null; if (S.ipSyncEncore) { S.ipSyncEncore = false; ipSync(); } }, function () { S.ipSyncEnCours = null; });
+    return S.ipSyncEnCours;
+  }
+  function ipMsg(id) { var l = D().messages; for (var i = 0; i < l.length; i++) if (String(l[i].id) === String(id)) return l[i]; return null; }
+  // Envoi : la bulle « envoi… » est posée tout de suite à sa place ; le message enregistré la remplace au même endroit.
+  function ipEnvoyer(att) {
+    att.ko = false; att.why = '';
+    var corps = { action: 'envoyer', texte: att.texte, article_id: att.article_id, article_titre: att.article_titre, reponse_a: att.cite ? att.cite.id : null,
+      fichier: att.pj ? { nom: att.pj.nom, type: att.pj.type, data: att.pj.data } : null, categorie: att.pj ? att.pj.categorie : '' };
+    var fini = function () { S.enAttente = (S.enAttente || []).filter(function (x) { return x !== att; }); };
+    var echec = function (why) {
+      att.ko = true; att.why = why; majChat(); toast('⚠️ Message pas envoyé : ' + why, true);
+    };
+    return ipApi(corps).then(function (r) {
+      if (r && r.ok === true && r.message) {
+        fini(); ipFusion([r.message]); majChat(); marquerVu();
+        if (att.pj) toast('📎 Fichier rangé dans « ' + catNom(att.pj.categorie) + ' ».');
+        rtEnvoyer('nouveau', {});
+        return;
+      }
+      if (r && r.why && (r.ok === false) && !/connexion perdue|réponse illisible/.test(r.why)) return echec(r.why);
+      // wl-interphone injoignable : l'ancien chemin (n8n) prend le relais, sans la citation
+      return api('ecrire', { texte: att.texte, article_id: att.article_id, article_titre: att.article_titre,
+        fichier: att.pj ? { nom: att.pj.nom, type: att.pj.type, data: att.pj.data } : null, categorie: att.pj ? att.pj.categorie : '' }).then(function () {
+        rtEnvoyer('nouveau', {});
+        return refresh(true).then(function () { fini(); majChat(); });
+      }, function (e) { echec(e.message); });
+    });
+  }
+  function ipReagir(id, emoji) {
+    var m = ipMsg(id); if (!m) return;
+    var me = D().me.id, avant = JSON.stringify(m.reactions || {});
+    m.reactions = Object.assign({}, m.reactions || {});
+    if (m.reactions[me] === emoji) delete m.reactions[me]; else m.reactions[me] = emoji;
+    majChat();
+    ipApi({ action: 'reagir', id: m.id, emoji: emoji }).then(function (r) {
+      if (r && r.ok === true) { m.reactions = r.reactions || {}; majChat(); rtEnvoyer('nouveau', {}); }
+      else { m.reactions = JSON.parse(avant); majChat(); toast('⚠️ Réaction pas enregistrée : ' + ((r && r.why) || 'réessayez'), true); }
+    });
+  }
+  function ipRetirer(id) {
+    var m = ipMsg(id); if (!m) return;
+    confirmer('Retirer ce message ?\n\nIl disparaît pour toute la rédaction.').then(function (ok) {
+      if (!ok) return;
+      ipApi({ action: 'supprimer', id: m.id }).then(function (r) {
+        if (r && r.ok === true) { ipFusion([{ id: m.id, supprime: true }]); majChat(); rtEnvoyer('nouveau', {}); }
+        else toast('⚠️ ' + ((r && r.why) || 'message pas retiré, réessayez'), true);
+      });
+    });
+  }
+  function ipRepondre(id) {
+    var m = ipMsg(id); if (!m) return;
+    var t = String(m.texte || '').replace(/\s+/g, ' ').trim();
+    S.ipRep = { id: m.id, nom: String(m.nom || ''), extrait: t ? (t.length > 140 ? t.slice(0, 139) + '…' : t) : (m.fichier ? '📎 ' + m.fichier.nom : '') };
+    majRep(); ipMenuFermer();
+    var ta = S.root.querySelector('#wl-msg'); if (ta) ta.focus();
+  }
+  // Champ d'écriture (11/12/2026, Jonathan : « il ne s'agrandit pas quand on écrit un message long, pas de barre de défilement ») :
+  // il grandit avec le texte jusqu'à 40 % de l'écran, puis défile avec sa propre barre ; le fil reste collé en bas s'il l'était.
+  function ipAjuster(ta) {
+    ta = ta || (S.root && S.root.querySelector('#wl-msg')); if (!ta) return;
+    var c = ipFil(), bas = c ? ipEnBas(c) : false;
+    var max = Math.max(120, Math.round((window.visualViewport ? window.visualViewport.height : window.innerHeight) * 0.4));
+    ta.style.setProperty('height', 'auto', 'important');
+    var h = Math.min(ta.scrollHeight + 2, max);
+    ta.style.setProperty('height', Math.max(48, h) + 'px', 'important');
+    ta.style.setProperty('max-height', max + 'px', 'important');
+    ta.style.setProperty('overflow-y', ta.scrollHeight + 2 > max ? 'auto' : 'hidden', 'important');
+    if (c && bas) c.scrollTop = c.scrollHeight;
+  }
+  function repZone() {
+    var r = S.ipRep; if (!r) return '';
+    return '<div class="ip-rep"><span class="ip-rep-t"><b>↩ Réponse à ' + esc(r.nom) + '</b><span>' + esc(r.extrait) + '</span></span><button type="button" data-act="ip-rep-x" aria-label="Annuler la réponse">✕</button></div>';
+  }
+  function majRep() { var z = S.root && S.root.querySelector('#wl-rep-zone'); if (z) z.innerHTML = repZone(); }
+  function ipAller(id) {
+    var c = ipFil(); if (!c) return;
+    var b = c.querySelector('.bub[data-mid="' + id + '"]');
+    if (!b) {
+      var m = ipMsg(id); if (!m) { toast('Ce message n’est plus dans le fil (trop ancien ou retiré).'); return; }
+      var p = ipPeriode(m.le || Date.now(), ipJour(Date.now())); S.ipOuv = S.ipOuv || {}; S.ipOuv[p.k] = true;
+      if ((S.ipFiltre || 'tout') !== 'tout') S.ipFiltre = 'tout';
+      majChat(); b = c.querySelector('.bub[data-mid="' + id + '"]'); if (!b) return;
+    }
+    c.scrollTop += b.getBoundingClientRect().top - c.getBoundingClientRect().top - c.clientHeight / 3;
+    b.classList.remove('ip-flash'); void b.offsetWidth; b.classList.add('ip-flash');
+  }
+  // Menu d'une bulle : 6 réactions, Répondre, Copier, Retirer (ses messages). Ouvert par ☺, l'appui long ou le clic droit.
+  function ipMenuFermer() { var x = S.root && S.root.querySelector('.ip-menu'); if (x) x.parentNode.removeChild(x); S.ipMenu = null; }
+  function ipMenu(id) {
+    var m = ipMsg(id), c = ipFil(), fw = S.root && S.root.querySelector('.ip-fw'); if (!m || !c || !fw) return;
+    var b = c.querySelector('.bub[data-mid="' + id + '"]'); if (!b) return;
+    ipMenuFermer(); S.ipMenu = id; S.ipMenuLe = Date.now();
+    var mine = (m.reactions || {})[D().me.id], el = document.createElement('div');
+    el.className = 'ip-menu'; el.setAttribute('role', 'menu');
+    el.innerHTML = '<div class="ip-em">' + IP_EMOJIS.map(function (e) { return '<button type="button" class="' + (mine === e ? 'on' : '') + '" data-act="ip-reagir" data-id="' + esc(m.id + '|' + e) + '" aria-label="Réagir ' + e + '">' + e + '</button>'; }).join('') + '</div>' +
+      '<button type="button" class="ip-mi" data-act="ip-repondre" data-id="' + esc(m.id) + '">↩ Répondre</button>' +
+      (m.texte ? '<button type="button" class="ip-mi" data-act="ip-copier" data-id="' + esc(m.id) + '">⧉ Copier le texte</button>' : '') +
+      (m.auteur === D().me.id ? '<button type="button" class="ip-mi rouge" data-act="ip-retirer" data-id="' + esc(m.id) + '">🗑 Retirer le message</button>' : '');
+    fw.appendChild(el);
+    var rb = b.getBoundingClientRect(), rf = fw.getBoundingClientRect(), h = el.offsetHeight, w = el.offsetWidth;
+    var top = rb.top - rf.top - h - 6; if (top < 6) top = Math.min(rb.bottom - rf.top + 6, rf.height - h - 6);
+    var left = b.classList.contains('me') ? rb.right - rf.left - w : rb.left - rf.left;
+    el.style.top = Math.max(6, top) + 'px'; el.style.left = Math.max(6, Math.min(left, rf.width - w - 6)) + 'px';
+    var e0 = el.querySelector('button'); if (e0) e0.focus({ preventScroll: true });
+  }
+  // Appui long (téléphone) et clic droit (ordinateur) sur une bulle : le menu. Un clic droit sur un lien ou du texte sélectionné
+  // garde le menu du navigateur.
+  function ipGestes(c) {
+    if (c.dataset.gs) return; c.dataset.gs = '1';
+    var tm = null, x0 = 0, y0 = 0;
+    var bulle = function (t) { var b = t && t.closest && t.closest('.bub[data-mid]'); return b && !t.closest('a,button,.ip-menu') ? b : null; };
+    c.addEventListener('touchstart', function (e) {
+      var b = bulle(e.target); if (!b || e.touches.length > 1) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      tm = setTimeout(function () { tm = null; if (navigator.vibrate) try { navigator.vibrate(10); } catch (_) {} ipMenu(b.getAttribute('data-mid')); }, 450);
+    }, { passive: true });
+    c.addEventListener('touchmove', function (e) { if (tm && (Math.abs(e.touches[0].clientX - x0) > 8 || Math.abs(e.touches[0].clientY - y0) > 8)) { clearTimeout(tm); tm = null; } }, { passive: true });
+    c.addEventListener('touchend', function () { if (tm) { clearTimeout(tm); tm = null; } }, { passive: true });
+    c.addEventListener('contextmenu', function (e) {
+      var b = bulle(e.target); if (!b || e.shiftKey || e.target.closest('a')) return;
+      var sel = window.getSelection && String(window.getSelection()); if (sel) return;
+      e.preventDefault(); ipMenu(b.getAttribute('data-mid'));
+    });
+    c.addEventListener('scroll', function () { if (S.ipMenu) ipMenuFermer(); }, { passive: true });
   }
   function viewInterphone() {
     var fichiers = classeurFichiers();
@@ -1510,9 +1803,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     return classeurHTML(fichiers) + '<div class="ip">' +
       '<div class="ip-top"><div class="ip-ti"><b>📞 Interphone</b><span>La rédaction et le rédacteur en chef</span></div>' +
       '<div class="seg ip-f" role="tablist">' + [['tout', 'Tout'], ['equipe', 'Équipe'], ['lab', 'Le lab']].map(function (x) { return '<button type="button" role="tab" class="' + (f === x[0] ? 'on' : '') + '" data-act="ip-filtre" data-id="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="ip-fw"><div class="chat" role="log" aria-live="polite">' + chatListe() + '</div><button type="button" class="ip-bas" data-act="ip-bas" aria-label="Aller au dernier message">↓</button></div>' +
-      '<div id="wl-ecrit" class="ecrit">' + esc(ecritTxt()) + '</div>' +
-      '<div class="composer"><textarea class="in' + (S.miseEnForme ? ' wl-mef" disabled' : '"') + ' id="wl-msg" placeholder="' + (S.dicte ? '🎙️ Je vous écoute…' : 'Votre message…') + '" rows="2">' + esc(S.msgDraft || '') + '</textarea>' +
+      '<div class="ip-fw"><div class="chat" role="log" aria-live="polite">' + chatListe() + '</div><button type="button" class="ip-bas" data-act="ip-bas" aria-label="Aller au dernier message">↓</button>' +
+      '<div id="wl-ecrit" class="ecrit">' + esc(ecritTxt()) + '</div></div>' +
+      '<div class="composer"><div id="wl-rep-zone">' + repZone() + '</div><textarea class="in' + (S.miseEnForme ? ' wl-mef" disabled' : '"') + ' id="wl-msg" placeholder="' + (S.dicte ? '🎙️ Je vous écoute…' : 'Votre message…') + '" rows="2">' + esc(S.msgDraft || '') + '</textarea>' +
       '<div id="wl-pj-zone">' + pjZone() + '</div>' +
       '<div class="row ip-ac"><input type="file" id="wl-pj" style="display:none"><button class="btn small" data-act="pj-choisir" type="button" title="Joindre un fichier">📎 Fichier</button>' +
       (SR ? '<button class="btn small mic' + (S.dicte ? ' on' : '') + '" data-act="dicter" type="button" title="Dicter le message (le texte s’écrit dans le champ, vous relisez puis envoyez)">' + (S.dicte ? '⏹️ Arrêter' : '🎙️ Dicter') + '</button>' : '') +
@@ -1575,7 +1868,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   var DICTEE = !PHL.dictee ? { dispo: false, demarrer: function () {}, arreter: function () {}, actif: function () { return false; } } : PHL.dictee({
     champ: function () { return S.root && S.root.querySelector('#wl-msg'); },
     lang: function () { return LS.get('wl-dictee-lang') || 'fr-FR'; },
-    brouillon: function (t) { S.msgDraft = t; },
+    brouillon: function (t) { S.msgDraft = t; ipAjuster(); },
     etat: function (on) { S.dicte = on; majMic(); },
     verrou: verrou,
     toast: function (t, bad) { toast(t, bad); },
@@ -6633,6 +6926,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'cons-suppr-test': consApi({ action: 'supprimer_test' }).then(function (r) { toast(r && r.ok ? '🗑️ ' + r.supprimes + ' signature' + pl(r.supprimes) + ' de test supprimée' + pl(r.supprimes) + '.' : '⚠️ ' + ((r && r.why) || 'impossible'), !(r && r.ok)); S.consListe = null; paintPanel(); }); break;
       case 'art-tab': S.artTab = id; var ra2 = S.root.querySelector('#wl-art-res'); if (ra2) { ra2.innerHTML = artsRes(); markBusy(); } break;
       case 'prep-retry': reprendrePrep(id); break;
+      case 'prep-piste': preparerPiste(id); break;
+      case 'prep-piste-x': var xp = String(id).split('|'), pix = pistesDe(xp[0]); pix.liste.splice(Number(xp[1]), 1); pistesSauver(); prepMaj(); break;
+      case 'prep-plus': chercherPlus(id); break;
       case 'open-valid': openDoc('valid', id); break;
       case 'tel': telOuvrir(id); break;
       case 'info': infoOuvrir(id); break;
@@ -7053,7 +7349,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         var ax = art(id); if (!ax) { toast('Enquête introuvable dans Ghost.', true); break; }
         var ck7 = S.clicking, pub7 = true; // case « Article publié » : dans la confirmation uniquement (23/10/2026)
         var pe7 = prepEtat(id); if (enCours(pe7)) { voirMails(id); break; } // déjà en route : on suit la préparation
-        confirmerPub('Préparer les interviews pour « ' + ax.titre + ' » ?\n\nL’Assistant cherche 2 ou 3 chercheurs (adresses publiées uniquement), écrit les questions (3 ou 5, au choix ci-dessous), et la Secrétaire prépare les mails. Rien ne part sans votre validation. Compter 1 à 2 minutes.', pub7).then(function (rc) { if (!rc.ok) return; S.clicking = ck7; setTimeout(function () { S.clicking = null; }, 0);
+        confirmerPub('Préparer les interviews pour « ' + ax.titre + ' » ?\n\nL’Assistant cherche 6 à 8 chercheurs et prépare les mails des 3 meilleurs (adresses publiées d’abord) ; les autres restent proposés dans la fenêtre, écrit les questions (3 ou 5, au choix ci-dessous), et la Secrétaire prépare les mails. Rien ne part sans votre validation. Compter 1 à 2 minutes.', pub7).then(function (rc) { if (!rc.ok) return; S.clicking = ck7; setTimeout(function () { S.clicking = null; }, 0);
           lancerPrep(id, rc.publie, rc.nb); // fenêtre de préparation : étapes en direct, puis les cartes des mails
         });
         break;
@@ -7080,21 +7376,22 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         var lien = S.root.querySelector('#wl-msg-art'), a = art(S.art), cs = S.root.querySelector('#wl-pj-cat');
         if (pj && cs) pj.categorie = cs.value;
         // Envoi instantané (24/10/2026) : le message s'affiche tout de suite (« envoi… »), le champ se vide, l'écriture continue derrière.
-        var att = { tmp: uid(), texte: m, fichier: pj ? pj.nom : '' };
+        // 11/12/2026 : envoi par wl-interphone (Supabase) ; la bulle reste dans le fil jusqu'à l'enregistrement, « ↻ Renvoyer » si ça échoue.
+        var att = { tmp: uid(), texte: m, fichier: pj ? pj.nom : '', pj: pj, cite: S.ipRep, le: new Date().toISOString(),
+          article_id: lien && lien.checked && a ? a.id : '', article_titre: lien && lien.checked && a ? a.titre : '' };
         S.enAttente = (S.enAttente || []).concat([att]);
-        var ta0 = S.root.querySelector('#wl-msg'); if (ta0) ta0.value = ''; S.msgDraft = ''; S.pj = null; majPj(); majChat(true);
+        var ta0 = S.root.querySelector('#wl-msg'); if (ta0) { ta0.value = ''; ta0.focus({ preventScroll: true }); } S.msgDraft = ''; S.pj = null; S.ipRep = null; ipAjuster(ta0); majPj(); majRep(); majChat(true);
         rtEnvoyer('ecrit', { fini: true });
-        api('ecrire', { texte: m, article_id: lien && lien.checked && a ? a.id : '', article_titre: lien && lien.checked && a ? a.titre : '',
-          fichier: pj ? { nom: pj.nom, type: pj.type, data: pj.data } : null, categorie: pj ? pj.categorie : '' }).then(function () {
-          if (pj) toast('📎 Fichier rangé dans « ' + catNom(pj.categorie) + ' ».');
-          rtEnvoyer('nouveau', {});
-          return refresh(true).then(function () { S.enAttente = (S.enAttente || []).filter(function (x) { return x !== att; }); majChat(); });
-        }, function (e) {
-          att.ko = true; majChat(); toast('⚠️ Message pas envoyé : ' + e.message, true);
-          var ta1 = S.root.querySelector('#wl-msg'); if (ta1 && !ta1.value) { ta1.value = m; S.msgDraft = m; }
-          setTimeout(function () { S.enAttente = (S.enAttente || []).filter(function (x) { return x !== att; }); majChat(); }, 6000);
-        });
+        ipEnvoyer(att);
         break;
+      case 'ip-renvoyer': var at2 = (S.enAttente || []).filter(function (x) { return x.tmp === id; })[0]; if (at2) { at2.ko = false; majChat(); ipEnvoyer(at2); } break;
+      case 'ip-menu': if (S.ipMenu === id) ipMenuFermer(); else ipMenu(id); break;
+      case 'ip-reagir': ipMenuFermer(); var rx = String(id).split('|'); ipReagir(rx[0], rx[1]); break;
+      case 'ip-repondre': ipRepondre(id); break;
+      case 'ip-rep-x': S.ipRep = null; majRep(); break;
+      case 'ip-copier': ipMenuFermer(); var mc = ipMsg(id); if (mc && navigator.clipboard) navigator.clipboard.writeText(mc.texte || '').then(function () { toast('⧉ Texte copié.'); }, function () { toast('Copie impossible sur ce navigateur.', true); }); break;
+      case 'ip-retirer': ipMenuFermer(); ipRetirer(id); break;
+      case 'ip-aller': ipAller(id); break;
       case 'pjs-add': S.pjsKey = id; var pin = S.root.querySelector('#wl-pjs-input'); if (pin) pin.click(); break;
       case 'pjs-del': if (S.pjs && S.pjs[id]) { S.pjs[id].splice(i, 1); paintDoc(); } break;
       case 'pj-choisir': var inp = S.root.querySelector('#wl-pj'); if (inp) inp.click(); break;
@@ -7116,7 +7413,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (t.id === 'cmp-auto-on' && S.cmpAuto) { S.cmpAuto.actif = !!t.checked; return; }
     if (t.id === 'cmp-auto-n' && S.cmpAuto) { S.cmpAuto.nombre = Number(t.value) || 2; return; }
     if (t.id && t.id.indexOf('rl-leg-') === 0 && S.rlD) { S.rlD.leg = S.rlD.leg || {}; S.rlD.leg[t.id.slice(7)] = t.value; return; } // brouillon de légende (Correcteur)
-    if (t.id === 'wl-msg') { S.msgDraft = t.value; if (t.value && Date.now() - (S.ecritEnv || 0) > 2000) { S.ecritEnv = Date.now(); rtEnvoyer('ecrit', {}); } return; }
+    if (t.id === 'wl-msg') { S.msgDraft = t.value; ipAjuster(t); if (t.value && Date.now() - (S.ecritEnv || 0) > 2000) { S.ecritEnv = Date.now(); rtEnvoyer('ecrit', {}); } return; }
     if (t.id === 'wl-tel-msg') { S.telVide = false; if (S.telP) { S.telP.brouillon = t.value; S.telBr = S.telBr || {}; S.telBr[S.telP.poste] = t.value; } return; }
     if (t.id === 'wl-ap-ok') { if (S.appel) { S.appel.consent = !!t.checked; var be = S.root.querySelector('[data-act="ap-ecouter"]'); if (be) be.disabled = !t.checked; } return; }
     if (t.id === 'wl-canal') { if (e.type === 'change') canalChoisir(t.getAttribute('data-id'), t.value); return; }
@@ -7964,6 +8261,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (S.art) loadDraft();
     r.addEventListener('click', function (e) {
       var t = e.target;
+      if (S.ipMenu && t.closest && !t.closest('.ip-menu') && !t.closest('[data-act="ip-menu"]')) { if (Date.now() - (S.ipMenuLe || 0) < 700 && t.closest('.bub')) return; ipMenuFermer(); } // le clic qui suit un appui long ne referme pas le menu
       var cs = t.closest && t.closest('[data-cs]'); if (cs) { e.preventDefault(); consClic(cs); return; }
       if (S.consBloque && !t.closest('.cs-bg')) return;
       if (t.closest('[data-stop]')) { e.stopPropagation(); return; }
@@ -8006,7 +8304,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       rd.onload = function () { S.pj = { nom: f.name, type: f.type || 'application/octet-stream', taille: f.size, categorie: devinerCat(f), data: String(rd.result).split(',')[1] || '' }; majPj(); };
       rd.readAsDataURL(f);
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.consBloque) { e.preventDefault(); return; } if (e.key === 'Escape' && S.info) { e.preventDefault(); infoFermer(); return; } if (e.key === 'Escape' && S.cmpD) { e.preventDefault(); cmpFermer(); return; } if (e.key === 'Escape' && S.rlD) { e.preventDefault(); rlFermer(); return; } if (e.key === 'Escape') { if (S.clsr) { S.clsr = false; majClasseur(); } else if (S.doc) fermerDoc(); else closePanel(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ipMenu) { e.preventDefault(); ipMenuFermer(); return; } if (e.key === 'Escape' && S.ipRep && e.target && e.target.id === 'wl-msg') { e.preventDefault(); S.ipRep = null; majRep(); return; } if (e.key === 'Escape' && S.consBloque) { e.preventDefault(); return; } if (e.key === 'Escape' && S.info) { e.preventDefault(); infoFermer(); return; } if (e.key === 'Escape' && S.cmpD) { e.preventDefault(); cmpFermer(); return; } if (e.key === 'Escape' && S.rlD) { e.preventDefault(); rlFermer(); return; } if (e.key === 'Escape') { if (S.clsr) { S.clsr = false; majClasseur(); } else if (S.doc) fermerDoc(); else closePanel(); } });
     // Retour sur l'onglet : une seule relecture si la page n'a rien reçu depuis 5 minutes.
     document.addEventListener('visibilitychange', function () { if (!document.hidden && (S.rtAttente || Date.now() - S.last > 300000)) { S.rtAttente = false; refresh(true); } });
     // Temps réel : Supabase sonne (table wl_signal, sans aucune donnée) dès qu'un mail, une fiche ou un message change ;
@@ -8021,8 +8319,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         try {
           var sb = window.supabase.createClient('https://jfmzhndapfmvdhphuwfm.supabase.co', 'sb_publishable_3NOP0qHNmvDay5ak1P__XA_ALCUH7du', { auth: { persistSession: false } });
           var t = null;
-          sb.channel('writinglab').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wl_signal' }, function () {
+          sb.channel('writinglab').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wl_signal' }, function (pl) {
             if (document.hidden) { S.rtAttente = true; return; } // onglet caché : relecture au retour sur l'onglet
+            if (pl && pl.new && pl.new.kind === 'message') { ipSync(); return; } // 11/12/2026 : un message ne relit que les messages
             clearTimeout(t); t = setTimeout(function () { refresh(true); }, 1500); // plusieurs changements d'affilée = une seule relecture
           }).subscribe(function (st) { S.rtOk = st === 'SUBSCRIBED'; });
           // Interphone instantané (24/10/2026) : canal de diffusion entre pages ouvertes. AUCUN texte de message n'y passe (canal public) :
@@ -8036,7 +8335,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
             .on('broadcast', { event: 'nouveau' }, function (m) {
               var p = (m && m.payload) || {}; if (S.ecrit && p.id) { delete S.ecrit[p.id]; majEcrit(); }
               if (document.hidden) { S.rtAttente = true; return; }
-              clearTimeout(t); refresh(true);
+              ipSync();
             }).subscribe();
         } catch (e) { /* pas de temps réel : la relecture toutes les 10 minutes prend le relais */ }
       };

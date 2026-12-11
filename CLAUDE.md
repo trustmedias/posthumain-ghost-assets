@@ -38,6 +38,38 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   liste, à comparer à l'état d'une exécution n8n. Tests hors ligne : `deno test supabase/functions/wl-etat/etat_test.ts`.
 - Déploiement : `index.ts`, `etat.ts`, `equipe.ts` (copie de `wl-db/equipe.ts`).
 
+## Writinglab : l'Interphone (fonction `wl-interphone`, 11/12/2026)
+
+- Jonathan : « hyper lent, ça charge à chaque message, tout saute, on ne peut ni réagir ni répondre ». Sur le modèle de la messagerie
+  d'Unlinkit : citation, réactions et suppression sont SUR LA LIGNE de `wl_messages` (`reply_to_id`, `reply_nom`, `reply_extrait`,
+  `reactions` = `{ membre: emoji }`, `supprime_le`), migration `20261211170000_wl_interphone_reponses_reactions.sql`.
+- La page écrit par `wl-interphone` (jeton Ghost du membre, comme wl-etat) : `envoyer` rend aussitôt le message enregistré (pushs confiés
+  à wl-db en tâche de fond, jamais attendus), `lire { depuis }` rend les seuls messages changés (curseur `updated_at`, champ `maj`),
+  `reagir` (fonction SQL `wl_message_reagir`, ligne verrouillée), `supprimer` (ses propres messages ; texte, fichier et citations effacés).
+  n8n (mode `ecrire`) ne sert plus qu'en secours si la fonction ne répond pas. Un changement de message (sonnette `wl_signal`, kind
+  `message`, ou diffusion « nouveau ») ne relit QUE les messages (`ipSync`), jamais tout le lab.
+- Le fil se met à jour en place (`ipPoser` / `ipListe` dans app.js) : chaque élément du fil porte un `data-key`, seules les bulles qui
+  changent sont refaites ; ne jamais revenir à `c.innerHTML = chatListe()` (c'est ce qui faisait sauter le fil). Le message en attente est
+  posé à sa place dans le fil et remplacé au même endroit. Liens signés des pièces jointes gardés 50 min (`ipLiens`).
+- Réactions : `IP_EMOJIS` (app.js) = `EMOJIS` (`wl-interphone/interphone.ts`) = liste de `wl_message_reagir()` ; le test le vérifie.
+  Gestes : survol (☺, ↩), appui long (téléphone) ou clic droit (ordinateur) sur une bulle = menu (réactions, Répondre, Copier, Retirer).
+- Champ d'écriture : grandit avec le texte jusqu'à 40 % de l'écran puis défile (`ipAjuster`). « X écrit… » est posé par-dessus le bas du
+  fil (aucune hauteur ajoutée : il ne fait plus sauter le fil).
+- L'état (`wl-etat/etat.ts`) envoie `maj`, `cite`, `reactions` et écarte les messages retirés ; la branche n8n de secours fait pareil par
+  le nœud « État — interphone » (source `n8n/writinglab-etat-interphone.js`).
+- Déploiement : `index.ts`, `interphone.ts`, `equipe.ts` (copie de wl-db/equipe.ts), `verify_jwt` désactivé.
+  Tests : `deno test --allow-read supabase/functions/wl-interphone/interphone_test.ts`.
+
+## Writinglab : recherche des chercheurs à interviewer (11/12/2026)
+
+- Plainte de la journaliste : « le lab trouve peu de chercheurs ». Le nœud n8n « Claude — contacts (vivier) » (après « Claude — préparer »,
+  source `n8n/writinglab-claude-contacts.js`) demande 6 à 8 personnes en trois cercles (auteurs cités, autres équipes qui publient sur le
+  sujet, voix indépendantes et francophones), 8 recherches web, et écarte la liste `exclure` envoyée par la page (fiches de l'article,
+  archivées comprises, et personnes déjà proposées). Une personne pertinente sans adresse publiée reste proposée.
+- La page prépare les mails des 3 meilleures (adresses publiées d'abord) ; les autres restent dans « 🔭 Autres chercheurs trouvés » de la
+  fenêtre Interviews (gardées 7 jours dans le navigateur, `wl-pistes-v1`), avec « ➕ Préparer le mail » et « 🔎 Chercher d'autres
+  chercheurs » (nouvelle recherche qui n'en redonne aucun).
+
 ## Writinglab : le Correcteur (relecture des brouillons, fonction `wl-relecture`)
 
 - Reprend la relecture du lundi (skill `posthumain-revision:revise-article` + audit des sources + audit des graphiques) en
