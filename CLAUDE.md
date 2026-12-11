@@ -228,20 +228,25 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   à la consigne de l'Assistant (pas de filtre après coup) et ne bloque jamais : sans paywall ou sans paragraphe après lui, rien ne change.
 - Enquêtes premium et articles gratuits : placement des citations inchangé.
 
-## Sources repliables (essai du 11/12/2026)
+## Sources repliables (11/12/2026)
 
 - Idée de Jonathan : la liste des sources, interminable, cache la fin de l'article et les commentaires (aucun commentaire reçu). Elle est
-  donc FERMÉE par défaut ; un clic sur un appel de note `[N]` l'ouvre puis le navigateur saute à la source comme avant. Rien ne se
+  donc REPLIÉE par défaut ; un clic sur un appel de note `[N]` l'ouvre puis le navigateur saute à la source comme avant. Rien ne se
   referme tout seul (il craint les bugs) : le lecteur referme par la barre, par « Masquer les sources » en bas de liste, ou par
   « ↩ Reprendre la lecture », qui le ramène à l'appel de note puis referme la liste (elle est alors sous l'écran : rien ne saute).
-- À l'essai sur UN article (l'édito « Voici ce que je pense vraiment de l'IA ») avant de généraliser. Dans l'article : la carte HTML des
-  sources est dédoublée. Carte « e-mail seulement » = la liste `<ol>` d'origine, inchangée (les mails ne bougent pas). Carte « web
-  seulement » = `<details class="ph-sources"><summary>…</summary><ol>…</ol>…</details>` suivie du contenu de `sources/repli.html`
-  (styles + script, source unique). Le titre « Sources principales » reste un paragraphe normal au-dessus.
-- Fermée dès le HTML (`<details>` sans `open`) : aucun repli au chargement, donc aucun décalage de page. Mesuré : CLS 0.
-- Avant de généraliser (Usine, anciens articles) : vérifier ce qui lit la liste des sources dans la page ou dans Ghost
-  (`encarts/articles.js` « jamais près des sources », `wl-relecture` et ses liens, `wl-motion` qui s'arrête aux sources), et déplacer le
-  script dans le pied de page du site plutôt que dans chaque carte.
+- **En service par `sources/repli.js`, dernière ligne du Code injection (footer), épinglé par commit complet.** Rien n'est changé dans
+  les articles : ni l'Usine, ni Ghost, ni les mails, ni le Correcteur, ni `wl-motion` ne voient de différence. Le HTML servi garde la
+  liste entière et visible (moteurs de recherche, lecteurs sans JavaScript) ; le script la replie dans la page du lecteur. NE PAS
+  faire produire un `<details>` par l'Usine : c'est ce qui casserait les outils qui lisent la carte des sources.
+- Sans danger par construction, au moindre doute il ne touche à rien : articles publiés à partir de `DEPUIS` (11/12/2026 ; les anciens ne
+  changent pas, `?sources=repli` pour essayer sur l'un d'eux) ; seulement la liste standard (`<ol>` enfant direct du contenu, `<li
+  id="source-N">`, au moins `MINI` = 3) ; seulement si elle est entièrement SOUS l'écran (Core Web Vitals) ; arrivée sur une ancre, page
+  rechargée ou retour arrière : il attend que le navigateur ait placé le lecteur (sans cela, une arrivée sur l'ancre des commentaires
+  donnait un décalage de 0,05) ; sources derrière un paywall : pas dans la page, `paywall-sources.js` garde la main.
+- Essais (page d'essai, 1440 et 390 px) : 18 cas, CLS 0 partout. Toute évolution : rejouer ces cas avant de changer le commit du footer.
+- L'édito « Voici ce que je pense vraiment de l'IA » (premier essai) porte sa propre carte `<details class="ph-sources">` + le contenu
+  de `sources/repli.html` (carte « web seulement », la liste d'origine restant en carte « e-mail seulement ») ; le script du site le
+  reconnaît et n'y touche pas. Ne pas reproduire ce montage ailleurs.
 
 ## Articles animés au défilement : Motion (11/12/2026)
 
