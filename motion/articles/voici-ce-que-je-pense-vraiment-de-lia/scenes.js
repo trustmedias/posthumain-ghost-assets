@@ -42,7 +42,9 @@
     '.phm-asc:not(.gd) .rl{left:-4px}.phm-asc:not(.gd) .rr{right:-4px}.phm-asc:not(.gd) .tk{left:-4px;right:-4px}.phm-asc:not(.gd) .fl{left:-8px;right:-5px}',
     // mot de la fin : cadre qui se trace autour du paragraphe, mots qui s'allument, lien qui bat. Rien ne change la mise en page.
     '.phm-fin{position:relative}',
-    '.phm-fin .fr{position:absolute;left:-18px;top:-14px;width:calc(100% + 36px);height:calc(100% + 28px);pointer-events:none;overflow:visible}',
+    // max-width:none : le thème du site plafonne tout svg à 100 % de son parent ; le cadre perdait alors sa marge de droite et le texte
+    // dépassait du trait (vu par Jonathan le 11/12/2026 sur téléphone et sur fenêtre étroite).
+    '.phm-fin .fr{position:absolute;left:-18px;top:-14px;width:calc(100% + 36px);max-width:none;height:calc(100% + 28px);max-height:none;pointer-events:none;overflow:visible}',
     '@media (max-width:700px){.phm-fin .fr{left:-11px;width:calc(100% + 22px)}}',
     // mode clair : le site peint tout en blanc, y compris ce cadre posé par-dessus le texte, qui le cachait
     'html.white-mode body .phm-fin .fr,html.white-mode body .phm-fin .fr *{background-color:transparent!important}',
