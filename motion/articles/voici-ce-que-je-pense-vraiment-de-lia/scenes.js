@@ -1,6 +1,6 @@
 /* Pack Motion — « Voici ce que je pense vraiment de l'IA » (édito, déc. 2026).
    Scènes sur mesure, appelées par les balises [motion ouverture|filigrane|chute|serpent|ascenseur|tunnel|tremplin|echelles|partage|cerveau|convergence|
-   apprentissage|foule|aspiration|maree|humain|prompt|grille] de l'article.
+   apprentissage|foule|aspiration|maree|humain|prompt|grille|final] de l'article.
    Couleurs : toujours var(--a) (vert) et var(--r) (rouge), que le moteur adapte au mode clair. Dans la scène, jamais de couleur de fond
    (le mode clair du site les efface) : traits et bordures seulement. */
 (function () {
@@ -33,11 +33,19 @@
     '.phm-asc .cab .wn{top:16%;height:28%;width:24%;border:1px solid var(--c);opacity:.6;box-sizing:border-box}',
     '.phm-asc .cab .lt{left:28%;right:28%;top:-8px;border-top:3px solid var(--c)}',
     '.phm-asc .deb{left:50%;bottom:0;width:6px;height:6px;box-sizing:border-box;border:1px solid var(--r);opacity:0;will-change:transform}',
-    '.phm-asc .hs{position:absolute;display:none;left:50%;bottom:100%;margin-bottom:14px;transform:translateX(-50%);white-space:nowrap;text-align:center;font:700 10px/1.3 "Fira Mono",Menlo,Consolas,monospace;letter-spacing:.14em}',
-    '.phm-asc.ko .hs{color:var(--r)}html.white-mode body #phm-stage .phm-asc.ko .hs{color:#d92626!important}',
     '@media (max-width:700px){.phm-asc .cab .wn{display:none}}',
-    '.phm-asc.gd{--w:56px}.phm-asc.gd .hs{display:block}.phm-asc.gd .deb{width:9px;height:9px}',
+    '.phm-asc.gd{--w:56px}.phm-asc.gd .deb{width:9px;height:9px}',
     '.phm-asc:not(.gd) .rl{left:-4px}.phm-asc:not(.gd) .rr{right:-4px}.phm-asc:not(.gd) .tk{left:-4px;right:-4px}.phm-asc:not(.gd) .fl{left:-8px;right:-5px}',
+    // mot de la fin : cadre qui se trace autour du paragraphe, mots qui s'allument, lien qui bat. Rien ne change la mise en page.
+    '.phm-fin{position:relative}',
+    '.phm-fin .fr{position:absolute;left:-18px;top:-14px;width:calc(100% + 36px);height:calc(100% + 28px);pointer-events:none;overflow:visible}',
+    '@media (max-width:700px){.phm-fin .fr{left:-11px;width:calc(100% + 22px)}}',
+    // mode clair : le site peint tout en blanc, y compris ce cadre posé par-dessus le texte, qui le cachait
+    'html.white-mode body .phm-fin .fr,html.white-mode body .phm-fin .fr *{background-color:transparent!important}',
+    '.phm-fin .hl{text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:3px;text-underline-offset:5px;transition:color .5s ease,text-decoration-color .5s ease}',
+    '.phm-fin .hl.on{color:var(--a);text-decoration-color:var(--a)}',
+    '.phm-fin a{border-radius:3px}.phm-fin a.pl{animation:phmpl 1.5s ease-out 3}',
+    '@keyframes phmpl{0%{box-shadow:0 0 0 0 rgba(0,255,119,.6)}100%{box-shadow:0 0 0 16px rgba(0,255,119,0)}}@media (prefers-reduced-motion:reduce){.phm-fin a.pl{animation:none}}',
     // figures dessinées dans le fil du texte
     // pas de vector-effect ici : avec pathLength, les tirets seraient comptés en pixels d'écran et le trait ne se tracerait plus juste
     '.phm-fig .dz{fill:none;stroke-linecap:round;stroke-linejoin:round}',
@@ -145,8 +153,8 @@
     [20, 40, 60, 80].forEach(function (y) { h += '<i class="tk" style="top:' + y + '%"></i>'; });
     h += '<i class="fl"></i><i class="cb"></i><div class="cab"><i class="lt"></i><i class="dr"></i><i class="wn" style="left:13%"></i><i class="wn" style="right:13%"></i></div>';
     for (var n = 0; n < 6; n++) h += '<i class="deb"></i>';
-    var el = api.h(h + '<span class="hs">▲</span></div>');
-    var cab = el.querySelector('.cab'), cable = el.querySelector('.cb'), deb = el.querySelectorAll('.deb'), hs = el.querySelector('.hs');
+    var el = api.h(h + '</div>');   // pas de texte (« HORS SERVICE » retiré le 11/12/2026, Jonathan : inutile, le dessin suffit)
+    var cab = el.querySelector('.cab'), cable = el.querySelector('.cb'), deb = el.querySelectorAll('.deb');
     var SH = 0, H = 0, etat = -1;
     // éclats : direction, hauteur, rotation
     var D = [[-1.5, 1.9, -200], [1.2, 2.4, 260], [-0.5, 2.9, 140], [2.1, 1.5, -320], [0.4, 3.3, 90], [-2.4, 1.2, 380]];
@@ -180,7 +188,6 @@
           etat = e;
           el.style.setProperty('--c', e ? 'var(--r)' : 'var(--a)');
           el.classList.toggle('ko', e >= 2);
-          hs.innerHTML = e === 0 ? '▲' : e === 1 ? '■' : 'HORS<br>SERVICE';
         }
       }
     };
@@ -223,6 +230,38 @@
         for (j = 0; j < F.length; j++) F[j].setAttribute('stroke-dashoffset', (-p * (1700 + j * 260)).toFixed(0)); // les données filent vers nous
         ex.setAttribute('transform', 'scale(' + (0.4 + 5.2 * e * e).toFixed(3) + ')');   // le noir gagne lentement, puis de plus en plus vite
       }
+    };
+  });
+
+  // Le mot de la fin (11/12/2026, Jonathan : « déçu qu'il n'y ait pas un effet de mise en évidence sur le mot pour finir, sans
+  // publicité ; autant se servir du motion pour attirer l'attention dessus, avec un bon seuil »). Quand le paragraphe arrive à hauteur
+  // des yeux : un cadre vert se trace autour de lui, les mots donnés (words="…|…") s'allument et se soulignent l'un après l'autre,
+  // puis le lien bat trois fois. Le cadre est posé en absolu dans le paragraphe : aucune hauteur ajoutée, aucun saut de page.
+  M.register('final', function (s, api) {
+    var p = s.els[0], mots = (s.o.words || '').split('|').filter(Boolean), hl = [], lien = p.querySelector('a'), etat = -1;
+    p.classList.add('phm', 'phm-fin');
+    mots.forEach(function (m) {
+      var w = d.createTreeWalker(p, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) {
+        var i = n.nodeValue.indexOf(m); if (i < 0) continue;
+        var mid = n.splitText(i); mid.splitText(m.length);
+        var sp = d.createElement('span'); sp.className = 'hl'; sp.textContent = m; mid.parentNode.replaceChild(sp, mid); hl.push(sp); break;
+      }
+    });
+    var box = d.createElement('span'); box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = '<svg class="fr"><rect x="1" y="1" rx="7" style="width:calc(100% - 2px);height:calc(100% - 2px);stroke:var(--a)" fill="none" stroke-width="2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>';
+    var fr = box.firstChild, rect = fr.firstChild; p.appendChild(fr);
+    return {
+      line: 0.72,
+      update: function (q, m) {
+        // le cadre commence quand le haut du paragraphe passe aux deux tiers de l'écran et se ferme un quart d'écran plus haut
+        var t = api.clamp((m.vh * 0.66 - m.top) / (m.vh * 0.24)), e = t >= 1 ? hl.length + 1 : Math.floor(api.clamp((t - 0.35) / 0.6) * (hl.length + 0.999));
+        rect.setAttribute('stroke-dashoffset', (1 - t).toFixed(3));
+        if (e === etat) return; etat = e;
+        for (var i = 0; i < hl.length; i++) hl[i].classList.toggle('on', i < e);
+        if (lien) lien.classList.toggle('pl', e > hl.length);
+      },
+      leave: function (dir) { if (dir < 0) { rect.setAttribute('stroke-dashoffset', 1); etat = -1; hl.forEach(function (x) { x.classList.remove('on'); }); if (lien) lien.classList.remove('pl'); } }
     };
   });
 
