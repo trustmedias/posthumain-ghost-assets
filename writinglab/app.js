@@ -229,7 +229,7 @@
       var premier = !S.data;
       S.data = normaliserFiches(d); render(); chargerPieces();
       if (premier) chargerVu();
-      if (premier) citApi({ action: 'citations_echeances' }).then(null, function () {}); // 31/10/2026 : relectures restées 7 jours sans réponse → auto-validées
+      if (premier) citApi({ action: 'citations_echeances' }).then(null, function () {}); // 31/10/2026 : notait les relectures ; 11/12/2026 : ne fait plus qu'enregistrer la date d'envoi (plus d'auto-validation)
       if (premier) consVerifier(); // engagement de confidentialité : écran bloquant tant que le serveur n'a pas confirmé la signature
       if (premier && window.WL_LOADER) setTimeout(window.WL_LOADER.fin, 250); // l'écran de chargement s'efface quand la rédaction est en place
     }, function (e) { if (window.WL_LOADER) window.WL_LOADER.fin(); if (!silent) toast('⚠️ ' + e.message, true); });
@@ -2763,6 +2763,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // la phrase, personne présentée une seule fois) ; un exergue au plus dans l'article. Relecture par le contact : mail au texte fixe
   // préparé dans le fil, puis validée par le contact, ou validée automatiquement 7 jours après l'envoi sans réponse (tracé dans la fiche).
   // Insérer sans attendre reste possible : c'est noté dans la fiche.
+  // 11/12/2026 (Jonathan) : la relecture par le contact ne valide plus rien et ne bloque plus rien. On insère tout de suite ; les
+  // passages lui sont envoyés pour relecture et ses remarques servent à corriger l'article après coup (plus d'auto-validation).
   S.citS = {};
   function citDepuis(fid, cit) {
     var l = (cit && cit.props) || []; if (!l.length) return null;
@@ -2798,7 +2800,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (!c || c.etat === 'proposees') return 'sans relecture de ' + nom;
     if (c.etat === 'validees') return 'validées par ' + nom + ' le ' + day(c.validee_le);
     if (c.etat === 'auto_validees') return 'auto-validées par non-réponse le ' + day(c.validee_le) + ' (relecture demandée à ' + nom + ' le ' + day(c.envoyee_le) + ')';
-    return c.envoyee_le ? 'insérées sans attendre la relecture demandée à ' + nom + ' le ' + day(c.envoyee_le) : 'insérées avant l’envoi de la demande de relecture à ' + nom;
+    return c.envoyee_le ? 'insérées ; passages envoyés à ' + nom + ' pour relecture le ' + day(c.envoyee_le) + ' (corrections éventuelles après coup)' : 'insérées avant l’envoi des passages à ' + nom + ' pour relecture';
   }
   function citValide(f) { var c = citEtat(f.fiche_id); return !!c && (c.etat === 'validees' || c.etat === 'auto_validees'); }
   function citValHTML(f) {
@@ -2806,17 +2808,17 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (!c) return '';
     var h = '<div class="cv">';
     if (c.etat === 'proposees') {
-      h += '<b>📝 Relecture par ' + nom + '</b><p>Faites relire ces passages avant de les insérer : la Secrétaire prépare dans le fil un mail qui les reprend mot pour mot, avec une date limite à 7 jours. Sans réponse à cette date, ils seront validés automatiquement (noté dans la fiche).</p>' +
-        '<div class="acts"><button class="go" data-act="cv-demander" data-id="' + id + '"' + (b ? ' disabled' : '') + '>📮 Demander la relecture à ' + nom + '</button><button data-act="cv-deja" data-id="' + id + '">📨 Je les lui ai déjà envoyés</button></div>';
+      h += '<b>📝 Relecture par ' + nom + ' (facultative)</b><p>Insérez sans attendre : la relecture ne bloque rien. Vous pouvez envoyer à ' + nom + ' les passages qui le citent (la Secrétaire prépare dans le fil un mail qui les reprend mot pour mot) ; s’il demande un changement, on corrige l’article après coup.</p>' +
+        '<div class="acts"><button data-act="cv-demander" data-id="' + id + '"' + (b ? ' disabled' : '') + '>📮 Envoyer les passages à ' + nom + '</button><button data-act="cv-deja" data-id="' + id + '">📨 Je les lui ai déjà envoyés</button></div>';
     } else if (c.etat === 'a_valider') {
       var x = S.suites && S.suites.l[f.fiche_id], attend = !c.envoyee_le && x && x.corps, auto = citAutoLe(c);
       var repondu = c.envoyee_le && f.reponse_le && new Date(f.reponse_le) > new Date(c.envoyee_le);
-      if (!c.envoyee_le) h += attend ? '<b>📮 Mail de relecture prêt</b><p>Il attend votre « Valider et envoyer » plus bas, dans le fil. Le délai de 7 jours démarre à l’envoi.</p>'
+      if (!c.envoyee_le) h += attend ? '<b>📮 Mail de relecture prêt</b><p>Il attend votre « Valider et envoyer » plus bas, dans le fil. Rien n’attend sa réponse : insérez quand vous voulez.</p>'
         : '<b>📮 Relecture demandée, mail pas encore parti</b><p>Le mail de relecture a été écarté ou n’est pas encore prêt.</p><div class="acts"><button data-act="cv-demander" data-id="' + id + '"' + (b ? ' disabled' : '') + '>📮 Le préparer à nouveau</button></div>';
-      else if (repondu) h += '<b>📬 ' + nom + ' a répondu le ' + esc(day(f.reponse_le)) + '</b><p>Lisez sa réponse ci-dessus : s’il valide, cliquez « ' + nom + ' a validé » ; s’il demande des changements, corrigez les passages concernés avant d’insérer.</p>';
-      else h += '<b>⏳ Relecture demandée le ' + esc(day(c.envoyee_le)) + '</b><p>Sans réponse de ' + nom + ', les passages seront validés automatiquement le <b>' + esc(day(auto)) + '</b> (noté dans la fiche). Vous pouvez aussi insérer sans attendre.</p>';
-      h += '<div class="acts"><button class="go" data-act="cv-validee" data-id="' + id + '">✅ ' + nom + ' a validé</button><button data-act="cv-annuler" data-id="' + id + '">↺ Annuler la demande</button></div>';
-    } else if (c.etat === 'validees') h += '<b>✅ Validés par ' + nom + '</b> le ' + esc(day(c.validee_le)) + '.';
+      else if (repondu) h += '<b>📬 ' + nom + ' a répondu le ' + esc(day(f.reponse_le)) + '</b><p>Lisez sa réponse ci-dessus : s’il demande un changement, corrigez le passage dans l’article (même déjà publié) ; s’il est d’accord, cliquez « ' + nom + ' est d’accord ».</p>';
+      else h += '<b>📮 Passages envoyés à ' + nom + ' le ' + esc(day(c.envoyee_le)) + '</b><p>Rien n’attend sa réponse. S’il demande un changement, on corrigera l’article après coup.</p>';
+      h += '<div class="acts"><button data-act="cv-validee" data-id="' + id + '">✅ ' + nom + ' est d’accord</button><button data-act="cv-annuler" data-id="' + id + '">↺ Annuler l’envoi</button></div>';
+    } else if (c.etat === 'validees') h += '<b>✅ ' + nom + ' est d’accord</b> (le ' + esc(day(c.validee_le)) + ').';
     else h += '<b>✅ Validés automatiquement</b> le ' + esc(day(c.validee_le)) + ' : pas de réponse de ' + nom + ' 7 jours après l’envoi de la relecture (' + esc(day(c.envoyee_le)) + '). C’est noté dans la fiche ; s’il se manifeste après, on corrigera.';
     return h + '</div>';
   }
@@ -2829,9 +2831,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       '<div class="acts"><button class="go" data-act="cit" data-id="' + esc(f.fiche_id) + '"' + (busy || (c && !c.ins) ? ' disabled' : '') + '>✨ Proposer les emplacements dans l’article</button></div>' + chapoBlock(f);
     var reste = c.ins.filter(function (x, k) { return !c.fait[k] && !c.skip[k]; }).length;
     h += '<p class="lead">' + c.ins.length + ' passage' + pl(c.ins.length) + ' proposé' + pl(c.ins.length) + ', chacun à sa place. Ils restent ici même si vous fermez la fiche. Dépliez pour voir le passage tel qu’il apparaîtra, ajustez si besoin.</p>';
-    if (reste) h += citValHTML(f);
+    h += citValHTML(f); // 11/12/2026 : visible aussi après l'insertion (les passages s'envoient pour relecture une fois insérés)
     var cut = function (t, n, fin) { t = String(t || ''); return t.length <= n ? t : fin ? '… ' + t.slice(-n) : t.slice(0, n) + ' …'; };
-    var lib1 = ok ? '✅ Insérer celle-ci' : '⏩ Insérer sans attendre';
+    var lib1 = '✅ Insérer celle-ci'; void ok;
     h += c.ins.map(function (x, k) {
       var ouvert = !!c.open[k], fait = !!c.fait[k], skip = !!c.skip[k];
       var hd = '<div class="cit-h" data-act="cit-tog" data-i="' + k + '"><span class="cit-n">' + (k + 1) + '</span><span class="cit-t">' + esc(cut(x.texte, 70)) + '<small>après « ' + esc(cut(x.avant, 60)) + ' »</small></span>' +
@@ -2848,7 +2850,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         '<div class="acts"><button class="go" data-act="cit-one" data-id="' + esc(f.fiche_id) + '" data-i="' + k + '"' + (S.busy.marbre ? ' disabled' : '') + '>' + lib1 + '</button><button data-act="cit-skip" data-i="' + k + '">' + (skip ? '↺ Reprendre' : 'Écarter') + '</button></div>';
       return '<div class="cit open' + (fait ? ' done' : '') + (skip ? ' skip' : '') + '">' + hd + '<div class="cit-b">' + corps + '</div></div>';
     }).join('');
-    h += '<div class="acts">' + (reste ? '<button class="go" data-act="cit-all" data-id="' + esc(f.fiche_id) + '"' + (S.busy.marbre ? ' disabled' : '') + '>' + (ok ? '✅ Tout insérer (' + reste + ')' : '⏩ Tout insérer sans attendre (' + reste + ')') + '</button>' : '') +
+    h += '<div class="acts">' + (reste ? '<button class="go" data-act="cit-all" data-id="' + esc(f.fiche_id) + '"' + (S.busy.marbre ? ' disabled' : '') + '>' + '✅ Tout insérer (' + reste + ')' + '</button>' : '') +
       '<button data-act="cit" data-id="' + esc(f.fiche_id) + '"' + (busy ? ' disabled' : '') + '>↻ Autres propositions</button></div>';
     if (c.done) h += '<p class="lead">✅ Inséré. <a href="' + esc(c.done) + '" target="_blank" rel="noopener">Ouvrir l’article dans Ghost</a></p>';
     return h + chapoBlock(f);
@@ -6770,15 +6772,15 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'cv-demander': case 'cv-deja': case 'cv-validee': case 'cv-annuler':
         var fcv = fiche(id); if (!fcv) break;
         var etp = { 'cv-demander': 'demander', 'cv-deja': 'deja_envoyee', 'cv-validee': 'validee', 'cv-annuler': 'annuler' }[name], ckV = S.clicking;
-        var qv = { demander: '', deja_envoyee: 'Vous avez déjà envoyé ces passages à ' + fcv.contact.nom + ' pour relecture ?\n\nLa date de votre dernière réponse dans le fil sera retenue comme date d’envoi. Sans réponse 7 jours après, ils seront validés automatiquement (noté dans la fiche).',
-          validee: fcv.contact.nom + ' a validé ces passages ?\n\nCe sera noté dans la fiche, avec votre nom.', annuler: 'Annuler la demande de relecture ?\n\nLes passages restent proposés ; un mail de relecture pas encore envoyé reste dans le fil (écartez-le si besoin).' }[etp];
+        var qv = { demander: '', deja_envoyee: 'Vous avez déjà envoyé ces passages à ' + fcv.contact.nom + ' pour relecture ?\n\nLa date de votre dernière réponse dans le fil sera retenue comme date d’envoi. Rien n’attend sa réponse : s’il demande un changement, on corrigera l’article après coup.',
+          validee: fcv.contact.nom + ' est d’accord avec ces passages ?\n\nCe sera noté dans la fiche, avec votre nom.', annuler: 'Annuler l’envoi pour relecture ?\n\nLes passages restent proposés ; un mail de relecture pas encore envoyé reste dans le fil (écartez-le si besoin).' }[etp];
         (qv ? confirmer(qv) : Promise.resolve(true)).then(function (okV) {
           if (!okV) return; S.clicking = ckV; setTimeout(function () { S.clicking = null; }, 0);
           var go = function () { return work('secretaire', etp === 'demander' ? 'prépare le mail de relecture' : 'note la relecture', citApi({ action: 'citations_validation', fiche_id: id, etape: etp }).then(function (r) { if (!r || !r.ok) throw new Error((r && r.why) || 'impossible'); return r; })); };
           (S.cit && S.cit.fid === id ? citSauver(id) : Promise.resolve()).then(go).then(function (r) {
             S.citS[id] = { cit: r.cit, peut: r.peut, at: Date.now(), ld: false };
             if (etp === 'demander') { S.suites = null; suitesCharger(true); toast('📮 Mail de relecture prêt dans le fil : relisez-le, puis « Valider et envoyer ».'); }
-            else toast(etp === 'validee' ? '✅ Validation notée dans la fiche.' : etp === 'annuler' ? 'Demande de relecture annulée.' : '📨 Envoi noté : validation automatique dans 7 jours sans réponse.');
+            else toast(etp === 'validee' ? '✅ Accord noté dans la fiche.' : etp === 'annuler' ? 'Envoi pour relecture annulé.' : '📨 Envoi noté dans la fiche.');
             paintDoc();
           }, function () {});
         });

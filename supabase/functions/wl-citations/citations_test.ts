@@ -10,14 +10,11 @@ Deno.test("la date d'envoi vient de la première « suite envoyée » après la 
   assertEquals(envoiDe(c, hist), "2026-10-31T11:00:00Z");
   assertEquals(envoiDe(c, [{ t: "2026-10-30T11:00:00Z", e: "suite envoyée" }]), null);
 });
-Deno.test("auto-validée 7 jours après l'envoi sans réponse, pas avant", () => {
-  assertEquals(bilanValidation(c, { reponse_le: null }, hist, new Date("2026-11-07T10:00:00Z"))?.patch.etat, undefined);
-  const r = bilanValidation(c, { reponse_le: "2026-10-30T10:00:00Z" }, hist, new Date("2026-11-08T10:00:00Z"));
-  assertEquals(r?.patch.etat, "auto_validees");
-  assertEquals(r?.patch.validation_mode, "auto_non_reponse");
-});
-Deno.test("pas d'auto-validation si le contact a répondu après l'envoi", () => {
-  assertEquals(bilanValidation(c, { reponse_le: "2026-11-02T10:00:00Z" }, hist, new Date("2026-11-20T10:00:00Z"))?.patch.etat, undefined);
+Deno.test("plus jamais d'auto-validation (11/12/2026) : la relecture ne bloque rien, on note seulement l'envoi", () => {
+  const r = bilanValidation(c, { reponse_le: null }, hist, new Date("2026-12-30T10:00:00Z"));
+  assertEquals(r?.patch.etat, undefined);
+  assertEquals(r?.patch.envoyee_le, "2026-10-31T11:00:00Z");
+  assertEquals(bilanValidation({ ...c, envoyee_le: "2026-10-31T11:00:00Z" }, {}, hist, new Date("2026-12-30T10:00:00Z")), null);
 });
 Deno.test("pas d'auto-validation tant que la demande n'est pas partie", () => {
   assertEquals(bilanValidation(c, {}, [], new Date("2026-12-01T10:00:00Z")), null);
@@ -29,5 +26,7 @@ Deno.test("propositions nettoyées et passages recopiés à l'identique dans le 
   assertEquals(m.includes("X le confirme : « a »."), true);
   assertEquals(m.includes("« b »"), true);
   assertEquals(m.includes("une photo de vous"), true); // mention nom / fonction / photo (28/11/2026)
+  assertEquals(m.includes("nous le corrigerons rapidement"), true); // relecture après coup (11/12/2026)
+  assertEquals(/d’ici le|considérerons/.test(m), false); // plus de date limite ni d'accord tacite
   assertEquals(mailRelecture({ nom: "X", titre: "T", en: true, passages: [], echeance: new Date(c.echeance) }).includes("a photo of you"), true);
 });

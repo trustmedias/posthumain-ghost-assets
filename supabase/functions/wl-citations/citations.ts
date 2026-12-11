@@ -7,6 +7,9 @@
 //   auto_validees→ aucune réponse du contact 7 jours après l'ENVOI de la demande (et au plus tôt à la date annoncée dans le mail) :
 //                  validation automatique, tracée dans l'historique de la fiche (« auto-validées par non-réponse »).
 // Insérer sans attendre reste possible (court-circuit), tracé lui aussi à l'insertion.
+// 11/12/2026 (Jonathan) : la relecture ne valide plus rien et ne bloque plus rien. On insère tout de suite ; les passages sont
+// envoyés au contact pour relecture (il se sent écouté) et ses remarques servent à corriger l'article après coup. Plus de date
+// limite ni d'auto-validation à 7 jours : « a_valider » veut dire « passages envoyés pour relecture ».
 // Fonctions pures (testées hors ligne : deno test supabase/functions/wl-citations/citations_test.ts).
 
 export const CIT_JOURS = 7;
@@ -63,19 +66,16 @@ export const MENTION_PHOTO_FR = "Votre nom, votre fonction et, lorsqu’une phot
 export const MENTION_PHOTO_EN = "Your name, your position and, where a photo of you is publicly available (your institution’s page, a professional profile), that photo may appear alongside your quotes on Posthumain, for instance in a box presenting the interview. " +
   "If you would rather we did not use a photo, or used a different one, simply reply to this message: we will follow your wishes, including after publication.";
 
-export function mailRelecture(o: { nom: string; titre: string; en: boolean; passages: string[]; echeance: Date }) {
-  const date = dateLongue(o.echeance, o.en);
+export function mailRelecture(o: { nom: string; titre: string; en: boolean; passages: string[]; echeance?: Date }) {
   const liste = o.passages.map((p, i) => "Passage " + (i + 1) + (o.en ? ":" : " :") + "\n" + p).join("\n\n");
   if (o.en) {
-    return "Dear " + (o.nom || "Sir or Madam") + ",\n\nThank you again for your answers. For your review, here are the passages we plan to publish in our article “" + o.titre +
-      "”, exactly as they will appear (in French, translated from your answers):\n\n" + liste +
-      "\n\nPlease let us know of any correction by " + date + ". If we do not hear from you by then, we will assume these passages are fine with you. " +
-      "Should you notice anything after publication, we will of course correct it.\n\n" + MENTION_PHOTO_EN + "\n\nBest regards,";
+    return "Dear " + (o.nom || "Sir or Madam") + ",\n\nThank you again for your answers. For your review, here are the passages of our article “" + o.titre +
+      "” that quote you, as they appear in the article (in French, translated from your answers):\n\n" + liste +
+      "\n\nIf any passage does not suit you, simply reply to this message: we will correct it promptly.\n\n" + MENTION_PHOTO_EN + "\n\nBest regards,";
   }
-  return "Bonjour " + (o.nom || "Madame, Monsieur") + ",\n\nMerci encore pour vos réponses. Voici, pour relecture, les passages que nous prévoyons de publier dans notre article « " + o.titre +
-    " », tels qu’ils apparaîtront :\n\n" + liste +
-    "\n\nN’hésitez pas à nous signaler toute correction d’ici le " + date + ". Sans retour de votre part à cette date, nous considérerons que ces passages vous conviennent. " +
-    "Si vous remarquez quoi que ce soit après la publication, nous le corrigerons bien sûr volontiers.\n\n" + MENTION_PHOTO_FR + "\n\nBien cordialement,";
+  return "Bonjour " + (o.nom || "Madame, Monsieur") + ",\n\nMerci encore pour vos réponses. Voici, pour relecture, les passages de notre article « " + o.titre +
+    " » qui reprennent vos propos, tels qu’ils y figurent :\n\n" + liste +
+    "\n\nSi un passage ne vous convient pas, dites-le-nous simplement en réponse à ce message : nous le corrigerons rapidement.\n\n" + MENTION_PHOTO_FR + "\n\nBien cordialement,";
 }
 
 // Date d'envoi réelle de la demande : celle fixée à la main (« déjà envoyée »), sinon la première « suite envoyée » de l'historique
@@ -98,12 +98,7 @@ export function bilanValidation(c: any, f: any, hist: any[], now: Date) {
   const patch: any = {};
   if (env && !c.envoyee_le) patch.envoyee_le = env;
   if (!env) return Object.keys(patch).length ? { patch } : null;
-  const e0 = new Date(env).getTime();
-  const auto = Math.max(e0 + CIT_JOURS * J, c.echeance ? new Date(c.echeance).getTime() : 0);
-  const repondu = !!(f && f.reponse_le && new Date(f.reponse_le).getTime() > e0);
-  if (!repondu && now.getTime() >= auto) {
-    patch.etat = "auto_validees"; patch.validee_le = new Date(auto).toISOString(); patch.validation_mode = "auto_non_reponse"; patch.validee_par = "auto";
-    return { patch, auto: true, envoyee_le: env };
-  }
+  // 11/12/2026 : plus d'auto-validation (la relecture ne bloque plus rien) ; on ne fait que noter la date d'envoi.
+  void f; void now;
   return Object.keys(patch).length ? { patch } : null;
 }
