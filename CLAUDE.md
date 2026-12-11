@@ -243,6 +243,12 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   conseillons vivement d'ouvrir cet article dans le navigateur → » (`encartMail`, table et styles en ligne, police sans guillemets).
   Ghost l'envoie avec l'article : ni l'Usine ni n8n ne sont concernés, et un article sans `#motion` n'en a pas. Article payant : abonnés
   payants seulement. Le lien est `/p/<uuid>/`, que Ghost redirige vers l'adresse définitive une fois l'article publié.
+- **Carte verrouillée avant le paywall** (11/12/2026, Jonathan : l'expérience doit servir le paywall, mais sa peur est qu'un chiffre
+  payant fuite ou soit inventé) : effet `lock` du moteur, posé par `wl-motion` sous l'avant-dernier paragraphe gratuit. Elle annonce un
+  chiffre de la partie payante SANS sa valeur : un masque, le titre et la légende d'une carte de chiffre déjà contrôlée, puis « La suite
+  de cette expérience interactive est réservée aux abonnés » (pas de nombre d'animations). `verrou` dans `motion.ts` écarte toute carte
+  dont le titre ou la légende porte un nombre, en chiffres ou en lettres ; aucune carte sûre = pas de carte. Ne jamais mettre la valeur
+  dans la page, même floutée. Visible du seul lecteur qui voit le paywall ; un clic vaut un clic sur le bouton du paywall.
 - Les balises posées par le lab sont dans l'attribut `data-motion` d'un div vide (aucun texte dans l'extrait, le RSS ou la recherche).
 - Déploiement de `wl-motion` : `index.ts`, `motion.ts`, `equipe.ts` (copie identique), `verify_jwt` désactivé. Changer le moteur des
   prochains articles = `MOTEUR_COMMIT` dans `motion.ts` puis redéploiement. Tests : `deno test supabase/functions/wl-motion/motion_test.ts`.

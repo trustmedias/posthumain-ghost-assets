@@ -12,13 +12,14 @@
 //    (effets génériques du moteur seulement), le plan est contrôlé (motion.ts : aucun chiffre ni mot absent du paragraphe), l'article
 //    est relu dans Ghost juste avant l'écriture, puis seul le Lexical est envoyé (blocs existants intacts) avec le tag #motion.
 //    Brouillon, article programmé ou publié. Un article publié change donc tout de suite sur le site.
+//    Article à paywall : une carte verrouillée est posée avant le paywall (un chiffre de la partie payante annoncé SANS sa valeur).
 //  - retirer { post_id } : enlève tout ce que le Motion a posé (cartes reconnues une à une) et le tag.
 // Une mise en scène faite à la main (configuration avec pack=, comme l'édito du 11/12/2026) n'est jamais remplacée ni retirée d'ici.
 // Déploiement : index.ts, motion.ts, equipe.ts (copie identique à celle des autres fonctions), verify_jwt désactivé.
 // Tests hors ligne : deno test supabase/functions/wl-motion/motion_test.ts
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { type Membre, parEmail } from "./equipe.ts";
-import { appliquer, estMotion, lire, message, MOTEUR_COMMIT, normaliserPlan, OUTIL, paragraphes, retirer, systeme, TAG, TAG_SLUG } from "./motion.ts";
+import { appliquer, estMotion, lire, message, MOTEUR_COMMIT, normaliserPlan, OUTIL, paragraphes, retirer, systeme, TAG, TAG_SLUG, verrou } from "./motion.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -92,7 +93,7 @@ async function avecTag(tags: any[]) {
 
 // ---------- IA ----------
 // deno-lint-ignore no-explicit-any
-async function proposer(titre: string, fil: string, aImage: boolean): Promise<{ effets: any[]; usage: any; modele: string }> {
+async function proposer(titre: string, fil: string, aImage: boolean): Promise<{ effets: any[]; verrou: unknown; usage: any; modele: string }> {
   if (!env("ANTHROPIC_API_KEY")) throw new Error("clé Anthropic absente");
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(125000),
     headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -103,7 +104,7 @@ async function proposer(titre: string, fil: string, aImage: boolean): Promise<{ 
   // deno-lint-ignore no-explicit-any
   const outil = (j.content || []).find((c: any) => c.type === "tool_use" && c.name === OUTIL.name);
   if (!outil || !Array.isArray(outil.input?.effets)) throw new Error("l’IA n’a pas rendu de mise en scène");
-  return { effets: outil.input.effets, usage: j.usage || null, modele: String(j.model || MODELE) };
+  return { effets: outil.input.effets, verrou: outil.input.verrou, usage: j.usage || null, modele: String(j.model || MODELE) };
 }
 // deno-lint-ignore no-explicit-any
 const maj = (post_id: string, v: Record<string, any>) => db.from("wl_motion").update({ ...v, updated_at: new Date().toISOString() }).eq("post_id", post_id);
@@ -126,6 +127,9 @@ async function travail(post_id: string, qui: string) {
     }
     const { effets, refus } = normaliserPlan(ia.effets, paras, { image: String(post.feature_image || "") });
     if (effets.length < 2) throw new Error("pas assez de passages à mettre en scène dans cet article");
+    // carte verrouillée avant le paywall : jamais la valeur, seulement ce que mesure un chiffre de la partie payante (motion.ts, verrou)
+    const cadenas = verrou(effets, paras, ia.verrou);
+    if (cadenas) effets.push(cadenas);
     // l'article est relu juste avant l'écriture : chaque effet retrouve son paragraphe par son texte
     const frais = await lirePost(post_id), lex2 = lire(frais.lexical);
     if (surMesure(lex2)) throw new Error("cet article a une mise en scène faite à la main : le bouton ne la remplace pas");
