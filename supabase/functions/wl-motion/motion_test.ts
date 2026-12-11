@@ -1,5 +1,5 @@
 // Tests hors ligne de motion.ts : deno test supabase/functions/wl-motion/motion_test.ts
-import { appliquer, carteBalise, encartMail, estMotion, lire, nombres, normaliserPlan, paragraphes, retirer, segmentMail } from "./motion.ts";
+import { appliquer, carteBalise, encartMail, estMotion, lire, nombres, normaliserPlan, paragraphes, retirer, sansNombre, segmentMail, verrou } from "./motion.ts";
 
 function assertEquals(a: unknown, b: unknown) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error("attendu : " + y + "\n obtenu  : " + x); }
 function assert(v: unknown, m = "condition fausse") { if (!v) throw new Error(m); }
@@ -109,4 +109,37 @@ Deno.test("cartes : reconnues, apostrophes protégées, encart sans police entre
   assert(!/<(div|p|span)\b/.test(m), "table seulement");
   assertEquals([segmentMail("paid"), segmentMail("tiers"), segmentMail("public"), segmentMail("members")], ["status:-free", "status:-free", "status:free,status:-free", "status:free,status:-free"]);
   let erreur = ""; try { encartMail("x"); } catch (e) { erreur = String(e); } assert(erreur.includes("invalide"));
+});
+
+Deno.test("carte verrouillée : jamais la valeur, jamais un nombre, sous l'avant-dernier paragraphe gratuit", () => {
+  const lex = article(), { paras } = paragraphes(lex);
+  const plan = [
+    { p: 2, fx: "card", kind: "stat", value: "-9,5", unit: "%", label: "en une séance" },
+    { p: 3, fx: "card", kind: "stat", value: "53", unit: "%", title: "Trafic du web", label: "Part du trafic qui vient de programmes" },
+  ];
+  const { effets } = normaliserPlan(plan, paras);
+  const v = verrou(effets, paras, 3)!;
+  assertEquals([v.p, v.zone, v.fx, v.balise], [1, "gratuit", "lock", '[motion lock unit="%" title="Trafic du web" label="Part du trafic qui vient de programmes"]']);
+  assert(!/\d/.test(v.balise), "aucun chiffre dans la balise");
+  // l'avant-dernier paragraphe gratuit est pris : la carte se pose sous le dernier ; les deux sont pris : elle partage l'avant-dernier
+  const e2 = normaliserPlan([{ p: 1, fx: "evaporate" }, plan[1]], paras).effets;
+  assertEquals(verrou(e2, paras)!.p, 2);
+  const e3 = normaliserPlan([{ p: 1, fx: "evaporate" }, plan[0], plan[1]], paras).effets, v3 = verrou(e3, paras)!;
+  assertEquals(v3.p, 1);
+  assertEquals(appliquer(lex, [...e3, v3], POST), { poses: 4, gratuits: 3, perdus: 0 });
+  const k = lex.root.children.findIndex((n: { html?: string }) => String(n.html || "").includes("[motion lock"));
+  assert(k > 2 && k < lex.root.children.findIndex((n: { type: string }) => n.type === "paywall"), "la carte verrouillée est avant le paywall");
+});
+
+Deno.test("carte verrouillée : écartée si le titre ou la légende porte un nombre, ou sans paywall", () => {
+  const { paras } = paragraphes(article());
+  const avecChiffre = normaliserPlan([{ p: 3, fx: "card", kind: "stat", value: "53", unit: "%", label: "contre 47 % pour les humains" }], paras).effets;
+  assertEquals(verrou(avecChiffre, paras, 3), null);
+  const enLettres = normaliserPlan([{ p: 3, fx: "card", kind: "stat", value: "53", unit: "%", label: "Plus de la moitié du trafic" }], paras).effets;
+  assertEquals(verrou(enLettres, paras, 3), null);
+  assertEquals([sansNombre("Part des salariés stressés"), sansNombre("deux fois plus"), sansNombre("un quartier"), sansNombre("le double"), sansNombre("Centre de données")], [true, false, true, false, true]);
+  const libre = paragraphes(article(false)).paras;
+  assertEquals(verrou(normaliserPlan([{ p: 3, fx: "card", kind: "stat", value: "53", unit: "%", label: "Part du trafic" }], libre).effets, libre, 3), null);
+  const gratuite = normaliserPlan([{ p: 0, fx: "card", kind: "stat", value: "5", unit: "%", label: "de revenus perdus" }], paras).effets;
+  assertEquals(verrou(gratuite, paras, 0), null);
 });
