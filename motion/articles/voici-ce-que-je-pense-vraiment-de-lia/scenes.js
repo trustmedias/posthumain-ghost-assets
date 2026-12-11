@@ -315,8 +315,17 @@
   M.register('focus', function (s, api) {
     api.root.classList.add('phm-dim');
     s.els.forEach(function (e) { e.classList.add('phm-ft'); });
-    var suite = s.els[s.els.length - 1].nextElementSibling, n = 0;
-    while (suite && n++ < 6 && (suite.classList.contains('ph-motion') || !suite.getClientRects().length)) suite = suite.nextElementSibling;
+    // Ce qui suit le paragraphe mis en avant, jusqu'au mot de la fin compris (11/12/2026 : deux paragraphes de conclusion ajoutés entre
+    // « j'ai peur » et l'encart). Cherché au premier passage : la classe phm-fin n'est posée qu'après la création de cette scène.
+    var suite = null;
+    function chercher() {
+      var out = [], e = s.els[s.els.length - 1].nextElementSibling, n = 0;
+      while (e && n++ < 12 && out.length < 5) {
+        if (!e.classList.contains('ph-motion') && e.getClientRects().length) { out.push(e); if (e.classList.contains('phm-fin')) return out; }
+        e = e.nextElementSibling;
+      }
+      return out.slice(0, 1);
+    }
     // filet : si le lecteur saute loin d'un coup (lien, ancre), le moteur n'appelle plus la scène ; on rallume alors la page ici
     window.addEventListener('scroll', function () {
       if (!s._f) return;
@@ -326,10 +335,14 @@
     return {
       always: true,
       update: function (p, m) {
-        var c = (m.top + m.bottom) / 2, on = m.top < m.vh * FOCUS_DEBUT && c > m.vh * 0.18, vu = false;
-        if (suite) { var t = suite.getBoundingClientRect().top; vu = t < m.vh * 0.85 && m.top < m.vh * (FOCUS_DEBUT - 0.08); if (t < m.vh * 0.32) on = false; }
+        if (!suite) suite = chercher();
+        var c = (m.top + m.bottom) / 2, on = m.top < m.vh * FOCUS_DEBUT && c > m.vh * 0.18, prete = m.top < m.vh * (FOCUS_DEBUT - 0.08);
+        var dern = suite[suite.length - 1];
+        // la page se rallume quand le mot de la fin arrive là où son cadre se trace (seul derrière le paragraphe : au tiers haut)
+        if (dern && dern.getBoundingClientRect().top < m.vh * (suite.length > 1 ? 0.6 : 0.32)) on = false;
         if (on !== s._f) { s._f = on; api.root.classList.toggle('phm-focus', on); }
-        if (suite && vu !== s._v) { s._v = vu; suite.classList.toggle('phm-fs', vu); }
+        // chaque paragraphe qui suit se rallume seul en entrant dans l'écran, un peu après le début de la mise en avant
+        suite.forEach(function (e) { var v = prete && e.getBoundingClientRect().top < m.vh * 0.8; if (v !== e._v) { e._v = v; e.classList.toggle('phm-fs', v); } });
       }
     };
   });
