@@ -17,7 +17,8 @@
     '.phm-ow i{position:absolute;left:-3%;right:-3%;top:50%;border-top:.085em solid var(--r);transform-origin:0 50%;transform:scaleX(var(--k,0))}',
     '.phm-ow i{opacity:.4}',
     '@media (max-width:700px){.phm-ow b{opacity:calc(.085 - var(--k,0)*.06)}.phm-ow i{opacity:.3}}',
-    '.phm-fl span{position:absolute;left:50%;top:50%;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;font-size:clamp(30px,9.4vw,150px);line-height:1;opacity:.17;will-change:transform,letter-spacing}'
+    '.phm-fl span{position:absolute;left:50%;top:0;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;font-size:clamp(30px,9.4vw,150px);line-height:1;opacity:.075;will-change:transform,letter-spacing}',
+    '@media (max-width:700px){.phm-fl span{opacity:.055}}'
   ].join('');
   d.head.appendChild(st);
   function esc(x) { var t = d.createElement('i'); t.textContent = x || ''; return t.innerHTML; }
@@ -44,39 +45,17 @@
     };
   });
 
-  // Filigrane : un mot géant derrière le paragraphe, dont les lettres se resserrent.  text="IDIOCRATIE 2.0"
+  // Filigrane : un mot géant derrière SON paragraphe (il le suit à l'écran), dont les lettres se resserrent.  text="ILLETTRISME 2.0"
+  // Ancré au paragraphe et très discret : au centre de l'écran et à .17, il arrivait avant son paragraphe et gênait la lecture (11/12/2026).
   M.register('filigrane', function (s, api) {
     var el = api.h('<div class="phm-fl" style="left:0;top:0;width:100%;height:100%;--o:1"><span>' + esc(s.o.text) + '</span></div>'), sp = el.firstChild;
     return {
       solo: el,
-      update: function (p) {
+      update: function (p, m) {
+        var y = (m.top + m.bottom) / 2;
         sp.style.letterSpacing = (0.5 - 0.44 * api.clamp(p * 1.7)).toFixed(3) + 'em';
-        sp.style.transform = 'translate(-50%,-50%) scale(' + (0.9 + p * 0.22).toFixed(3) + ')';
+        sp.style.transform = 'translate(-50%,' + y.toFixed(1) + 'px) translateY(-50%) scale(' + (0.9 + p * 0.22).toFixed(3) + ')';
       }
-    };
-  });
-
-  // La Bourse dévisse : une courbe se trace derrière le texte, verte puis rouge.
-  M.register('chute', function (s, api) {
-    var id = 'phmg' + (++uid);
-    var el = api.h('<svg style="left:0;top:0;width:100%;height:100%;--o:.9"><defs><linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0">' +
-      '<stop offset="0" style="stop-color:var(--a)"/><stop offset=".5" style="stop-color:var(--a)"/><stop offset="1" style="stop-color:var(--r)"/></linearGradient></defs>' +
-      '<path class="g" fill="none" stroke="currentColor" stroke-opacity=".07" stroke-width="1"/>' +
-      '<path class="w" fill="none" stroke="url(#' + id + ')" stroke-opacity=".16" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>' +
-      '<path class="c" fill="none" stroke="url(#' + id + ')" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>');
-    var curve = el.querySelector('.c'), glow = el.querySelector('.w'), grid = el.querySelector('.g'), len = 0;
-    var PTS = [[0, .16], [.06, .13], [.12, .2], [.19, .12], [.25, .18], [.31, .14], [.37, .27], [.43, .24], [.5, .43], [.56, .39], [.63, .58], [.7, .54], [.77, .74], [.84, .7], [.92, .88], [1, .93]];
-    function draw() {
-      var W = window.innerWidth, H = window.innerHeight;
-      var dd = PTS.map(function (p, i) { return (i ? 'L' : 'M') + (p[0] * W).toFixed(1) + ',' + (p[1] * H).toFixed(1); }).join(' ');
-      curve.setAttribute('d', dd); glow.setAttribute('d', dd);
-      grid.setAttribute('d', [.25, .5, .75].map(function (y) { return 'M0,' + (y * H).toFixed(1) + 'H' + W; }).join(' '));
-      len = curve.getTotalLength(); curve.setAttribute('stroke-dasharray', len.toFixed(1)); glow.setAttribute('stroke-dasharray', len.toFixed(1));
-    }
-    return {
-      solo: el,
-      enter: draw,
-      update: function (p) { glow.setAttribute('stroke-dashoffset', (len * (1 - api.clamp((p - 0.12) / 0.7))).toFixed(1)); curve.setAttribute('stroke-dashoffset', (len * (1 - api.clamp((p - 0.12) / 0.7))).toFixed(1)); }
     };
   });
 
