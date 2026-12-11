@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.2.1', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.3.0', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -116,6 +116,17 @@
     // figures posées dans le fil du texte
     '.phm-fig{position:relative;box-sizing:border-box;margin:1.9em 0;color:var(--f);font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1.35;opacity:0;transform:translate3d(0,20px,0);transition:opacity .7s ease,transform .9s cubic-bezier(.2,.8,.2,1)}',
     '.phm-fig.phm-in{opacity:1;transform:none}',
+    '.phm-lock{margin:1.6em 0}',
+    '.phm-lk{display:block;text-decoration:none!important;color:var(--f)!important;border:1px dashed var(--a);border-left:3px solid var(--a);background:rgba(0,255,119,.07);padding:16px 18px;border-radius:4px;cursor:pointer}',
+    '.phm-lk .phm-k{font-size:11px;letter-spacing:.09em;text-transform:uppercase;opacity:.75;margin-bottom:10px;line-height:1.3}',
+    '.phm-lk .phm-v{font-size:40px;line-height:1;font-weight:700;color:var(--a);white-space:nowrap}',
+    '.phm-mask{display:inline-block;vertical-align:baseline;width:1.9em;height:.78em;border-radius:4px;background:var(--a);filter:blur(7px);opacity:.8}',
+    '.phm-lk .phm-l{font-size:13px;line-height:1.4;margin-top:10px;opacity:.9}',
+    '.phm-ls{font-size:13px;line-height:1.4;margin-top:12px;padding-top:11px;border-top:1px solid rgba(0,255,119,.25);font-weight:700;color:var(--a)}',
+    'html.white-mode body .phm-lock,html.white-mode body .phm-lock *{background-color:transparent!important;color:#111!important}',
+    'html.white-mode body .phm-lk{background-color:rgba(0,163,76,.07)!important}',
+    'html.white-mode body .phm-lk .phm-v,html.white-mode body .phm-ls,html.white-mode body .phm-ls b{color:#00843d!important}',
+    'html.white-mode body .phm-mask{background-color:#00a34c!important}',
     '.phm-fig svg{display:block;width:100%;height:100%;overflow:visible}',
     '.phm-cap{letter-spacing:.09em;text-transform:uppercase;opacity:.6;font-size:11px}',
     'html.white-mode body .phm-fig,html.white-mode body .phm-fig *{background-color:transparent!important}',
@@ -284,6 +295,25 @@
           else if (shown && r.top > m.vh * 0.96) { shown = false; el.classList.remove('phm-in'); }
         }
       };
+    },
+    // Carte verrouillée, posée sous le paragraphe, pour le lecteur NON abonné d'un article à paywall (11/12/2026, Jonathan : l'expérience
+    // doit servir le paywall). Elle annonce un chiffre de la partie payante SANS le contenir : un masque, jamais la valeur (un chiffre
+    // flouté se lirait dans le code de la page). Un clic vaut un clic sur le bouton du paywall. Abonné payant ou article sans paywall : rien.
+    // unit="%" title="…" label="…"
+    lock: function (s, api) {
+      var pw = d.querySelector(STOP); if (!pw) return {};
+      function esc(x) { var t = d.createElement('i'); t.textContent = x || ''; return t.innerHTML; }
+      var o = s.o, f = api.figure(0); f.style.height = 'auto'; f.classList.add('phm-lock'); f.removeAttribute('aria-hidden');
+      f.innerHTML = '<a class="phm-lk" href="#" role="button"><div class="phm-k">🔒 Chiffre réservé aux abonnés' + (o.title ? ' · ' + esc(o.title) : '') + '</div>' +
+        '<div class="phm-v"><span class="phm-mask" role="img" aria-label="chiffre masqué"></span>' + (o.unit ? ' ' + esc(o.unit) : '') + '</div>' +
+        (o.label ? '<div class="phm-l">' + esc(o.label) + '</div>' : '') +
+        '<div class="phm-ls">La suite de cette expérience interactive est réservée aux abonnés <b>→</b></div></a>';
+      f.firstChild.addEventListener('click', function (e) {
+        e.preventDefault();
+        var b = pw.querySelector('a.gh-btn,button,a');
+        if (b && b.click) b.click(); else pw.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      return {};
     },
     // Tout s'efface autour du paragraphe.
     focus: function (s, api) {
