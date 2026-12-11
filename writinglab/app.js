@@ -1163,7 +1163,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     } else if (!p) {
       h += '<p class="muted" style="margin-top:14px">Aucune demande d’interview pour cet article.</p>' + (a ? '<div class="row"><button class="btn small go" data-act="express" data-id="' + esc(id) + '"' + (S.busy.assistant ? ' disabled' : '') + '>⚡ Préparer les interviews</button></div>' : '');
     }
-    if (a && (fs.length || (p && p.etat !== 'contacts') || pistesDe(id).liste.length)) h += pistesHTML(id);
+    if (a && (fs.length || (p && p.etat !== 'contacts') || pistesDe(id).liste.length || (pistesDe(id).rappel || []).length)) h += pistesHTML(id);
     return h + '</div>';
   }
   // Chaque seconde pendant la recherche : chrono, barre et phrase d'attente mis à jour en place (rien ne saute à l'écran).
@@ -1224,7 +1224,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       ou_trouver: String(c.ou_trouver || '').slice(0, 300), langue: c.langue === 'en' ? 'en' : 'fr', pourquoi: String(c.pourquoi || '').slice(0, 400),
       deja: ail ? (ail.envoye_le ? 'le ' + day(ail.envoye_le) + ' pour « ' + (ail.article_titre || 'un autre article') + ' »' : 'pour « ' + (ail.article_titre || 'un autre article') + ' »') : '' };
   }
-  // Personnes à ne pas redonner : toutes celles qui ont une fiche pour cet article (archivées comprises), celles en préparation et
+  // Personnes à ne pas redonner : toutes celles qui ont une fiche pour cet article, celles en préparation et
   // celles déjà proposées. Envoyées à l'Assistant (« exclure ») et filtrées ici en plus, au cas où.
   function prepExclure(id) {
     var l = [];
@@ -1239,6 +1239,48 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var p = S.preps && S.preps[id]; if (p && (p.contacts || []).some(function (x) { return meme(x.nom, x.email); })) return true;
     return pistesDe(id).liste.some(function (x) { return meme(x.nom, x.email); });
   }
+  // Personnes déjà sollicitées pour d'AUTRES articles (11/12/2026, la journaliste : « il propose trop souvent les mêmes personnes ; à force,
+  // elles vont se dire qu'elles ne travaillent pas pour nous »). Elles ne sont plus reproposées dans la recherche : la liste part à
+  // l'Assistant, qui cherche d'autres personnes. Seules celles qui sont vraiment LES spécialistes du sujet précis reviennent, à part,
+  // sous « 💡 Déjà interrogés pour d'autres articles » (au plus 2), avec l'article pour lequel on les avait sollicitées.
+  function dejaAilleurs(id) {
+    var par = {}, ordre = [], ici = {};
+    D().fiches.forEach(function (f) { if (f.article_id === id) { ici[norm(f.contact.nom)] = 1; if (f.contact.email) ici[String(f.contact.email).toLowerCase()] = 1; } });
+    D().fiches.forEach(function (f) {
+      if (f.article_id === id || !f.contact || !f.contact.nom || !(f.envoye_le || f.reponse)) return;
+      var em = String(f.contact.email || '').toLowerCase(), k = em || norm(f.contact.nom);
+      if (ici[norm(f.contact.nom)] || (em && ici[em])) return;
+      var x = par[k]; if (!x) { x = par[k] = { nom: f.contact.nom, email: em, role: f.contact.role || '', institution: f.contact.institution || '', langue: f.langue === 'en' ? 'en' : 'fr', articles: [], repondu: false, dernier: '' }; ordre.push(k); }
+      if (f.article_titre && x.articles.indexOf(f.article_titre) < 0) x.articles.push(f.article_titre);
+      if (f.reponse || f.statut === 'a répondu' || f.statut === 'inséré') x.repondu = true;
+      var d = String(f.reponse_le || f.envoye_le || ''); if (d > x.dernier) x.dernier = d;
+    });
+    return ordre.map(function (k) { return par[k]; }).sort(function (a, b) { return String(b.dernier).localeCompare(String(a.dernier)); });
+  }
+  function dejaPour(id) {
+    return dejaAilleurs(id).slice(0, 60).map(function (x) { return x.nom + (x.institution ? ' (' + String(x.institution).slice(0, 60) + ')' : '') + (x.articles[0] ? ' — pour « ' + String(x.articles[0]).slice(0, 70) + ' »' : ''); });
+  }
+  function trouverDeja(liste, c) {
+    var em = okMail(c && c.email) ? String(c.email).trim().toLowerCase() : '', n = norm(c && c.nom);
+    return liste.filter(function (x) { return (em && x.email === em) || (n && norm(x.nom) === n); })[0] || null;
+  }
+  // Range la réponse de l'Assistant : « neufs » (jamais sollicités) et « rappels » (déjà interrogés ailleurs, jugés très pertinents ici).
+  function trierContacts(id, r) {
+    var connus = dejaAilleurs(id), neufs = [], rappels = [], vus = {};
+    var rappel = function (c, pourquoi) {
+      var x = trouverDeja(connus, c); if (!x || vus[norm(x.nom)]) return; vus[norm(x.nom)] = 1;
+      var o = contactPrep(id, { nom: x.nom, email: x.email, role: c.role || x.role, institution: c.institution || x.institution, langue: x.langue, pourquoi: pourquoi || c.pourquoi || '', profil_url: c.profil_url || '' });
+      o.articles = x.articles.slice(0, 3); o.repondu = x.repondu; o.dernier = x.dernier; rappels.push(o);
+    };
+    (r.deja_interroges || []).forEach(function (c) { if (c && c.nom) rappel(c, String(c.pourquoi || '')); });
+    (r.contacts || []).forEach(function (c) { if (!c || !c.nom) return; if (trouverDeja(connus, c)) rappel(c, ''); else neufs.push(c); });
+    return { neufs: neufs, rappels: rappels.slice(0, 2) };
+  }
+  function rappelsPoser(id, l) {
+    var pi = pistesDe(id); pi.rappel = pi.rappel || [];
+    (l || []).forEach(function (c) { if (!pi.rappel.some(function (x) { return norm(x.nom) === norm(c.nom); }) && !(pi.ecartes || {})[norm(c.nom)]) pi.rappel.push(c); });
+    pi.rappel = pi.rappel.slice(0, 3); pistesSauver();
+  }
   // « Autres chercheurs trouvés » : gardés 7 jours par article dans ce navigateur.
   var PISTES_LS = 'wl-pistes-v1';
   function pistesTout() {
@@ -1246,8 +1288,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       Object.keys(o || {}).forEach(function (k) { if (o[k] && Date.now() - Number(o[k].t || 0) < 7 * 864e5) { o[k].cherche = false; S.pistes[k] = o[k]; } }); }
     return S.pistes;
   }
-  function pistesDe(id) { var t = pistesTout(); return t[id] = t[id] || { t: Date.now(), liste: [], publie: true, nb: 3 }; }
-  function pistesSauver() { var t = pistesTout(), o = {}; Object.keys(t).forEach(function (k) { if (t[k].liste.length || t[k].cherche) o[k] = { t: t[k].t, liste: t[k].liste, publie: t[k].publie, nb: t[k].nb }; }); LS.set(PISTES_LS, Object.keys(o).length ? JSON.stringify(o) : null); }
+  function pistesDe(id) { var t = pistesTout(); return t[id] = t[id] || { t: Date.now(), liste: [], rappel: [], ecartes: {}, publie: true, nb: 3 }; }
+  function pistesSauver() { var t = pistesTout(), o = {}; Object.keys(t).forEach(function (k) { var x = t[k]; if (x.liste.length || (x.rappel || []).length || Object.keys(x.ecartes || {}).length) o[k] = { t: x.t, liste: x.liste, rappel: x.rappel || [], ecartes: x.ecartes || {}, publie: x.publie, nb: x.nb }; }); LS.set(PISTES_LS, Object.keys(o).length ? JSON.stringify(o) : null); }
   function pistesAjouter(id, l) {
     var pi = pistesDe(id), n = 0;
     (l || []).forEach(function (c) { if (!c || !c.nom || dejaConnu(id, c)) return; pi.liste.push(contactPrep(id, c)); n++; });
@@ -1256,16 +1298,17 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function chercherPlus(id) {
     var pi = pistesDe(id); if (pi.cherche) return;
     pi.cherche = true; pi.t0 = Date.now(); prepMaj();
-    work('assistant', 'cherche d’autres chercheurs', api('contacts', { article_id: id, exclure: prepExclure(id) })).then(function (r) {
+    work('assistant', 'cherche d’autres chercheurs', api('contacts', { article_id: id, exclure: prepExclure(id), deja: dejaPour(id) })).then(function (r) {
       pi.cherche = false;
-      var n = pistesAjouter(id, (r.contacts || []).filter(function (c) { return c && c.nom; }).sort(function (a, b) { return (okMail(b.email) ? 1 : 0) - (okMail(a.email) ? 1 : 0); }));
+      var tri = trierContacts(id, r); rappelsPoser(id, tri.rappels);
+      var n = pistesAjouter(id, tri.neufs.sort(function (a, b) { return (okMail(b.email) ? 1 : 0) - (okMail(a.email) ? 1 : 0); }));
       prepMaj(); toast(n ? '🔭 ' + n + ' nouveau' + (n > 1 ? 'x' : '') + ' chercheur' + pl(n) + ' proposé' + pl(n) + '.' : 'Personne de nouveau : l’Assistant n’a retrouvé que des personnes déjà proposées.', !n);
     }, function () { pi.cherche = false; prepMaj(); });
   }
   // Préparer le mail d'une personne proposée : même chemin que la préparation (questions puis mail), dans la même fenêtre.
   function preparerPiste(cle) {
-    var x = String(cle).split('|'), id = x[0], pi = pistesDe(id), k = Number(x[1]), c = pi.liste[k]; if (!c) return;
-    pi.liste.splice(k, 1); pistesSauver();
+    var x = String(cle).split('|'), id = x[0], pi = pistesDe(id), k = Number(x[1]), src = x[2] === 'r' ? (pi.rappel = pi.rappel || []) : pi.liste, c = src[k]; if (!c) return;
+    src.splice(k, 1); pistesSauver();
     var p = prepEtat(id);
     if (!p || p.etat === 'ko' || p.etat === 'ok') { p = S.preps[id] = { t0: Date.now(), publie: pi.publie !== false, nb: pi.nb === 5 ? 5 : 3, etat: 'cours', contacts: (p && p.contacts) || [], trouves: (p && p.trouves) || 0 }; }
     c.etat = 'attente'; p.contacts.push(c); p.etat = 'cours'; p.fin = 0; S.prepVif = (S.prepVif || 0) + 1; prepMaj(); prepTicker();
@@ -1281,6 +1324,14 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
           (c.pourquoi ? '<div class="pp-ct-m">' + esc(c.pourquoi) + '</div>' : '') + '<div class="pp-ct-m">' + adr + (c.deja ? ' · <span class="tag a">déjà contacté : ' + esc(c.deja) + '</span>' : '') + '</div>' +
           '<div class="row" style="margin-top:8px;gap:6px"><button class="btn small go" data-act="prep-piste" data-id="' + esc(id + '|' + k) + '">➕ Préparer le mail</button><button class="btn small" data-act="prep-piste-x" data-id="' + esc(id + '|' + k) + '">Écarter</button></div></div>';
       }).join('') + '</div>';
+    if ((pi.rappel || []).length) h += '<div class="pp-h" style="margin-top:16px"><b>💡 Déjà interrogés pour d’autres articles</b></div><p class="muted" style="margin:2px 0 8px">L’Assistant ne repropose plus d’office les personnes déjà sollicitées. Celles-ci lui semblent vraiment pertinentes pour ce sujet : à vous de voir s’il vaut la peine de les solliciter à nouveau.</p><div class="pp-cts">' +
+      pi.rappel.map(function (c, k) {
+        var pour = (c.articles || []).map(function (t) { return '« ' + esc(t) + ' »'; }).join(', ');
+        return '<div class="pp-ct deja"><div class="pp-ct-h"><b>' + nomLien(c.nom, c.profil_url, c.institution) + '</b><span>' + esc([c.role, c.institution].filter(Boolean).join(', ')) + '</span></div>' +
+          '<div class="pp-ct-m">Avez-vous pensé à ' + esc(c.nom) + ' ? ' + (c.repondu ? 'Vous l’avez déjà interrogé·e' : 'Vous l’avez déjà sollicité·e (sans réponse)') + (pour ? ' pour ' + pour : '') + (c.dernier ? ', ' + esc(when(c.dernier)) : '') + '.</div>' +
+          (c.pourquoi ? '<div class="pp-ct-m">Pour cet article : ' + esc(c.pourquoi) + '</div>' : '') +
+          '<div class="row" style="margin-top:8px;gap:6px"><button class="btn small" data-act="prep-piste" data-id="' + esc(id + '|' + k + '|r') + '">➕ Préparer le mail quand même</button><button class="btn small" data-act="prep-piste-x" data-id="' + esc(id + '|' + k + '|r') + '">Écarter</button></div></div>';
+      }).join('') + '</div>';
     h += '<div class="row" style="margin-top:10px">' + (pi.cherche ? '<span class="muted">⏳ L’Assistant cherche d’autres chercheurs (souvent 40 s à 1 min 30)…</span>' :
       '<button class="btn small" data-act="prep-plus" data-id="' + esc(id) + '"' + (occupe ? ' disabled' : '') + '>🔎 Chercher d’autres chercheurs</button>') + '</div>';
     return h;
@@ -1294,8 +1345,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     // celles déjà contactées pour l'article ; les mails des 3 meilleures sont préparés, les autres restent proposées (« Autres
     // chercheurs trouvés », un clic pour préparer leur mail), et « 🔎 Chercher d'autres chercheurs » relance sans redonner les mêmes.
     var pi0 = pistesDe(id); pi0.publie = p.publie; pi0.nb = p.nb; pistesSauver();
-    api('contacts', { article_id: id, exclure: prepExclure(id) }).then(function (r) {
-      var l = (r.contacts || []).filter(function (c) { return c && c.nom; });
+    api('contacts', { article_id: id, exclure: prepExclure(id), deja: dejaPour(id) }).then(function (r) {
+      var tri = trierContacts(id, r), l = tri.neufs; rappelsPoser(id, tri.rappels);
       var avec = l.filter(function (c) { return okMail(c.email); }), sans = l.filter(function (c) { return !okMail(c.email); });
       var pick = (avec.length ? avec : sans).slice(0, 3), dejaIci = D().fiches.filter(function (f) { return f.article_id === id && f.statut !== 'archivé'; });
       p.trouves = l.length;
@@ -1304,7 +1355,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         x.etat = ici ? 'deja' : 'attente'; x.fiche_id = ici ? ici.fiche_id : ''; return x;
       });
       pistesAjouter(id, avec.concat(sans).filter(function (c) { return pick.indexOf(c) < 0; }));
-      if (!p.contacts.length) { p.etat = 'ko'; p.fin = Date.now(); p.why = 'personne de sûr trouvé pour cet article : passez par l’Assistant'; prepMaj(); return; }
+      if (!p.contacts.length) { p.etat = 'ko'; p.fin = Date.now(); p.why = tri.rappels.length ? 'aucune nouvelle personne trouvée : voyez plus bas les personnes déjà interrogées pour d’autres articles' : 'personne de sûr trouvé pour cet article : passez par l’Assistant'; prepMaj(); return; }
       p.etat = 'cours'; prepMaj();
       return prepFile(id, p, p.contacts.filter(function (c) { return c.etat === 'attente'; })).then(function () { prepConclure(id, p); });
     }, function (e) { p.etat = 'ko'; p.fin = Date.now(); p.why = e.message; prepMaj(); }).then(function () { S.prepVif = Math.max(0, (S.prepVif || 1) - 1); prepMaj(); });
@@ -6927,7 +6978,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'art-tab': S.artTab = id; var ra2 = S.root.querySelector('#wl-art-res'); if (ra2) { ra2.innerHTML = artsRes(); markBusy(); } break;
       case 'prep-retry': reprendrePrep(id); break;
       case 'prep-piste': preparerPiste(id); break;
-      case 'prep-piste-x': var xp = String(id).split('|'), pix = pistesDe(xp[0]); pix.liste.splice(Number(xp[1]), 1); pistesSauver(); prepMaj(); break;
+      case 'prep-piste-x': var xp = String(id).split('|'), pix = pistesDe(xp[0]);
+        if (xp[2] === 'r') { var rx0 = (pix.rappel || [])[Number(xp[1])]; if (rx0) { pix.ecartes = pix.ecartes || {}; pix.ecartes[norm(rx0.nom)] = 1; pix.rappel.splice(Number(xp[1]), 1); } }
+        else pix.liste.splice(Number(xp[1]), 1);
+        pistesSauver(); prepMaj(); break;
       case 'prep-plus': chercherPlus(id); break;
       case 'open-valid': openDoc('valid', id); break;
       case 'tel': telOuvrir(id); break;
