@@ -118,3 +118,9 @@ Un article premium animé doit vendre l'abonnement, jamais le gêner :
 - dès que le paywall entre dans l'écran, fonds, voiles et estompage s'effacent (classe `phm-pw`) ;
 - Ghost n'envoie pas ce qui suit le paywall à un lecteur non abonné : les balises placées après n'existent pas pour lui.
   La configuration et le chargeur doivent donc être AVANT le paywall (tout en haut de l'article).
+
+## Balise dans un attribut (1.2.1)
+
+`<div class="ph-motion" data-motion='[motion card kind=stat value="-5" unit="%"]' style="display:none"></div>` vaut la même balise
+écrite en texte. C'est la forme posée par le bouton « ✨ Motion » du Writinglab (fonction `wl-motion`) : un div vide ne laisse aucun
+texte dans l'extrait automatique de Ghost, le flux RSS ou la recherche.

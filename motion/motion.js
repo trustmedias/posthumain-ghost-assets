@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.2.0', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.2.1', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -313,7 +313,8 @@
     var n0 = raw[0]; while (n0.parentElement && n0.parentElement.children.length === 1) n0 = n0.parentElement;
     var root = raw[0].closest('.gh-content,.post-content,.c-content') || n0.parentElement;
     var conf = {}, marks = [];
-    raw.forEach(function (m) { var r = parse(m.textContent); if (!r) return; if (r.config) for (var a in r.o) conf[a] = r.o[a]; else marks.push({ m: m, r: r }); });
+    // data-motion : la balise peut être rangée dans un attribut (div vide), pour ne laisser aucun texte dans l'extrait, le flux RSS ou la recherche
+    raw.forEach(function (m) { var r = parse(m.getAttribute('data-motion') || m.textContent); if (!r) return; if (r.config) for (var a in r.o) conf[a] = r.o[a]; else marks.push({ m: m, r: r }); });
     var slug = conf.slug || location.pathname.replace(/\/+$/, '').split('/').pop();
     var base = conf.base || (script && script.getAttribute('data-base')) || (BUCKET + slug + '/');
     if (base.slice(-1) !== '/') base += '/';
