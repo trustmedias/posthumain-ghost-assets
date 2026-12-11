@@ -102,7 +102,7 @@
       "contexte": ["relectures"],
       "mail": null,
       "plan": { "x": 500, "y": 215, "teinte": 340 },
-      "capacites": ["relire_article", "convertir_actu_premium", "ouvrir"]
+      "capacites": ["relire_article", "convertir_actu_premium", "article_motion", "ouvrir"]
     }
   ],
   "capacites": [
@@ -420,6 +420,20 @@
       "mode": "clic",
       "executeur": {"type": "page", "fonction": "actuPremium", "resultat": "conversion lancée"},
       "carte": {"titre": "💎 Conversion en actu premium", "bouton": "💎 Lancer la conversion"}
+    },
+    {
+      "id": "article_motion",
+      "nom": "✨ Transformer en article animé",
+      "postes": ["correcteur"],
+      "description": "lance la transformation d'un article (brouillon, programmé ou publié) en article animé au défilement : l'IA choisit où poser les effets (cartes de chiffres, mots barrés, fond, intertitres numérotés) sans toucher au texte, le tag #motion est ajouté et l'encart « Expérience interactive » est placé en tête du mail. Écrit dans Ghost en une à deux minutes ; un article publié change tout de suite sur le site. Paramètres : article_id",
+      "aide": "Transforme un article en article animé au défilement (cartes de chiffres, mots barrés, fond, intertitres numérotés) sans toucher au texte, et place en tête du mail l'encart « Expérience interactive ». Se retire d'un clic sous l'article.",
+      "fournir": "l'article à animer (ouvert ou nommé)",
+      "exemples": ["Transforme l'enquête sur les agents IA en article animé.", "Passe le brouillon de ce soir en Motion."],
+      "params": {"article_id": {"type": "article", "requis": true}},
+      "droits": "chef",
+      "mode": "clic",
+      "executeur": {"type": "page", "fonction": "motion", "resultat": "mise en scène lancée"},
+      "carte": {"titre": "✨ Article animé", "bouton": "✨ Lancer la mise en scène"}
     },
     {
       "id": "ouvrir",
