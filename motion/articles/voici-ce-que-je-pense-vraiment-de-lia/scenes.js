@@ -1,5 +1,5 @@
 /* Pack Motion — « Voici ce que je pense vraiment de l'IA » (édito, déc. 2026).
-   Scènes sur mesure, appelées par les balises [motion ouverture|filigrane|chute|serpent|ascenseur|tunnel …] de l'article.
+   Scènes sur mesure, appelées par les balises [motion ouverture|filigrane|chute|serpent|ascenseur|tremplin|echelles|partage|cerveau|convergence] de l'article.
    Couleurs : toujours var(--a) (vert) et var(--r) (rouge), que le moteur adapte au mode clair. Dans la scène, jamais de couleur de fond
    (le mode clair du site les efface) : traits et bordures seulement. */
 (function () {
@@ -8,8 +8,7 @@
   var uid = 0, d = document;
   var st = d.createElement('style');
   st.textContent = [
-    'html.white-mode #phm-stage{--l0:#00a34c;--l1:#8fdcb1}',
-    // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
+        // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
     'html.white-mode #phm-stage .phm-snake{filter:brightness(.45) saturate(1.5)}',
     '.phm-ow{position:absolute;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.04em;line-height:1;will-change:transform}',
     // Discrets : à .3 ils gênaient la lecture (Jonathan, 11/12/2026). Encore plus légers sur téléphone, où ils passent sous le texte.
@@ -93,29 +92,6 @@
     };
   });
 
-  // Le bout du tunnel : on avance, et la lumière au fond faiblit.
-  M.register('tunnel', function (s, api) {
-    var N = 10, c = '', id = 'phmt' + (++uid);
-    for (var i = 0; i < N; i++) c += '<circle r="10" fill="none" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/>';
-    var el = api.h('<svg viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid slice" style="left:0;top:0;width:100%;height:100%;--o:.95">' +
-      '<defs><radialGradient id="' + id + '"><stop offset="0" style="stop-color:var(--l0,#fff)" stop-opacity=".95"/><stop offset=".3" style="stop-color:var(--l1,#d7ffe9)" stop-opacity=".4"/><stop offset="1" style="stop-color:var(--l1,#d7ffe9)" stop-opacity="0"/></radialGradient></defs>' +
-      c + '<circle class="l" r="80" fill="url(#' + id + ')"/></svg>');
-    var rings = el.querySelectorAll('circle:not(.l)'), light = el.querySelector('.l');
-    return {
-      solo: el,
-      update: function (p) {
-        var ph = (p * 2.4) % 1;
-        for (var i = 0; i < rings.length; i++) {
-          var k = i + ph;
-          rings[i].setAttribute('r', (20 * Math.pow(1.52, k)).toFixed(1));
-          rings[i].setAttribute('stroke-opacity', (api.clamp(k / 2) * api.clamp((N - k) / 2.5) * 0.46).toFixed(3));
-        }
-        light.setAttribute('r', (150 - 80 * p).toFixed(1));
-        light.setAttribute('opacity', (0.95 - 0.62 * p).toFixed(2));
-      }
-    };
-  });
-
   // ---------- Figures posées dans le fil du texte ----------
   function cap(t) { return '<div class="phm-cap" style="position:absolute;left:0;top:0">' + t + '</div>'; }
 
@@ -177,6 +153,26 @@
       update: function (p) {
         var wd = 62 - 30 * api.clamp((p - 0.3) / 0.38);
         a.style.width = wd.toFixed(2) + '%'; b.style.width = (100 - wd).toFixed(2) + '%';
+      }
+    };
+  });
+
+  // Deux scénarios, une seule arrivée : la bulle éclate ou l'IA tient ses promesses, les deux trajectoires se rejoignent.
+  M.register('convergence', function (s, api) {
+    var f = api.figure(166), tr = ' fill="none" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="stroke:var(--a)"/>';
+    f.innerHTML = cap('Deux scénarios, une seule arrivée') +
+      '<svg viewBox="0 0 600 130" preserveAspectRatio="none" style="position:absolute;left:0;top:34px;width:100%;height:120px">' +
+      '<path d="M168,22 C340,22 380,65 520,65"' + tr + '<path d="M168,108 C340,108 380,65 520,65"' + tr + '</svg>' +
+      '<div style="position:absolute;left:0;top:44px;width:27%"><b>La bulle éclate</b></div>' +
+      '<div style="position:absolute;left:0;top:116px;width:27%"><b>L’IA tient ses promesses</b></div>' +
+      '<i class="d" style="position:absolute;left:86.7%;top:94px;margin:-8px 0 0 -8px;border:8px solid var(--a);border-radius:50%;opacity:0;transition:opacity .3s ease"></i>' +
+      '<div class="z" style="position:absolute;right:0;top:112px;white-space:nowrap;opacity:0;transition:opacity .4s ease"><b>La majorité perd</b></div>';
+    var P = f.querySelectorAll('path'), dot = f.querySelector('.d'), z = f.querySelector('.z'), fin = null;
+    return {
+      update: function (p) {
+        var t = api.clamp((p - 0.2) / 0.25), off = (1 - t).toFixed(3), now = t >= 1;
+        P[0].setAttribute('stroke-dashoffset', off); P[1].setAttribute('stroke-dashoffset', off);
+        if (now !== fin) { fin = now; dot.style.opacity = now ? 1 : 0; dot.style.borderColor = 'var(--r)'; z.style.opacity = now ? 1 : 0; P[0].style.stroke = P[1].style.stroke = now ? 'var(--r)' : 'var(--a)'; }
       }
     };
   });
