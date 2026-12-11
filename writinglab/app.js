@@ -2212,14 +2212,29 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // qu'écrire « approved » ; le verrou de 21 h de l'Usine publie). « 🚀 Publier maintenant » (wl-radar publier_maintenant) relance le
   // batch tout de suite, comme une relance à la main dans n8n : utile pour qu'une enquête premium parte sans attendre 21 h, ou pour
   // un article approuvé après 21 h (sinon il attend le batch du lendemain). Le verrou de 21 h empêche tout doublon.
-  function mbSoir() {
-    var pz = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).forEach(function (x) { pz[x.type] = x.value; });
-    var hm = parseInt(pz.hour, 10) * 60 + parseInt(pz.minute, 10);
-    return hm < 18 * 60 + 32 ? 'avant' : hm < 21 * 60 ? 'attente' : hm < 21 * 60 + 5 ? 'verrou' : 'tard';
+  // 11/12/2026 (Jonathan) : un seul premium par semaine, publié le DIMANCHE À 9 H qui suit sa proposition au Radar (l'Usine le
+  // retient jusque-là, même approuvé). Le dimanche, le batch passe à 9 h (pas à 18 h 30) ; le passage de 21 h reste.
+  function mbZ(d) { var pz = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(d).forEach(function (x) { pz[x.type] = x.value; });
+    return { y: +pz.year, m: +pz.month, d: +pz.day, hm: parseInt(pz.hour, 10) * 60 + parseInt(pz.minute, 10), wd: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(pz.weekday) + 1 }; }
+  // Premium pas encore à publier : renvoie le jour de sa publication (« dimanche 20 décembre »), sinon '' (actu, ou premium à publier).
+  function mbDu(x) {
+    if (!x || x.type !== 'premium' || !x.cree) return '';
+    var c = mbZ(new Date(x.cree)), n = mbZ(new Date()), add = ((7 - c.wd) % 7) || 7;
+    var du = new Date(Date.UTC(c.y, c.m - 1, c.d + add)), k = function (y, m, d, hm) { return ((y * 100 + m) * 100 + d) * 10000 + hm; };
+    if (k(n.y, n.m, n.d, n.hm) >= k(du.getUTCFullYear(), du.getUTCMonth() + 1, du.getUTCDate(), 9 * 60)) return '';
+    return 'dimanche ' + du.getUTCDate() + ' ' + ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][du.getUTCMonth()];
   }
-  function mbQuand() { var p = mbSoir(); return p === 'avant' ? 'publié au batch de 18 h 30' : p === 'attente' ? 'publication automatique à 21 h' : p === 'verrou' ? 'publication de 21 h en cours' : 'publié au prochain batch de 18 h 30'; }
+  function mbSoir() {
+    var z = mbZ(new Date()), hm = z.hm, lot = z.wd === 7 ? 9 * 60 + 2 : 18 * 60 + 32;
+    return hm < lot ? 'avant' : hm < 21 * 60 ? 'attente' : hm < 21 * 60 + 5 ? 'verrou' : 'tard';
+  }
+  function mbQuand(x) {
+    var du = mbDu(x); if (du) return 'part le ' + du + ' à 9 h';
+    var p = mbSoir(), dim = mbZ(new Date()).wd === 7;
+    return p === 'avant' ? (dim ? 'publié au passage de 9 h' : 'publié au batch de 18 h 30') : p === 'attente' ? 'publication automatique à 21 h' : p === 'verrou' ? 'publication de 21 h en cours' : 'publié au prochain batch';
+  }
   function mbBandeau(bs) {
-    var ap = bs.filter(function (x) { return x.statut === 'approved' && x.post && x.post.statut !== 'published'; }), p = mbSoir();
+    var ap = bs.filter(function (x) { return x.statut === 'approved' && x.post && x.post.statut !== 'published' && !mbDu(x); }), p = mbSoir();
     if (!ap.length || p === 'avant') return '';
     var n = ap.length, prem = ap.some(function (x) { return x.type === 'premium'; }), lance = S.mbPubLe && Date.now() - S.mbPubLe < 3 * 60e3;
     var t = n + ' article' + pl(n) + ' approuvé' + pl(n) + (prem ? ' (dont l’enquête premium)' : '');
@@ -2244,7 +2259,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       h += '<div class="cz-t">🏭 Brouillons de l’Usine (' + bs.length + ')</div>' + (bs.length ? bs.map(function (x) {
         var p = x.post || {}, t = x.type ? rdType(x) : null, ap = x.statut === 'approved', ec = mbEnCours(x), mien = !!p.chez && p.chez === me.nom;
         return '<div class="cz-l mb-c">' + (p.image ? '<img class="mb-img" loading="lazy" alt="" src="' + esc(p.image) + '">' : '') + '<div class="rd-t">' + esc(p.titre || x.titre) + '</div>' +
-          '<div class="cz-s">' + (t ? '<span class="tag ' + t[2] + '">' + t[0] + ' ' + t[1] + '</span> ' : '') + (ap ? '<span class="tag g">✅ approuvé · ' + esc(mbQuand()) + '</span>' : x.statut === 'drafted' ? (ec ? '<span class="tag">✏️ en cours chez ' + esc(p.chez.split(' ')[0]) + '</span>' : '<span class="tag a">' + (p.fini ? '✅ fini · ' : '') + 'à relire et approuver</span>') : '') + (x.ghost_supprime ? ' <span class="tag r">🗑️ post Ghost supprimé</span>' : '') +
+          '<div class="cz-s">' + (t ? '<span class="tag ' + t[2] + '">' + t[0] + ' ' + t[1] + '</span> ' : '') + (ap ? '<span class="tag g">✅ approuvé · ' + esc(mbQuand(x)) + '</span>' : x.statut === 'drafted' ? (ec ? '<span class="tag">✏️ en cours chez ' + esc(p.chez.split(' ')[0]) + '</span>' : '<span class="tag a">' + (p.fini ? '✅ fini · ' : '') + 'à relire et approuver</span>') : '') + (x.ghost_supprime ? ' <span class="tag r">🗑️ post Ghost supprimé</span>' : '') +
           (p.statut === 'scheduled' ? ' <span class="tag b">programmé</span>' : '') + (p.visibilite && p.visibilite !== 'public' ? ' · ' + esc(p.visibilite) : '') + (p.lecture ? ' · ' + p.lecture + ' min' : '') + (p.maj ? ' · modifié ' + esc(when(p.maj)) : '') + '</div>' +
           (p.extrait ? '<div class="rd-a">' + esc(p.extrait) + '</div>' : '') +
           (x.couverture_ref && !(x.rapport && x.rapport.reference && x.rapport.reference.length) ? '<div class="cz-s">🖼️ Couverture faite d’après une photo de référence</div>' : '') +
@@ -6383,8 +6398,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         break;
       case 'mb-approuver':
         var b11 = ((S.marbre || {}).brouillons || []).filter(function (x) { return x.id === id; })[0], ck11 = S.clicking;
-        confirmer('Approuver ce brouillon ?\n\n' + (b11 ? '« ' + ((b11.post || {}).titre || b11.titre) + ' »\n\n' : '') + (mbSoir() === 'avant' ? 'Il sera publié au batch du soir (18 h 30), comme avec le lien Approuver de Telegram.' : mbSoir() === 'tard' ? 'Il est plus de 21 h : il attendra le prochain batch de 18 h 30, sauf si vous cliquez ensuite « 🚀 Publier maintenant ».' : 'Le batch de 18 h 30 est passé : il sera publié automatiquement à 21 h, ou tout de suite avec « 🚀 Publier maintenant ».')).then(function (ok) { if (!ok) return; S.clicking = ck11;
-          radarApi({ action: 'approuver', id: id }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; } toast('✅ Approuvé : ' + mbQuand() + '.'); chargerMarbre(); });
+        confirmer('Approuver ce brouillon ?\n\n' + (b11 ? '« ' + ((b11.post || {}).titre || b11.titre) + ' »\n\n' : '') + (mbDu(b11) ? 'Enquête premium : elle part par email le ' + mbDu(b11) + ' à 9 h (le premium de la semaine ne part que le dimanche). Rien à faire d’ici là.' : mbSoir() === 'avant' ? 'Il sera publié au batch du soir (18 h 30), comme avec le lien Approuver de Telegram.' : mbSoir() === 'tard' ? 'Il est plus de 21 h : il attendra le prochain batch de 18 h 30, sauf si vous cliquez ensuite « 🚀 Publier maintenant ».' : 'Le batch de 18 h 30 est passé : il sera publié automatiquement à 21 h, ou tout de suite avec « 🚀 Publier maintenant ».')).then(function (ok) { if (!ok) return; S.clicking = ck11;
+          radarApi({ action: 'approuver', id: id }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; } toast('✅ Approuvé : ' + mbQuand(b11) + '.'); chargerMarbre(); });
         });
         break;
       case 'mb-approuver-fini':
@@ -6392,9 +6407,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         var f16 = mbFinisHorsUsine().filter(function (x) { return x.id === id; })[0], ck16 = S.clicking;
         var prem16 = ((S.marbre || {}).brouillons || []).filter(function (x) { return x.statut === 'approved' && x.type === 'premium'; });
         confirmer('Approuver ce brouillon ?\n\n' + (f16 ? '« ' + f16.titre + ' »\n\n' : '') + 'Il n’a pas été écrit par l’Usine : le lab lui crée sa ligne dans le Radar, puis il est publié au batch du soir comme les autres. S’il porte le tag « premium », il part par email à tous les abonnés.'
-          + (prem16.length ? '\n\n⚠️ Une enquête premium est déjà approuvée (« ' + ((prem16[0].post || {}).titre || prem16[0].titre) + ' ») : les deux partiraient ce soir.' : '')
+          + (prem16.length ? '\n\n⚠️ Une enquête premium est déjà approuvée (« ' + ((prem16[0].post || {}).titre || prem16[0].titre) + ' ») : une seule part par jour, le premium de la semaine d’abord ; l’autre attend le passage suivant.' : '')
+          + '\n\nS’il porte le tag « premium », il ne part que le dimanche à 9 h qui suit.'
           + (mbSoir() === 'tard' ? '\n\nIl est plus de 21 h : il attendra le prochain batch, sauf si vous cliquez ensuite « 🚀 Publier maintenant ».' : mbSoir() !== 'avant' ? '\n\nLe batch de 18 h 30 est passé : il sera publié automatiquement à 21 h, ou tout de suite avec « 🚀 Publier maintenant ».' : '')).then(function (ok) { if (!ok) return; S.clicking = ck16;
-          radarApi({ action: 'approuver_fini', post_id: id }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; } toast(r.deja ? '✅ Déjà approuvé : ' + mbQuand() + '.' : '✅ Approuvé (' + (((r.sujet || {}).type) === 'premium' ? 'premium' : 'actu') + ') : ' + mbQuand() + '.'); chargerMarbre(); });
+          radarApi({ action: 'approuver_fini', post_id: id }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; } toast(r.deja ? '✅ Déjà approuvé : ' + mbQuand(r.sujet) + '.' : '✅ Approuvé (' + (((r.sujet || {}).type) === 'premium' ? 'premium' : 'actu') + ') : ' + mbQuand(r.sujet) + '.'); chargerMarbre(); });
         });
         break;
       case 'mb-visuel':
@@ -6410,7 +6426,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         });
         break;
       case 'mb-publier':
-        var ap13 = ((S.marbre || {}).brouillons || []).filter(function (x) { return x.statut === 'approved'; }), ck13 = S.clicking;
+        var ap13 = ((S.marbre || {}).brouillons || []).filter(function (x) { return x.statut === 'approved' && !mbDu(x); }), ck13 = S.clicking;
         confirmer('Publier maintenant ?\n\n' + ap13.map(function (x) { return '« ' + ((x.post || {}).titre || x.titre) + ' »'; }).join('\n') + (ap13.some(function (x) { return x.type === 'premium'; }) ? '\n\nL’enquête premium part tout de suite par email à tous les abonnés.' : '') + '\n\nC’est la même chose que relancer le batch de 18 h 30 dans n8n : aucun doublon possible.').then(function (ok) { if (!ok) return; S.clicking = ck13;
           radarApi({ action: 'publier_maintenant' }).then(function (r) {
             if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; }

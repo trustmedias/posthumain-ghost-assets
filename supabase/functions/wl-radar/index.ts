@@ -81,6 +81,19 @@ async function air(path: string, init: RequestInit = {}) {
 const q = (formula: string, extra = "") => `?filterByFormula=${encodeURIComponent(formula)}${extra}`;
 const SORT_SCORE = "&sort%5B0%5D%5Bfield%5D=Score&sort%5B0%5D%5Bdirection%5D=desc";
 const SORT_CREE = "&sort%5B0%5D%5Bfield%5D=CreatedAt&sort%5B0%5D%5Bdirection%5D=desc";
+// 11/12/2026 (Jonathan) : un seul premium par semaine, publié le dimanche à 9 h (heure de Zurich) qui suit sa création au Radar.
+// Même règle que l'Usine (« Batch — publie les articles ») : renvoie true tant qu'un premium ne doit pas encore partir.
+// deno-lint-ignore no-explicit-any
+function premiumRetenu(x: any, now: Date): boolean {
+  if (!x || x.type !== "premium" || !x.cree) return false;
+  const parts = (d: Date) => { const o: Record<string, string> = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(d).forEach((p) => { o[p.type] = p.value; }); return o; };
+  const c = parts(new Date(x.cree)), n = parts(now);
+  const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(c.weekday) + 1, add = ((7 - wd) % 7) || 7;
+  const du = new Date(Date.UTC(+c.year, +c.month - 1, +c.day + add));
+  const k = (y: number, m: number, d: number, hm: number) => ((y * 100 + m) * 100 + d) * 10000 + hm;
+  return k(+n.year, +n.month, +n.day, +n.hour * 60 + +n.minute) < k(du.getUTCFullYear(), du.getUTCMonth() + 1, du.getUTCDate(), 9 * 60);
+}
+// deno-lint-ignore no-explicit-any
 function sujet(r: any) {
   const f = r.fields || {};
   return { id: r.id, titre: f.Title || "", url: f.URL || "", type: f.Type || "actu", actu_premium: !!f.ActuPremium, format: f.Format || "", score: Number(f.Score) || 0,
@@ -604,13 +617,16 @@ Deno.serve(async (req) => {
       const now = new Date(), pz: Record<string, string> = {};
       new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).forEach((x) => { pz[x.type] = x.value; });
       const hm = parseInt(pz.hour, 10) * 60 + parseInt(pz.minute, 10);
-      if (hm < 18 * 60 + 32) return out({ ok: false, why: "le batch de 18 h 30 publiera les articles approuvés : rien à faire d’ici là" });
+      // 11/12/2026 : le dimanche, le batch passe à 9 h (publication du premium de la semaine) au lieu de 18 h 30.
+      const dimanche = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", weekday: "short" }).format(now) === "Sun";
+      if (hm < (dimanche ? 9 * 60 + 2 : 18 * 60 + 32)) return out({ ok: false, why: dimanche ? "le passage de 9 h publiera les articles approuvés : rien à faire d’ici là" : "le batch de 18 h 30 publiera les articles approuvés : rien à faire d’ici là" });
       if (hm >= 21 * 60 && hm < 21 * 60 + 5) return out({ ok: false, why: "le passage de 21 h est en train de publier les articles approuvés : actualisez dans 2 minutes" });
       const sec = env("TV_ADMIN_SECRET");
       if (!sec) return out({ ok: false, why: "secret TV_ADMIN_SECRET absent de Supabase" });
       const r0 = await air("Radar" + q("AND({Status}='approved',NOT({GhostPostId}=''))", "&maxRecords=10"));
-      const attente = (r0.records || []).map(sujet);
-      if (!attente.length) return out({ ok: false, why: "aucun article approuvé en attente de publication" });
+      // 11/12/2026 : un premium approuvé ne part que le dimanche à 9 h qui suit sa proposition au Radar : avant, il n'est pas « en attente ».
+      const attente = (r0.records || []).map(sujet).filter((x: any) => !premiumRetenu(x, now));
+      if (!attente.length) return out({ ok: false, why: (r0.records || []).length ? "l’enquête premium approuvée ne part que le dimanche à 9 h : rien d’autre à publier" : "aucun article approuvé en attente de publication" });
       const last = Date.parse(await reglage("batch_lance_le")) || 0;
       if (Date.now() - last < 10 * 60e3) return out({ ok: false, why: "publication déjà lancée il y a moins de 10 minutes : actualisez le Marbre" });
       await db.from("wl_reglages").upsert({ cle: "batch_lance_le", valeur: now.toISOString(), updated_at: now.toISOString() }, { onConflict: "cle" });

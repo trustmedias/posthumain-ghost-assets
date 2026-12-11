@@ -588,7 +588,7 @@ async function suivreLots() {
   }
   return res;
 }
-// Relecture automatique : les jours réglés, dans les 4 heures qui suivent l'heure réglée, chaque brouillon créé le jour même
+// Relecture automatique : les jours réglés, dans les 4 heures qui suivent l'heure réglée, chaque brouillon créé le jour même (ou la veille après 18 h)
 // (hors vidéos et posts « e-mail seulement ») qui n'a pas encore de relecture aujourd'hui.
 async function relectureAuto() {
   const a = await lireAuto(); if (!a.actif) return "désactivée";
@@ -597,11 +597,13 @@ async function relectureAuto() {
   // dès qu'ils sortent de l'Usine, sans attendre une heure fixe. Un brouillon n'est pris que 20 minutes après sa création : l'Usine a fini
   // d'y poser ses images et ses graphiques.
   if (!a.jours.includes(z.jour) || z.min < debut || z.min > Math.max(debut + 240, 19 * 60)) return "hors créneau";
-  const minuit = minuitZurich();
+  // 11/12/2026 (Jonathan) : le premium de la semaine est rédigé le lundi à 20 h ; il est relu le lendemain avec les articles du jour.
+  // La fenêtre part donc de la veille à 18 h (heure de Zurich), et non plus de minuit.
+  const minuit = new Date(Date.parse(minuitZurich()) - 6 * 3600e3).toISOString();
   const r = await ghost(`posts/?filter=${encodeURIComponent(`status:draft+created_at:>'${minuit.slice(0, 19).replace("T", " ")}'`)}&limit=20&fields=id,title,email_only,created_at&include=tags`);
   // deno-lint-ignore no-explicit-any
   const tous = (r.posts || []).filter((p: any) => !p.email_only && !(p.tags || []).some((t: any) => ["videos", "hash-version-longue"].includes(String(t.slug))));
-  if (!tous.length) return "aucun brouillon du jour";
+  if (!tous.length) return "aucun brouillon du jour (ni de la veille au soir)";
   // deno-lint-ignore no-explicit-any
   const recents = tous.filter((p: any) => !(Date.now() - new Date(String(p.created_at || 0)).getTime() < 20 * 60000));
   if (!recents.length) return "brouillon trop récent (moins de 20 min)";
