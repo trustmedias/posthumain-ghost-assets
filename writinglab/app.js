@@ -5486,7 +5486,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // de validation, la même qu'au Marbre (Relire · Valider · Annuler). Le dernier Best-of seulement ; il part le dimanche choisi.
   function mlBestOf() {
     var L = (S.speciaux || []).filter(function (x) { return x.type === 'bestof'; });
-    var h = '<div class="set-s" style="margin:14px 0 6px"><b>📬 Best-of premium mensuel</b> · préparé le 1er dimanche du mois, il ne part qu’après votre validation (ici, au Marbre ou par le bouton Telegram).</div>';
+    var h = '<div class="set-s" style="margin:14px 0 6px"><b>📬 Best-of premium mensuel</b> · préparé le mardi, il part en tête du brief du 1er jeudi du mois, pour les membres gratuits, seulement après votre validation (ici, au Marbre ou par le bouton Telegram).</div>';
     if (!S.speciaux) return h + '<p class="muted">Lecture…</p>';
     return h + (L.length ? specCarte(L[0], true) : '<p class="muted">Aucun Best-of ces 5 dernières semaines.</p>');
   }

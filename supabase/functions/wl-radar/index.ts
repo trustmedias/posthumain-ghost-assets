@@ -686,7 +686,18 @@ Deno.serve(async (req) => {
         const e: any = { id: x.id, at: x.at, titre: x.titre || "", texte: x.texte || "", type: d.type || "", post_id: d.post_id || "", editeur: d.post_id ? ghostUrl() + "/ghost/#/editor/post/" + d.post_id : "", programme: d.programme || d.scheduledAt || "", valide: !!d.valide_le, annule: !!d.annule_le, peut_valider: lien && !d.valide_le, donnees: d };
         if (d.type === "bestof" && /^[a-f0-9]{24}$/.test(String(d.post_id || ""))) {
           const pg: any = await ghost(`posts/${d.post_id}/?fields=id,status,published_at`).then((j: any) => j.posts?.[0], () => null);
-          if (pg) {
+          // 11/12/2026 : le best-of part en tête du brief du 1er jeudi ; le post Ghost reste un brouillon. Son état vient d'Airtable
+          // (BestOfEnvois : validé → « part le … », envoyé → « envoyé »), présenté comme avant (scheduled / sent).
+          let fa: any = null;
+          if (pg && /^rec[A-Za-z0-9]{14}$/.test(String(d.rec || ""))) fa = await air("BestOfEnvois/" + d.rec).then((j: any) => j?.fields || null, () => null);
+          if (pg && pg.status === "draft" && fa && (fa.Statut === "validé" || fa.Statut === "envoyé")) {
+            const env = fa.Statut === "envoyé";
+            e.statut_ghost = env ? "sent" : "scheduled";
+            e.valide = true; e.annule = false;
+            e.programme = env ? "" : String(fa.EnvoiPrevu || "");
+            e.envoye = env ? String(fa.EnvoiPrevu || "") : "";
+            e.peut_valider = false; e.peut_annuler = !env;
+          } else if (pg) {
             e.statut_ghost = pg.status;
             e.valide = pg.status !== "draft"; e.annule = pg.status === "draft" && !!d.annule_le;
             e.programme = pg.status === "scheduled" ? pg.published_at : "";
@@ -718,6 +729,17 @@ Deno.serve(async (req) => {
       // Annuler le Grand Format ou le Best-of programmé : repasse le post en brouillon (rien n'est envoyé).
       // Best-of (02/11/2026) : la fiche Airtable BestOfEnvois revient aussi « brouillon », pour qu'il puisse être revalidé.
       if ((d.type !== "grandformat" && d.type !== "bestof") || !/^[a-f0-9]{24}$/.test(String(d.post_id || ""))) return out({ ok: false, why: "rien à annuler pour cet envoi" });
+      // 11/12/2026 : best-of validé pour le brief du 1er jeudi → retour « brouillon » dans Airtable (le post Ghost n'a jamais bougé).
+      if (d.type === "bestof" && /^rec[A-Za-z0-9]{14}$/.test(String(d.rec || ""))) {
+        const fa: any = await air("BestOfEnvois/" + d.rec).then((j: any) => j?.fields || null, () => null);
+        if (fa && fa.Statut === "envoyé") return out({ ok: false, why: "déjà parti avec le brief" });
+        if (fa && fa.Statut === "validé") {
+          await air("BestOfEnvois/" + d.rec, { method: "PATCH", body: JSON.stringify({ fields: { Statut: "brouillon", EnvoiPrevu: null }, typecast: true }) });
+          const d4: any = { ...d, annule_le: new Date().toISOString() }; delete d4.valide_le;
+          await db.from("usine_evenements").update({ donnees: d4 }).eq("id", ev.id);
+          return out({ ok: true, why: "Best-of annulé : il ne partira pas avec le brief, vous pouvez le revalider" });
+        }
+      }
       const pg: any = ((await ghost(`posts/${d.post_id}/?fields=id,status,updated_at`)) as any).posts?.[0];
       if (!pg) return out({ ok: false, why: "post introuvable dans Ghost" });
       if (pg.status !== "scheduled") return out({ ok: false, why: pg.status === "draft" ? "déjà annulé (brouillon)" : "déjà envoyé (" + pg.status + ")" });

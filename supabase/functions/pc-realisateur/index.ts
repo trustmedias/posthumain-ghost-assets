@@ -1581,7 +1581,7 @@ async function agenda() {
 
 // ---------------------------------------------------------------------------- mails de l'émission (refait le 06/12/2026, Jonathan)
 // 1. LE RÉCAP (récurrent, réglable dans le Studio) : le jour et l'heure choisis (dimanche par défaut), sauf les jours où part déjà un
-//    autre grand mail (Grand Format selon son réglage, best-of du 1er dimanche du mois). Il raconte la dernière émission : les sujets
+//    autre grand mail (Grand Format selon son réglage, best-of en tête du brief du 1er jeudi du mois). Il raconte la dernière émission : les sujets
 //    pour tous ; pour les abonnés premium, un résumé du verdict (la conclusion) et le lien pour tout réécouter ; pour les gratuits, une
 //    invitation à écouter le début et à s'abonner pour le reste. UN seul mail Ghost, deux cartes ciblées (status:-free / status:free).
 //    Mode « brouillon » (par défaut) : le brouillon est créé dans Ghost et le rédacteur en chef est prévenu, il relit et l'envoie
@@ -1653,10 +1653,10 @@ async function envoyerBrouillon(id: string, updated_at: string, c: Config, segme
   if (!slug) throw new Error("aucune newsletter active");
   await ghost(`/posts/${id}/?newsletter=${encodeURIComponent(slug)}&email_segment=${encodeURIComponent(segment)}`, { method: "PUT", body: JSON.stringify({ posts: [{ status: "published", email_only: true, updated_at }] }) });
 }
-// un autre grand mail part déjà ce jour-là ? (Grand Format : son réglage dans le Writinglab ; best-of : 1er dimanche du mois)
+// un autre grand mail part déjà ce jour-là ? (Grand Format : son réglage dans le Writinglab ; best-of : en tête du brief du 1er jeudi du mois, depuis le 11/12/2026)
 async function autreGrandMail(): Promise<string | null> {
   const j = jourZurich();
-  if (j.wd === 0 && j.j <= 7) return "best-of du mois";
+  if (j.wd === 4 && j.j <= 7) return "best-of du mois";
   try {
     const { data } = await db.from("wl_reglages").select("valeur").eq("cle", "mails:grand_format").limit(1);
     const v = data?.[0]?.valeur, gf = (typeof v === "string" ? JSON.parse(v) : v)?.reglages;
