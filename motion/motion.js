@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.1.0', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.1.1', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -175,13 +175,13 @@
         if (s.o.dir === 'left') { e.style.setProperty('--dx', '-40px'); e.style.setProperty('--dy', '0px'); }
         if (s.o.dir === 'right') { e.style.setProperty('--dx', '40px'); e.style.setProperty('--dy', '0px'); }
       });
-      return { line: 0.74, enter: function () { s.els.forEach(function (e) { e.classList.add('phm-in'); }); } };
+      return { line: 0.78, enter: function () { s.els.forEach(function (e) { e.classList.add('phm-in'); }); } };
     },
     // Le texte se condense à l'arrivée, s'évapore en sortant par le haut, revient si on remonte.
     evaporate: function (s) {
       s.els.forEach(function (e) { words(e); e.classList.add('phm-ev'); });
       return {
-        always: true, line: 0.72,
+        always: true, line: 0.76,
         update: function (p, m) {
           var inn = m.top < m.vh * m.line, gone = m.bottom < m.vh * 0.18;
           s.els.forEach(function (e) { e.classList.toggle('phm-in', inn); e.classList.toggle('phm-gone', gone); });
@@ -191,7 +191,7 @@
     // Les mots s'allument au fil de la lecture.
     words: function (s) {
       s.els.forEach(function (e) { words(e); e.classList.add('phm-hl'); });
-      return { always: true, update: function (p, m) { s.els.forEach(function (e) { e.style.setProperty('--p', (m.read * 1.25).toFixed(3)); }); } };
+      return { always: true, update: function (p, m) { s.els.forEach(function (e) { e.style.setProperty('--p', (clamp((m.vh * m.line - m.top) / Math.max(1, m.bottom - m.top)) * 1.12).toFixed(3)); }); } };
     },
     // Des mots sont barrés un à un.  words="Écrire|coder|…"
     strike: function (s) {
@@ -211,7 +211,10 @@
       return {
         always: true,
         update: function (p, m) {
-          spans.forEach(function (sp, i) { sp.style.setProperty('--k', clamp((m.read - 0.3 - i * (0.42 / spans.length)) * 9).toFixed(3)); });
+          if (!spans.length) return;
+          // Le premier mot barré arrive à hauteur des yeux : tout est barré 20 % d'écran plus haut (avant : fin du geste en haut de l'écran).
+          var q = clamp((m.vh * (+s.o.at || 0.64) - spans[0].getBoundingClientRect().top) / (m.vh * 0.2)), n = spans.length;
+          spans.forEach(function (sp, i) { sp.style.setProperty('--k', clamp((q - i * (0.7 / n)) / 0.3).toFixed(3)); });
         }
       };
     },
@@ -258,12 +261,12 @@
         if (o.kind === 'bar') { var b = el.querySelectorAll('.phm-bar i'); b[0].style.flexBasis = o.a + '%'; b[1].style.flexBasis = o.b + '%'; }
         else if (!o.kind || o.kind === 'stat') countUp(el.querySelector('.phm-v'), o.value, o.unit);
       }
-      // Un chiffre ne part que lorsque la carte elle-même arrive à hauteur des yeux (at=0.58 par défaut).
+      // Un chiffre ne part que lorsque la carte elle-même arrive à hauteur des yeux (at=0.64 par défaut).
       return {
         always: true,
         update: function (p, m) {
           var r = el.getBoundingClientRect(), c = (r.top + r.bottom) / 2;
-          if (!shown && c < m.vh * (+o.at || 0.58) && r.bottom > 0) show();
+          if (!shown && c < m.vh * (+o.at || 0.64) && r.bottom > 0) show();
           else if (shown && r.top > m.vh * 0.96) { shown = false; el.classList.remove('phm-in'); }
         }
       };
@@ -278,7 +281,7 @@
   // Intertitre : numéro et filet qui se tracent (posé sur tous les h2 par [motion-config titles=1]).
   BASE.title = function (s) {
     var h = s.els[0]; h.classList.add('phm-h'); if (s.o.n) h.setAttribute('data-phm-n', s.o.n);
-    return { line: 0.78, enter: function () { h.classList.add('phm-in'); } };
+    return { line: 0.82, enter: function () { h.classList.add('phm-in'); } };
   };
   for (var k in BASE) if (!API.fx[k]) API.fx[k] = BASE[k];
 
@@ -330,7 +333,7 @@
         try {
           s.h = factory(s, api) || {}; s._over = api.over;
           // ligne de déclenchement : où le haut du passage doit arriver dans l'écran (0 = haut, 1 = bas)
-          s.line = +o.at || s.h.line || (s.fig ? 0.8 : 0.6);
+          s.line = +o.at || s.h.line || (s.fig ? 0.84 : 0.66);
           scenes.push(s);
         } catch (err) { /* une scène ratée ne bloque pas les autres */ }
       }
@@ -377,7 +380,7 @@
             var m = { vh: vh, top: s._t, bottom: s._b, line: line, read: clamp((vh * line - s._t) / (vh * 0.42 + hgt)), center: 1 - Math.min(1, Math.abs((s._t + s._b) / 2 - vh / 2) / (vh * 0.5 + hgt / 2)) };
             var near = s._b > -vh && s._t < vh * 2;
             // une scène de fond (solo) ne s'allume que quand son passage occupe le milieu de l'écran
-            var on = s.h.solo ? (s._t < vh * (+s.o.at || 0.62) && s._b > vh * 0.3) : (s._t < vh * line && s._b > vh * 0.1);
+            var on = s.h.solo ? (s._t < vh * (+s.o.at || 0.68) && s._b > vh * 0.3) : (s._t < vh * line && s._b > vh * 0.1);
             s._c = m.center;
             if (near && s.h.near) s.h.near();
             if (on && !s.on) { s.on = true; if (s.fig) s.fig.classList.add('phm-in'); if (s.h.enter) s.h.enter(); }

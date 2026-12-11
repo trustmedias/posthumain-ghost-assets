@@ -40,11 +40,13 @@ La ligne se règle par balise avec `at=` (0 = haut de l'écran, 1 = bas) :
 
 | Effet | Ligne par défaut |
 |---|---|
-| texte (`strike`, `words`), scènes sur mesure | 0.6 |
-| apparitions (`fade`, `evaporate`) | 0.72 – 0.74 |
-| fonds (`backdrop`, scènes `solo`) | 0.62 |
-| cartes et chiffres (`card`) | 0.58, mesuré sur le centre de la carte elle-même |
-| figures | 0.8 pour apparaître, puis animation liée au défilement autour du milieu de l'écran |
+| scènes sur mesure | 0.66 |
+| `strike` | 0.64, mesuré sur le premier mot barré ; tout est barré 20 % d'écran plus haut |
+| `words` | 0.66 : la ligne allumée suit la ligne des yeux |
+| apparitions (`fade`, `evaporate`) | 0.76 – 0.78 |
+| fonds (`backdrop`, scènes `solo`) | 0.68 |
+| cartes et chiffres (`card`) | 0.64, mesuré sur le centre de la carte elle-même |
+| figures | 0.84 pour apparaître, puis animation liée au défilement autour du milieu de l'écran |
 
 ## Effets de base
 
