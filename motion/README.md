@@ -107,3 +107,14 @@ Une ligne dans le Code injection (footer), épinglée par commit complet, après
 ```html
 <script>if(document.body.classList.contains('tag-hash-motion')){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@<COMMIT>/motion/motion.js';s.defer=true;document.head.appendChild(s)}</script>
 ```
+
+## Paywall et blocs de vente (1.2.0)
+
+Un article premium animé doit vendre l'abonnement, jamais le gêner :
+
+- un effet ne prend pour cible que du texte d'article (paragraphes, intertitres, listes, citations, images). Paywall, amorces,
+  encarts, cartes d'abonnement, prompts et sources verrouillées ne sont jamais animés, estompés ni numérotés ;
+- rien ne s'étend au-delà du paywall (`.gh-post-upgrade-cta`), même avec `span=` ou `until=` ;
+- dès que le paywall entre dans l'écran, fonds, voiles et estompage s'effacent (classe `phm-pw`) ;
+- Ghost n'envoie pas ce qui suit le paywall à un lecteur non abonné : les balises placées après n'existent pas pour lui.
+  La configuration et le chargeur doivent donc être AVANT le paywall (tout en haut de l'article).
