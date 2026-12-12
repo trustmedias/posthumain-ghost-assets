@@ -349,8 +349,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   encart déjà posé quand le moteur démarre → le moteur 1.6.1 abandonne la figure (branché, `MOTEUR_COMMIT`) ; figure posée pendant
   que `articles.js` attend la liste des interviews → l'encart se glissait entre le paragraphe et elle, parce que la place était
   choisie avant l'attente : `articles.js` revérifie désormais sa place au moment de poser (`pris`) et prend la suivante.
-  ⚠️ Cette seconde garde n'est en service qu'une fois le commit d'`articles.js` changé dans le Code injection (accord de Jonathan
-  + sauvegarde d'abord). D'ici là, le test de conformité refuse une proposition dont un dessin tombe sur la place d'un encart.
+  En service depuis le 12/12/2026 : Code injection passé au commit 544442a d'`articles.js` (sauvegarde `site_sauvegardes` id 22,
+  empreinte vérifiée ; relu après écriture), encarts vérifiés sur trois articles gratuits.
   Banc d'essai hors ligne de toute la chaîne (sans IA ni Ghost) : voir les tests `scenes_test.ts` ; toute évolution du moteur ou de
   `moConformite` se rejoue sur un article d'essai avant de changer `MOTEUR_COMMIT`.
 - **Deux temps** (11/12/2026, Jonathan : un premier jet doit rester léger et peu coûteux, certains articles n'ont besoin que de ça) :
