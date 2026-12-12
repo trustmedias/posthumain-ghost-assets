@@ -12,7 +12,7 @@
 type Any = any;
 
 // Commit du moteur chargé par les articles transformés. Le changer = redéployer wl-motion ; les articles déjà transformés gardent le leur.
-export const MOTEUR_COMMIT = "78e26403f2be33b3f8fbe5d25d9b93e05b48216a";
+export const MOTEUR_COMMIT = "3990b6643654a6f83abd5351e42657ba1bdd8d0b";
 export const TAG = "#motion";
 export const TAG_SLUG = "hash-motion";
 const WEB_SEUL = { web: { nonMember: true, memberSegment: "status:free,status:-free" }, email: { memberSegment: "" } };

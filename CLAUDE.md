@@ -299,7 +299,7 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   verrouillées ne sont jamais animés ni estompés, rien ne s'étend au-delà du paywall, et tout fond s'efface quand il entre dans l'écran.
   Ghost ne sert pas ce qui suit le paywall à un non-abonné : configuration et chargeur se posent donc TOUT EN HAUT de l'article.
 - **Bouton « ✨ Transformer en article animé »** (onglet Articles du Writinglab, rédacteur en chef seul, capacité `article_motion` du
-  Correcteur) : fonction `wl-motion`. L'IA (Opus 5.5, environ 0,10 €) choisit où poser les effets génériques ; `motion.ts` refuse tout
+  Correcteur) : fonction `wl-motion`. L'IA (Opus 5.5) choisit où poser les effets et les scènes de la bibliothèque ; `motion.ts` refuse tout
   chiffre ou mot absent du paragraphe ; seul le Lexical est écrit (blocs existants intacts), avec le tag. Table `wl_motion`
   (`lexical_avant` = l'article sans Motion). « Retirer » enlève exactement ce qui a été posé. Un article publié change tout de suite.
   Une mise en scène faite à la main (`[motion-config … pack=…]`, colonne `sur_mesure`) ne se remplace ni ne se retire depuis le lab.
