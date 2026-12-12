@@ -4298,8 +4298,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
           note('Rien ne dépasse sur le côté', db.documentElement.scrollWidth <= Math.max(wb.innerWidth, da.documentElement.scrollWidth) + 1, 'la page défile sur le côté');
           var ga = gardes(da, KEEP), gb = gardes(db, KEEP), ea0 = gardes(da, ENCARTS), eb0 = gardes(db, ENCARTS);
           note('Paywall, abonnement, prompts et sources : intacts', ga.length === gb.length && gb.every(function (x, i) { return Math.abs(x.h - ga[i].h) <= 1 && x.op === ga[i].op && x.fi === ga[i].fi; }), 'un bloc protégé a changé (' + ga.length + ' / ' + gb.length + ')');
-          note('Encarts du site : aussi nombreux, ni estompés ni collés à un dessin', eb0.length === ea0.length && eb0.every(function (x) { var p = x.e.previousElementSibling, n = x.e.nextElementSibling, fig = function (v) { return !!v && /(^|\s)phm-fig(\s|$)/.test(v.className || ''); }; return x.op === '1' && x.fi === 'none' && !fig(p) && !fig(n); }),
-            eb0.length !== ea0.length ? 'encarts : ' + ea0.length + ' sans les scènes, ' + eb0.length + ' avec' : 'un encart est estompé, ou posé contre un dessin');
+          // collés à un dessin : pas plus qu'avant les scènes (un article peut déjà avoir une figure voisine d'un encart)
+          var colles = function (l) { return l.filter(function (x) { var p = x.e.previousElementSibling, n = x.e.nextElementSibling, fig = function (v) { return !!v && /(^|\s)phm-fig(\s|$)/.test(v.className || ''); }; return fig(p) || fig(n); }).length; };
+          note('Encarts du site : aussi nombreux, ni estompés ni collés à un dessin', eb0.length === ea0.length && eb0.every(function (x) { return x.op === '1' && x.fi === 'none'; }) && colles(eb0) <= colles(ea0),
+            eb0.length !== ea0.length ? 'encarts : ' + ea0.length + ' sans les scènes, ' + eb0.length + ' avec' : colles(eb0) > colles(ea0) ? 'un dessin se pose contre un encart du site : relancez, les scènes seront placées ailleurs' : 'un encart est estompé');
           var pw = db.querySelector('.gh-post-upgrade-cta');
           note('Rien n’est posé après le paywall', !pw || ![].some.call(db.querySelectorAll('.phm-fig,.phm-card'), function (e) { return !!(pw.compareDocumentPosition(e) & 4) && !pw.contains(e); }), 'une figure est placée sous le paywall');
           o.suivi(vue.nom + ' : lecture de haut en bas…');
@@ -4393,7 +4395,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         v.controles.forEach(function (c) { if (!c.ok) h += '<div style="margin-left:28px">' + ligne(false, c.nom, c.detail) + '</div>'; });
         if (v.ok) h += '<div style="margin-left:28px;opacity:.7;font-size:12.5px">' + v.controles.length + ' contrôles réussis' + (v.sansMesure ? ' (ce navigateur ne mesure pas lui-même les sauts de page : ils ont été relevés pas à pas pendant la lecture)' : '') + '</div>';
       });
-      else h += ligne(null, etat || 'En attente…', 'L’article est ouvert ici, en taille ordinateur et téléphone, avec et sans les scènes. Une minute environ.');
+      else h += ligne(null, etat || 'En attente…', 'L’article est ouvert ici, en taille ordinateur et téléphone, avec et sans les scènes. Une à deux minutes : gardez cette page ouverte.');
       h += titreBloc('3. Conformité Ghost') + '<div style="opacity:.8">Faite au moment d’appliquer : l’article d’avant doit se retrouver identique bloc pour bloc, et chaque balise est relue telle que Ghost la rend. Au moindre écart, l’article est remis comme avant.</div>';
       if (rapport && !rapport.ok) h += '<div style="margin-top:14px;padding:10px 12px;border:1px solid #6b2a2a;border-radius:10px">Un test a échoué : ces scènes ne peuvent pas être appliquées. Écartez-les puis relancez « Scènes sur mesure ».</div>';
       if (rapport && rapport.ok) h += '<div style="margin-top:14px;padding:10px 12px;border:1px solid #1f5a39;border-radius:10px">Tous les tests sont réussis. Faites défiler l’aperçu' + (etroit ? ' (onglet « Aperçu »)' : '') + ' : si les scènes vous plaisent, appliquez-les.' + (a && a.statut === 'published' ? ' ⚠️ Cet article est publié : il changera tout de suite sur le site.' : '') + '</div>';
