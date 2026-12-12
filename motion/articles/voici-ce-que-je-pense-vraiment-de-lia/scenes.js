@@ -440,7 +440,7 @@
     };
   });
 
-  // Trois scénarios, une seule arrivée (deux jusqu'au 12/12/2026) : la bulle éclate, l'IA plafonne ou elle tient ses promesses ; les trois
+  // Trois scénarios, une seule arrivée (deux jusqu'au 12/12/2026) : la bulle éclate, on freine l'IA (12/12/2026, Jonathan : une vraie stagnation est impossible, seulement un frein décidé) ou elle tient ses promesses ; les trois
   // trajectoires se rejoignent.
   M.register('convergence', function (s, api) {
     var f = api.figure(166), tr = ' fill="none" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="stroke:var(--a)"/>';
@@ -448,7 +448,7 @@
       '<svg viewBox="0 0 600 130" preserveAspectRatio="none" style="position:absolute;left:0;top:34px;width:100%;height:120px">' +
       '<path d="M168,22 C340,22 380,65 520,65"' + tr + '<path d="M168,65 L520,65"' + tr + '<path d="M168,108 C340,108 380,65 520,65"' + tr + '</svg>' +
       '<div style="position:absolute;left:0;top:44px;width:27%"><b>La bulle éclate</b></div>' +
-      '<div style="position:absolute;left:0;top:85px;width:27%"><b>L’IA plafonne</b></div>' +
+      '<div style="position:absolute;left:0;top:85px;width:27%"><b>On freine</b></div>' +
       '<div style="position:absolute;left:0;top:116px;width:27%"><b>L’IA tient ses promesses</b></div>' +
       '<i class="d" style="position:absolute;left:86.7%;top:94px;margin:-8px 0 0 -8px;border:8px solid var(--a);border-radius:50%;opacity:0;transition:opacity .3s ease"></i>' +
       '<div class="z" style="position:absolute;right:0;top:112px;white-space:nowrap;opacity:0;transition:opacity .4s ease"><b>La majorité perd</b></div>';
