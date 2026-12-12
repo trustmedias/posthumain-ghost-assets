@@ -368,10 +368,16 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   (avant cette règle, 0,26 à 0,72 pour un lecteur déjà descendu). Toute nouvelle scène : `transform` / `opacity` seulement.
 - `motion-sync` lit le pack au commit en tête de main et rend `version` ; mettre `pack="scenes.js?v=<version>"` dans la configuration
   de l'article pour que les lecteurs reçoivent tout de suite un pack modifié (le bucket garde 5 minutes de cache).
-- **Encart du mail** : carte « e-mail seulement » tout en haut de l'article, vert vif et texte noir, « Expérience interactive : nous
-  conseillons vivement d'ouvrir cet article dans le navigateur → » (`encartMail`, table et styles en ligne, police sans guillemets).
-  Ghost l'envoie avec l'article : ni l'Usine ni n8n ne sont concernés, et un article sans `#motion` n'en a pas. Article payant : abonnés
-  payants seulement. Le lien est `/p/<uuid>/`, que Ghost redirige vers l'adresse définitive une fois l'article publié.
+- **Encart du mail** : carte « e-mail seulement » tout en haut de l'article, vert vif et texte noir. Depuis le 12/12/2026 (Jonathan) : « ▶ ARTICLE
+  IMMERSIF », puis « Il s'anime à mesure que vous le lisez : ouvrez-le dans votre navigateur → (encore plus immersif sur ordinateur) »
+  (`encartMail`, table et styles en ligne, police sans guillemets). Envoyé à TOUS les inscrits, même sur un article payant (`segmentMail`) :
+  l'inscrit gratuit le voit avant le paywall du mail, c'est un argument pour s'abonner. Ghost l'envoie avec l'article : ni l'Usine ni n8n ne
+  sont concernés, et un article sans `#motion` n'en a pas. Le lien est `/p/<uuid>/`, que Ghost redirige vers l'adresse définitive une fois
+  l'article publié. Les articles déjà animés gardent l'ancien encart (« Expérience interactive ») tant qu'on ne les retransforme pas.
+- **Pastille « Article immersif » sur le paywall du site** (12/12/2026, `interactions.js` section 7, en service au commit 9991406, sauvegarde
+  `site_sauvegardes` id 24) : sur tout article portant `#motion`, une pastille verte avec un point qui clignote se pose à cheval sur le haut
+  de l'encart d'abonnement de Ghost (`.gh-post-upgrade-cta-content`). Position absolue : ni hauteur ni position de l'encart changées. Rien à
+  faire dans les articles : le tag suffit, y compris pour les articles animés à la main.
 - **Carte verrouillée avant le paywall** (11/12/2026, Jonathan : l'expérience doit servir le paywall, mais sa peur est qu'un chiffre
   payant fuite ou soit inventé) : effet `lock` du moteur, posé par `wl-motion` sous l'avant-dernier paragraphe gratuit. Elle annonce un
   chiffre de la partie payante SANS sa valeur : un masque, le titre et la légende d'une carte de chiffre déjà contrôlée, puis « La suite

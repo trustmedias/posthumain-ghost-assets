@@ -4055,7 +4055,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // Demande de Jonathan : sous chaque article, un bouton réservé pour l'instant au rédacteur en chef (vérifié côté serveur) qui transforme
   // un article normal en article animé au défilement (tag #motion, moteur motion/motion.js). L'IA choisit où poser les effets génériques
   // (cartes de chiffres, mots barrés, fond, intertitres numérotés) ; le serveur contrôle chaque balise puis écrit dans Ghost : balises et
-  // chargeur sur le site seulement, encart vert « Expérience interactive » en tête du mail seulement. Un article publié change tout de
+  // chargeur sur le site seulement, encart vert « ARTICLE IMMERSIF » en tête du mail seulement. Un article publié change tout de
   // suite. « Retirer » enlève tout. Une mise en scène faite à la main (« sur mesure ») ne se remplace ni ne se retire d'ici.
   var MOTION_FN = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/wl-motion';
   function moApi(body) { return supa(MOTION_FN, body); }
@@ -4122,7 +4122,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (sansConfirmer) return go();
     return confirmer((deja ? 'Refaire l’aperçu Motion ?' : 'Générer un aperçu Motion ?') + '\n\n« ' + t + ' »\n\n' +
       (deja ? 'La mise en scène actuelle est remplacée par un nouvel aperçu léger.' : 'Un premier jet léger : l’IA choisit où poser les effets (cartes de chiffres, mots barrés, fond, intertitres numérotés) sans toucher au texte.') +
-      ' Le tag #motion est ajouté, et le mail de l’article reçoit en tête l’encart « Expérience interactive ». Une à deux minutes, environ 0,10 €. Vous pourrez ensuite augmenter les effets, ou tout enlever.' +
+      ' Le tag #motion est ajouté, et le mail de l’article reçoit en tête l’encart « Article immersif ». Une à deux minutes, environ 0,10 €. Vous pourrez ensuite augmenter les effets, ou tout enlever.' +
       (a && a.statut === 'published' ? '\n\n⚠️ Cet article est publié : il changera tout de suite sur le site.' : '')).then(function (ok) { if (ok) return go(); });
   }
   function moAugmenter(postId) {
