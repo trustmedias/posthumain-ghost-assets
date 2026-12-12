@@ -54,7 +54,7 @@
     for (i = 0; i < kids.length - 1; i++) if (kids[i].tagName === 'P' && /^dans cet article/i.test(txt(kids[i])) && /^(UL|OL)$/.test(kids[i + 1].tagName)) { debut = i + 2; break; }
     for (i = debut; i < kids.length; i++) { k = kids[i]; if (k.tagName === 'HR' || (/^(P|H2|H3|H4)$/.test(k.tagName) && /^sources\b/i.test(txt(k)))) { fin = i; break; } }
     var vus = 0, out = [];
-    for (i = debut; i < fin; i++) { if (!estTexte(kids[i])) continue; vus++; if (vus >= MIN_PARAGRAPHES && i < fin - 1 && estTexte(kids[i + 1])) out.push({ apres: kids[i], rang: vus }); }
+    for (i = debut; i < fin; i++) { if (!estTexte(kids[i])) continue; vus++; if (vus >= MIN_PARAGRAPHES && i < fin - 1 && estTexte(kids[i + 1])) out.push({ apres: kids[i], suivant: kids[i + 1], rang: vus }); }
     out.total = vus;   // paragraphes de texte de l'article (hors sommaire et sources)
     return out;
   }
@@ -154,9 +154,13 @@
       var rang = -1e9, k = 0, H = window.innerHeight || document.documentElement.clientHeight || 800;
       // déjà sous les yeux du lecteur (ou au-dessus, s'il a fait défiler pendant le chargement) : pas d'insertion là
       var vu = function (e) { return e.getBoundingClientRect().bottom < H + 200; };
+      // Les emplacements ont été choisis AVANT d'attendre la liste des interviews. Entre-temps, un autre script a pu poser quelque
+      // chose à cet endroit (12/12/2026 : une figure d'article animé, moteur Motion) : l'encart se serait glissé entre le paragraphe
+      // et elle. Un emplacement ne vaut donc que si le paragraphe suivant est toujours son voisin direct ; sinon, le suivant.
+      var pris = function (p) { return p.apres.nextElementSibling !== p.suivant; };
       suite.forEach(function (x) {
         var min = Math.max(rang + ECART, x.min || 0);
-        while (k < places.length && (places[k].rang < min || vu(places[k].apres))) k++;
+        while (k < places.length && (places[k].rang < min || vu(places[k].apres) || pris(places[k]))) k++;
         if (k >= places.length) return;
         var place = places[k]; rang = place.rang; k++;
         if (!x.e) { var Rc = poser(place.apres, x.id, x.html); if (Rc) suivre(Rc, x.suivi || 'utm_source=posthumain&utm_medium=encart_article&utm_campaign=offrir_noel'); return; }
