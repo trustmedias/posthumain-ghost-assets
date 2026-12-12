@@ -12,7 +12,7 @@
 type Any = any;
 
 // Commit du moteur chargé par les articles transformés. Le changer = redéployer wl-motion ; les articles déjà transformés gardent le leur.
-export const MOTEUR_COMMIT = "3990b6643654a6f83abd5351e42657ba1bdd8d0b";
+export const MOTEUR_COMMIT = "4a00fe21101fb28c219a921f37829bcc8ce0a02e";
 export const TAG = "#motion";
 export const TAG_SLUG = "hash-motion";
 const WEB_SEUL = { web: { nonMember: true, memberSegment: "status:free,status:-free" }, email: { memberSegment: "" } };
@@ -114,7 +114,8 @@ export const PLAFONDS_RICHES: Record<string, number> = { card: 24, strike: 6, ev
 // derrière lui), et deux effets en tout. Deux effets de la même famille se marcheraient dessus.
 const FAMILLES: Record<string, string> = { card: "figure", compteur: "figure", barres: "figure", grille: "figure", puces: "figure", balance: "figure", frise: "figure",
   backdrop: "fond", etoiles: "fond", brume: "fond", courbe: "fond", filigrane: "fond", lock: "verrou" };
-export const famille = (fx: string) => FAMILLES[fx] || "texte";
+// une scène sur mesure (fx scene) est une figure ou un fond selon sa balise
+export const famille = (fx: string, balise = "") => fx === "scene" ? (/\bkind=fond\b/.test(balise) ? "fond" : "figure") : FAMILLES[fx] || "texte";
 // figures hors cartes de chiffres, et fonds : plafonds d'ensemble (aperçu léger / mise en scène riche)
 const ENSEMBLE = { leger: { figure: 3, fond: 2 }, riche: { figure: 8, fond: 4 } };
 // dénominateurs qui vont de soi (jours de la semaine, mois, heures, minutes, « sur dix », pour cent)
@@ -135,8 +136,8 @@ export function normaliserPlan(brut: Any, paras: Para[], o: { image?: string; ri
   const effets: Effet[] = [], refus: string[] = [], pris = new Map<number, Set<string>>(), nb: Record<string, number> = {}, fonds: number[] = [];
   const deja = o.deja || [], PL = o.riche ? PLAFONDS_RICHES : PLAFONDS, ENS = o.riche ? ENSEMBLE.riche : ENSEMBLE.leger;
   let figures = 0;
-  const prendre = (p: number, fx: string) => { const f = famille(fx); if (!pris.has(p)) pris.set(p, new Set()); pris.get(p)!.add(f); nb[fx] = (nb[fx] || 0) + 1; if (f === "fond") fonds.push(p); if (f === "figure" && fx !== "card") figures++; };
-  for (const e of deja) prendre(e.p, e.fx);
+  const prendre = (p: number, fx: string, balise = "") => { const f = famille(fx, balise); if (!pris.has(p)) pris.set(p, new Set()); pris.get(p)!.add(f); nb[fx] = (nb[fx] || 0) + 1; if (f === "fond") fonds.push(p); if (f === "figure" && fx !== "card" && fx !== "scene") figures++; };
+  for (const e of deja) prendre(e.p, e.fx, e.balise);
   const total = (o.riche ? cibleRiche(paras) : Math.min(20, Math.max(4, Math.round(paras.length * 0.5)))) - deja.length;
   const derniers = paras.map((x, k) => ({ x, k })).filter((y) => y.x.type === "p").slice(-2).map((y) => y.k);
   for (const e of Array.isArray(brut) ? brut : []) {
@@ -258,7 +259,7 @@ export function existants(lex: Any, paras: Para[]): Effet[] {
     if (!estMotion(k[i])) continue;
     const m = String(k[i].html || "").match(/data-motion='([^']*)'/); if (!m) continue;
     const balise = dec(m[1]), fx = (balise.match(/^\[motion ([a-z]+)[\s\]]/) || [])[1];
-    if (!fx || fx === "lock" || !(fx in PLAFONDS_RICHES)) continue;
+    if (!fx || fx === "lock" || !(fx in PLAFONDS_RICHES || fx === "scene")) continue;   // scene : scène sur mesure (scenes.ts), gardée telle quelle
     let j = i + 1; while (j < k.length && estMotion(k[j])) j++;
     if (j >= k.length || !ciblable(k[j])) continue;
     // plusieurs balises à la suite visent le même paragraphe (un effet dans les mots + une figure, par exemple)
@@ -317,7 +318,8 @@ export const segmentMail = (visibilite: string) => (["paid", "tiers"].includes(S
 
 // Pose les cartes dans le Lexical (déjà nettoyé par retirer). Chaque effet retrouve SON paragraphe par son texte exact : un article
 // modifié pendant que l'IA travaillait ne reçoit jamais une balise au mauvais endroit (paragraphe introuvable = effet abandonné).
-export function appliquer(lex: Any, effets: Effet[], post: { uuid: string; visibilite: string }): { poses: number; gratuits: number; perdus: number } {
+// dessins : le fichier des scènes sur mesure de l'article (scenes.ts), déclaré dans la configuration pour que le moteur le charge.
+export function appliquer(lex: Any, effets: Effet[], post: { uuid: string; visibilite: string }, dessins?: { slug: string; fichier: string } | null): { poses: number; gratuits: number; perdus: number; config: string } {
   retirer(lex);
   const enfants: Any[] = lex.root.children, pris = new Map<number, Set<string>>(), cibles: { i: number; e: Effet }[] = [];
   let perdus = 0;
@@ -325,7 +327,7 @@ export function appliquer(lex: Any, effets: Effet[], post: { uuid: string; visib
     let fin = enfants.length; for (let k = 0; k < enfants.length; k++) if (estSources(enfants[k])) { fin = k; break; }
     // un paragraphe peut porter un effet par famille (voir normaliserPlan) ; la carte verrouillée s'ajoute à ce qu'il porte déjà
     let trouve = -1;
-    const fam = famille(e.fx);
+    const fam = famille(e.fx, e.balise);
     for (let k = 0; k < fin; k++) if (ciblable(enfants[k]) && !(pris.get(k) && pris.get(k)!.has(fam)) && propre(texteDe(enfants[k])) === e.texte) { trouve = k; break; }
     if (trouve < 0) { perdus++; continue; }
     if (!pris.has(trouve)) pris.set(trouve, new Set());
@@ -336,8 +338,9 @@ export function appliquer(lex: Any, effets: Effet[], post: { uuid: string; visib
   const gratuits = cibles.filter((c) => paywall < 0 || c.i < paywall).length;
   const rang = new Map(cibles.map((c, n) => [c, n]));
   for (const c of [...cibles].sort((a, b) => b.i - a.i || rang.get(b)! - rang.get(a)!)) enfants.splice(c.i, 0, carteBalise(c.e.balise));
-  enfants.unshift(carte(encartMail(post.uuid), mailSeul(segmentMail(post.visibilite))), carteBalise("[motion-config titles=1 progress=1]"), carteChargeur());
-  return { poses: cibles.length, gratuits, perdus };
+  const config = "[motion-config titles=1 progress=1" + (dessins && /^p-[a-f0-9]{24}$/.test(dessins.slug) && /^sm-[a-f0-9]{16}\.json$/.test(dessins.fichier) ? ` slug=${dessins.slug} scenes="${dessins.fichier}"` : "") + "]";
+  enfants.unshift(carte(encartMail(post.uuid), mailSeul(segmentMail(post.visibilite))), carteBalise(config), carteChargeur());
+  return { poses: cibles.length, gratuits, perdus, config };
 }
 
 // ---------- Consigne de l'IA ----------

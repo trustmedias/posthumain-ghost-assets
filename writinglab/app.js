@@ -4067,7 +4067,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       var avant = S.mo || {};
       if (r && r.ok) S.mo = r.articles || {}; else if (!S.mo) S.mo = {};
       Object.keys(S.mo).forEach(function (k) { // une mise en scène qui vient de finir s'annonce
-        var x = S.mo[k]; if (!avant[k] || avant[k].statut !== 'en_cours') return;
+        var x = S.mo[k];
+        if (avant[k] && avant[k].sm && avant[k].sm.statut === 'en_cours' && x.sm && x.sm.statut !== 'en_cours') toast(x.sm.statut === 'pret' ? '🎨 ' + x.sm.nb + ' scène' + pl(x.sm.nb) + ' sur mesure prête' + pl(x.sm.nb) + ' à tester.' : '⚠️ Scènes sur mesure : ' + (x.sm.erreur || 'échec'), x.sm.statut !== 'pret');
+        if (!avant[k] || avant[k].statut !== 'en_cours') return;
         if (x.statut === 'actif' && x.erreur) toast('⚠️ ' + x.erreur, true);
         else if (x.statut === 'actif') toast('✨ Article animé : ' + x.nb + ' effet' + pl(x.nb) + '.');
         else if (x.statut === 'erreur') toast('⚠️ Mise en scène : ' + (x.erreur || 'échec'), true);
@@ -4075,7 +4077,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       var f = document.activeElement;
       if (S.tab === 'articles' && !(f && /INPUT|TEXTAREA/.test(f.tagName))) render();
       clearTimeout(S.moT); // tant qu'une mise en scène tourne (une à deux minutes) : nouvelle lecture toutes les 8 secondes
-      if (Object.keys(S.mo).some(function (k) { return S.mo[k].statut === 'en_cours'; })) S.moT = setTimeout(moCharger, 8000);
+      if (Object.keys(S.mo).some(function (k) { return S.mo[k].statut === 'en_cours' || (S.mo[k].sm && S.mo[k].sm.statut === 'en_cours'); })) S.moT = setTimeout(moCharger, 8000);
     }, function () { S.moLd = null; if (!S.mo) S.mo = {}; });
     return S.moLd;
   }
@@ -4091,9 +4093,18 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (x && x.statut === 'actif') return '<span class="tag g">✨ animé · ' + x.nb + ' effet' + pl(x.nb) + '</span>' + (x.apercu ? ' <a href="' + esc(x.apercu) + '" target="_blank" rel="noopener" data-stop="1">voir</a>' : '') +
       (x.sur_mesure ? ' <span class="tag">sur mesure</span>' :
         (x.niveau !== 'riche' ? b('mo-augmenter', '➕ Augmenter les effets', 'L’IA garde l’aperçu et ajoute des effets : environ un paragraphe sur deux, une cinquantaine pour un long article') : '') +
-        b('mo-lancer', '🔁 Refaire', 'Repart de zéro : un nouvel aperçu léger') +
+        moSmBouton(x, b) +
+        b('mo-lancer', '🔁 Refaire', 'Repart de zéro : un nouvel aperçu léger (les scènes sur mesure sont enlevées)') +
         b('mo-retirer', '🗑 Tout enlever', 'Enlève les effets, l’encart du mail, les fichiers de l’article et le tag #motion : l’article redevient normal')) + err;
     return b('mo-lancer', x && x.statut === 'erreur' ? '✨ Relancer l’aperçu Motion' : '✨ Générer un aperçu Motion', 'Premier jet léger : cartes de chiffres, mots barrés, fond, intertitres numérotés. L’IA choisit où les poser, sans toucher au texte').trim() + err;
+  }
+  // scènes sur mesure d'un article animé : lancer le dessin, puis voir et tester la proposition
+  function moSmBouton(x, b) {
+    var m = x.sm;
+    if (m && m.statut === 'en_cours') return ' <span class="tag">🎨 dessin des scènes en cours…</span>';
+    if (m && m.statut === 'pret') return b('mo-sm-voir', '🎨 Voir et tester ' + m.nb + ' scène' + pl(m.nb), 'Aperçu de l’article avec les scènes dessinées, tests de sécurité et de conformité, puis application');
+    return (m && m.statut === 'erreur' ? ' <span class="tag r">⚠️ ' + esc(m.erreur || 'dessin des scènes : échec') + '</span>' : '') +
+      b('mo-sm', m && m.statut === 'erreur' ? '🎨 Relancer les scènes sur mesure' : '🎨 Scènes sur mesure', 'L’IA dessine 4 à 6 scènes animées propres à cet article. Rien n’est appliqué avant les tests et votre accord');
   }
   function moAppel(postId, action, lance) {
     return moApi({ action: action, post_id: postId }).then(function (r) {
@@ -4141,6 +4152,297 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   function moDepuisTel(p) {
     if (!D().me.chef) return Promise.resolve({ ok: false, why: 'réservé au rédacteur en chef' });
     return moLancer(String(p.article_id || ''), true).then(function (r) { if (r && !r.ok) throw new Error(r.why || 'transformation impossible'); return r || {}; });
+  }
+  // ================= 🎨 Scènes sur mesure (12/12/2026 ; wl-motion, actions sm_*) =================
+  // Demande de Jonathan : « il faudrait aussi un bouton sur mesure, avec ensuite un test de sécurité et de conformité par rapport à la
+  // page, par rapport à Ghost et puis toutes les balises », au niveau des scènes de l'édito (l'ascenseur). L'IA DESSINE 4 à 6 scènes
+  // propres à l'article (SVG + feuille de style, jamais de programme). Trois contrôles avant que l'article change :
+  //   1. sécurité (serveur) : le dessin est relu balise par balise et réécrit depuis une liste fermée ;
+  //   2. conformité sur la page (ici, moConformite) : l'article est ouvert dans ce navigateur, en taille téléphone, ordinateur et en
+  //      mode clair, avec et sans les scènes, et les deux sont comparés ;
+  //   3. conformité Ghost (serveur, à l'application) : article d'avant retrouvé identique bloc pour bloc, chaque balise relue telle
+  //      que posée, sinon retour automatique à l'article d'avant.
+  // Rien n'est appliqué sans le clic « Appliquer » du rédacteur en chef, qui voit d'abord l'aperçu.
+  function moSmLancer(postId) {
+    var a = art(postId), t = a ? a.titre : 'cet article', ck = S.clicking;
+    return confirmer('Dessiner des scènes sur mesure ?\n\n« ' + t + ' »\n\nL’IA dessine 4 à 6 scènes animées propres à cet article, aux moments forts du récit. Deux minutes environ.\n\nRien ne change dans l’article pour l’instant : vous verrez l’aperçu et le résultat des tests (sécurité, conformité sur la page) avant d’appliquer.').then(function (ok) {
+      if (!ok) return;
+      S.clicking = ck;
+      return moApi({ action: 'sm_proposer', post_id: postId }).then(function (r) {
+        if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible pour le moment'), true); return r; }
+        toast(r.deja ? '🎨 Le dessin des scènes est déjà en cours.' : '🎨 Dessin des scènes lancé : deux minutes environ.');
+        if (S.mo && S.mo[postId]) S.mo[postId].sm = { statut: 'en_cours' };
+        if (S.tab === 'articles') render();
+        clearTimeout(S.moT); S.moT = setTimeout(moCharger, 8000);
+        return r;
+      });
+    });
+  }
+  /*CONFORMITE-DEBUT*/
+  // Test de conformité d'une proposition de scènes sur la vraie page de l'article. Pour chaque vue (largeur, mode clair), la page est
+  // chargée deux fois dans un cadre : telle qu'elle est (A), et avec les scènes proposées (B). Ni l'une ni l'autre n'écrit quoi que ce soit.
+  // o : { url, scenes, essai, moteur (adresse du moteur), hote (élément où poser les cadres), vues, suivi(texte), sansMesure (essais : rejouer Safari) }
+  // Rend { ok, essai, quand, vues: [{ nom, largeur, ok, controles: [{ nom, ok, detail }] }] }.
+  function moConformite(o) {
+    // blocs protégés écrits dans l'article (comparés un à un, sans et avec les scènes) et encarts que le site pose lui-même après coup
+    // (articles.js : l'interview est tirée au sort à chaque page, ils sont donc comptés et examinés, pas comparés un à un)
+    var KEEP = '.gh-post-upgrade-cta,[data-ph-teaser-full],[data-ph-teaser-cut],[data-ph-prompt],[data-ph-source],.kg-cta-card,.kg-signup-card,.kg-button-card,.kg-product-card';
+    var ENCARTS = '[data-ph-encart],#ph-offrir-encart';
+    var MESURES = /ghost-stats|tinybird|plausible|googletagmanager|google-analytics|gtag\/js|fbevents|connect\.facebook|hotjar|clarity\.ms/i;
+    var propre = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+    var attente = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var image = function (w) { return new Promise(function (r) { var f = false, go = function () { if (!f) { f = true; r(); } }; try { w.requestAnimationFrame(go); } catch (e) { /* cadre fermé */ } setTimeout(go, 220); }); };
+    function page(html, vue, avec) {
+      var doc = new DOMParser().parseFromString(html, 'text/html'), pb = [];
+      [].forEach.call(doc.querySelectorAll('script'), function (s) { if (MESURES.test(s.getAttribute('src') || '') || (!s.getAttribute('src') && s.type !== 'application/json' && s.type !== 'application/ld+json' && MESURES.test(s.textContent || ''))) s.parentNode.removeChild(s); });
+      var base = doc.createElement('base'); base.setAttribute('href', o.url); doc.head.insertBefore(base, doc.head.firstChild);
+      var sonde = doc.createElement('script');
+      // La sonde, première chose exécutée dans la page : erreurs de programme (avec le fichier fautif), sauts de page causés DANS
+      // l'article (un saut du pied de page ou des commentaires n'est pas du fait des scènes), et mesures d'audience coupées : un
+      // test n'est pas une lecture (pas de vue comptée pour les encarts, pas de page vue pour le pixel).
+      sonde.textContent = 'window.__phErr=[];window.__phCls=0;window.__phMes=false;' +
+        'addEventListener("error",function(e){if(e&&e.message)__phErr.push({m:String(e.message).slice(0,140),f:String(e.filename||"")})});' +
+        'try{navigator.sendBeacon=function(){return true}}catch(e){}' +
+        'try{performance.setResourceTimingBufferSize(1500)}catch(e){}' +
+        'try{if(!window.fbq){window.fbq=function(){};window.fbq.loaded=true;window.fbq.queue=[];window._fbq=window.fbq}}catch(e){}' +
+        'try{if(' + (o.sansMesure ? 'false' : 'true') + '&&(PerformanceObserver.supportedEntryTypes||[]).indexOf("layout-shift")>=0){new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.hadRecentInput)return;var s=e.sources||[],d=!s.length;for(var i=0;i<s.length&&!d;i++){var n=s[i].node;if(n&&n.nodeType!==1)n=n.parentElement;d=!n||!!n.closest(".gh-content,#phm-stage,#phm-prog,.phm-card")}if(d)__phCls+=e.value})}).observe({type:"layout-shift",buffered:true});__phMes=true}}catch(e){}';
+      doc.head.insertBefore(sonde, base.nextSibling);
+      doc.documentElement.classList.toggle('white-mode', !!vue.clair);
+      if (avec) {
+        var contenu = doc.querySelector('.gh-content');
+        if (!contenu) return { html: '', pb: ['contenu de l’article introuvable dans la page'] };
+        // les scènes sur mesure déjà posées sont remplacées par la proposition
+        [].forEach.call(contenu.querySelectorAll('.ph-motion'), function (m) { if (/^\[motion scene /.test(m.getAttribute('data-motion') || '')) m.parentNode.removeChild(m); });
+        var cibles = [].filter.call(contenu.children, function (e) { return e.tagName === 'P'; });
+        o.scenes.forEach(function (s) {
+          var t = propre(s.texte), p = cibles.filter(function (e) { return propre(e.textContent) === t; })[0];
+          // une scène de la partie payante n'a rien à faire dans la page d'un non-abonné : Ghost ne lui sert pas ce paragraphe
+          if (!p && s.zone === 'payant' && !vue.membre) return;
+          if (!p) { pb.push(s.zone === 'payant' ? 'la scène ' + s.id + ' est dans la partie payante, que ce compte ne voit pas : ouvrez le Writinglab avec un compte abonné payant pour la tester' : 'paragraphe de la scène ' + s.id + ' introuvable dans la page'); return; }
+          var m = doc.createElement('div'); m.className = 'ph-motion'; m.setAttribute('data-motion', s.balise); m.setAttribute('style', 'display:none');
+          p.parentNode.insertBefore(m, p);
+        });
+        if (!contenu.querySelector('.ph-motion[data-motion^="[motion-config"]')) { var c = doc.createElement('div'); c.className = 'ph-motion'; c.setAttribute('data-motion', '[motion-config titles=1 progress=1]'); c.setAttribute('style', 'display:none'); contenu.insertBefore(c, contenu.firstChild); }
+        var dessins = {}; o.scenes.forEach(function (s) { dessins[s.id] = { kind: s.kind, w: s.w, h: s.h, o: s.o, title: s.title, html: s.html, css: s.css }; });
+        var j = doc.createElement('script'); j.type = 'application/json'; j.id = 'ph-motion-essai'; j.textContent = JSON.stringify({ scenes: dessins }).replace(/</g, '\\u003c');
+        doc.head.appendChild(j);
+        // le moteur de l'aperçu est celui que l'application posera (même si l'article en charge encore un plus ancien)
+        [].forEach.call(doc.querySelectorAll('script[src*="/motion/motion.js"]'), function (s) { s.parentNode.removeChild(s); });
+        var m2 = doc.createElement('script'); m2.setAttribute('src', o.moteur); m2.setAttribute('defer', ''); doc.body.appendChild(m2);
+      }
+      return { html: '<!doctype html>' + doc.documentElement.outerHTML, pb: pb };
+    }
+    function cadre(html, vue, visible) {
+      return new Promise(function (res) {
+        var f = document.createElement('iframe'), fini = false, ok = function () { if (!fini) { fini = true; res(f); } };
+        f.setAttribute('title', 'Aperçu de l’article'); f.setAttribute('aria-hidden', visible ? 'false' : 'true');
+        f.style.cssText = 'position:absolute;left:0;top:0;border:0;background:#000;width:' + vue.largeur + 'px;height:' + vue.hauteur + 'px;transform-origin:0 0;' + (visible ? 'z-index:2' : 'z-index:1;opacity:.01;pointer-events:none');
+        f.addEventListener('load', ok); setTimeout(ok, 15000);
+        o.hote.appendChild(f); f.srcdoc = html;
+      });
+    }
+    function blocs(d) {
+      var c = d.querySelector('.gh-content'); if (!c) return [];
+      return [].filter.call(c.children, function (e) { return !/(^|\s)(ph-motion|phm-fig|phm-card)(\s|$)/.test(e.className || '') && e.id !== 'phm-stage' && e.id !== 'phm-prog' && !e.matches(ENCARTS) && e.offsetHeight > 0; })
+        .map(function (e) { return { e: e, sig: e.tagName + ':' + propre(e.textContent).length + ':' + propre(e.textContent).slice(0, 24), h: Math.round(e.getBoundingClientRect().height * 2) / 2 }; });
+    }
+    function gardes(d, sel) { return [].map.call(d.querySelectorAll(sel), function (e) { var cs = d.defaultView.getComputedStyle(e); return { e: e, h: Math.round(e.getBoundingClientRect().height), op: cs.opacity, fi: cs.filter }; }); }
+    // les encarts arrivent après la page (liste des interviews) : attendre qu'il y en ait autant des deux côtés, 5 s au plus
+    function encartsPoses(da, db, n) { return (da.querySelectorAll(ENCARTS).length === db.querySelectorAll(ENCARTS).length || n <= 0) ? Promise.resolve() : attente(500).then(function () { return encartsPoses(da, db, n - 1); }); }
+    // De haut en bas de l'ARTICLE (pas des commentaires ni du pied de page), puis retour. Rend le nombre de SAUTS vus : à chaque pas,
+    // un bloc resté à l'écran doit avoir bougé exactement du défilement demandé (position de mise en page, sans les transformations
+    // des effets). C'est la mesure des navigateurs qui n'ont pas celle des sauts de page (Safari) ; ailleurs, elle double l'autre.
+    function defiler(w) {
+      var d = w.document, y = 0, pas = Math.max(160, Math.round(w.innerHeight * 0.3)), c = d.querySelector('.gh-content'), sauts = 0;
+      var fin = function () { return Math.min(d.documentElement.scrollHeight - w.innerHeight, c ? w.scrollY + c.getBoundingClientRect().bottom - w.innerHeight * 0.3 : 1e9); };
+      var place = function (e) { var t = 0; while (e) { t += e.offsetTop; e = e.offsetParent; } return t; };
+      function visibles() { var y0 = w.scrollY, H = w.innerHeight; return blocs(d).map(function (x) { return { e: x.e, t: place(x.e) - y0 }; }).filter(function (x) { return x.t > 0 && x.t < H; }); }
+      function aller(cible) {
+        var av = visibles(), y0 = w.scrollY, voulu = Math.max(0, Math.min(cible, d.documentElement.scrollHeight - w.innerHeight)) - y0;
+        w.scrollTo(0, cible);
+        return image(w).then(function () {
+          var pire = 0, H = w.innerHeight, y1 = w.scrollY;
+          av.forEach(function (x) { var t = place(x.e) - y1; if (t > 0 && t < H) pire = Math.max(pire, Math.abs(t - (x.t - voulu))); });
+          if (pire > 8) sauts++;
+        });
+      }
+      function bas() { if (y >= fin()) return Promise.resolve(); y += pas; return aller(y).then(bas); }
+      function haut() { if (y <= 0) return aller(0); y -= pas * 3; return aller(Math.max(0, y)).then(haut); }
+      return bas().then(function () { return attente(250); }).then(haut).then(function () { return attente(250); }).then(function () { return sauts; });
+    }
+    function uneVue(vue) {
+      var C = [], note = function (nom, ok, detail) { C.push({ nom: nom, ok: !!ok, detail: ok ? '' : String(detail || '').slice(0, 220) }); };
+      o.suivi(vue.nom + ' : chargement de la page…');
+      return fetch(o.url, { credentials: vue.membre ? 'include' : 'omit', cache: 'no-store' }).then(function (r) {
+        if (!r.ok || r.url.indexOf(location.origin + '/') !== 0) throw new Error('page de l’article illisible (' + r.status + ')');
+        return r.text();
+      }).then(function (html) {
+        var A = page(html, vue, false), B = page(html, vue, true);
+        if (!B.html) throw new Error(B.pb[0]);
+        note('Chaque scène trouve son paragraphe', !B.pb.length, B.pb.join(' ; '));
+        return Promise.all([cadre(A.html, vue, false), cadre(B.html, vue, true)]);
+      }).then(function (ff) {
+        var fa = ff[0], fb = ff[1], wa = fa.contentWindow, wb = fb.contentWindow;
+        o.suivi(vue.nom + ' : mise en place des scènes…');
+        return attente(3200).then(function () { return encartsPoses(wa.document, wb.document, 10); }).then(function () {
+          var da = wa.document, db = wb.document, M = wb.PHMotion, sc = (M && M.scenes) || [];
+          note('Le moteur a démarré', !!M && sc.length > 0, 'le moteur ne s’est pas lancé');
+          var attendues = o.scenes.filter(function (s) { return db.querySelector('.ph-motion[data-motion="' + s.balise.replace(/"/g, '\\"') + '"]'); });
+          var construites = attendues.filter(function (s) { return sc.some(function (x) { return x.fx === 'scene' && x.o && x.o.id === s.id && !x.skip && ((x.fig && x.fig.querySelector('.phl-sch') && x.fig.querySelector('.phl-sch').shadowRoot) || (x.h && x.h.solo && x.h.solo.shadowRoot)); }); });
+          note('Toutes les scènes se construisent (test de sécurité du moteur compris)', construites.length === attendues.length, (attendues.length - construites.length) + ' scène(s) refusée(s) ou non construite(s)');
+          var ba0 = blocs(da), bb0 = blocs(db);
+          note('Le texte de l’article est le même, bloc pour bloc', ba0.length === bb0.length && ba0.every(function (x, i) { return x.sig === bb0[i].sig; }), 'la suite des blocs diffère (' + ba0.length + ' / ' + bb0.length + ')');
+          note('Aucun paragraphe ne change de taille', ba0.length === bb0.length && ba0.every(function (x, i) { return Math.abs(x.h - bb0[i].h) <= 1; }), 'un bloc n’a plus la même hauteur');
+          var figs = [].slice.call(db.querySelectorAll('.phl-sc'));
+          note('Les dessins tiennent dans la largeur du texte et dans l’écran', figs.every(function (f) { var r = f.getBoundingClientRect(), p = f.parentNode.getBoundingClientRect(); return r.width <= p.width + 1 && r.height >= 40 && r.height <= wb.innerHeight * 0.85; }), 'un dessin est trop grand, trop petit ou dépasse du texte');
+          note('Rien ne dépasse sur le côté', db.documentElement.scrollWidth <= Math.max(wb.innerWidth, da.documentElement.scrollWidth) + 1, 'la page défile sur le côté');
+          var ga = gardes(da, KEEP), gb = gardes(db, KEEP), ea0 = gardes(da, ENCARTS), eb0 = gardes(db, ENCARTS);
+          note('Paywall, abonnement, prompts et sources : intacts', ga.length === gb.length && gb.every(function (x, i) { return Math.abs(x.h - ga[i].h) <= 1 && x.op === ga[i].op && x.fi === ga[i].fi; }), 'un bloc protégé a changé (' + ga.length + ' / ' + gb.length + ')');
+          // collés à un dessin : pas plus qu'avant les scènes (un article peut déjà avoir une figure voisine d'un encart)
+          var colles = function (l) { return l.filter(function (x) { var p = x.e.previousElementSibling, n = x.e.nextElementSibling, fig = function (v) { return !!v && /(^|\s)phm-fig(\s|$)/.test(v.className || ''); }; return fig(p) || fig(n); }).length; };
+          note('Encarts du site : aussi nombreux, ni estompés ni collés à un dessin', eb0.length === ea0.length && eb0.every(function (x) { return x.op === '1' && x.fi === 'none'; }) && colles(eb0) <= colles(ea0),
+            eb0.length !== ea0.length ? 'encarts : ' + ea0.length + ' sans les scènes, ' + eb0.length + ' avec' : colles(eb0) > colles(ea0) ? 'un dessin se pose contre un encart du site : relancez, les scènes seront placées ailleurs' : 'un encart est estompé');
+          var pw = db.querySelector('.gh-post-upgrade-cta');
+          note('Rien n’est posé après le paywall', !pw || ![].some.call(db.querySelectorAll('.phm-fig,.phm-card'), function (e) { return !!(pw.compareDocumentPosition(e) & 4) && !pw.contains(e); }), 'une figure est placée sous le paywall');
+          o.suivi(vue.nom + ' : lecture de haut en bas…');
+          return Promise.all([defiler(wa), defiler(wb)]).then(function (sauts) {
+            var bb1 = blocs(db);
+            note('Après lecture complète, aucun paragraphe n’a bougé', bb1.length === bb0.length && bb1.every(function (x, i) { return Math.abs(x.h - bb0[i].h) <= 1; }), 'un bloc a changé de hauteur pendant la lecture');
+            // mesure du navigateur quand il l'a (Chrome, Edge) ; sinon (Safari) les sauts relevés pas à pas pendant la lecture
+            if (wb.__phMes && wa.__phMes) note('La page ne saute pas pendant la lecture', (wb.__phCls || 0) <= (wa.__phCls || 0) + 0.02, 'décalage mesuré : ' + (wb.__phCls || 0).toFixed(3) + ' (sans les scènes : ' + (wa.__phCls || 0).toFixed(3) + ')');
+            else note('La page ne saute pas pendant la lecture', sauts[1] <= sauts[0], sauts[1] + ' saut' + (sauts[1] > 1 ? 's' : '') + ' de page vu' + (sauts[1] > 1 ? 's' : '') + ' pendant la lecture (sans les scènes : ' + sauts[0] + ')');
+            note('Aucune scène en échec', !db.querySelector('.phm-fail'), 'le moteur s’est mis en sécurité');
+            // erreurs de programme venues du moteur (les scènes n'ont aucun programme ; les autres scripts du site ne sont pas jugés ici)
+            var eb = (wb.__phErr || []).filter(function (x) { return /\/motion\/[^/]*\.js/.test(x.f); });
+            note('Aucune erreur du moteur', !eb.length, eb.slice(0, 2).map(function (x) { return x.m; }).join(' ; '));
+            // aucun serveur contacté que la page sans les scènes ne contacte pas déjà (hors le moteur et le bucket des dessins)
+            var hote = function (u) { try { return new URL(u, location.href).host; } catch (e) { return ''; } }, ha = {}, neufs = {};
+            ha[location.host] = 1; ha[hote(o.moteur)] = 1; ha['jfmzhndapfmvdhphuwfm.supabase.co'] = 1; ha['cdn.jsdelivr.net'] = 1;
+            try { wa.performance.getEntriesByType('resource').forEach(function (e) { ha[hote(e.name)] = 1; }); wb.performance.getEntriesByType('resource').forEach(function (e) { var h = hote(e.name); if (h && !ha[h]) neufs[h] = 1; }); } catch (e) { /* mesure facultative */ }
+            note('Aucun serveur extérieur contacté par les scènes', !Object.keys(neufs).length, Object.keys(neufs).slice(0, 3).join(' ; '));
+            if (fa.parentNode) fa.parentNode.removeChild(fa);
+            if (!vue.garder && fb.parentNode) fb.parentNode.removeChild(fb);
+            // Safari ne mesure pas les sauts de page : les sauts relevés pas à pas pendant la lecture font alors foi, et c'est dit
+            return { nom: vue.nom, largeur: vue.largeur, ok: C.every(function (c) { return c.ok; }), controles: C, sansMesure: !(wb.__phMes && wa.__phMes), sauts: sauts, cadre: vue.garder ? fb : null };
+          });
+        });
+      }).catch(function (e) {
+        note('La page a pu être testée', false, (e && e.message) || 'test interrompu');
+        return { nom: vue.nom, largeur: vue.largeur, ok: false, controles: C, cadre: null };
+      });
+    }
+    var vues = [], i = 0;
+    function suivante() { if (i >= o.vues.length) return Promise.resolve(); return uneVue(o.vues[i++]).then(function (v) { vues.push(v); return suivante(); }); }
+    return suivante().then(function () {
+      var cadreGarde = null; vues.forEach(function (v) { if (v.cadre) cadreGarde = v.cadre; delete v.cadre; });
+      return { ok: vues.length >= 2 && vues.every(function (v) { return v.ok; }), essai: o.essai, quand: new Date().toISOString(), vues: vues, cadre: cadreGarde };
+    });
+  }
+  /*CONFORMITE-FIN*/
+  // Les vues testées. La dernière reste affichée : c'est l'aperçu. Une scène posée dans la partie payante ne se voit que dans la page
+  // d'un abonné : une vue « abonné » (avec la session du rédacteur en chef) s'ajoute alors, et c'est elle qui sert d'aperçu.
+  function moVues(scenes, ht) {
+    ht = ht || 760;
+    var v = [
+      { nom: 'Ordinateur', largeur: 1280, hauteur: 800, membre: false },
+      { nom: 'Téléphone, mode clair', largeur: 390, hauteur: ht, membre: false, clair: true },
+      { nom: 'Téléphone', largeur: 390, hauteur: ht, membre: false }
+    ];
+    if (scenes.some(function (s) { return s.zone === 'payant'; })) v.push({ nom: 'Téléphone, abonné', largeur: 390, hauteur: ht, membre: true });
+    v[v.length - 1].garder = true;
+    return v;
+  }
+  // L'atelier : aperçu de l'article avec les scènes, résultat des tests, puis « Appliquer ». Sur téléphone, deux onglets (Tests, Aperçu) :
+  // l'aperçu reste toujours rendu À L'ÉCRAN, l'onglet Tests se pose simplement par-dessus (jamais de display:none ni de rangement hors de
+  // l'écran : les tests ont besoin de sa mise en page, et la mesure des sauts de page ne compte que ce qui est dans l'écran).
+  function moSmAtelier(postId) {
+    if (!D().me.chef || S.moAt) return;
+    var a = art(postId), titre = a ? a.titre : 'Article', etroit = (window.innerWidth || 390) < 760;
+    // la vitrine de l'aperçu : un téléphone de 390 px de large, réduit s'il le faut à la largeur de l'écran
+    var VL = Math.min(390, Math.max(240, (window.innerWidth || 390) - 28)), VK = VL / 390;
+    var bg = document.createElement('div'); S.moAt = bg;
+    bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', 'Scènes sur mesure');
+    bg.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:#0b0d0c;color:#e9efe9;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;flex-direction:column;-webkit-text-fill-color:currentColor';
+    var B = 'font:600 14px/1 system-ui,sans-serif;border-radius:10px;padding:11px 14px;border:1px solid #2f3a33;background:#16201a;color:#e9efe9;-webkit-text-fill-color:#e9efe9;cursor:pointer;min-height:44px';
+    bg.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #1f2a23"><div style="flex:1;min-width:0"><div style="font-weight:700">🎨 Scènes sur mesure</div><div style="opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(titre) + '</div></div><button type="button" data-k="fermer" style="' + B + '">Fermer</button></div>' +
+      (etroit ? '<div style="display:flex;gap:8px;padding:8px 14px;border-bottom:1px solid #1f2a23"><button type="button" data-k="o-tests" style="' + B + ';flex:1">⏳ Tests</button><button type="button" data-k="o-apercu" style="' + B + ';flex:1">👁 Aperçu</button></div>' : '') +
+      '<div data-k="corps" style="position:relative;flex:1;min-height:0;overflow:hidden;display:flex;gap:18px;padding:14px"><div data-k="scene" style="position:relative;flex:0 0 auto;border:1px solid #2f3a33;border-radius:14px;overflow:hidden;background:#000"></div><div data-k="bilan" style="flex:1 1 300px;min-width:0;overflow:auto;-webkit-overflow-scrolling:touch"></div></div>' +
+      '<div style="display:flex;gap:10px;padding:10px 14px;border-top:1px solid #1f2a23"><button type="button" data-k="appliquer" disabled style="' + B + ';flex:1;max-width:320px;background:#00c060;border-color:#00c060;color:#04130a;-webkit-text-fill-color:#04130a;opacity:.4">✅ Appliquer à l’article</button><button type="button" data-k="ecarter" style="' + B + '">🗑 Écarter</button></div>';
+    document.body.appendChild(bg);
+    var q = function (k) { return bg.querySelector('[data-k="' + k + '"]'); }, scene = q('scene'), bilan = q('bilan'), es = null, rapport = null, ferme = false, onglet = 'tests';
+    // hauteur de la vitrine : ce que l'écran laisse, sans dépasser un téléphone ; les vues « téléphone » du test ont cette hauteur-là
+    var VH = Math.max(320, Math.min(Math.round(760 * VK), q('corps').clientHeight - 28)), HT = Math.round(VH / VK);
+    scene.style.width = VL + 'px'; scene.style.height = VH + 'px';
+    if (etroit) { scene.style.margin = '0 auto'; bilan.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:5;background:#0b0d0c;padding:6px 14px 14px;overflow:auto;-webkit-overflow-scrolling:touch'; }
+    function montrer(o) {
+      onglet = o; if (!etroit) return;
+      bilan.style.display = o === 'tests' ? 'block' : 'none';
+      q('o-tests').style.borderColor = o === 'tests' ? '#00c060' : '#2f3a33'; q('o-apercu').style.borderColor = o === 'apercu' ? '#00c060' : '#2f3a33';
+    }
+    function fermer() { ferme = true; S.moAt = null; if (bg.parentNode) bg.parentNode.removeChild(bg); }
+    function ligne(ok, t, d) { return '<div style="display:flex;gap:8px;margin:3px 0"><span>' + (ok === null ? '⏳' : ok === true ? '✅' : ok === false ? '❌' : ok) + '</span><span>' + esc(t) + (d ? '<br><span style="opacity:.7;font-size:12.5px">' + esc(d) + '</span>' : '') + '</span></div>'; }
+    function titreBloc(t) { return '<div style="font-weight:700;margin:14px 0 6px">' + t + '</div>'; }
+    function peindre(etat) {
+      var h = '';
+      if (es) {
+        h += titreBloc('1. Test de sécurité') + ligne(true, es.scenes.length + ' scène' + pl(es.scenes.length) + ' dessinée' + pl(es.scenes.length) + ' et contrôlée' + pl(es.scenes.length) + ' : dessin seul, aucun programme, aucune adresse extérieure, chiffres fidèles au texte');
+        es.scenes.forEach(function (s) { h += '<div style="margin:2px 0 2px 28px;opacity:.85">' + (s.kind === 'fond' ? '🌌 ' : '🖼 ') + esc(s.title || s.idee || s.id) + (s.zone === 'payant' ? ' <span style="opacity:.7">(partie payante)</span>' : '') + (s.title && s.idee ? '<br><span style="opacity:.7;font-size:12.5px">' + esc(s.idee) + '</span>' : '') + '</div>'; });
+        if (es.refus && es.refus.length) h += ligne('🛡', es.refus.length + ' autre' + pl(es.refus.length) + ' proposition' + pl(es.refus.length) + ' de l’IA écartée' + pl(es.refus.length) + ' par ce contrôle', es.refus.slice(0, 3).join(' · '));
+      }
+      h += titreBloc('2. Test de conformité sur la page');
+      if (rapport) rapport.vues.forEach(function (v) {
+        h += ligne(v.ok, v.nom + ' (' + v.largeur + ' px)', '');
+        v.controles.forEach(function (c) { if (!c.ok) h += '<div style="margin-left:28px">' + ligne(false, c.nom, c.detail) + '</div>'; });
+        if (v.ok) h += '<div style="margin-left:28px;opacity:.7;font-size:12.5px">' + v.controles.length + ' contrôles réussis' + (v.sansMesure ? ' (ce navigateur ne mesure pas lui-même les sauts de page : ils ont été relevés pas à pas pendant la lecture)' : '') + '</div>';
+      });
+      else h += ligne(null, etat || 'En attente…', 'L’article est ouvert ici, en taille ordinateur et téléphone, avec et sans les scènes. Une à deux minutes : gardez cette page ouverte.');
+      h += titreBloc('3. Conformité Ghost') + '<div style="opacity:.8">Faite au moment d’appliquer : l’article d’avant doit se retrouver identique bloc pour bloc, et chaque balise est relue telle que Ghost la rend. Au moindre écart, l’article est remis comme avant.</div>';
+      if (rapport && !rapport.ok) h += '<div style="margin-top:14px;padding:10px 12px;border:1px solid #6b2a2a;border-radius:10px">Un test a échoué : ces scènes ne peuvent pas être appliquées. Écartez-les puis relancez « Scènes sur mesure ».</div>';
+      if (rapport && rapport.ok) h += '<div style="margin-top:14px;padding:10px 12px;border:1px solid #1f5a39;border-radius:10px">Tous les tests sont réussis. Faites défiler l’aperçu' + (etroit ? ' (onglet « Aperçu »)' : '') + ' : si les scènes vous plaisent, appliquez-les.' + (a && a.statut === 'published' ? ' ⚠️ Cet article est publié : il changera tout de suite sur le site.' : '') + '</div>';
+      bilan.innerHTML = h;
+      var ap = q('appliquer'); ap.disabled = !(rapport && rapport.ok); ap.style.opacity = ap.disabled ? '.4' : '1';
+      if (etroit) q('o-tests').textContent = (rapport ? (rapport.ok ? '✅' : '❌') : '⏳') + ' Tests';
+    }
+    q('fermer').addEventListener('click', fermer);
+    if (etroit) { q('o-tests').addEventListener('click', function () { montrer('tests'); }); q('o-apercu').addEventListener('click', function () { montrer('apercu'); }); }
+    q('ecarter').addEventListener('click', function () {
+      if (!es) return fermer();
+      moApi({ action: 'sm_ecarter', post_id: postId, essai_id: es.id }).then(function () { toast('🗑 Scènes écartées.'); if (S.mo && S.mo[postId]) delete S.mo[postId].sm; fermer(); if (S.tab === 'articles') render(); });
+    });
+    q('appliquer').addEventListener('click', function () {
+      if (!es || !rapport || !rapport.ok) return;
+      var ap = q('appliquer'); ap.disabled = true; ap.textContent = '⏳ Application, relecture dans Ghost…';
+      moApi({ action: 'sm_appliquer', post_id: postId, essai_id: es.id, rapport: { ok: true, essai: rapport.essai, quand: rapport.quand, vues: rapport.vues } }).then(function (r) {
+        if (!r || !r.ok) {
+          ap.textContent = '✅ Appliquer à l’article'; ap.disabled = false; montrer('tests');
+          bilan.insertAdjacentHTML('beforeend', '<div style="margin-top:12px;padding:10px 12px;border:1px solid #6b2a2a;border-radius:10px">' + esc((r && r.why) || 'application impossible') + '</div>'); bilan.scrollTop = bilan.scrollHeight; return;
+        }
+        toast('🎨 ' + r.scenes + ' scène' + pl(r.scenes) + ' sur mesure appliquée' + pl(r.scenes) + ' : conformité Ghost vérifiée.');
+        fermer(); S.mo = null; moCharger();
+      });
+    });
+    montrer('tests'); peindre('Lecture de la proposition…');
+    moApi({ action: 'sm_lire', post_id: postId }).then(function (r) {
+      if (ferme) return;
+      if (!r || !r.ok) { bilan.innerHTML = ligne(false, (r && r.why) || 'proposition illisible'); return; }
+      es = r; peindre('Préparation…');
+      // les cadres de test sont posés dans la vitrine, réduits à sa taille
+      var hote = document.createElement('div');
+      hote.style.cssText = 'position:absolute;left:0;top:0;width:390px;height:' + HT + 'px;transform-origin:0 0;transform:scale(' + VK.toFixed(4) + ')';
+      scene.appendChild(hote);
+      return moConformite({
+        url: location.origin + '/p/' + r.uuid + '/', scenes: r.scenes, essai: r.id, hote: hote, vues: moVues(r.scenes, HT),
+        moteur: 'https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@' + r.moteur + '/motion/motion.js',
+        suivi: function (t) { if (!ferme) peindre(t); }
+      }).then(function (rap) {
+        if (ferme) return;
+        rapport = rap;
+        if (rap.cadre) { rap.cadre.style.opacity = '1'; rap.cadre.style.pointerEvents = 'auto'; rap.cadre.setAttribute('aria-hidden', 'false'); try { rap.cadre.contentWindow.scrollTo(0, 0); } catch (e) { /* cadre fermé */ } }
+        peindre();
+        // tests réussis : place à l'aperçu (sur téléphone, l'onglet s'ouvre seul)
+        if (rap.ok) montrer('apercu');
+      });
+    });
   }
   function rlNb(x) { return x.nb + ' correction' + pl(x.nb); }
   // bouton ou état de relecture d'un brouillon (Marbre, bureau du Correcteur)
@@ -6896,6 +7198,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'mo-lancer': masquerTip(); moLancer(id); break;
       case 'mo-retirer': masquerTip(); moRetirer(id); break;
       case 'mo-augmenter': masquerTip(); moAugmenter(id); break;
+      case 'mo-sm': masquerTip(); moSmLancer(id); break;
+      case 'mo-sm-voir': masquerTip(); moSmAtelier(id); break;
       case 'rl-voir': masquerTip(); rlOuvrir(id); break;
       case 'rl-fermer': rlFermer(); break;
       case 'rl-valider': rlValider(); break;
