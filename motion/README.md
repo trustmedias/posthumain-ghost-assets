@@ -111,6 +111,28 @@ Essais du 12/12/2026 (article Trust My Science rejoué avec les seules scènes d
 compris) : 55 scènes construites, aucune erreur, hauteurs des paragraphes identiques avant, pendant et après le défilement,
 CLS 0,001. Toute nouvelle scène : couleurs `var(--a)` / `var(--r)`, pas de couleur de fond, `transform` / `opacity` seulement.
 
+## Scène dessinée (1.6.0, 12/12/2026) : `[motion scene id=sm1 kind=figure]`
+
+Une scène propre à UN article, sans programme : un dessin SVG et sa feuille de style, que le moteur anime avec la lecture. C'est ce que
+pose le bouton « 🎨 Scènes sur mesure » du Writinglab (fonction `wl-motion`, `scenes.ts`). Les dessins de l'article sont dans UN fichier
+du bucket, `motion/p-<identifiant de l'article>/sm-<empreinte>.json`, déclaré dans la configuration :
+`[motion-config titles=1 progress=1 slug=p-… scenes="sm-….json"]`. Le moteur ne charge que ce fichier-là, dans ce dossier-là (jamais
+une adresse libre) ; fichier absent ou illisible : la scène n'est pas construite, l'article reste intact.
+
+- `kind=figure` : le dessin se pose sous le paragraphe (`viewBox="0 0 320 H"`, H entre 110 et 260, largeur du texte, 560 px au plus).
+  `kind=fond` : derrière le texte, plein écran (`viewBox="0 0 100 100"`, opacité plafonnée à 0,5, `span=2`).
+- Le moteur ne fait que trois choses : la variable CSS `--k` va de 0 à 1 pendant que la scène traverse l'écran ; `data-on="0.4"` pose
+  la classe `on` à partir de ce seuil ; `data-count="1200"` fait compter un `<text>` (`data-from`, `data-a`, `data-b`, `data-unit`).
+  Une animation suit la lecture ainsi : `animation: chute 1s linear both paused; animation-delay: calc(var(--k) * -1s)`.
+- Le dessin vit dans un shadow DOM, enfermé dans sa boîte (`contain`, `overflow:hidden`) : son CSS ne peut rien toucher de la page.
+- Sécurité, deux fois : le serveur n'enregistre qu'un dessin relu balise par balise et réécrit depuis une liste fermée ; le moteur refait
+  le même tri à la lecture (`SC_BALISES`, `SC_ATTRS`, `SC_FONCTIONS`). Refusés : toute balise hors SVG simple (`script`, `style`,
+  `image`, `use`, `a`, `foreignObject`, `animate`…), tout attribut `on…` ou `href`, `url()` sauf `url(#identifiant)`, `@import`,
+  `@font-face`, commentaires, barres obliques inversées, `:host`, `!important`, `infinite`, `position:fixed`. Les deux listes doivent
+  rester identiques (`scenes.ts` ↔ `motion.js`).
+- Aperçu sans rien écrire : un `<script type="application/json" id="ph-motion-essai">{"scenes":{…}}</script>` dans la page fournit les
+  dessins et force le moteur (c'est ce que fait le test de conformité du Writinglab).
+
 ## Scène sur mesure (pack)
 
 `motion/articles/<slug>/scenes.js` :

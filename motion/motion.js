@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.5.0', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.6.0', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -18,9 +18,9 @@
   function gate() {
     var m = q.get('motion');
     if (m === 'off') return false;
-    var forced = m === 'on' || (script && script.getAttribute('data-force') !== null);
+    var forced = m === 'on' || (script && script.getAttribute('data-force') !== null) || !!d.getElementById('ph-motion-essai');
     if (!forced && !d.body.classList.contains('tag-hash-motion')) return false;
-    if (m === 'on') return true;
+    if (m === 'on' || d.getElementById('ph-motion-essai')) return true;
     if (!w.CSS || !CSS.supports || !CSS.supports('width', 'clamp(1px,2px,3px)') || !w.requestAnimationFrame) return false;
     if (w.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     var n = navigator, c = n.connection;
@@ -249,6 +249,11 @@
     '.phm-fail .phl-nt{filter:none!important}',
     // mise en avant (focus) : ce qui suit le paragraphe mis en avant se rallume seul
     '.phm-dim.phm-focus>.phm-fs.phm-fs{opacity:1}',
+    // scène dessinée sur mesure : le dessin vit dans un arbre isolé, sa boîte garde ses proportions
+    '.phl-sc{max-width:560px}',
+    // scène dessinée : enfermée dans sa boîte (rien ne dépasse, rien n'agit sur la mise en page autour)
+    '.phl-sch{position:relative;height:0;overflow:hidden;contain:layout paint style}',
+    '.phl-scf{position:absolute;overflow:hidden;contain:strict;pointer-events:none}',
     // cadre du dernier paragraphe, et effets dans les mots (dissolution, effondre, surligne)
     '.phm-fin{position:relative}',
     '.phm-fin .fr{position:absolute;left:-18px;top:-14px;width:calc(100% + 36px);max-width:none;height:calc(100% + 28px);max-height:none;pointer-events:none;overflow:visible}',
@@ -1013,6 +1018,100 @@
       }
     };
   };
+  // ----- Scène dessinée, sur mesure (1.6.0, 12/12/2026) -----
+  // Demande de Jonathan : un bouton « sur mesure » qui atteigne le niveau des scènes de l'édito (l'ascenseur, le tunnel), avec un test de
+  // sécurité. Une scène sur mesure n'est PAS un programme : c'est un DESSIN (SVG) et sa feuille de style, rangés dans un fichier JSON du
+  // bucket de l'article (configuration : scenes="fichier.json"). Le moteur l'installe dans un arbre isolé (shadow DOM : son style ne
+  // touche pas la page, celui de la page ne le touche pas) et ne fait que trois choses pour l'animer :
+  //   --k   variable CSS de 0 à 1 : l'avancée de la lecture (figure : pendant qu'elle traverse l'écran ; fond : le long de son passage) ;
+  //   data-on="0.4"       l'élément reçoit la classe « on » quand k atteint 0.4 ;
+  //   data-count="1200"   le texte de l'élément compte jusqu'à 1200 (data-from, data-a et data-b : départ et fenêtre de k, data-unit).
+  // Tout le reste est du CSS, typiquement une animation en pause que k fait avancer :
+  //   animation: chute 1s linear both paused; animation-delay: calc(var(--k) * -1s);
+  // Sécurité : le serveur (wl-motion, scenes.ts) n'enregistre qu'un dessin reconstruit balise par balise depuis une liste fermée. Le moteur
+  // refait le même tri ici, pour qu'un fichier trafiqué ne puisse rien : aucune balise ni attribut hors liste, aucun gestionnaire
+  // d'événement, aucune adresse (ni url() ni @import), aucune fonction CSS hors liste. Au moindre doute, la scène n'est pas construite.
+  var SC_BALISES = { svg: 1, g: 1, path: 1, circle: 1, ellipse: 1, rect: 1, line: 1, polyline: 1, polygon: 1, text: 1, tspan: 1, defs: 1, lineargradient: 1, radialgradient: 1, stop: 1, clippath: 1, mask: 1, div: 1, span: 1, b: 1, i: 1 };
+  var SC_ATTRS = /^(class|id|d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|dx|dy|width|height|points|viewbox|preserveaspectratio|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-dashoffset|stroke-miterlimit|pathlength|opacity|fill-opacity|stroke-opacity|fill-rule|clip-rule|transform|text-anchor|dominant-baseline|font-size|font-weight|letter-spacing|vector-effect|offset|stop-color|stop-opacity|gradientunits|gradienttransform|clippathunits|maskunits|clip-path|mask|style|aria-hidden|data-on|data-count|data-from|data-a|data-b|data-unit)$/;
+  var SC_FONCTIONS = { calc: 1, 'var': 1, min: 1, max: 1, clamp: 1, rotate: 1, rotatex: 1, rotatey: 1, translate: 1, translatex: 1, translatey: 1, translate3d: 1, scale: 1, scalex: 1, scaley: 1, skewx: 1, skewy: 1, matrix: 1, rgb: 1, rgba: 1, hsl: 1, hsla: 1, 'cubic-bezier': 1, steps: 1, blur: 1, 'drop-shadow': 1, 'linear-gradient': 1, 'radial-gradient': 1, url: 1,
+    translatez: 1, rotatez: 1, opacity: 1, brightness: 1, saturate: 1, grayscale: 1, polygon: 1, circle: 1, ellipse: 1, inset: 1, not: 1, is: 1, where: 1, 'nth-child': 1, 'nth-of-type': 1, media: 1, and: 1 };
+  // une valeur (attribut ou CSS) est sûre si elle n'échappe rien, ne ferme rien, et n'appelle que des fonctions connues ; url() seulement
+  // pour désigner un élément du dessin lui-même (dégradé, masque) : url(#identifiant)
+  function scSur(v) {
+    v = String(v);
+    if (/[\\<>]|javascript:|expression|:host|!\s*important/i.test(v)) return false;
+    var re = /([a-z-]+)\s*\(/gi, m;
+    while ((m = re.exec(v))) if (!SC_FONCTIONS[m[1].toLowerCase()]) return false;
+    return !/url\s*\((?!\s*#[\w-]+\s*\))/i.test(v);
+  }
+  function scCss(css) {
+    css = String(css || '');
+    // mêmes refus que le serveur (refusCss) : ni commentaire, ni animation sans fin, ni position fixe
+    if (css.length > 12000 || !scSur(css) || /\/\*/.test(css) || /\binfinite\b/i.test(css) || /position\s*:\s*(fixed|sticky)/i.test(css)) return null;
+    var re = /@([a-z-]+)/gi, m;
+    while ((m = re.exec(css))) if (m[1].toLowerCase() !== 'keyframes' && m[1].toLowerCase() !== 'media') return null;
+    return css;
+  }
+  // Reconstruit le dessin dans un fragment, élément par élément. Rien n'est jamais inséré tel quel.
+  function scDessin(html) {
+    if (!w.DOMParser || String(html || '').length > 24000) return null;
+    var doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html'), frag = d.createDocumentFragment(), nb = 0, ko = false;
+    (function copier(de, vers) {
+      [].forEach.call(de.childNodes, function (n) {
+        if (ko) return;
+        if (n.nodeType === 3) { vers.appendChild(d.createTextNode(n.nodeValue)); return; }
+        if (n.nodeType !== 1) return;
+        if (!SC_BALISES[n.localName.toLowerCase()] || ++nb > 600) { ko = true; return; }
+        var e = d.createElementNS(n.namespaceURI, n.localName);
+        [].forEach.call(n.attributes, function (a) { if (SC_ATTRS.test(a.name.toLowerCase()) && scSur(a.value)) e.setAttribute(a.name, a.value); else ko = true; });
+        vers.appendChild(e); copier(n, e);
+      });
+    })(doc.body, frag);
+    return ko || !nb ? null : frag;
+  }
+  var SC_BASE = ':host{display:block;overflow:hidden;contain:layout paint style;font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1.3}' +
+    '.sc{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}.sc>svg{display:block;width:100%;height:100%;overflow:hidden}' +
+    '*{box-sizing:border-box}text{fill:currentColor;font-family:inherit}';
+  LIB.scene = function (s, api) {
+    var def = (API.dessins || {})[s.o.id], fond = def && def.kind === 'fond';
+    if (!def || !d.body.attachShadow) return {};
+    var css = scCss(def.css), dessin = scDessin(def.html);
+    if (css === null || !dessin) return {};
+    var W = Math.min(640, Math.max(160, +def.w || 320)), H = Math.min(W * 1.4, Math.max(60, +def.h || 200)), hote, bloc;
+    if (fond) {
+      // derrière le texte : opacité d'ensemble plafonnée, pour que le texte reste lisible quoi que contienne le dessin
+      hote = bloc = api.h('<div class="phl-scf" style="left:0;top:0;width:100%;height:100%;--o:' + Math.min(0.5, Math.max(0.12, +def.o || 0.34)) + '"></div>');
+    } else {
+      bloc = api.figure(0); bloc.style.height = 'auto'; bloc.className += ' phl phl-sc';
+      bloc.innerHTML = cap(def.title) + '<div class="phl-sch"></div>';
+      hote = bloc.lastChild; hote.style.paddingTop = (H / W * 100).toFixed(2) + '%';
+    }
+    var racine = hote.attachShadow({ mode: 'open' }), st = d.createElement('style'), sc = d.createElement('div');
+    st.textContent = SC_BASE + css; sc.className = 'sc'; sc.appendChild(dessin);
+    racine.appendChild(st); racine.appendChild(sc);
+    var seuils = [].map.call(sc.querySelectorAll('[data-on]'), function (e) { return { e: e, v: clamp(parseFloat(e.getAttribute('data-on')) || 0) }; });
+    var comptes = [].map.call(sc.querySelectorAll('[data-count]'), function (e) {
+      var brut = e.getAttribute('data-count'), a = clamp(parseFloat(e.getAttribute('data-a')) || 0), b = e.getAttribute('data-b');
+      return { e: e, v: num(brut) || 0, de: num(e.getAttribute('data-from')) || 0, dec: decs(brut), a: a, b: Math.max(a + 0.01, b === null ? 1 : clamp(parseFloat(b))), u: e.getAttribute('data-unit') ? ' ' + e.getAttribute('data-unit') : '' };
+    });
+    var vu = -1;
+    function poser(k) {
+      if (k === vu) return; vu = k;
+      hote.style.setProperty('--k', k);
+      for (var i = 0; i < seuils.length; i++) seuils[i].e.classList.toggle('on', k >= seuils[i].v - 0.0005);
+      for (i = 0; i < comptes.length; i++) { var c = comptes[i], t = clamp((k - c.a) / (c.b - c.a)); c.e.textContent = fmt(c.de + (c.v - c.de) * (t * (2 - t)), c.dec) + c.u; }
+    }
+    poser(0);
+    var h = {
+      line: fond ? undefined : 0.9,
+      enter: function () { sc.classList.add('go'); },
+      leave: function (dir) { if (dir < 0) sc.classList.remove('go'); },
+      update: function (p) { poser(pas(fond ? clamp(p * 1.12) : clamp((p - 0.2) / 0.44), 250)); }
+    };
+    if (fond) h.solo = hote;
+    return h;
+  };
+
   for (var kl in LIB) API.fx[kl] = LIB[kl];
 
   // ---------- 6. Mise en place ----------
@@ -1161,12 +1260,23 @@
       API.scenes = scenes; API.refresh = relayout;
     }
 
-    if (conf.pack) {
-      var sc = d.createElement('script'); sc.src = url(conf.pack); sc.async = true;
-      var went = false, go = function () { if (!went) { went = true; build(); } };
-      sc.onload = go; sc.onerror = go; setTimeout(go, 4000);
-      d.head.appendChild(sc);
-    } else build();
+    function suite() {
+      if (conf.pack) {
+        var sc = d.createElement('script'); sc.src = url(conf.pack); sc.async = true;
+        var went = false, go = function () { if (!went) { went = true; build(); } };
+        sc.onload = go; sc.onerror = go; setTimeout(go, 4000);
+        d.head.appendChild(sc);
+      } else build();
+    }
+    // Scènes dessinées (sur mesure) : un fichier JSON du bucket de l'article, et de lui seul (jamais une adresse libre). Dans l'aperçu
+    // du Writinglab, elles sont fournies dans la page (<script type="application/json" id="ph-motion-essai">).
+    var essai = d.getElementById('ph-motion-essai');
+    if (essai) { try { API.dessins = (JSON.parse(essai.textContent) || {}).scenes || {}; } catch (e) { API.dessins = {}; } suite(); }
+    else if (conf.scenes && /^[\w.-]+\.json(\?v=[\w.-]+)?$/.test(conf.scenes) && /^[a-z0-9-]+$/.test(slug) && w.fetch) {
+      var parti = false, apres = function () { if (!parti) { parti = true; suite(); } };
+      setTimeout(apres, 4000);
+      fetch(BUCKET + slug + '/' + conf.scenes).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { API.dessins = (j && j.scenes) || {}; apres(); }, apres);
+    } else suite();
   }
 
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
