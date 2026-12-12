@@ -103,7 +103,15 @@
     '.phm-fail .phm-do{visibility:visible!important}',
     '.phm-fail .phm-dg{display:none!important}',
     // mise en avant du dernier paragraphe : ce qui le suit (le mot de la fin) se rallume dès qu'il entre vraiment dans l'écran
-    '.phm-dim.phm-focus>.phm-fs.phm-fs{opacity:1}'
+    '.phm-dim.phm-focus>.phm-fs.phm-fs{opacity:1}',
+    // Les trois scénarios de la conclusion (12/12/2026, Jonathan : « ils sont trop discrets, c'est comme s'ils étaient du texte parmi
+    // d'autres »). Une étiquette « SCÉNARIO N · … » posée DANS l'espace au-dessus du paragraphe et un trait vert dans la marge gauche, qui se
+    // remplit à la lecture. Tout est en position absolue (aucune hauteur ajoutée, aucun saut) ; le texte du paragraphe n'est pas touché.
+    '.phm-scn{position:relative}',
+    '.phm-scn:before{content:attr(data-scn);position:absolute;left:0;top:-1.75em;font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:var(--a);opacity:calc(.35 + var(--k,0)*.65);pointer-events:none}',
+    '.phm-scn:after{content:"";position:absolute;left:-14px;top:.2em;bottom:.2em;width:3px;border-radius:2px;background:var(--a);transform-origin:50% 0;transform:scaleY(var(--k,0));pointer-events:none}',
+    '@media (max-width:700px){.phm-scn:after{left:-10px;width:2px}}',
+    '.phm-fail .phm-scn:after{transform:none}'
   ].join('');
   d.head.appendChild(st);
   function esc(x) { var t = d.createElement('i'); t.textContent = x || ''; return t.innerHTML; }
@@ -416,13 +424,31 @@
     };
   });
 
-  // Deux scénarios, une seule arrivée : la bulle éclate ou l'IA tient ses promesses, les deux trajectoires se rejoignent.
+  // L'étiquette d'un des trois scénarios de la conclusion : [motion scenario n=1 t="Le krach"] (styles .phm-scn plus haut).
+  M.register('scenario', function (s, api) {
+    var n = Math.max(1, Math.min(3, parseInt(s.o.n, 10) || 1)), t = String(s.o.t || '').slice(0, 40), el = s.els[0];
+    if (!el) return {};
+    el.classList.add('phm', 'phm-scn', 'n' + n);
+    el.setAttribute('data-scn', 'Scénario ' + n + (t ? ' · ' + t : ''));
+    var vu = -1;
+    return {
+      always: true,
+      update: function (p, m) {
+        var r = el.getBoundingClientRect(), k = Math.round(api.clamp((m.vh * 0.85 - r.top) / Math.max(1, r.height + m.vh * 0.25)) * 50) / 50;
+        if (k === vu) return; vu = k; el.style.setProperty('--k', k);
+      }
+    };
+  });
+
+  // Trois scénarios, une seule arrivée (deux jusqu'au 12/12/2026) : la bulle éclate, l'IA plafonne ou elle tient ses promesses ; les trois
+  // trajectoires se rejoignent.
   M.register('convergence', function (s, api) {
     var f = api.figure(166), tr = ' fill="none" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="stroke:var(--a)"/>';
-    f.innerHTML = cap('Deux scénarios, une seule arrivée') +
+    f.innerHTML = cap('Trois scénarios, une seule arrivée') +
       '<svg viewBox="0 0 600 130" preserveAspectRatio="none" style="position:absolute;left:0;top:34px;width:100%;height:120px">' +
-      '<path d="M168,22 C340,22 380,65 520,65"' + tr + '<path d="M168,108 C340,108 380,65 520,65"' + tr + '</svg>' +
+      '<path d="M168,22 C340,22 380,65 520,65"' + tr + '<path d="M168,65 L520,65"' + tr + '<path d="M168,108 C340,108 380,65 520,65"' + tr + '</svg>' +
       '<div style="position:absolute;left:0;top:44px;width:27%"><b>La bulle éclate</b></div>' +
+      '<div style="position:absolute;left:0;top:85px;width:27%"><b>L’IA plafonne</b></div>' +
       '<div style="position:absolute;left:0;top:116px;width:27%"><b>L’IA tient ses promesses</b></div>' +
       '<i class="d" style="position:absolute;left:86.7%;top:94px;margin:-8px 0 0 -8px;border:8px solid var(--a);border-radius:50%;opacity:0;transition:opacity .3s ease"></i>' +
       '<div class="z" style="position:absolute;right:0;top:112px;white-space:nowrap;opacity:0;transition:opacity .4s ease"><b>La majorité perd</b></div>';
@@ -430,8 +456,8 @@
     return {
       update: function (p) {
         var t = api.clamp((p - 0.2) / 0.25), off = (1 - t).toFixed(3), now = t >= 1;
-        P[0].setAttribute('stroke-dashoffset', off); P[1].setAttribute('stroke-dashoffset', off);
-        if (now !== fin) { fin = now; dot.style.opacity = now ? 1 : 0; dot.style.borderColor = 'var(--r)'; z.style.opacity = now ? 1 : 0; P[0].style.stroke = P[1].style.stroke = now ? 'var(--r)' : 'var(--a)'; }
+        for (var i = 0; i < P.length; i++) P[i].setAttribute('stroke-dashoffset', off);
+        if (now !== fin) { fin = now; dot.style.opacity = now ? 1 : 0; dot.style.borderColor = 'var(--r)'; z.style.opacity = now ? 1 : 0; for (var j = 0; j < P.length; j++) P[j].style.stroke = now ? 'var(--r)' : 'var(--a)'; }
       }
     };
   });
