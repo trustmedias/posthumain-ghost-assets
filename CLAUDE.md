@@ -316,6 +316,36 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   Ajouter une scène : dans `motion.js` (LIB), le README, puis `PLAFONDS`, `OUTIL`, `systeme` et le contrôle dans `motion.ts`, avec son test.
 - **Essai sans écriture** : action `essai { post_id, deja? }` de `wl-motion` (rédacteur en chef) : le plan que le bouton proposerait,
   sans toucher à Ghost ni à `wl_motion` (coût d'un appel à l'IA). Marche aussi sur un article animé à la main.
+- **🎨 Scènes sur mesure** (12/12/2026, Jonathan : « il faudrait aussi un bouton sur mesure, avec ensuite un test de sécurité et de
+  conformité par rapport à la page, par rapport à Ghost et puis toutes les balises », au niveau des scènes de l'édito : l'ascenseur).
+  Sur un article déjà animé par le bouton (jamais sur une mise en scène faite à la main), l'IA DESSINE 4 à 6 scènes propres à
+  l'article : un SVG et sa feuille de style, JAMAIS de programme (effet `scene` du moteur 1.6.0, `motion/README.md`). Tout est dans
+  `wl-motion/scenes.ts`. Trois contrôles, dans cet ordre, et rien n'est appliqué sans le clic du rédacteur en chef sur l'aperçu :
+  1. **Sécurité** (serveur, `normaliserScenes`) : le dessin est lu par un lecteur strict et RÉÉCRIT depuis une liste fermée de balises,
+     d'attributs et de fonctions CSS (le texte de l'IA n'est jamais enregistré tel quel) ; tout nombre montré vient du passage ; une
+     scène immobile, mal cadrée, trop haute dans l'article ou sans place est écartée. Le moteur refait le même tri à la lecture.
+  2. **Conformité sur la page** (navigateur du rédacteur en chef, `moConformite` dans app.js, entre les marqueurs CONFORMITE-DEBUT /
+     CONFORMITE-FIN) : la vraie page de l'article est chargée dans des cadres, sans et avec les scènes, en ordinateur, téléphone,
+     téléphone mode clair (et « abonné » si une scène est dans la partie payante : il faut alors un compte abonné payant) : 15
+     contrôles par vue (scènes construites, texte identique bloc pour bloc, aucune hauteur changée avant ni après lecture complète,
+     pas de saut de page, paywall / abonnement / prompts / sources intacts, encarts du site aussi nombreux et ni estompés ni collés
+     à un dessin, rien sous le paywall, aucune erreur du moteur, aucun serveur nouveau contacté). Il tolère ce que le site fait tout
+     seul : l'interview des encarts est tirée au sort (encarts comptés, pas comparés un à un), les commentaires poussent le bas de
+     page (seuls les sauts DANS l'article comptent), les autres scripts ont leurs erreurs. Mesures d'audience coupées pendant le
+     test (sendBeacon, pixel, scripts de statistiques) : un test n'est pas une lecture. Safari ne mesure pas les sauts de page : ils
+     sont alors relevés pas à pas pendant la lecture (`defiler`), et l'écran le dit. Toute évolution se rejoue au banc avec des cas
+     qui DOIVENT échouer (dessin trafiqué, paragraphe changé, encart estompé, saut, serveur extérieur, erreur du moteur).
+  3. **Conformité Ghost** (serveur, `sm_appliquer`) : scènes recontrôlées contre l'article du moment ; AVANT d'écrire, l'article sans
+     Motion doit se retrouver identique bloc pour bloc dans la copie (`conformeLexical` : balises bien formées, effet connu, chacune
+     devant un paragraphe, configuration et chargeur une seule fois et avant le paywall, cartes web seulement) ; APRÈS, Ghost est relu
+     (Lexical, HTML rendu, tags) : au moindre écart (`conformeRendu`), l'article et ses tags sont REMIS comme avant et c'est dit.
+  Actions : `sm_proposer` (tâche de fond ; un article long est dessiné par deux appels en parallèle, une moitié chacun, parce qu'un
+  seul appel pour six dessins dépasserait le temps de la fonction ; proposition dans `wl_motion_essais`, rien dans Ghost), `sm_lire`,
+  `sm_appliquer { essai_id, rapport }`, `sm_ecarter`. Les dessins appliqués : `motion/p-<post_id>/sm-<empreinte>.json` dans le
+  bucket, déclaré dans la configuration (`slug=p-… scenes="…"`). « Augmenter » garde les scènes ; « Refaire » et « Tout enlever » les
+  enlèvent (le second vide aussi le dossier). Une nouvelle proposition appliquée remplace les scènes sur mesure précédentes.
+  Banc d'essai hors ligne de toute la chaîne (sans IA ni Ghost) : voir les tests `scenes_test.ts` ; toute évolution du moteur ou de
+  `moConformite` se rejoue sur un article d'essai avant de changer `MOTEUR_COMMIT`.
 - **Deux temps** (11/12/2026, Jonathan : un premier jet doit rester léger et peu coûteux, certains articles n'ont besoin que de ça) :
   1. « ✨ Générer un aperçu Motion » = action `transformer`, niveau `leger` (une douzaine d'effets) ; 2. « ➕ Augmenter les effets » =
   action `augmenter`, niveau `riche` : les effets déjà posés sont relus DANS l'article (`existants`) et gardés, l'IA en ajoute jusqu'à
@@ -337,5 +367,5 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   dont le titre ou la légende porte un nombre, en chiffres ou en lettres ; aucune carte sûre = pas de carte. Ne jamais mettre la valeur
   dans la page, même floutée. Visible du seul lecteur qui voit le paywall ; un clic vaut un clic sur le bouton du paywall.
 - Les balises posées par le lab sont dans l'attribut `data-motion` d'un div vide (aucun texte dans l'extrait, le RSS ou la recherche).
-- Déploiement de `wl-motion` : `index.ts`, `motion.ts`, `equipe.ts` (copie identique), `verify_jwt` désactivé. Changer le moteur des
-  prochains articles = `MOTEUR_COMMIT` dans `motion.ts` puis redéploiement. Tests : `deno test supabase/functions/wl-motion/motion_test.ts`.
+- Déploiement de `wl-motion` : `index.ts`, `motion.ts`, `scenes.ts`, `equipe.ts` (copie identique), `verify_jwt` désactivé. Changer le moteur des
+  prochains articles = `MOTEUR_COMMIT` dans `motion.ts` puis redéploiement. Tests : `deno test supabase/functions/wl-motion/motion_test.ts supabase/functions/wl-motion/scenes_test.ts`.

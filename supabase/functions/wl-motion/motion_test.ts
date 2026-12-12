@@ -72,7 +72,7 @@ Deno.test("appliquer : encart mail, configuration et chargeur en tête (avant le
   const lex = article(), { paras } = paragraphes(lex);
   const { effets } = normaliserPlan([{ p: 0, fx: "card", kind: "stat", value: "-5", unit: "%", label: "de revenus" }, { p: 4, fx: "focus" }], paras);
   const r = appliquer(lex, effets, POST);
-  assertEquals(r, { poses: 2, gratuits: 1, perdus: 0 });
+  assertEquals(r, { poses: 2, gratuits: 1, perdus: 0, config: "[motion-config titles=1 progress=1]" });
   const e = lex.root.children;
   assert(e[0].html.includes("data-ph-motion-mail") && e[0].visibility.web.nonMember === false && e[0].visibility.email.memberSegment === "status:-free", "encart mail en tête, e-mail seulement, abonnés payants");
   assert(e[1].html.includes("motion-config titles=1 progress=1") && e[1].visibility.email.memberSegment === "", "configuration web seulement");
@@ -96,7 +96,7 @@ Deno.test("appliquer deux fois ne double rien ; retirer rend l'article d'origine
 Deno.test("appliquer : un paragraphe modifié entre-temps ne reçoit pas la balise d'un autre", () => {
   const lex = article(), { effets } = normaliserPlan([{ p: 0, fx: "evaporate" }, { p: 4, fx: "focus" }], paragraphes(lex).paras);
   lex.root.children[0].children[0].text = "Paragraphe réécrit par la journaliste pendant que l'IA travaillait.";
-  assertEquals(appliquer(lex, effets, { ...POST, visibilite: "public" }), { poses: 1, gratuits: 0, perdus: 1 });
+  assertEquals(appliquer(lex, effets, { ...POST, visibilite: "public" }), { poses: 1, gratuits: 0, perdus: 1, config: "[motion-config titles=1 progress=1]" });
   assert(lex.root.children[0].visibility.email.memberSegment === "status:free,status:-free", "article public : tous les inscrits");
 });
 
@@ -126,7 +126,7 @@ Deno.test("carte verrouillée : jamais la valeur, jamais un nombre, sous l'avant
   assertEquals(verrou(e2, paras)!.p, 2);
   const e3 = normaliserPlan([{ p: 1, fx: "evaporate" }, plan[0], plan[1]], paras).effets, v3 = verrou(e3, paras)!;
   assertEquals(v3.p, 1);
-  assertEquals(appliquer(lex, [...e3, v3], POST), { poses: 4, gratuits: 3, perdus: 0 });
+  assertEquals(appliquer(lex, [...e3, v3], POST), { poses: 4, gratuits: 3, perdus: 0, config: "[motion-config titles=1 progress=1]" });
   const k = lex.root.children.findIndex((n: { html?: string }) => String(n.html || "").includes("[motion lock"));
   assert(k > 2 && k < lex.root.children.findIndex((n: { type: string }) => n.type === "paywall"), "la carte verrouillée est avant le paywall");
 });
@@ -277,7 +277,7 @@ Deno.test("deux effets de familles différentes sur un paragraphe : posés dans 
   ], paras);
   assertEquals([effets.length, refus.length], [4, 1]);
   const r = appliquer(lex, effets, POST);
-  assertEquals(r, { poses: 4, gratuits: 3, perdus: 0 });
+  assertEquals(r, { poses: 4, gratuits: 3, perdus: 0, config: "[motion-config titles=1 progress=1]" });
   const k = lex.root.children, i = k.findIndex((n: { html?: string }) => /motion surligne/.test(String(n.html || "")));
   assert(/motion grille/.test(k[i + 1].html) && k[i + 2].type === "paragraph", "les deux balises précèdent leur paragraphe, dans l'ordre du plan");
   assert(/motion words/.test(k[i + 3].html) && k[i + 4].type === "extended-quote", "la citation reçoit sa balise");
