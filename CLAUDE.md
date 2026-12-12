@@ -374,5 +374,10 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   dont le titre ou la légende porte un nombre, en chiffres ou en lettres ; aucune carte sûre = pas de carte. Ne jamais mettre la valeur
   dans la page, même floutée. Visible du seul lecteur qui voit le paywall ; un clic vaut un clic sur le bouton du paywall.
 - Les balises posées par le lab sont dans l'attribut `data-motion` d'un div vide (aucun texte dans l'extrait, le RSS ou la recherche).
+- **Pas d'espace en plus sous l'en-tête** (12/12/2026, vu par Jonathan) : les cartes invisibles du haut (configuration, chargeur) faisaient
+  du premier paragraphe un « suivant » pour la règle du thème `.gh-content > * + *` : 56 px de plus entre l'en-tête et le texte. La carte de
+  configuration porte donc `STYLE_TETE` (`motion.ts`), qui rend au premier vrai bloc sa marge d'origine dès le premier affichage. Absente du
+  texte de l'article (extrait, recherche) et des mails. Posée aussi à la main sur les deux articles animés (TMS publié, édito brouillon) :
+  écart revenu à 40 px, comme un article normal. Toute nouvelle carte en tête d'article : rejouer cette mesure.
 - Déploiement de `wl-motion` : `index.ts`, `motion.ts`, `scenes.ts`, `equipe.ts` (copie identique), `verify_jwt` désactivé. Changer le moteur des
   prochains articles = `MOTEUR_COMMIT` dans `motion.ts` puis redéploiement. Tests : `deno test supabase/functions/wl-motion/motion_test.ts supabase/functions/wl-motion/scenes_test.ts`.

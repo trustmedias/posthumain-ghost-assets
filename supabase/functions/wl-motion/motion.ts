@@ -303,6 +303,13 @@ export function verrou(effets: Effet[], paras: Para[], souhait?: unknown): Effet
 // ---------- Cartes ----------
 const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export const carteBalise = (balise: string) => carte(`<div class="ph-motion" data-motion='${attr(balise)}' style="display:none"></div>`, WEB_SEUL);
+// Espace en haut de l'article (12/12/2026, vu par Jonathan) : le thème écarte chaque bloc du précédent (« .gh-content > * + * »), et
+// les cartes invisibles posées tout en haut (configuration, chargeur) faisaient compter le premier paragraphe comme un « suivant » :
+// 56 px de plus entre l'en-tête et le texte. Cette règle, posée AVEC la configuration (présente dès le premier affichage, aucun
+// saut), rend au premier vrai bloc sa marge d'origine. Deuxième règle : repli pour les navigateurs sans « :nth-child(… of …) ».
+// Elle n'apparaît ni dans le texte de l'article (extrait, recherche) ni dans les mails (carte web seulement) : vérifié le 12/12/2026.
+export const STYLE_TETE = "<style>.gh-content>:nth-child(1 of :not(.ph-motion,script,style)){margin-top:0}.gh-content>style:first-child+.ph-motion+script+:not(.ph-motion){margin-top:0}</style>";
+const carteConfig = (config: string) => carte(STYLE_TETE + `<div class="ph-motion" data-motion='${attr(config)}' style="display:none"></div>`, WEB_SEUL);
 export const carteChargeur = (commit = MOTEUR_COMMIT) => carte(`<script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@${commit}/motion/motion.js" defer></script>`, WEB_SEUL);
 // Encart des mails : table et styles en ligne seulement, police SANS guillemets (règle des gabarits de mail), vert vif et texte noir.
 // Le lien /p/<uuid>/ est celui de l'aperçu : une fois l'article publié, Ghost le redirige vers son adresse définitive (vérifié le 11/12/2026),
@@ -339,7 +346,7 @@ export function appliquer(lex: Any, effets: Effet[], post: { uuid: string; visib
   const rang = new Map(cibles.map((c, n) => [c, n]));
   for (const c of [...cibles].sort((a, b) => b.i - a.i || rang.get(b)! - rang.get(a)!)) enfants.splice(c.i, 0, carteBalise(c.e.balise));
   const config = "[motion-config titles=1 progress=1" + (dessins && /^p-[a-f0-9]{24}$/.test(dessins.slug) && /^sm-[a-f0-9]{16}\.json$/.test(dessins.fichier) ? ` slug=${dessins.slug} scenes="${dessins.fichier}"` : "") + "]";
-  enfants.unshift(carte(encartMail(post.uuid), mailSeul(segmentMail(post.visibilite))), carteBalise(config), carteChargeur());
+  enfants.unshift(carte(encartMail(post.uuid), mailSeul(segmentMail(post.visibilite))), carteConfig(config), carteChargeur());
   return { poses: cibles.length, gratuits, perdus, config };
 }
 

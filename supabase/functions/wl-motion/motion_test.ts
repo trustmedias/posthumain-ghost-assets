@@ -1,5 +1,5 @@
 // Tests hors ligne de motion.ts : deno test supabase/functions/wl-motion/motion_test.ts
-import { annoter, appliquer, famille, carteBalise, cibleRiche, encartMail, estMotion, existants, lire, nbMots, nombres, normaliserPlan, paragraphes, retirer, sansNombre, segmentMail, verrou } from "./motion.ts";
+import { annoter, appliquer, famille, carteBalise, cibleRiche, encartMail, estMotion, existants, lire, nbMots, nombres, normaliserPlan, paragraphes, retirer, sansNombre, segmentMail, STYLE_TETE, verrou } from "./motion.ts";
 
 function assertEquals(a: unknown, b: unknown) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error("attendu : " + y + "\n obtenu  : " + x); }
 function assert(v: unknown, m = "condition fausse") { if (!v) throw new Error(m); }
@@ -287,4 +287,15 @@ Deno.test("deux effets de familles différentes sur un paragraphe : posés dans 
   // « Augmenter » : ce qui est déjà posé compte dans les familles et dans les plafonds
   const plus = normaliserPlan([{ p: 1, fx: "puces", items: ["Le blog", "La modération", "la planification"] }, { p: 0, fx: "compteur", values: ["1", "1100000"] }], paragraphes(lex).paras, { riche: true, deja: relu });
   assertEquals(plus.effets.map((e) => e.fx), ["compteur"]);
+});
+
+Deno.test("la configuration porte la règle qui rend au premier paragraphe sa marge (pas d'espace en plus sous l'en-tête)", () => {
+  const lex = { root: { children: [{ type: "paragraph", children: [{ type: "text", text: "Premier paragraphe assez long pour être une cible, avec quelques mots de plus pour la règle." }] }, { type: "paragraph", children: [{ type: "text", text: "Deuxième paragraphe assez long pour être une cible, avec quelques mots de plus pour la règle." }] }] } };
+  const { paras } = paragraphes(lex);
+  appliquer(lex, [{ p: 1, texte: paras[1].texte, zone: "gratuit", fx: "surligne", balise: "[motion surligne]" }], { uuid: "11111111-2222-3333-4444-555555555555", visibilite: "public" });
+  const k = (lex.root.children as { type: string; html?: string }[]);
+  const config = k.find((n) => /motion-config /.test(String(n.html || "")))!;
+  if (!String(config.html).startsWith(STYLE_TETE + '<div class="ph-motion" data-motion=')) throw new Error("règle absente de la configuration");
+  if (k.filter((n) => String(n.html || "").includes("<style>")).length !== 1) throw new Error("la règle doit être posée une seule fois");
+  if (!estMotion(config)) throw new Error("la configuration doit rester reconnue (retrait exact)");
 });
