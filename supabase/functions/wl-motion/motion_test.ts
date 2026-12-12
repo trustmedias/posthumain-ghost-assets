@@ -106,7 +106,8 @@ Deno.test("cartes : reconnues, apostrophes protégées, encart sans police entre
   const m = encartMail(POST.uuid);
   assert(m.includes('href="https://posthumain.com/p/' + POST.uuid + '/"') && m.includes("ARTICLE IMMERSIF") && m.includes("ouvrez-le dans votre navigateur&nbsp;→"));
   assert(!/font-family:[^;"]*['"]/.test(m.replace(/style="/g, "")), "pas de nom de police entre guillemets");
-  assert(!/<(div|p|span)\b/.test(m), "table seulement");
+  assert(!/<(p|span)\b/.test(m), "ni p ni span : le gabarit de Ghost les force à 16 px sur téléphone");
+  assert(/<td[^>]*>`?\s*<div style="[^"]*font-size:13px/.test(m) && /<a [^>]*><strong style="[^"]*font-size:13px/.test(m), "texte dans un div et lien dans un strong, à 13 px (td et a sont forcés à 16 px sur téléphone)");
   assertEquals([segmentMail("paid"), segmentMail("tiers"), segmentMail("public"), segmentMail("members")], ["status:free,status:-free", "status:free,status:-free", "status:free,status:-free", "status:free,status:-free"]);
   let erreur = ""; try { encartMail("x"); } catch (e) { erreur = String(e); } assert(erreur.includes("invalide"));
 });
