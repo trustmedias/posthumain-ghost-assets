@@ -381,7 +381,8 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   écart revenu à 40 px, comme un article normal. Toute nouvelle carte en tête d'article : rejouer cette mesure.
 - **Pas d'espace en plus sous les blocs animés** (12/12/2026, vu par Jonathan) : le contenu de l'article est une grille, les marges ne s'y
   fondent pas. La marge basse des figures (1,9 em) s'ajoutait aux 28 px du paragraphe suivant : 51 px dessous contre 23 au-dessus. Moteur
-  1.6.2 : marge basse à 0 (figures, scènes, cartes sous le paragraphe, carte verrouillée). Les deux articles faits à la main gardent leur
-  moteur (1.4.0) : la même règle est posée dans le style de leur carte de configuration.
+  1.6.2 : marge basse à 0 (figures, scènes, cartes sous le paragraphe, carte verrouillée). Les deux articles faits à la main (TMS, édito)
+  sont passés du moteur 1.4.0 au 1.6.2 le 12/12/2026 (chargeur changé, rien d'autre) après comparaison sur la page, 1280 et 390 px :
+  mêmes effets construits, même hauteur, aucune erreur. Un article ne profite d'une nouvelle version du moteur qu'en changeant son chargeur.
 - Déploiement de `wl-motion` : `index.ts`, `motion.ts`, `scenes.ts`, `equipe.ts` (copie identique), `verify_jwt` désactivé. Changer le moteur des
   prochains articles = `MOTEUR_COMMIT` dans `motion.ts` puis redéploiement. Tests : `deno test supabase/functions/wl-motion/motion_test.ts supabase/functions/wl-motion/scenes_test.ts`.
