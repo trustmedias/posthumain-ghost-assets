@@ -9,7 +9,8 @@
 // Corps JSON : { token, action, post_id? }. Rédacteur en chef vérifié ici (jeton du membre Ghost + table wl_equipe).
 //  - liste : état des articles animés (table wl_motion).
 //  - transformer { post_id } : répond tout de suite, puis en tâche de fond : l'IA lit l'article et propose où poser les effets
-//    (effets génériques du moteur seulement), le plan est contrôlé (motion.ts : aucun chiffre ni mot absent du paragraphe), l'article
+//    (effets de base et bibliothèque de scènes du moteur : figures, fonds, effets dans les mots), le plan est contrôlé (motion.ts :
+//    aucun chiffre, mot ni date absent du texte, jamais un chiffre payant dans la partie gratuite), l'article
 //    est relu dans Ghost juste avant l'écriture, puis seul le Lexical est envoyé (blocs existants intacts) avec le tag #motion.
 //    Brouillon, article programmé ou publié. Un article publié change donc tout de suite sur le site.
 //    Article à paywall : une carte verrouillée est posée avant le paywall (un chiffre de la partie payante annoncé SANS sa valeur).
@@ -18,12 +19,14 @@
 //    Le premier jet reste léger exprès : il coûte peu et suffit à certains articles.
 //  - retirer { post_id } : « Tout enlever ». Enlève tout ce que le Motion a posé (cartes reconnues une à une), le tag, et les
 //    fichiers de l'article dans le bucket « motion » : l'article redevient un article normal.
+//  - essai { post_id, deja? } (12/12/2026) : ce que le bouton proposerait, SANS rien écrire (ni Ghost ni wl_motion). Réponse directe,
+//    le temps que l'IA réponde. deja : les effets d'un premier essai, pour voir ce qu'« Augmenter » ajouterait.
 // Une mise en scène faite à la main (configuration avec pack=, comme l'édito du 11/12/2026) n'est jamais remplacée ni retirée d'ici.
 // Déploiement : index.ts, motion.ts, equipe.ts (copie identique à celle des autres fonctions), verify_jwt désactivé.
 // Tests hors ligne : deno test supabase/functions/wl-motion/motion_test.ts
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { type Membre, parEmail } from "./equipe.ts";
-import { annoter, appliquer, cibleRiche, type Effet, estMotion, existants, lire, message, MOTEUR_COMMIT, normaliserPlan, OUTIL, paragraphes, retirer, systeme, TAG, TAG_SLUG, verrou } from "./motion.ts";
+import { annoter, appliquer, cibleRiche, type Effet, estMotion, existants, lire, message, MOTEUR_COMMIT, normaliserPlan, OUTIL, paragraphes, PLAFONDS_RICHES, retirer, systeme, TAG, TAG_SLUG, verrou } from "./motion.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -101,7 +104,7 @@ async function proposer(titre: string, fil: string, aImage: boolean, riche?: { c
   if (!env("ANTHROPIC_API_KEY")) throw new Error("clé Anthropic absente");
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(125000),
     headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELE, max_tokens: riche ? 14000 : 9000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: systeme(riche), tools: [OUTIL], tool_choice: { type: "auto" },
+    body: JSON.stringify({ model: MODELE, max_tokens: riche ? 16000 : 10000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: systeme(riche), tools: [OUTIL], tool_choice: { type: "auto" },
       messages: [{ role: "user", content: message(titre, fil, aImage) }] }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("Claude " + r.status + " " + String(j?.error?.message || "").slice(0, 160));
@@ -182,6 +185,32 @@ Deno.serve(async (req) => {
       return out({ ok: true, articles });
     }
     const post_id = String(b.post_id || "");
+    if (b.action === "essai") {
+      // Essai sans écriture (12/12/2026) : ce que le bouton proposerait pour cet article, sans toucher à Ghost ni à wl_motion. Sert à
+      // juger la mise en scène sur un article réel, y compris un article animé à la main (ses balises sont ignorées, rien n'est écrit).
+      // deja (facultatif) : les effets rendus par un premier essai, pour voir ce qu'« Augmenter » y ajouterait.
+      const post = await lirePost(post_id), lex = lire(post.lexical);
+      retirer(lex);
+      const { paras, fil } = paragraphes(lex);
+      if (paras.length < 5) return out({ ok: false, why: "article trop court pour une mise en scène (5 paragraphes au moins)" });
+      // deno-lint-ignore no-explicit-any
+      const deja: Effet[] = (Array.isArray(b.deja) ? b.deja : []).filter((e: any) => e && Number.isInteger(e.p) && paras[e.p] && String(e.fx || "") in PLAFONDS_RICHES && typeof e.balise === "string" && e.balise.length < 900)
+        // deno-lint-ignore no-explicit-any
+        .slice(0, 80).map((e: any) => ({ p: e.p, texte: paras[e.p].texte, zone: paras[e.p].zone, fx: String(e.fx), balise: String(e.balise) }));
+      const riche = deja.length > 0, cible = cibleRiche(paras);
+      const ia = await proposer(String(post.title || ""), riche ? annoter(fil, deja) : fil, !!post.feature_image, riche ? { cible, deja: deja.length } : undefined);
+      let cout = 0;
+      if (ia.usage) {
+        const tin = Number(ia.usage.input_tokens || 0), tout = Number(ia.usage.output_tokens || 0);
+        cout = Math.round(((tin * TARIF.in + tout * TARIF.out) / 1e6) * 0.92 * 1e5) / 1e5;
+        try { await db.from("wl_couts").insert({ membre: qui.id, usage: "motion", modele: ia.modele, tokens_in: tin, tokens_out: tout, cout_eur: cout }); } catch (_) { /* comptage facultatif */ }
+      }
+      const plan = normaliserPlan(ia.effets, paras, { image: String(post.feature_image || ""), riche, deja });
+      const cadenas = verrou([...deja, ...plan.effets], paras, ia.verrou);
+      return out({ ok: true, essai: true, niveau: riche ? "riche" : "leger", paragraphes: paras.length, cible, cout_eur: cout, proposes: ia.effets.length,
+        effets: plan.effets.map((e) => ({ p: e.p, fx: e.fx, zone: e.zone, balise: e.balise, debut: e.texte.slice(0, 48) })), refus: plan.refus,
+        verrou: cadenas ? { p: cadenas.p, balise: cadenas.balise } : null });
+    }
     if (b.action === "transformer") {
       const post = await lirePost(post_id);
       if (post.email_only || !["draft", "scheduled", "published"].includes(String(post.status))) return out({ ok: false, why: "cet article ne peut pas être animé (mail seul ou déjà envoyé)" });

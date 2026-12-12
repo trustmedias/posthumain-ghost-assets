@@ -64,6 +64,53 @@ La ligne se règle par balise avec `at=` (0 = haut de l'écran, 1 = bas) :
 
 `img=` : nom de fichier du pack (bucket) ou adresse complète.
 
+## Bibliothèque de scènes (1.5.0, 12/12/2026)
+
+Les scènes écrites à la main pour l'édito du 11/12/2026 et pour « Comment j'ai créé Trust My Science » sont dans le moteur,
+**généralisées** : plus rien de propre à un article, tout ce qui est montré vient de la balise. Elles servent aussi bien à la main
+que par le bouton du Writinglab (`wl-motion`, qui contrôle chaque chiffre, mot et date contre le texte de l'article).
+Listes : valeurs séparées par `|`. `tone=alert` : en rouge. Un pack d'article peut redéfinir une scène du même nom.
+
+**Figures** (bloc posé sous le paragraphe, à hauteur libre, inséré seulement sous l'écran du lecteur ; animé par le défilement) :
+
+| Balise | Ce qu'elle montre | Options |
+|---|---|---|
+| `compteur` | un nombre qui court de palier en palier, un fil qui se remplit, des repères | `values="1\|50000\|1100000"` (2 à 6) `labels="2016\|2017\|2020"` `title=` `unit=` `tone=alert` |
+| `barres` | une série de valeurs à l'échelle, une ligne par valeur | `labels="…"` `values="…"` (2 à 7) `title=` `unit=` `tone=alert` |
+| `grille` | « on » cases sur « of » qui se remplissent, et un nombre qui compte | `on=18 of=24` (of ≤ 100) `label="jusqu’à {n} h sur 24"` `title=` `tone=alert\|brume` `cells="L\|M\|M"` `cols=` |
+| `puces` | les éléments d'une énumération qui s'allument un à un | `items="a\|b\|c"` `mark="· moi"` `label="{n} postes"` `title=` `tone=alert` |
+| `balance` | deux options pesées, le fléau penche vers l'une | `a=` `b=` `win=a\|b` `title=` `tone=alert` |
+| `frise` | des dates et ce qui s'y passe, un fil qui descend | `dates="…"` `events="…"` (3 à 8) `title=` |
+
+`{n}` dans `label` : la place du nombre animé. Jusqu'à 24 cases, la grille montre de grandes cases pleines ; au-delà, de petites cases
+en pointillé qui tombent.
+
+**Fonds** (derrière le texte, un seul visible à la fois ; `span=2` pour couvrir deux paragraphes) :
+
+| Balise | Fond | Options |
+|---|---|---|
+| `etoiles` | ciel étoilé, une constellation s'y trace | `constellation=0` |
+| `brume` | halos gris qui dérivent | |
+| `courbe` | courbe de cours qui se trace | `dir=down` (dégringole, vert puis rouge) ou `dir=up` |
+| `filigrane` | un mot géant, très discret, derrière son paragraphe | `text="MOT"` |
+
+**Dans les mots** (aucune hauteur ajoutée ni retirée ; `words="…"` : recopié d'un seul morceau de texte, sinon le gras du paragraphe) :
+
+| Balise | Effet | Options |
+|---|---|---|
+| `surligne` | un trait de feutre vert se tire sous la formule | `words="a\|b"` |
+| `effondre` | les lettres de la formule se décrochent et pendent, en rouge | `words=` |
+| `onde` | un mot change de couleur et lance deux ondes | `words="mot"` `tone=ok` (vert) |
+| `dissolution` | le paragraphe part en poussière, lettre par lettre, en quittant l'écran | `avec=focus` |
+| `net` | le paragraphe sort du flou en arrivant sous les yeux | |
+| `filets` | deux traits se tendent autour d'une citation | |
+| `cadre` | un cadre se trace autour du dernier paragraphe, des mots s'y soulignent (alias `final`) | `words="a\|b"` |
+| `focus` | tout s'estompe autour du paragraphe (version réglée sur l'édito : départ à 40 % de l'écran, la suite se rallume seule) | |
+
+Essais du 12/12/2026 (article Trust My Science rejoué avec les seules scènes de la bibliothèque, 390 et 1440 px, mode clair
+compris) : 55 scènes construites, aucune erreur, hauteurs des paragraphes identiques avant, pendant et après le défilement,
+CLS 0,001. Toute nouvelle scène : couleurs `var(--a)` / `var(--r)`, pas de couleur de fond, `transform` / `opacity` seulement.
+
 ## Scène sur mesure (pack)
 
 `motion/articles/<slug>/scenes.js` :

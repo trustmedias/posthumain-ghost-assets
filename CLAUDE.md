@@ -303,6 +303,19 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   chiffre ou mot absent du paragraphe ; seul le Lexical est écrit (blocs existants intacts), avec le tag. Table `wl_motion`
   (`lexical_avant` = l'article sans Motion). « Retirer » enlève exactement ce qui a été posé. Un article publié change tout de suite.
   Une mise en scène faite à la main (`[motion-config … pack=…]`, colonne `sur_mesure`) ne se remplace ni ne se retire depuis le lab.
+- **Bibliothèque de scènes** (12/12/2026, Jonathan : « si le bouton est trop loin de ce qu'on a fait à la main, je ne l'utiliserai
+  jamais ; généralise d'abord le code avant de le mettre dans la bibliothèque »). Les scènes des deux articles animés à la main sont dans
+  le moteur 1.5.0, généralisées (tout vient de la balise, liste dans `motion/README.md`) : figures `compteur`, `barres`, `grille`,
+  `puces`, `balance`, `frise` ; fonds `etoiles`, `brume`, `courbe`, `filigrane` ; dans les mots `surligne`, `effondre`, `onde`,
+  `dissolution`, `net`, `filets`, `cadre`, et le `focus` réglé sur l'édito. Le bouton les propose toutes (`OUTIL`, `systeme`).
+  Contrôle (`normaliserPlan`) : un nombre, une date ou un mot montré est TOUJOURS recopié du texte. Du paragraphe visé pour les cartes
+  et les effets dans les mots ; du passage (`portee` : la section, tableau et liste compris) pour compteur, barres, grille, balance ; de
+  la zone (`large`) pour la frise. Un paragraphe gratuit ne voit jamais le texte payant. Une formule (`words`) doit tenir dans un seul
+  morceau de texte (pas à cheval sur un gras ou un lien), sinon le moteur ne la retrouverait pas. Un paragraphe porte au plus deux
+  effets, de familles différentes (mots / figure ou carte / fond). Les citations sont des cibles (`words`, `filets`).
+  Ajouter une scène : dans `motion.js` (LIB), le README, puis `PLAFONDS`, `OUTIL`, `systeme` et le contrôle dans `motion.ts`, avec son test.
+- **Essai sans écriture** : action `essai { post_id, deja? }` de `wl-motion` (rédacteur en chef) : le plan que le bouton proposerait,
+  sans toucher à Ghost ni à `wl_motion` (coût d'un appel à l'IA). Marche aussi sur un article animé à la main.
 - **Deux temps** (11/12/2026, Jonathan : un premier jet doit rester léger et peu coûteux, certains articles n'ont besoin que de ça) :
   1. « ✨ Générer un aperçu Motion » = action `transformer`, niveau `leger` (une douzaine d'effets) ; 2. « ➕ Augmenter les effets » =
   action `augmenter`, niveau `riche` : les effets déjà posés sont relus DANS l'article (`existants`) et gardés, l'IA en ajoute jusqu'à

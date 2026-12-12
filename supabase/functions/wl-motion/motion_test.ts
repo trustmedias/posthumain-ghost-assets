@@ -1,5 +1,5 @@
 // Tests hors ligne de motion.ts : deno test supabase/functions/wl-motion/motion_test.ts
-import { annoter, appliquer, carteBalise, cibleRiche, encartMail, estMotion, existants, lire, nbMots, nombres, normaliserPlan, paragraphes, retirer, sansNombre, segmentMail, verrou } from "./motion.ts";
+import { annoter, appliquer, famille, carteBalise, cibleRiche, encartMail, estMotion, existants, lire, nbMots, nombres, normaliserPlan, paragraphes, retirer, sansNombre, segmentMail, verrou } from "./motion.ts";
 
 function assertEquals(a: unknown, b: unknown) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error("attendu : " + y + "\n obtenu  : " + x); }
 function assert(v: unknown, m = "condition fausse") { if (!v) throw new Error(m); }
@@ -154,8 +154,9 @@ Deno.test("augmenter : les effets déjà posés sont relus dans l'article, gard�
   assertEquals(deja.map((e) => [e.p, e.fx, e.zone]), [[0, "card", "gratuit"], [4, "focus", "payant"]]);
   assertEquals(deja[0].carte, { unit: "%", title: "Freelances", label: "de revenus l'année suivante" });
   assert(annoter(fil, deja).includes("[0] (déjà animé : card) Sur Upwork") && annoter(fil, deja).includes("[4] (déjà animé : focus)"));
-  // l'IA propose : un paragraphe déjà pris et un second focus sont refusés, le reste s'ajoute (fade autorisé en riche seulement)
-  const ajout = normaliserPlan([{ p: 0, fx: "evaporate" }, { p: 3, fx: "focus" }, { p: 1, fx: "strike", words: ["Écrire", "coder"] }, { p: 2, fx: "fade" }], paras2, { riche: true, deja });
+  // l'IA propose : une seconde figure sur un paragraphe qui en porte une et un second focus sont refusés, le reste s'ajoute (fade
+  // autorisé en riche seulement)
+  const ajout = normaliserPlan([{ p: 0, fx: "card", kind: "stat", value: "5", unit: "%", label: "doublon" }, { p: 3, fx: "focus" }, { p: 1, fx: "strike", words: ["Écrire", "coder"] }, { p: 2, fx: "fade" }], paras2, { riche: true, deja });
   assertEquals(ajout.effets.map((e) => [e.p, e.fx]), [[1, "strike"], [2, "fade"]]);
   assertEquals(normaliserPlan([{ p: 2, fx: "fade" }], paras2).effets.length, 0);
   // écriture : tout est reposé une seule fois, anciens et nouveaux
@@ -165,9 +166,125 @@ Deno.test("augmenter : les effets déjà posés sont relus dans l'article, gard�
 });
 
 Deno.test("niveau riche : la cible suit la longueur (référence : 48 effets pour 4 500 mots)", () => {
-  const para = (n: number) => ({ i: 0, texte: Array(n).fill("mot").join(" "), zone: "gratuit" as const });
+  const para = (n: number) => ({ i: 0, texte: Array(n).fill("mot").join(" "), zone: "gratuit" as const, type: "p" as const, morceaux: [], gras: [], portee: "", large: "" });
   assertEquals(nbMots([para(50), para(45)]), 95);
   assertEquals(cibleRiche(Array(90).fill(para(50))), 47);   // 4 500 mots
   assertEquals(cibleRiche(Array(10).fill(para(50))), 14);   // article court : plancher
   assertEquals(cibleRiche(Array(200).fill(para(60))), 60);  // plafond
+});
+
+// ---------- Bibliothèque de scènes (12/12/2026) ----------
+const gras = (avant: string, fort: string, apres: string) => ({ type: "paragraph", children: [{ type: "text", text: avant, format: 0 }, { type: "text", text: fort, format: 1 }, { type: "text", text: apres, format: 0 }] });
+const cit = (t: string) => ({ type: "extended-quote", children: [{ type: "text", text: t }] });
+// deno-lint-ignore no-explicit-any
+const recit = (): any => ({ root: { children: [
+  p("En 2016, la page démarre avec 1 abonné, moi, puis les lecteurs arrivent par milliers et le compteur ne s'arrête plus de tourner." + LONG),
+  { type: "html", version: 1, html: "<table><tr><th>Année</th><th>Abonnés</th></tr><tr><td>2016</td><td>50&nbsp;000</td></tr><tr><td>2017</td><td>300 000</td></tr><tr><td>2020</td><td>1 100 000</td></tr></table>" },
+  gras("Le blog, c'était moi. Le développement du site, c'était moi. La modération, la planification, la correction des articles… ", "J'étais tout seul", " aux manettes, avec des journées de 15 à 18 heures." + LONG),
+  cit("À l'extérieur, on voyait le succès. À l'intérieur, je me transformais en zombie accro à la caféine."),
+  h2("Résister ou lâcher ?"),
+  p("Certains amis me conseillaient de vendre. Pendant des mois, j'ai hésité, puis le trafic s'effondrait d'un coup à chaque mise à jour." + LONG),
+  p("En mars 2020, je tombe malade ; en 2023, l'IA générative déferle ; en avril 2025, je cède le média après neuf ans." + LONG),
+  { type: "paywall", version: 1 },
+  p("La suite est réservée : le site a été vendu 42 000 euros, une somme que personne n'avait devinée à l'époque." + LONG),
+  p("Ensemble, on n'a pas fini de secouer la fourmilière, même si je bosserai encore en caleçon." + LONG),
+] } });
+
+Deno.test("paragraphes : citations visables, tableau montré à l'IA, passage et zone sans fuite du payant", () => {
+  const { paras, fil } = paragraphes(recit());
+  assertEquals(paras.map((x) => x.type).join(""), "ppqpppp");
+  assert(fil.includes("[2] (citation) À l'extérieur") && fil.includes("(tableau ou encart, non modifiable) Année | Abonnés ; 2016 | 50 000 ; 2017 | 300 000"));
+  assert(paras[0].portee.includes("1 100 000") && !paras[3].portee.includes("1 100 000"), "le passage s'arrête à l'intertitre");
+  assert(paras[3].portee.startsWith("Résister ou lâcher"));
+  assert(!paras[4].large.includes("42 000") && paras[5].large.includes("42 000") && paras[5].large.includes("1 100 000"), "la zone gratuite ne voit pas le payant");
+  assertEquals(paras[1].gras, ["J'étais tout seul"]);
+});
+
+Deno.test("compteur et barres : valeurs du passage seulement, repères abandonnés s'ils ne collent pas", () => {
+  const { paras } = paragraphes(recit());
+  const r = normaliserPlan([
+    { p: 0, fx: "compteur", values: ["1", "50 000", "300000", "1 100 000"], labels: ["2016", "2016", "2017", "2020"], title: "Abonnés" },
+    { p: 1, fx: "compteur", values: ["1", "2 000 000"], title: "inventé" },
+    { p: 1, fx: "barres", labels: ["2016", "2017", "2020"], values: ["50000", "300000", "1100000"], title: "Abonnés", tone: "alert" },
+    { p: 3, fx: "barres", labels: ["a", "b"], values: ["50000", "300000"] },
+  ], paras, { riche: true });
+  assertEquals(r.effets.map((e) => e.balise), [
+    '[motion compteur values="1|50000|300000|1100000" labels="2016|2016|2017|2020" title="Abonnés"]',
+    '[motion barres labels="2016|2017|2020" values="50000|300000|1100000" tone=alert title="Abonnés"]',
+  ]);
+  assertEquals(r.refus.length, 2);
+  // repères en nombre différent des paliers, ou portant un nombre absent : la figure reste, sans repères
+  const s = normaliserPlan([{ p: 0, fx: "compteur", values: ["1", "1100000"], labels: ["2016", "2031"] }], paras);
+  assertEquals(s.effets[0].balise, '[motion compteur values="1|1100000"]');
+  // un chiffre de la partie payante ne peut pas nourrir une figure de la partie gratuite
+  assertEquals(normaliserPlan([{ p: 4, fx: "compteur", values: ["2020", "42000"] }], paras).effets.length, 0);
+  assertEquals(normaliserPlan([{ p: 5, fx: "compteur", values: ["0", "42000"] }, { p: 6, fx: "compteur", values: ["2016", "42000"] }], paras).refus.length, 2);
+});
+
+Deno.test("grille, puces, balance, frise : tout vient du texte", () => {
+  const { paras } = paragraphes(recit());
+  const r = normaliserPlan([
+    { p: 1, fx: "grille", on: 18, of: 24, title: "Une journée", label: "jusqu'à {n} h de travail sur 24", tone: "alert" },
+    { p: 3, fx: "balance", a: "Résister", b: "lâcher", win: "b", title: "Le dilemme" },
+    { p: 4, fx: "frise", dates: ["2016", "mars 2020", "2023", "avril 2025"], events: ["Création", "Maladie", "Raz-de-marée IA", "Cession après neuf ans"], title: "Neuf ans" },
+  ], paras);
+  assertEquals(r.effets.map((e) => e.balise), [
+    '[motion grille on=18 of=24 tone=alert title="Une journée" label="jusqu\'à {n} h de travail sur 24"]',
+    '[motion balance a="Résister" b="lâcher" title="Le dilemme"]',
+    '[motion frise dates="2016|mars 2020|2023|avril 2025" events="Création|Maladie|Raz-de-marée IA|Cession après neuf ans" title="Neuf ans"]',
+  ]);
+  const puces = normaliserPlan([{ p: 1, fx: "puces", items: ["Le blog", "Le développement du site", "La modération", "la planification", "le marketing"], mark: "· moi", label: "{n} postes, 1 personne", title: "Qui s'en occupe ?" }], paras);
+  assertEquals(puces.effets[0].balise, '[motion puces items="Le blog|Le développement du site|La modération|la planification" mark="· moi" title="Qui s\'en occupe ?"]');
+  const refus = normaliserPlan([
+    { p: 1, fx: "grille", on: 19, of: 24, label: "{n} h" },                                   // 19 n'est pas dans le passage
+    { p: 1, fx: "grille", on: 18, of: 30, label: "{n} h" },                                   // 30 ni naturel ni dans le passage
+    { p: 3, fx: "balance", a: "Résister", b: "Démissionner" },                                // option absente du passage
+    { p: 4, fx: "frise", dates: ["2016", "2019", "2023"], events: ["a", "b", "c"] },          // 2019 absent de la partie gratuite
+    { p: 4, fx: "frise", dates: ["2016", "2023", "avril 2025"], events: ["Création", "IA", "Vendu 42 000 euros"] }, // chiffre payant
+    { p: 1, fx: "puces", items: ["Le blog", "le marketing", "la vente"] },                    // moins de 3 éléments du paragraphe
+  ], paras);
+  assertEquals([refus.effets.length, refus.refus.length], [0, 6]);
+});
+
+Deno.test("effets dans les mots : formule d'un seul morceau ou gras, citations, dernier paragraphe, fonds espacés", () => {
+  const { paras } = paragraphes(recit());
+  const r = normaliserPlan([
+    { p: 1, fx: "surligne", words: ["aux manettes, avec des journées"] },
+    { p: 1, fx: "effondre", words: ["tout seul aux manettes"] },                 // à cheval sur le gras, mais le paragraphe a du gras : refusé (famille déjà prise)
+    { p: 2, fx: "filets" }, { p: 3, fx: "filets" },
+    { p: 3, fx: "effondre", words: ["le trafic s'effondrait d'un coup"] },
+    { p: 4, fx: "cadre" }, { p: 6, fx: "cadre", words: ["en caleçon", "absent"] },
+    { p: 0, fx: "etoiles" }, { p: 1, fx: "brume" }, { p: 3, fx: "courbe", dir: "down" }, { p: 6, fx: "filigrane", text: "fourmilière" }, { p: 5, fx: "filigrane", text: "licorne" },
+  ], paras, { riche: true });
+  assertEquals(r.effets.map((e) => e.balise), [
+    "[motion etoiles span=2]",
+    '[motion surligne words="aux manettes, avec des journées"]',
+    "[motion filets]",
+    '[motion effondre words="le trafic s\'effondrait d\'un coup"]', "[motion courbe span=2]",
+    '[motion cadre words="en caleçon"]', '[motion filigrane text="FOURMILIÈRE"]',
+  ]);
+  assertEquals(r.refus.length, 5);
+  // sans formule valable : le gras du paragraphe s'il y en a, sinon rien
+  assertEquals(normaliserPlan([{ p: 1, fx: "surligne", words: ["phrase inventée"] }, { p: 0, fx: "surligne" }], paras).effets.map((e) => e.balise), ["[motion surligne]"]);
+  assertEquals(famille("grille") + famille("brume") + famille("onde") + famille("lock"), "figurefondtexteverrou");
+});
+
+Deno.test("deux effets de familles différentes sur un paragraphe : posés dans l'ordre, relus tels quels", () => {
+  const lex = recit(), { paras } = paragraphes(lex);
+  const { effets, refus } = normaliserPlan([
+    { p: 1, fx: "surligne" }, { p: 1, fx: "grille", on: 18, of: 24, label: "{n} h sur 24" }, { p: 1, fx: "net" },
+    { p: 2, fx: "words" }, { p: 5, fx: "card", kind: "stat", value: "42 000", unit: "€", label: "prix de vente" },
+  ], paras);
+  assertEquals([effets.length, refus.length], [4, 1]);
+  const r = appliquer(lex, effets, POST);
+  assertEquals(r, { poses: 4, gratuits: 3, perdus: 0 });
+  const k = lex.root.children, i = k.findIndex((n: { html?: string }) => /motion surligne/.test(String(n.html || "")));
+  assert(/motion grille/.test(k[i + 1].html) && k[i + 2].type === "paragraph", "les deux balises précèdent leur paragraphe, dans l'ordre du plan");
+  assert(/motion words/.test(k[i + 3].html) && k[i + 4].type === "extended-quote", "la citation reçoit sa balise");
+  const relu = existants(lex, paragraphes(lex).paras);
+  assertEquals(relu.map((e) => [e.p, e.fx]), [[1, "surligne"], [1, "grille"], [2, "words"], [5, "card"]]);
+  assert(annoter("[1] texte", relu).includes("(déjà animé : surligne + grille)"));
+  // « Augmenter » : ce qui est déjà posé compte dans les familles et dans les plafonds
+  const plus = normaliserPlan([{ p: 1, fx: "puces", items: ["Le blog", "La modération", "la planification"] }, { p: 0, fx: "compteur", values: ["1", "1100000"] }], paragraphes(lex).paras, { riche: true, deja: relu });
+  assertEquals(plus.effets.map((e) => e.fx), ["compteur"]);
 });

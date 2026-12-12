@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.4.0', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.5.0', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -162,7 +162,125 @@
     '.phm-pw.phm-dim.phm-focus>*{opacity:1!important;transform:none!important}',
     '.phm-pw #phm-stage>*{opacity:0!important;transition:opacity .4s ease!important}',
     '.phm-pw .phm-over{background-color:transparent!important;box-shadow:none!important}',
-    '.phm-fail .phm-w,.phm-fail .phm-fade,.phm-fail .phm-card,.phm-fail>*{opacity:1!important;filter:none!important;transform:none!important}'
+    '.phm-fail .phm-w,.phm-fail .phm-fade,.phm-fail .phm-card,.phm-fail>*{opacity:1!important;filter:none!important;transform:none!important}',
+    // ----- bibliothèque de scènes (1.5.0) : figures en flux, sans couleur de fond (le mode clair du site les efface) -----
+    '.phl .phm-cap{margin:0 0 10px}',
+    '.phl-n{font-size:clamp(34px,9.5vw,58px);font-weight:700;line-height:1;color:var(--a);white-space:nowrap;margin:0 0 14px}',
+    '.phl-rail{position:relative;height:6px;margin:0 0 8px}',
+    '.phl-rail:before{content:"";position:absolute;left:0;right:0;top:2px;border-top:2px solid currentColor;opacity:.22}',
+    '.phl-rail i{position:absolute;left:0;right:0;top:0;border-top:6px solid var(--a);border-radius:3px;transform-origin:0 50%;transform:scaleX(0);will-change:transform}',
+    '.phl-ja{position:relative;height:17px}',
+    '.phl-ja span{position:absolute;top:0;white-space:nowrap;opacity:.4;transition:opacity .3s ease}.phl-ja span.on{opacity:1}',
+    '.phl-rw{display:flex;align-items:center;gap:8px;min-height:20px;margin:0 0 6px;--k:0}',
+    '.phl-rw:last-child{margin-bottom:0}',
+    '.phl-rw .l{flex:0 0 var(--lw,78px);opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.phl-rw .t{flex:1 1 40px;position:relative;height:10px}',
+    '.phl-rw .t i{position:absolute;left:0;top:0;bottom:0;box-sizing:border-box;border:1.5px solid var(--a);box-shadow:inset 0 0 0 9px var(--a);border-radius:2px;transform-origin:0 50%;transform:scaleX(var(--k));will-change:transform}',
+    '.phl-rw .v{flex:0 0 var(--vw,74px);text-align:right;font-weight:700;white-space:nowrap;opacity:calc(.25 + var(--k)*.75)}',
+    '.phl-pile .phl-rw{flex-wrap:wrap;row-gap:3px;margin-bottom:10px}.phl-pile .phl-rw .l{flex:0 0 100%;white-space:normal}',
+    '.phl-gr{display:grid;gap:4px;margin:0 0 10px}',
+    '.phl-gr i{box-sizing:border-box;height:30px;border:1.5px solid currentColor;border-radius:2px;opacity:.28;font-style:normal;text-align:center;line-height:27px;overflow:hidden;transition:opacity .25s ease,box-shadow .25s ease,border-color .25s ease}',
+    '.phl-gr i.on{opacity:1;border-color:var(--a);box-shadow:inset 0 0 0 16px var(--a)}',
+    '.phl-al .phl-gr i.on{border-color:var(--r);box-shadow:inset 0 0 0 16px var(--r)}',
+    '.phl-bru .phl-gr i{opacity:1}',
+    '.phl-bru .phl-gr i.on{opacity:.42;border-style:dashed;border-color:currentColor;box-shadow:inset 0 0 0 16px rgba(160,166,172,.3)}',
+    '.phl-gr.pt{gap:6px 2%}',
+    '.phl-gr.pt i{height:15px;border-style:dashed;border-color:var(--a);opacity:0;transform:scale(.4);transition:opacity .2s ease,transform .3s cubic-bezier(.2,1.4,.4,1)}',
+    '.phl-gr.pt i.on{opacity:1;transform:none;box-shadow:none}',
+    '.phl-al .phl-gr.pt i,.phl-al .phl-gr.pt i.on{border-color:var(--r);box-shadow:none}',
+    '.phl-pd{line-height:1.45}.phl-pd b{font-size:15px;color:var(--a)}',
+    '.phl-al .phl-n,.phl-al .phl-pd b,.phl-bru .phl-pd b{color:var(--r)}',
+    '.phl-al .phl-rail i{border-top-color:var(--r)}',
+    '.phl-al .phl-rw .t i{border-color:var(--r);box-shadow:inset 0 0 0 9px var(--r)}',
+    '.phl-ch{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}',
+    '.phl-ch span{box-sizing:border-box;max-width:100%;border:1.5px solid currentColor;border-radius:3px;padding:4px 8px;opacity:.38;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s ease,border-color .3s ease}',
+    '.phl-ch span i{font-style:normal;opacity:0;color:var(--a);transition:opacity .3s ease}',
+    '.phl-ch span.on{opacity:1;border-color:var(--a)}.phl-ch span.on i{opacity:1}',
+    '.phl-al .phl-ch span.on{border-color:var(--r)}.phl-al .phl-ch span i{color:var(--r)}',
+    '.phl-bal{position:relative;height:100px}',
+    '.phl-pv{position:absolute;left:50%;top:12px;height:74px;border-left:2px solid currentColor;opacity:.3}',
+    '.phl-pv:after{content:"";position:absolute;left:-22px;width:42px;bottom:0;border-top:2px solid currentColor}',
+    '.phl-be{position:absolute;left:12%;right:12%;top:12px;border-top:2px solid currentColor;transform-origin:50% 0;transform:rotate(var(--t,0deg));will-change:transform}',
+    '.phl-be span{position:absolute;top:12px;max-width:48%;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:rotate(calc(var(--t,0deg)*-1));transition:color .4s ease}',
+    '.phl-be .a{left:0;transform-origin:0 0}.phl-be .b{right:0;transform-origin:100% 0}',
+    '.phl-be.ka .a,.phl-be.kb .b{color:var(--a)}.phl-al .phl-be.ka .a,.phl-al .phl-be.kb .b{color:var(--r)}',
+    '.phl-fr{position:relative}',
+    '.phl-fr:before{content:"";position:absolute;left:5px;top:6px;bottom:6px;border-left:2px solid currentColor;opacity:.22}',
+    '.phl-rf{position:absolute;left:5px;top:6px;bottom:6px;border-left:2px solid var(--a);transform-origin:50% 0;transform:scaleY(0);will-change:transform}',
+    '.phl-ev{position:relative;display:flex;gap:10px;padding:0 0 13px 26px;line-height:1.35;opacity:.35;transition:opacity .35s ease,color .35s ease}',
+    '.phl-ev:last-child{padding-bottom:0}',
+    '.phl-ev>i{position:absolute;left:0;top:2px;width:8px;height:8px;border:2px solid currentColor;border-radius:50%;transition:border-color .35s ease,box-shadow .35s ease}',
+    '.phl-ev>b{flex:0 0 var(--dw,92px);white-space:nowrap}',
+    '.phl-ev.on{opacity:1}.phl-ev.on>i{border-color:var(--a);box-shadow:inset 0 0 0 5px var(--a)}.phl-ev.fin.on{color:var(--a)}',
+    // mode clair : le site force tout texte en noir ; les couleurs qui portent le sens sont redonnées ici
+    'html.white-mode body .phl-n,html.white-mode body .phl-pd b,html.white-mode body .phl-ch span.on i,html.white-mode body .phl-ev.fin.on,html.white-mode body .phl-ev.fin.on *,html.white-mode body .phl-be.ka .a,html.white-mode body .phl-be.kb .b{color:#00843d!important}',
+    'html.white-mode body .phl-al .phl-n,html.white-mode body .phl-al .phl-pd b,html.white-mode body .phl-bru .phl-pd b,html.white-mode body .phl-al .phl-ch span.on i,html.white-mode body .phl-al .phl-be.ka .a,html.white-mode body .phl-al .phl-be.kb .b{color:#d92626!important}',
+    // fonds
+    '.phl-st{left:0;top:0;width:100%;height:100%;--o:.9}',
+    '.phl-st i{position:absolute;width:0;height:0;border:1px solid currentColor;border-radius:50%}',
+    '.phl-st i.g{border-width:1.5px;border-color:var(--a)}',
+    '.phl-st svg{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;overflow:visible}',
+    '.phl-st .cn{fill:none;stroke:var(--a);stroke-width:1.2px;stroke-linejoin:round;opacity:.5}',
+    '.phl-fog{left:0;top:0;width:100%;height:100%;--o:1}',
+    '.phl-fog i{position:absolute;width:1px;height:1px;border-radius:50%;box-shadow:0 0 110px 80px rgba(190,196,202,.1);will-change:transform}',
+    'html.white-mode .phl-fog i{box-shadow:0 0 110px 80px rgba(90,96,102,.12)}',
+    '.phl-wm span{position:absolute;left:50%;top:0;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;font-size:clamp(30px,9.4vw,150px);line-height:1;opacity:.075;will-change:transform,letter-spacing}',
+    '@media (max-width:700px){.phl-wm span{opacity:.055}}',
+    '#phm-stage>svg{max-width:none}',
+    // onde : deux ondes partent du mot, qui change de couleur. Rien ne bouge dans le texte.
+    '.phl-on{position:relative;transition:color .3s ease}.phl-on.go{color:var(--r)}.phl-on.ok.go{color:var(--a)}',
+    'html.white-mode body .phl-on.go{color:#d92626!important}html.white-mode body .phl-on.ok.go{color:#00843d!important}',
+    '.phl-on>i{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-7px 0 0 -7px;border:2px solid var(--r);border-radius:50%;opacity:0;pointer-events:none}',
+    '.phl-on.ok>i{border-color:var(--a)}',
+    'html.white-mode body .phl-on>i{background-color:transparent!important}',
+    '.phl-on.go>i{animation:phlon 1s ease-out 1}.phl-on.go>i+i{animation-delay:.22s}',
+    '@keyframes phlon{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(15)}}',
+    '@media (prefers-reduced-motion:reduce){.phl-on.go>i{animation:none}}',
+    // filets : deux traits se tendent au-dessus et au-dessous d'une citation
+    '.phl-rg{position:relative}',
+    '.phl-rg>.co{position:absolute;left:-18px;right:-18px;top:-12px;bottom:-12px;pointer-events:none}',
+    '@media (max-width:700px){.phl-rg>.co{left:-11px;right:-11px}}',
+    '.phl-rg>.co i{position:absolute;left:0;right:0;border-top:2px solid var(--a);transform:scaleX(var(--k,0));will-change:transform}',
+    '.phl-rg>.co i:nth-child(1){top:0;transform-origin:0 50%}.phl-rg>.co i:nth-child(2){top:6px;transform-origin:0 50%;opacity:.45}',
+    '.phl-rg>.co i:nth-child(3){bottom:6px;transform-origin:100% 50%;opacity:.45}.phl-rg>.co i:nth-child(4){bottom:0;transform-origin:100% 50%}',
+    'html.white-mode body .phl-rg>.co,html.white-mode body .phl-rg>.co i{background-color:transparent!important}',
+    // net : le texte sort du flou en arrivant à hauteur des yeux
+    '.phl-nt{will-change:filter}',
+    '.phm-fail .phl-nt{filter:none!important}',
+    // mise en avant (focus) : ce qui suit le paragraphe mis en avant se rallume seul
+    '.phm-dim.phm-focus>.phm-fs.phm-fs{opacity:1}',
+    // cadre du dernier paragraphe, et effets dans les mots (dissolution, effondre, surligne)
+    '.phm-fin{position:relative}',
+    '.phm-fin .fr{position:absolute;left:-18px;top:-14px;width:calc(100% + 36px);max-width:none;height:calc(100% + 28px);max-height:none;pointer-events:none;overflow:visible}',
+    '@media (max-width:700px){.phm-fin .fr{left:-11px;width:calc(100% + 22px)}}',
+    'html.white-mode body .phm-fin .fr,html.white-mode body .phm-fin .fr *{background-color:transparent!important}',
+    '.phm-fin .hl{text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:3px;text-underline-offset:5px;transition:color .5s ease,text-decoration-color .5s ease}',
+    '.phm-fin .hl.on{color:var(--a);text-decoration-color:var(--a)}',
+    '.phm-fin a{transition:text-shadow 1.2s ease}',
+    '.phm-fin a.pl{text-shadow:0 0 12px rgba(0,255,119,.45);animation:phmpl 2.8s ease-in-out 3}',
+    '@keyframes phmpl{0%,100%{text-shadow:0 0 12px rgba(0,255,119,.45)}50%{text-shadow:0 0 6px rgba(0,255,119,.95),0 0 22px rgba(0,255,119,.8),0 0 44px rgba(0,255,119,.45)}}',
+    'html.white-mode body .phm-fin a.pl{text-shadow:0 0 12px rgba(0,163,76,.5)}',
+    '@media (prefers-reduced-motion:reduce){.phm-fin a.pl{animation:none}}',
+    '.phm-tx{position:relative}',
+    '.phm-dv{display:inline-block;position:relative}',
+    '.phm-dv.phm-dp{display:inline}',
+    '.phm-dg{position:absolute;left:0;top:0;white-space:nowrap;display:none;pointer-events:none;-webkit-user-select:none;user-select:none}',
+    '.phm-dv.on>.phm-dg{display:block}',
+    '.phm-dv.on>.phm-do{visibility:hidden}',
+    'html.white-mode body .phm-tx .phm-dg{background-color:transparent!important}',
+    '.phm-dl{--q:clamp(0,calc((var(--k,0) - var(--d,0))*var(--g,1)),1)}',
+    '.phm-dis .phm-dv.on .phm-dl{display:inline-block;transform:translate(calc(var(--x)*var(--q)),calc(var(--y)*var(--q))) rotate(calc(var(--rt)*var(--q))) scale(calc(1 - var(--q)*.45));opacity:calc(1 - var(--q)*1.25)}',
+    '.phm-dis .phm-dp{opacity:calc(1 - var(--k,0)*1.25)}',
+    '.phm-dis .phm-dv.off{opacity:0}',
+    '.phm-dis .phm-dv.on:after{content:"";position:absolute;left:50%;top:45%;width:2px;height:2px;border-radius:50%;pointer-events:none;color:var(--a);box-shadow:-.9em .1em 0 0,-.35em -.3em 0 0,.2em .2em 0 0,.7em -.15em 0 0,1.1em .25em 0 0;transform:translate(calc(var(--sx,6px)*var(--k,0)),calc(var(--k,0)*-2.1em)) scale(calc(.6 + var(--k,0)*.8));opacity:calc(var(--k,0)*(1 - var(--k,0))*3.6)}',
+    '.phm-ef .phm-dv.on .phm-dl{display:inline-block;transform-origin:0 100%;transform:translate(0,calc(var(--y)*var(--q))) rotate(calc(var(--rt)*var(--q)));transition:color .45s ease}',
+    '.phm-ef.rg .phm-dv.on .phm-dl{color:var(--r)}',
+    'html.white-mode body .phm-ef.rg .phm-dv.on .phm-dl{color:#d92626!important}',
+    '.phm-sl{background-image:linear-gradient(rgba(0,255,119,.34),rgba(0,255,119,.34));background-repeat:no-repeat;background-position:0 88%;background-size:calc(var(--p,0)*100%) .52em}',
+    'html.white-mode body .phm-tx .phm-sl{background-color:transparent!important;background-image:linear-gradient(rgba(0,163,76,.3),rgba(0,163,76,.3))!important;background-repeat:no-repeat!important;background-position:0 88%!important;background-size:calc(var(--p,0)*100%) .52em!important}',
+    '.phm-fail .phm-dv,.phm-fail .phm-dl{opacity:1!important;transform:none!important}',
+    '.phm-fail .phm-do{visibility:visible!important}',
+    '.phm-fail .phm-dg{display:none!important}'
   ].join('\n');
 
   // ---------- 4. Outils communs aux effets ----------
@@ -343,6 +461,559 @@
     return { line: 0.82, enter: function () { h.classList.add('phm-in'); } };
   };
   for (var k in BASE) if (!API.fx[k]) API.fx[k] = BASE[k];
+
+  // ---------- 5 bis. Bibliothèque de scènes (1.5.0, 12/12/2026) ----------
+  // Demande de Jonathan : que le bouton du Writinglab atteigne le niveau des deux articles animés à la main (l'édito du 11/12/2026 et
+  // « Comment j'ai créé Trust My Science »). Leurs scènes sont reprises ici, GÉNÉRALISÉES : plus rien de propre à un article, tout ce
+  // qui est montré (chiffres, dates, mots, libellés) vient de la balise. Mode d'emploi de chaque scène : motion/README.md.
+  // Un pack d'article peut toujours redéfinir une scène du même nom (PHMotion.register) : c'est le pack qui gagne.
+  var LIB = {}, uid = 0, FOCUS_DEBUT = 0.4;
+  function esc(x) { var t = d.createElement('i'); t.textContent = x == null ? '' : x; return t.innerHTML; }
+  function liste(v, max) { return String(v == null ? '' : v).split('|').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, max || 12); }
+  function num(v) { var n = parseFloat(String(v).replace(/[\s  ]/g, '').replace(',', '.').replace('−', '-')); return isNaN(n) ? null : n; }
+  function decs(v) { return (String(v).replace(/[\s  ]/g, '').split(/[.,]/)[1] || '').length; }
+  function valeurs(v, max) { var bruts = liste(v, max), V = bruts.map(num); return V.some(function (x) { return x === null; }) ? null : { V: V, dec: Math.max.apply(null, bruts.map(decs).concat(0)), n: V.length }; }
+  function cap(t) { return t ? '<div class="phm-cap">' + esc(t) + '</div>' : ''; }
+  function suite(seed) { seed = seed % 2147483647 || 7; return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+  function graine(t) { var h = 7, i; t = String(t || ''); for (i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 2147483647; return h; }
+  function pas(x, n) { return Math.round(x * n) / n; }
+  function ton(o) { return o.tone === 'alert' ? ' phl-al' : o.tone === 'brume' ? ' phl-bru' : ''; }
+  // Figure posée dans le fil du texte, à hauteur libre : son contenu est en flux (il peut passer à la ligne sur téléphone). Comme toute
+  // figure, elle n'est insérée que SOUS l'écran du lecteur (api.figure), donc sans décalage visible.
+  function flux(api, cls, html) { var f = api.figure(0); f.style.height = 'auto'; f.className += ' phl' + (cls ? ' ' + cls : ''); f.innerHTML = html; return f; }
+  // « {n} » dans une légende : l'endroit où s'écrit le nombre animé ; sans cela, le nombre vient en tête.
+  function legende(label, cls) {
+    if (!label) return '';
+    var t = esc(label), b = '<b class="n' + (cls || '') + '">0</b>';
+    return '<div class="phl-pd">' + (t.indexOf('{n}') >= 0 ? t.replace('{n}', b) : b + ' ' + t) + '</div>';
+  }
+
+  // ----- Figures -----
+
+  // Compteur : un nombre court d'une valeur à l'autre en passant par chaque palier, sous lui un fil qui se remplit et les repères
+  // (dates, étapes). Échelle logarithmique entre deux paliers quand les ordres de grandeur s'envolent (de 1 à un million).
+  // values="1|50000|300000|800000|1100000" labels="2016|fin 2016|2017|2018|2020" title="Abonnés Facebook" unit= tone=alert
+  LIB.compteur = function (s, api) {
+    var o = s.o, D = valeurs(o.values, 6); if (!D || D.n < 2) return {};
+    var V = D.V, n = D.n, L = liste(o.labels, 6), min = Math.min.apply(null, V), max = Math.max.apply(null, V);
+    var log = min > 0 && max / min >= 50, unit = o.unit ? ' ' + o.unit : '', h = '';
+    if (L.length === n) {
+      // sur un écran étroit, des repères trop longs se chevaucheraient : on ne garde alors que le premier et le dernier
+      var serre = L.join('').length * 7.3 + (n - 1) * 12 > (s.els[0].offsetWidth || 320);
+      h = '<div class="phl-ja">' + L.map(function (l, i) {
+        return '<span style="left:' + (i * 100 / (n - 1)).toFixed(1) + '%;transform:translateX(' + (i === 0 ? '0' : i === n - 1 ? '-100%' : '-50%') + ')' + (serre && i > 0 && i < n - 1 ? ';display:none' : '') + '">' + esc(l) + '</span>';
+      }).join('') + '</div>';
+    }
+    var f = flux(api, 'phl-cpt' + ton(o), cap(o.title) + '<div class="phl-n">' + esc(fmt(V[0], D.dec) + unit) + '</div><div class="phl-rail"><i></i></div>' + h);
+    var nb = f.querySelector('.phl-n'), fi = f.querySelector('.phl-rail i'), Y = f.querySelectorAll('.phl-ja span'), vu = -1;
+    return {
+      update: function (p) {
+        var t = pas(clamp((p - 0.3) / 0.3), 200); if (t === vu) return; vu = t;
+        var x = t * (n - 1), i = Math.min(n - 2, Math.floor(x)), u = x - i, a = V[i], b = V[i + 1];
+        var v = t >= 1 ? V[n - 1] : u < 0.001 ? a : log ? Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * u) : a + (b - a) * u;
+        // en route, un nombre entier s'arrondit à deux chiffres significatifs (pas de 483 271 qui défile) ; aux paliers, la valeur exacte
+        if (!D.dec && t < 1 && u >= 0.001 && Math.abs(v) >= 100) { var m = Math.pow(10, Math.floor(Math.log(Math.abs(v)) / Math.LN10) - 1); v = Math.round(v / m) * m; }
+        nb.textContent = fmt(v, D.dec) + unit;
+        fi.style.transform = 'scaleX(' + t.toFixed(3) + ')';
+        for (var j = 0; j < Y.length; j++) Y[j].classList.toggle('on', x >= j - 0.001);
+      }
+    };
+  };
+
+  // Barres : une série de valeurs à l'échelle, une ligne par valeur, qui se remplissent l'une après l'autre (un tableau en image).
+  // labels="2016|2017|2018" values="100000|1000000|2000000" title="Visiteurs par mois" unit= tone=alert
+  LIB.barres = function (s, api) {
+    var o = s.o, D = valeurs(o.values, 7), L = liste(o.labels, 7);
+    if (!D || D.n < 2 || L.length !== D.n || Math.min.apply(null, D.V) < 0) return {};
+    var max = Math.max.apply(null, D.V) || 1, unit = o.unit ? ' ' + o.unit : '';
+    var T = D.V.map(function (v) { return fmt(v, D.dec) + unit; });
+    var lw = Math.max.apply(null, L.map(function (l) { return l.length; })) * 7.3 + 4, vw = Math.max.apply(null, T.map(function (t) { return t.length; })) * 7.3 + 4;
+    var pile = lw + vw > (s.els[0].offsetWidth || 320) * 0.56;   // libellés longs : le nom passe au-dessus de sa barre
+    var h = cap(o.title);
+    D.V.forEach(function (v, i) { h += '<div class="phl-rw"><span class="l">' + esc(L[i]) + '</span><span class="t"><i style="width:' + Math.max(1.2, v / max * 100).toFixed(1) + '%"></i></span><span class="v">' + esc(T[i]) + '</span></div>'; });
+    var f = flux(api, 'phl-bar' + ton(o) + (pile ? ' phl-pile' : ''), h);
+    f.style.setProperty('--lw', Math.ceil(lw) + 'px'); f.style.setProperty('--vw', Math.ceil(vw) + 'px');
+    var B = f.querySelectorAll('.phl-rw'), vu = -1, pasr = Math.min(0.14, 0.58 / B.length);
+    return {
+      update: function (p) {
+        var t = pas(clamp((p - 0.3) / 0.32), 100); if (t === vu) return; vu = t;
+        for (var i = 0; i < B.length; i++) B[i].style.setProperty('--k', clamp((t - i * pasr) / 0.42).toFixed(2));
+      }
+    };
+  };
+
+  // Grille : « on » cases sur « of » se remplissent une à une pendant qu'un nombre compte (18 heures sur 24, 12 mois, 50 articles).
+  // on=18 of=24 title="Une journée" label="jusqu’à {n} h de travail sur 24" cells="M|A|M|…" tone=alert|brume cols=10
+  // Jusqu'à 24 cases : grandes cases pleines ; au-delà (100 au plus) : petites cases en pointillé qui tombent.
+  LIB.grille = function (s, api) {
+    var o = s.o, of = Math.round(num(o.of)), on = Math.round(num(o.on));
+    if (!(of >= 2 && of <= 100) || !(on >= 0 && on <= of)) return {};
+    var C = liste(o.cells, 100), petit = of > 24, lettres = !petit && C.length === of && of <= 12;
+    var cols = Math.max(2, Math.min(of, Math.round(num(o.cols)) || (petit ? 10 : of))), h = cap(o.title) + '<div class="phl-gr' + (petit ? ' pt' : '') + '" style="grid-template-columns:repeat(' + cols + ',1fr)">', i;
+    for (i = 0; i < of; i++) h += '<i>' + (lettres ? esc(C[i]) : '') + '</i>';
+    var f = flux(api, 'phl-gri' + ton(o), h + '</div>' + legende(o.label));
+    var K = f.querySelectorAll('.phl-gr i'), nb = f.querySelector('.n'), vu = -1;
+    return {
+      update: function (p) {
+        var k = Math.round(clamp((p - 0.3) / 0.3) * on); if (k === vu) return; vu = k;
+        for (var j = 0; j < of; j++) K[j].classList.toggle('on', j < k);
+        if (nb) nb.textContent = k;
+      }
+    };
+  };
+
+  // Puces : les éléments d'une énumération s'allument un à un, avec une mention répétée si on veut (« · moi ») et un compteur.
+  // items="Blog|Développement|Modération" mark="· moi" title="Qui s’en occupe ?" label="{n} postes · 1 personne" tone=alert
+  LIB.puces = function (s, api) {
+    var o = s.o, R = liste(o.items, 12); if (R.length < 2) return {};
+    var f = flux(api, 'phl-pu' + ton(o), cap(o.title) + '<div class="phl-ch">' + R.map(function (r) { return '<span>' + esc(r) + (o.mark ? ' <i>' + esc(o.mark) + '</i>' : '') + '</span>'; }).join('') + '</div>' + legende(o.label));
+    var C = f.querySelectorAll('.phl-ch span'), nb = f.querySelector('.n'), vu = -1;
+    return {
+      update: function (p) {
+        var k = Math.round(clamp((p - 0.3) / 0.3) * R.length); if (k === vu) return; vu = k;
+        for (var j = 0; j < C.length; j++) C[j].classList.toggle('on', j < k);
+        if (nb) nb.textContent = k;
+      }
+    };
+  };
+
+  // Balance : deux options pesées ; le fléau hésite puis penche du côté de « win » (b par défaut).
+  // a="Résister" b="Lâcher" title="Le dilemme" win=a|b tone=alert
+  LIB.balance = function (s, api) {
+    var o = s.o; if (!o.a || !o.b) return {};
+    var sens = o.win === 'a' ? -1 : 1;
+    var f = flux(api, 'phl-ba' + ton(o), cap(o.title) + '<div class="phl-bal"><div class="phl-pv"></div><div class="phl-be"><span class="a">' + esc(o.a) + '</span><span class="b">' + esc(o.b) + '</span></div></div>');
+    var be = f.querySelector('.phl-be'), vu = 99;
+    return {
+      update: function (p) {
+        var t = clamp((p - 0.26) / 0.36), e = t * t * (3 - 2 * t), a = pas(-5 + 12 * e + Math.sin(t * Math.PI * 3) * 2.2 * (1 - t), 10);
+        if (a === vu) return; vu = a;
+        be.style.setProperty('--t', (a * sens).toFixed(1) + 'deg'); be.classList.toggle(sens > 0 ? 'kb' : 'ka', a > 4);
+      }
+    };
+  };
+
+  // Frise : des dates et ce qui s'y passe ; un fil descend et allume chaque étape. La dernière est mise en couleur.
+  // dates="2016|Mars 2020|2023" events="Création|COVID long|Raz-de-marée IA" title="Neuf ans, en sept dates"
+  LIB.frise = function (s, api) {
+    var o = s.o, D = liste(o.dates, 8), E = liste(o.events, 8); if (D.length < 3 || E.length !== D.length) return {};
+    var h = cap(o.title) + '<div class="phl-fr"><div class="phl-rf"></div>';
+    D.forEach(function (x, i) { h += '<div class="phl-ev' + (i === D.length - 1 ? ' fin' : '') + '"><i></i><b>' + esc(x) + '</b><span>' + esc(E[i]) + '</span></div>'; });
+    var f = flux(api, 'phl-fri' + ton(o), h + '</div>');
+    f.style.setProperty('--dw', Math.ceil(Math.max.apply(null, D.map(function (x) { return x.length; })) * 7.3 + 8) + 'px');
+    var bloc = f.querySelector('.phl-fr'), rf = f.querySelector('.phl-rf'), R = f.querySelectorAll('.phl-ev'), vu = -1, seuils = null, larg = 0;
+    return {
+      update: function (p) {
+        var t = pas(clamp((p - 0.24) / 0.4), 100); if (t === vu) return; vu = t;
+        // seuil de chaque étape : la place de son point le long du fil (les lignes n'ont pas toutes la même hauteur sur téléphone)
+        if (!seuils || larg !== bloc.offsetWidth) { larg = bloc.offsetWidth; var H = Math.max(1, bloc.offsetHeight - 12); seuils = [].map.call(R, function (r) { return clamp(r.offsetTop / H); }); }
+        rf.style.transform = 'scaleY(' + t.toFixed(2) + ')';
+        for (var i = 0; i < R.length; i++) R[i].classList.toggle('on', t >= seuils[i] - 0.01);
+      }
+    };
+  };
+
+  // ----- Fonds -----
+
+  // Ciel étoilé derrière le passage ; une constellation s'y trace à mesure qu'on lit (constellation=0 pour s'en passer).
+  LIB.etoiles = function (s, api) {
+    var r = suite(graine(s.els[0].textContent)), h = '<div class="phl-st">', i, trace = s.o.constellation !== '0';
+    var G = [[58, 20], [66, 15], [73, 18], [80, 24], [81, 36], [91, 39], [93, 27]];
+    for (i = 0; i < 64; i++) h += '<i style="left:' + (r() * 100).toFixed(1) + '%;top:' + (r() * 100).toFixed(1) + '%;opacity:' + (0.22 + r() * 0.55).toFixed(2) + '"></i>';
+    if (trace) {
+      G.forEach(function (g) { h += '<i class="g" style="left:' + g[0] + '%;top:' + g[1] + '%"></i>'; });
+      h += '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="cn" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" vector-effect="non-scaling-stroke" d="M' +
+        G.map(function (g) { return g[0] + ' ' + g[1]; }).join(' L') + ' L' + G[3][0] + ' ' + G[3][1] + '"/></svg>';
+    }
+    var el = api.h(h + '</div>'), cn = el.querySelector('.cn'), vu = -1;
+    return {
+      solo: el,
+      update: function (p) {
+        var k = pas(clamp((p - 0.22) / 0.5), 100);
+        el.style.transform = 'translate3d(0,' + ((0.5 - p) * 46).toFixed(1) + 'px,0)';
+        if (cn && k !== vu) { vu = k; cn.setAttribute('stroke-dashoffset', (1 - k).toFixed(2)); }
+      }
+    };
+  };
+
+  // Brume : des halos gris dérivent derrière le passage (maladie, flou, incertitude).
+  LIB.brume = function (s, api) {
+    var r = suite(graine(s.els[0].textContent)), h = '<div class="phl-fog">', V = [], i;
+    for (i = 0; i < 7; i++) { h += '<i style="left:' + (5 + r() * 90).toFixed(1) + '%;top:' + (12 + r() * 76).toFixed(1) + '%"></i>'; V.push((r() - 0.5) * 2); }
+    var el = api.h(h + '</div>'), B = el.querySelectorAll('i');
+    return {
+      solo: el,
+      update: function (p) {
+        var W = w.innerWidth;
+        for (var j = 0; j < B.length; j++) B[j].style.transform = 'translate3d(' + ((p - 0.5) * V[j] * W * 0.3).toFixed(1) + 'px,' + ((0.5 - p) * 30 * (j % 2 ? 1 : -1)).toFixed(1) + 'px,0)';
+      }
+    };
+  };
+
+  // Filigrane : un mot géant, très discret, derrière SON paragraphe (il le suit à l'écran), dont les lettres se resserrent.
+  // text="ILLETTRISME 2.0"
+  LIB.filigrane = function (s, api) {
+    if (!s.o.text) return {};
+    var el = api.h('<div class="phl-wm" style="left:0;top:0;width:100%;height:100%;--o:1"><span>' + esc(s.o.text) + '</span></div>'), sp = el.firstChild;
+    return {
+      solo: el,
+      update: function (p, m) {
+        var y = (m.top + m.bottom) / 2;
+        sp.style.letterSpacing = (0.5 - 0.44 * clamp(p * 1.7)).toFixed(3) + 'em';
+        sp.style.transform = 'translate(-50%,' + y.toFixed(1) + 'px) translateY(-50%) scale(' + (0.9 + p * 0.22).toFixed(3) + ')';
+      }
+    };
+  };
+
+  // Courbe : une courbe de cours se trace derrière le texte à mesure qu'on lit. dir=down (par défaut) : elle dégringole, du vert au
+  // rouge ; dir=up : elle grimpe, en vert.
+  LIB.courbe = function (s, api) {
+    var id = 'phmg' + (++uid), haut = s.o.dir === 'up';
+    var el = api.h('<svg style="left:0;top:0;width:100%;height:100%;--o:.9"><defs><linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0">' +
+      '<stop offset="0" style="stop-color:var(--a)"/><stop offset=".5" style="stop-color:var(--a)"/><stop offset="1" style="stop-color:var(--' + (haut ? 'a' : 'r') + ')"/></linearGradient></defs>' +
+      '<path class="g" fill="none" stroke="currentColor" stroke-opacity=".07" stroke-width="1"/>' +
+      '<path class="w" fill="none" stroke="url(#' + id + ')" stroke-opacity=".16" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<path class="c" fill="none" stroke="url(#' + id + ')" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>');
+    var curve = el.querySelector('.c'), glow = el.querySelector('.w'), grid = el.querySelector('.g'), len = 0;
+    var PTS = [[0, .16], [.06, .13], [.12, .2], [.19, .12], [.25, .18], [.31, .14], [.37, .27], [.43, .24], [.5, .43], [.56, .39], [.63, .58], [.7, .54], [.77, .74], [.84, .7], [.92, .88], [1, .93]];
+    function draw() {
+      var W = w.innerWidth, H = w.innerHeight;
+      var dd = PTS.map(function (q, i) { return (i ? 'L' : 'M') + (q[0] * W).toFixed(1) + ',' + ((haut ? 1.06 - q[1] : q[1]) * H).toFixed(1); }).join(' ');
+      curve.setAttribute('d', dd); glow.setAttribute('d', dd);
+      grid.setAttribute('d', [.25, .5, .75].map(function (y) { return 'M0,' + (y * H).toFixed(1) + 'H' + W; }).join(' '));
+      len = curve.getTotalLength(); curve.setAttribute('stroke-dasharray', len.toFixed(1)); glow.setAttribute('stroke-dasharray', len.toFixed(1));
+    }
+    return {
+      solo: el,
+      enter: draw,
+      update: function (p) { var o = (len * (1 - clamp((p - 0.12) / 0.7))).toFixed(1); glow.setAttribute('stroke-dashoffset', o); curve.setAttribute('stroke-dashoffset', o); }
+    };
+  };
+
+  // ----- Dans le texte -----
+
+  // Onde : un mot (le premier gras du paragraphe, ou words="…") change de couleur et lance deux ondes, une fois par passage. Le texte
+  // ne bouge pas. Pour un choc, une rupture, une annonce. Rouge par défaut ; tone=ok : vert.
+  LIB.onde = function (s, api) {
+    var b = formules(s.els[0], { words: liste(s.o.words, 1)[0] })[0];
+    if (!b) return {};
+    s.els[0].classList.add('phm');
+    b.classList.add('phl-on'); if (s.o.tone === 'ok') b.classList.add('ok');
+    var o = d.createElement('i'), o2 = d.createElement('i'); o.setAttribute('aria-hidden', 'true'); o2.setAttribute('aria-hidden', 'true'); b.appendChild(o); b.appendChild(o2);
+    return {
+      line: 0.6,
+      enter: function () { b.classList.add('go'); },
+      leave: function (dir) { if (dir < 0) b.classList.remove('go'); }
+    };
+  };
+
+  // Net : le texte sort du brouillard : flou tant que le paragraphe est bas dans l'écran, net quand il arrive à hauteur des yeux.
+  // On ne lit jamais du flou : à la moitié de l'écran, tout est net.
+  LIB.net = function (s, api) {
+    s.els.forEach(function (e) { e.classList.add('phl-nt'); });
+    var vu = -1;
+    return {
+      always: true,
+      update: function (p, m) {
+        var b = pas(3.4 * clamp((m.top - m.vh * 0.52) / (m.vh * 0.3)), 5); if (b === vu) return; vu = b;
+        s.els.forEach(function (e) { e.style.filter = b > 0 ? 'blur(' + b.toFixed(1) + 'px)' : ''; });
+      }
+    };
+  };
+
+  // Filets : deux traits verts se tendent au-dessus et au-dessous d'une citation (ou d'un paragraphe) quand elle arrive à hauteur des yeux.
+  LIB.filets = function (s, api) {
+    var q = s.els[0], c = d.createElement('span'), vu = -1;
+    q.classList.add('phm', 'phl-rg'); c.className = 'co'; c.setAttribute('aria-hidden', 'true'); c.innerHTML = '<i></i><i></i><i></i><i></i>'; q.appendChild(c);
+    return {
+      line: 0.78,
+      update: function (p, m) {
+        var k = pas(clamp((m.vh * 0.74 - m.top) / (m.vh * 0.26)), 50); if (k === vu) return; vu = k;
+        c.style.setProperty('--k', k.toFixed(2));
+      },
+      leave: function (dir) { if (dir < 0) { vu = 0; c.style.setProperty('--k', 0); } }
+    };
+  };
+
+  // Cadre : un cadre vert se trace autour d'un paragraphe (le mot de la fin), les mots donnés (words="…|…") s'allument et se soulignent
+  // l'un après l'autre, puis un halo doux respire autour de son lien s'il en a un. Posé en absolu : aucune hauteur ajoutée.
+  LIB.cadre = function (s, api) {
+    var p = s.els[0], mots = (s.o.words || '').split('|').filter(Boolean), hl = [], lien = p.querySelector('a'), etat = -1;
+    p.classList.add('phm', 'phm-fin');
+    mots.forEach(function (m) {
+      var w = d.createTreeWalker(p, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) {
+        var i = n.nodeValue.indexOf(m); if (i < 0) continue;
+        var mid = n.splitText(i); mid.splitText(m.length);
+        var sp = d.createElement('span'); sp.className = 'hl'; sp.textContent = m; mid.parentNode.replaceChild(sp, mid); hl.push(sp); break;
+      }
+    });
+    var box = d.createElement('span'); box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = '<svg class="fr"><rect x="1" y="1" rx="7" style="width:calc(100% - 2px);height:calc(100% - 2px);stroke:var(--a)" fill="none" stroke-width="2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>';
+    var fr = box.firstChild, rect = fr.firstChild; p.appendChild(fr);
+    return {
+      line: 0.72,
+      update: function (q, m) {
+        // le cadre commence quand le haut du paragraphe passe aux deux tiers de l'écran et se ferme un quart d'écran plus haut
+        var t = clamp((m.vh * 0.66 - m.top) / (m.vh * 0.24)), e = t >= 1 ? hl.length + 1 : Math.floor(clamp((t - 0.35) / 0.6) * (hl.length + 0.999));
+        rect.setAttribute('stroke-dashoffset', (1 - t).toFixed(3));
+        if (e === etat) return; etat = e;
+        for (var i = 0; i < hl.length; i++) hl[i].classList.toggle('on', i < e);
+        if (lien) lien.classList.toggle('pl', e > hl.length);
+      },
+      leave: function (dir) { if (dir < 0) { rect.setAttribute('stroke-dashoffset', 1); etat = -1; hl.forEach(function (x) { x.classList.remove('on'); }); if (lien) lien.classList.remove('pl'); } }
+    };
+  };
+  LIB['final'] = LIB.cadre;
+
+  // Mise en avant d'un paragraphe : tout s'estompe autour de lui. Réglée avec Jonathan sur l'édito du 11/12/2026 : elle ne commence
+  // que lorsque le paragraphe est monté à 40 % de l'écran (ceux du dessus ont été lus), ce qui le suit se rallume seul en entrant
+  // dans l'écran, et la page entière se rallume dès que le paragraphe suivant (ou le cadre de fin) arrive dans le haut de l'écran.
+  LIB.focus = function (s, api) {
+    api.root.classList.add('phm-dim');
+    s.els.forEach(function (e) { e.classList.add('phm-ft'); });
+    // Ce qui suit le paragraphe mis en avant, jusqu'au mot de la fin compris (11/12/2026 : deux paragraphes de conclusion ajoutés entre
+    // « j'ai peur » et l'encart). Cherché au premier passage : la classe phm-fin n'est posée qu'après la création de cette scène.
+    var suite = null;
+    function chercher() {
+      var out = [], e = s.els[s.els.length - 1].nextElementSibling, n = 0;
+      while (e && n++ < 12 && out.length < 5) {
+        if (!e.classList.contains('ph-motion') && e.getClientRects().length) { out.push(e); if (e.classList.contains('phm-fin')) return out; }
+        e = e.nextElementSibling;
+      }
+      return out.slice(0, 1);
+    }
+    // filet : si le lecteur saute loin d'un coup (lien, ancre), le moteur n'appelle plus la scène ; on rallume alors la page ici
+    window.addEventListener('scroll', function () {
+      if (!s._f) return;
+      var r = s.els[0].getBoundingClientRect(), vh = window.innerHeight;
+      if (r.bottom < -vh || r.top > vh * 2) { s._f = false; api.root.classList.remove('phm-focus'); }
+    }, { passive: true });
+    return {
+      always: true,
+      update: function (p, m) {
+        if (!suite) suite = chercher();
+        var c = (m.top + m.bottom) / 2, on = m.top < m.vh * FOCUS_DEBUT && c > m.vh * 0.18, prete = m.top < m.vh * (FOCUS_DEBUT - 0.08);
+        var dern = suite[suite.length - 1];
+        // la page se rallume quand le mot de la fin arrive là où son cadre se trace (seul derrière le paragraphe : au tiers haut)
+        if (dern && dern.getBoundingClientRect().top < m.vh * (suite.length > 1 ? 0.6 : 0.32)) on = false;
+        if (on !== s._f) { s._f = on; api.root.classList.toggle('phm-focus', on); }
+        // chaque paragraphe qui suit se rallume seul en entrant dans l'écran, un peu après le début de la mise en avant
+        suite.forEach(function (e) { var v = prete && e.getBoundingClientRect().top < m.vh * 0.8; if (v !== e._v) { e._v = v; e.classList.toggle('phm-fs', v); } });
+      }
+    };
+  };
+
+  // ----- Effets dans les mots : dissolution, effondrement, surlignage -----
+  // Ils vivent dans les mots eux-mêmes, donc pareils au téléphone et à l'ordinateur. Aucun n'ajoute ni ne retire de hauteur.
+  function alea(a, b) { return a + Math.random() * (b - a); }
+  // Découpe en mots, chacun en bloc en ligne (sa largeur ne change pas, donc aucune ligne ne bouge ; passer de texte à bloc au moment
+  // de l'effet déplaçait les boîtes de 4 px et comptait comme un saut de page, mesuré le 11/12/2026).
+  // Piège : entre deux morceaux collés sans espace (« délai » en gras + « . », « [ » + « 1 » + « ] »), le navigateur s'autorise un
+  // retour à la ligne dès que l'un des deux est un bloc (vu : « ]. » seul en début de ligne). Donc, à chaque collage : la ponctuation
+  // qui suit un mot en gras ou en italique entre dans ce mot ; dans tous les autres cas (liens, appels de note) les deux morceaux
+  // restent du texte ordinaire (classe phm-dp), qui s'estompe sans bouger. Les espaces insécables ne coupent pas (« 20 % », « mot »).
+  // Un mot composé se coupe après son trait d'union, comme dans le texte d'origine.
+  var LET = /[0-9A-Za-z\u00C0-\u024F]/;
+  function mots(el) {
+    var tw = d.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n, T = [], out = [], par = [];
+    while ((n = tw.nextNode())) {
+      var liste = []; par.push({ node: n, liste: liste });
+      n.nodeValue.split(/([ \t\n\r]+)/).forEach(function (part) {
+        if (!part) return;
+        var sp = /^[ \t\n\r]+$/.test(part);
+        (sp ? [part] : (part.match(/[^-]+-?|-/g) || [part])).forEach(function (x, j) { var t = { t: x, sp: sp, node: n, suite: j > 0 }; liste.push(t); T.push(t); });
+      });
+    }
+    for (var i = 1; i < T.length; i++) {
+      var A = T[i - 1], B = T[i];
+      if (A.sp || B.sp || B.suite || A.vide) continue;
+      var pa = A.node.parentNode;
+      if (!LET.test(B.t) && !A.inl && pa !== el && pa !== B.node.parentNode && !(pa.closest && pa.closest('a'))) { A.t += B.t; B.vide = true; }
+      else { A.inl = true; B.inl = true; }
+    }
+    par.forEach(function (o) {
+      if (!o.liste.length) return;
+      var frag = d.createDocumentFragment();
+      o.liste.forEach(function (t) {
+        if (t.vide) return;
+        if (t.sp) { frag.appendChild(d.createTextNode(t.t)); return; }
+        var sp = d.createElement('span'); sp.className = t.inl ? 'phm-dv phm-dp' : 'phm-dv'; sp._p = !!t.inl; sp._t = t.t;
+        if (t.inl) sp.textContent = t.t;
+        else { var o2 = d.createElement('span'); o2.className = 'phm-do'; o2.textContent = t.t; sp.appendChild(o2); }
+        frag.appendChild(sp); out.push(sp);
+      });
+      o.node.parentNode.replaceChild(frag, o.node);
+    });
+    return out;
+  }
+  // Garde-fou : un mot en bloc est parfois un rien plus large que le même mot en texte ; à certaines largeurs d'écran, le dernier mot
+  // d'une ligne ne tient alors plus et le paragraphe gagne une ligne (vu à 517 px). Dans ce cas la découpe est défaite et le paragraphe
+  // reste tel quel, sans effet : jamais une ligne de plus ou de moins à cause d'une animation.
+  function sansBouger(el, f) {
+    var h = el.offsetHeight, avant = el.innerHTML, r = f();
+    if (el.offsetHeight !== h) { el.innerHTML = avant; return null; }
+    return r;
+  }
+  // La ponctuation collée juste après une formule entre dans la formule (sinon elle pourrait partir seule à la ligne suivante).
+  function colle(f) {
+    var nx = f.nextSibling, m = nx && nx.nodeType === 3 && /^[^\s0-9A-Za-z\u00C0-\u024F]+/.exec(nx.nodeValue);
+    if (!m || !f.lastChild || f.lastChild.nodeType !== 3) return;
+    f.lastChild.nodeValue += m[0]; nx.nodeValue = nx.nodeValue.slice(m[0].length);
+  }
+  // Les lettres d'un mot, créées au dernier moment dans un calque posé PAR-DESSUS le mot, hors du flux (11/12/2026). Le mot lui-même
+  // (.phm-do) ne change jamais : il est seulement rendu invisible pendant que ses lettres bougent. Avant, les lettres remplaçaient
+  // le texte du mot et sa largeur était figée à la main : sur le site (Fira Mono, lignes pleines au dixième de pixel près), un mot
+  // redevenu libre était un rien plus large, la ligne ne tenait plus et le paragraphe gagnait une ligne pour de bon. Mesuré sur
+  // l'aperçu à 390 px : +27 px sur deux paragraphes, CLS 0,92 en descendant l'article. Désormais rien de ce qui s'anime ne compte
+  // dans la mise en page.
+  function lettres(w, f) {
+    var cs = Array.from(w._t), g = d.createElement('span'); g.className = 'phm-dg'; g.setAttribute('aria-hidden', 'true');
+    cs.forEach(function (c, i) { var l = d.createElement('span'); l.className = 'phm-dl'; l.textContent = c; f(l, i, cs.length); g.appendChild(l); });
+    w.appendChild(g); w._l = true;
+  }
+  function allume(w, k) {
+    if (!w._on) { w._on = true; w.classList.add('on'); }
+    w.style.setProperty('--k', k);
+  }
+  function eteins(w) { if (w._on || w._p) { w._on = false; w.classList.remove('on'); w.style.removeProperty('--k'); } }
+  // Les formules visées : words="a|b" sur la balise, sinon le gras du paragraphe.
+  function formules(el, o) {
+    var out = [];
+    if (o.words) String(o.words).split('|').filter(Boolean).forEach(function (term) {
+      var tw = d.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = tw.nextNode())) {
+        var i = n.nodeValue.indexOf(term); if (i < 0) continue;
+        var mid = n.splitText(i); mid.splitText(term.length);
+        var sp = d.createElement('span'); sp.textContent = term; mid.parentNode.replaceChild(sp, mid); out.push(sp); break;
+      }
+    });
+    else [].forEach.call(el.querySelectorAll('strong,b'), function (b) { out.push(b); });
+    return out;
+  }
+  // Bas du bandeau collé en haut de l'écran (0 s'il n'y en a pas) : le texte doit avoir fini de se dissoudre avant de passer dessous.
+  function bandeau() {
+    try {
+      var e = d.elementFromPoint(window.innerWidth / 2, 6), b = 0;
+      while (e && e !== d.body && e !== d.documentElement) {
+        var p = getComputedStyle(e).position;
+        if (p === 'fixed' || p === 'sticky') { b = e.getBoundingClientRect().bottom; break; }
+        e = e.parentElement;
+      }
+      return b > 0 && b < window.innerHeight * 0.3 ? b : 0;
+    } catch (err) { return 0; }
+  }
+
+  // Dissolution (idée de Jonathan, 11/12/2026) : le paragraphe se lit normalement ; quand il arrive dans le haut de l'écran, ses
+  // lettres partent en poussière, ligne après ligne. Si on remonte, il se reforme. Ce qu'on a mis des années à apprendre s'évapore
+  // sous les yeux du lecteur. Lié au défilement, sans minuterie : rien ne se dissout tant qu'on lit.
+  // Zone de dissolution (11/12/2026, Jonathan : « il se dissout alors qu'il est tout en haut, il faudrait un peu avant ») : une ligne
+  // commence à partir vers le quart haut de l'écran et a disparu à 8 % du haut (avant : de 15 % au bord).
+  // avec=focus : le paragraphe accompagne la mise en avant du dernier paragraphe (Jonathan : « il se dissolvait dans le noir, on ne
+  // le voyait jamais »). Il reste allumé tant que la page est estompée, et se dissout de haut en bas dès qu'on descend un peu,
+  // où qu'il soit dans l'écran ; il a fini avant que la page se rallume.
+  LIB.dissolution = function (s, api) {
+    var P = [];
+    s.els.forEach(function (el) {
+      var w = sansBouger(el, function () { return mots(el); });
+      if (!w) return;
+      el.classList.add('phm', 'phm-tx', 'phm-dis');
+      w.forEach(function (x) { x._j = alea(0, 22); x.style.setProperty('--sx', alea(-10, 16).toFixed(0) + 'px'); });
+      P.push({ el: el, w: w, k: [], off: null, h: -1, etat: 0 });
+    });
+    if (!P.length) return {};
+    var cle = '', Y0 = 0, Y1 = 0, avec = s.o.avec === 'focus', ft = null;
+    function grain(l) {
+      var dd = alea(0, 0.42);
+      l.style.setProperty('--d', dd.toFixed(2)); l.style.setProperty('--g', (1 / (1 - dd)).toFixed(2));
+      l.style.setProperty('--x', alea(-12, 20).toFixed(0) + 'px'); l.style.setProperty('--y', alea(-36, -12).toFixed(0) + 'px');
+      l.style.setProperty('--rt', alea(-42, 42).toFixed(0) + 'deg');
+    }
+    return {
+      always: true,
+      update: function (p, m) {
+        var c = window.innerWidth + 'x' + m.vh;
+        if (c !== cle) { cle = c; Y1 = bandeau() + Math.max(10, m.vh * 0.08); Y0 = Y1 + Math.max(120, m.vh * 0.19); P.forEach(function (o) { o.off = null; }); }
+        var g = 0;
+        if (avec) {
+          ft = ft || api.root.querySelector('.phm-ft');
+          if (ft) g = clamp((m.vh * FOCUS_DEBUT - ft.getBoundingClientRect().top) / (m.vh * 0.16));
+          var lit = api.root.classList.contains('phm-focus');
+          if (lit !== s._lit) { s._lit = lit; P.forEach(function (o) { o.el.classList.toggle('phm-fs', lit); }); }
+        }
+        P.forEach(function (o) {
+          var r = o.el.getBoundingClientRect(), i, n = o.w.length;
+          // loin sous la ligne : tout est intact ; loin au-dessus : tout est parti. On ne recalcule rien.
+          if (r.top > Y0 + 30 && g <= 0) { if (o.etat !== 1) { o.etat = 1; for (i = 0; i < n; i++) { eteins(o.w[i]); o.w[i].classList.remove('off'); o.k[i] = 0; } } return; }
+          if (r.bottom < Y1 - 40) { if (o.etat !== 2) { o.etat = 2; for (i = 0; i < n; i++) { eteins(o.w[i]); o.w[i].classList.add('off'); o.k[i] = 1; } } return; }
+          o.etat = 0;
+          var hh = Math.round(r.height);
+          if (!o.off || o.h !== hh) { o.h = hh; o.off = o.w.map(function (x) { return x.offsetTop; }); }
+          var nk = [], ch = [];
+          for (i = 0; i < n; i++) {
+            var w = o.w[i], k = clamp((Y0 - w._j - (r.top + o.off[i])) / (Y0 - w._j - Y1));
+            if (g > 0) k = Math.max(k, clamp((g * (hh + 90) - o.off[i] - w._j) / 70));
+            k = Math.round(k * 40) / 40;
+            nk[i] = k; if (k !== o.k[i]) ch.push(i);
+          }
+          ch.forEach(function (i) {
+            var w = o.w[i], k = nk[i]; o.k[i] = k;
+            if (k > 0 && k < 1 && w._p) { w.classList.remove('off'); w.style.setProperty('--k', k); }
+            else if (k > 0 && k < 1) { if (!w._l) lettres(w, grain); w.classList.remove('off'); allume(w, k); }
+            else { eteins(w); w.classList.toggle('off', k >= 1); }
+          });
+        });
+      }
+    };
+  };
+
+  // Effondrement : les lettres d'une formule (le gras, ou words="…") se décrochent une à une et restent pendues, en rouge.
+  // Pour ce qui s'effondre dans le texte : un prix, un revenu, une valeur. Part à hauteur des yeux, donc après lecture.
+  LIB.effondre = function (s, api) {
+    var W = [];
+    var E = [];
+    s.els.forEach(function (el) {
+      var w = sansBouger(el, function () { var x = []; formules(el, s.o).forEach(function (f) { colle(f); x = x.concat(mots(f).filter(function (y) { return !y._p; })); }); return x; });
+      if (w && w.length) { el.classList.add('phm', 'phm-tx', 'phm-ef'); E.push(el); W = W.concat(w); }
+    });
+    if (!W.length) return {};
+    var tot = 0, vu = 0; W.forEach(function (w) { w._n0 = tot; tot += Array.from(w._t).length; });
+    function accroche(w) {
+      return function (l, i) {
+        var dd = (w._n0 + i) / Math.max(1, tot) * 0.62;
+        l.style.setProperty('--d', dd.toFixed(3)); l.style.setProperty('--g', (1 / (1 - dd)).toFixed(2));
+        // la formule s'affaisse comme une courbe qui plonge : chaque lettre tombe un peu plus bas que la précédente, et penche
+        var t = (w._n0 + i) / Math.max(1, tot - 1);
+        l.style.setProperty('--y', (2 + 13 * Math.pow(t, 1.35) + alea(-1, 1)).toFixed(1) + 'px'); l.style.setProperty('--rt', (2 + 9 * t + alea(-3, 3)).toFixed(0) + 'deg');
+      };
+    }
+    return {
+      always: true,
+      update: function (p, m) {
+        var k = Math.round(clamp((m.vh * (+s.o.at || 0.5) - W[0].getBoundingClientRect().top) / (m.vh * 0.2)) * 50) / 50;
+        if (k === vu) return; vu = k;
+        W.forEach(function (w) { if (k > 0) { if (!w._l) lettres(w, accroche(w)); allume(w, k); } else eteins(w); });
+        E.forEach(function (el) { el.classList.toggle('rg', k > 0.45); });
+      }
+    };
+  };
+
+  // Surlignage : un trait de feutre vert se tire sous la formule (le gras, ou words="…") pendant qu'on la lit, et y reste.
+  LIB.surligne = function (s, api) {
+    var F = [];
+    s.els.forEach(function (el) { el.classList.add('phm', 'phm-tx'); formules(el, s.o).forEach(function (f) { f.classList.add('phm-sl'); F.push(f); }); });
+    if (!F.length) return {};
+    var vu = -1;
+    return {
+      always: true,
+      update: function (p, m) {
+        var k = Math.round(clamp((m.vh * (+s.o.at || 0.6) - F[0].getBoundingClientRect().top) / (m.vh * 0.16)) * 50) / 50;
+        if (k === vu) return; vu = k;
+        F.forEach(function (f, i) { f.style.setProperty('--p', clamp(k * (1 + i * 0.5) - i * 0.5).toFixed(2)); });
+      }
+    };
+  };
+  for (var kl in LIB) API.fx[kl] = LIB[kl];
 
   // ---------- 6. Mise en place ----------
   function start() {
