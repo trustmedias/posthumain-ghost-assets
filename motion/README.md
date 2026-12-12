@@ -130,6 +130,9 @@ une adresse libre) ; fichier absent ou illisible : la scène n'est pas construit
   `image`, `use`, `a`, `foreignObject`, `animate`…), tout attribut `on…` ou `href`, `url()` sauf `url(#identifiant)`, `@import`,
   `@font-face`, commentaires, barres obliques inversées, `:host`, `!important`, `infinite`, `position:fixed`. Les deux listes doivent
   rester identiques (`scenes.ts` ↔ `motion.js`).
+- 1.6.1 : une figure n'est jamais glissée entre un paragraphe et un encart du site déjà posé sous lui (le moteur peut démarrer après
+  les encarts quand il attend un pack ou le fichier des dessins) : elle est abandonnée pour cette lecture. Dans l'autre sens, les encarts
+  évitent d'eux-mêmes les figures déjà en place (`articles.js` ne se pose qu'entre deux paragraphes nus).
 - Aperçu sans rien écrire : un `<script type="application/json" id="ph-motion-essai">{"scenes":{…}}</script>` dans la page fournit les
   dessins et force le moteur (c'est ce que fait le test de conformité du Writinglab).
 
