@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.6.0', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.6.1', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -1162,6 +1162,10 @@
             // descendu : rechargement, retour en arrière, défilement avant la fin du chargement), la figure est abandonnée pour cette
             // lecture : mieux vaut une figure en moins qu'une page qui saute.
             if (!sous(last)) { s.skip = true; return f; }
+            // Jamais contre un encart du site (interview, cadeau) déjà posé sous ce paragraphe : quand le moteur démarre après lui
+            // (pack ou fichier de dessins à charger), la figure est abandonnée plutôt que glissée entre le texte et l'encart.
+            var voisin = last.nextElementSibling;
+            if (voisin && voisin.matches && voisin.matches('[data-ph-encart],#ph-offrir-encart')) { s.skip = true; return f; }
             last.parentNode.insertBefore(f, last.nextSibling); s.els = [f]; s.fig = f; return f;
           }
         };
