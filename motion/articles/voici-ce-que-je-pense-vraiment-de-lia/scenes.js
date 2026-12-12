@@ -107,8 +107,10 @@
     // Les trois scénarios de la conclusion (12/12/2026, Jonathan : « ils sont trop discrets, c'est comme s'ils étaient du texte parmi
     // d'autres »). Une étiquette « SCÉNARIO N · … » posée DANS l'espace au-dessus du paragraphe et un trait vert dans la marge gauche, qui se
     // remplit à la lecture. Tout est en position absolue (aucune hauteur ajoutée, aucun saut) ; le texte du paragraphe n'est pas touché.
+    // Aéré le 12/12/2026 (Jonathan : l'étiquette collait au paragraphe du dessus) : l'espace au-dessus du scénario (72 px) est posé par la
+    // carte de configuration de l'article, présente dès le premier affichage (aucun saut) ; l'étiquette se place dans le bas de cet espace.
     '.phm-scn{position:relative}',
-    '.phm-scn:before{content:attr(data-scn);position:absolute;left:0;top:-1.75em;font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:var(--a);opacity:calc(.35 + var(--k,0)*.65);pointer-events:none}',
+    '.phm-scn:before{content:attr(data-scn);position:absolute;left:0;top:-30px;font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:var(--a);opacity:calc(.35 + var(--k,0)*.65);pointer-events:none}',
     '.phm-scn:after{content:"";position:absolute;left:-14px;top:.2em;bottom:.2em;width:3px;border-radius:2px;background:var(--a);transform-origin:50% 0;transform:scaleY(var(--k,0));pointer-events:none}',
     '@media (max-width:700px){.phm-scn:after{left:-10px;width:2px}}',
     '.phm-fail .phm-scn:after{transform:none}'
