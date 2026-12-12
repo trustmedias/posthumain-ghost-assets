@@ -13,7 +13,8 @@
     // serpent clair sur fond blanc : on le fonce pour qu'il reste lisible
     'html.white-mode #phm-stage .phm-snake{filter:brightness(.45) saturate(1.5)}',
     // À .8 on n'arrivait plus à lire le texte par-dessus (Jonathan, 11/12/2026) : le serpent reste un filigrane.
-    '.phm-snake{--o:.3}@media (max-width:700px){.phm-snake{--o:.22}}',
+    // Encore baissé le 12/12/2026 (Jonathan : à un moment, on lit difficilement le texte) : .3 → .2, téléphone .22 → .14.
+    '.phm-snake{--o:.2}@media (max-width:700px){.phm-snake{--o:.14}}',
     '.phm-ow{position:absolute;white-space:nowrap;font-family:"Fira Mono",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.04em;line-height:1;will-change:transform}',
     // Discrets : à .3 ils gênaient la lecture (Jonathan, 11/12/2026). Encore plus légers sur téléphone, où ils passent sous le texte.
     '.phm-ow b{font-weight:700;opacity:calc(.12 - var(--k,0)*.085)}',
@@ -162,7 +163,8 @@
   // (Supprimée par erreur le 11/12/2026 dans une retouche du filigrane, alors que l'article la demandait toujours : remise.)
   M.register('chute', function (s, api) {
     var id = 'phmg' + (++uid);
-    var el = api.h('<svg style="left:0;top:0;width:100%;height:100%;--o:.9"><defs><linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0">' +
+    // Opacité baissée le 12/12/2026 (Jonathan : la courbe verte, trop pétante, gênait la lecture) : .9 → .5.
+    var el = api.h('<svg style="left:0;top:0;width:100%;height:100%;--o:.5"><defs><linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0">' +
       '<stop offset="0" style="stop-color:var(--a)"/><stop offset=".5" style="stop-color:var(--a)"/><stop offset="1" style="stop-color:var(--r)"/></linearGradient></defs>' +
       '<path class="g" fill="none" stroke="currentColor" stroke-opacity=".07" stroke-width="1"/>' +
       '<path class="w" fill="none" stroke="url(#' + id + ')" stroke-opacity=".16" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>' +
