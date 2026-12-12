@@ -281,6 +281,11 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   rechargée ou retour arrière : il attend que le navigateur ait placé le lecteur (sans cela, une arrivée sur l'ancre des commentaires
   donnait un décalage de 0,05) ; sources derrière un paywall : pas dans la page, `paywall-sources.js` garde la main.
 - Essais (page d'essai, 1440 et 390 px) : 18 cas, CLS 0 partout. Toute évolution : rejouer ces cas avant de changer le commit du footer.
+- 12/12/2026 (commit e438a12 dans le footer, sauvegarde `site_sauvegardes` id 23) : un seul « ↩ Reprendre la lecture » à la fois (chaque clic sur
+  un appel de note en laissait un de plus, vu par Jonathan) ; la ligne « Sources principales » est cachée sur le site une fois la liste
+  repliée (doublon avec la barre), seulement sous l'écran, remise à l'impression. Elle reste dans le HTML : mails, lecteurs sans JavaScript
+  et outils qui repèrent la carte des sources (Correcteur, `wl-motion`). Ne pas la retirer de l'Usine ni des skills : la liste des mails
+  n'aurait plus de titre.
 - Clic sur un appel de note : le script ouvre la liste et y conduit le lecteur lui-même, SANS écrire `#source-N` dans l'adresse (bug vu
   par Jonathan le 11/12/2026 : avec l'ancre, recharger la page après être remonté renvoyait sur la source, sans le bouton « Reprendre la
   lecture »). Liste non repliée (ancien article) ou source absente (paywall) : saut d'ancre d'origine, inchangé.
