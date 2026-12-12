@@ -303,6 +303,15 @@
     var box = d.createElement('span'); box.setAttribute('aria-hidden', 'true');
     box.innerHTML = '<svg class="fr"><rect x="1" y="1" rx="7" style="width:calc(100% - 2px);height:calc(100% - 2px);stroke:var(--a)" fill="none" stroke-width="2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>';
     var fr = box.firstChild, rect = fr.firstChild; p.appendChild(fr);
+    // « vous abonner » (12/12/2026, Jonathan) : un visiteur garde le choix (inscription gratuite ou offres payantes) ; un inscrit GRATUIT déjà
+    // connecté arrive directement sur les offres payantes (#/portal/account/plans, comme « Débloquer le prompt »), sans quitter l'article.
+    // Statut lu sur /members/api/member/ ; au moindre doute (pas connecté, erreur), le lien reste tel quel.
+    if (lien && /#\/portal\/signup/.test(lien.getAttribute('href') || '')) {
+      try {
+        fetch('/members/api/member/', { credentials: 'same-origin' }).then(function (r) { return r.ok && r.status !== 204 ? r.json() : null; })
+          .then(function (m) { if (m && m.email && m.paid === false) lien.setAttribute('href', '#/portal/account/plans'); }).catch(function () {});
+      } catch (_) { /* lien inchangé */ }
+    }
     return {
       line: 0.72,
       update: function (q, m) {
