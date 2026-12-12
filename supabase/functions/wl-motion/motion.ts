@@ -316,11 +316,14 @@ export const carteChargeur = (commit = MOTEUR_COMMIT) => carte(`<script src="htt
 // il reste donc juste même si le titre ou le tag principal changent avant la publication.
 // 12/12/2026 (Jonathan) : l'encart annonce d'abord « ARTICLE IMMERSIF », juste sous la couverture du mail, pour que le lecteur sache tout
 // de suite à quoi s'attendre ; sur un article payant, l'inscrit gratuit le voit aussi avant d'arriver au paywall du mail (voir segmentMail).
+// Espace sous l'encart (12/12/2026, vu par Jonathan dans Outlook classique) : Outlook peint la marge basse d'un tableau dans sa couleur de
+// fond, l'encart touchait le paragraphe et paraissait trop gros. L'espace est donc une ligne vide du tableau, sans fond, et jamais une marge.
 export function encartMail(uuid: string): string {
   if (!/^[0-9a-f-]{36}$/.test(uuid)) throw new Error("identifiant d’aperçu invalide");
-  return `<table role="presentation" data-ph-motion-mail="1" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;margin:0 0 26px 0;"><tr>` +
+  return `<table role="presentation" data-ph-motion-mail="1" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;margin:0;"><tr>` +
     `<td bgcolor="#00f170" style="background-color:#00f170;padding:12px 16px;border:0;font-family:Menlo,Consolas,monospace;font-size:14px;line-height:21px;color:#000000;">` +
-    `<strong style="color:#000000;letter-spacing:1px;">&#9654;&nbsp;ARTICLE IMMERSIF</strong><br>Il s'anime à mesure que vous le lisez : <a href="https://posthumain.com/p/${uuid}/" style="color:#000000;font-weight:bold;text-decoration:underline;">ouvrez-le dans votre navigateur&nbsp;→</a> (encore plus immersif sur ordinateur)</td></tr></table>`;
+    `<strong style="color:#000000;letter-spacing:1px;">&#9654;&nbsp;ARTICLE IMMERSIF</strong><br>Il s'anime à mesure que vous le lisez : <a href="https://posthumain.com/p/${uuid}/" style="color:#000000;font-weight:bold;text-decoration:underline;">ouvrez-le dans votre navigateur&nbsp;→</a> (encore plus immersif sur ordinateur)</td></tr>` +
+    `<tr><td height="26" style="height:26px;padding:0;border:0;font-size:1px;line-height:1px;mso-line-height-rule:exactly;">&nbsp;</td></tr></table>`;
 }
 // Tous les inscrits voient l'encart (12/12/2026, Jonathan) : sur un article payant, l'inscrit gratuit reçoit le début de l'article puis le
 // paywall du mail ; savoir que c'est un article immersif est justement ce qui doit lui donner envie de s'abonner.
