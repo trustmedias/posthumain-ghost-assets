@@ -84,6 +84,9 @@
       if (!b.open) b.open = true;
       cible.classList.remove('ph-cible'); void cible.offsetWidth; cible.classList.add('ph-cible');
       if (appel) {
+        // Un seul « Reprendre la lecture » à la fois (bug vu par Jonathan le 12/12/2026 : chaque clic sur un appel de note en laissait un de
+        // plus, sous chaque source déjà visitée). Les anciens sont retirés AVANT de conduire le lecteur à la source : rien ne bouge sous ses yeux.
+        [].forEach.call(b.querySelectorAll('.ph-retour'), function (x) { if (x.parentNode !== cible) { if (x.parentNode) x.parentNode._phAppel = null; x.parentNode.removeChild(x); } });
         cible._phAppel = appel;
         if (!cible.querySelector('.ph-retour')) {
           var r = d.createElement('button'); r.type = 'button'; r.className = 'ph-retour'; r.textContent = '↩ Reprendre la lecture';
@@ -109,6 +112,8 @@
           var li = r.closest('li'), ap = li && li._phAppel, b = boite(r);
           if (ap && ap.scrollIntoView) ap.scrollIntoView({ block: 'center' });
           if (b) b.open = false;   // la liste est alors sous l'écran : rien ne bouge devant le lecteur
+          if (li) li._phAppel = null;
+          if (r.parentNode) r.parentNode.removeChild(r);   // le bouton a servi : il disparaît avec la liste refermée
           return;
         }
         var f = t.closest('[data-ph-sources-fermer]');
