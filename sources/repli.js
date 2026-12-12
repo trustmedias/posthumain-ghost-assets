@@ -134,7 +134,18 @@
     // dans l'adresse : commentaires, source ; page rechargée ou retour arrière, dont il restaure la position), on attend qu'il l'ait fait,
     // puis la même règle s'applique : liste sous l'écran, sinon on n'y touche pas. Essai du 11/12/2026 : sans cette attente, une arrivée
     // sur l'ancre des commentaires repliait la liste AVANT le saut du navigateur (décalage mesuré 0,05).
-    function essayer() { try { replier(); } catch (_) { /* la liste reste comme avant */ } }
+    function essayer() { try { if (replier()) titre(); } catch (_) { /* la liste reste comme avant */ } }
+    // La ligne « Sources principales » au-dessus de la liste fait doublon avec la barre « Afficher les N sources » (Jonathan, 12/12/2026).
+    // Elle reste dans le HTML (mails, lecteurs sans JavaScript, outils qui lisent la carte des sources) ; sur le site, on la cache une fois
+    // la liste repliée, seulement si elle est sous l'écran (rien ne bouge devant le lecteur). Impression : remise.
+    function titre() {
+      var c = d.querySelector('.gh-content'), b = c && c.querySelector('details.ph-sources'); if (!b || b.parentNode !== c) return;
+      var p = b.previousElementSibling;
+      while (p && w.getComputedStyle(p).display === 'none') p = p.previousElementSibling;
+      if (!p || p.tagName !== 'P' || !/^\s*sources?\s+principales?\s*:?\s*$/i.test(p.textContent || '')) return;
+      if (p.getBoundingClientRect().top <= w.innerHeight + 40) return;
+      p.style.display = 'none'; p.setAttribute('data-ph-sources-titre', '');
+    }
     function quand() {
       var nav = (w.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
       var h = w.location.hash || '', tard = (h.length > 1 && h.indexOf('#/') !== 0) || (nav.type && nav.type !== 'navigate');
@@ -145,11 +156,11 @@
     function go() {
       try {
         var c = d.querySelector('.gh-content');
-        if (c && c.querySelector('details.ph-sources')) arrivee(); else quand();   // liste déjà repliable dans l'article : seulement les gestes
+        if (c && c.querySelector('details.ph-sources')) { arrivee(); try { titre(); } catch (_) { /* rien */ } } else quand();   // liste déjà repliable dans l'article : seulement les gestes
       } catch (_) { /* la liste reste comme avant */ }
       d.addEventListener('click', clic);
       w.addEventListener('hashchange', arrivee);
-      w.addEventListener('beforeprint', function () { try { var b = d.querySelector('details.ph-sources'); if (b) b.open = true; } catch (_) { /* rien */ } });
+      w.addEventListener('beforeprint', function () { try { var b = d.querySelector('details.ph-sources'); if (b) b.open = true; var t = d.querySelector('[data-ph-sources-titre]'); if (t) t.style.display = ''; } catch (_) { /* rien */ } });
     }
     if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', go); else go();
   } catch (_) { /* au moindre problème, la page reste comme avant */ }
