@@ -344,11 +344,10 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   `sm_appliquer { essai_id, rapport }`, `sm_ecarter`. Les dessins appliqués : `motion/p-<post_id>/sm-<empreinte>.json` dans le
   bucket, déclaré dans la configuration (`slug=p-… scenes="…"`). « Augmenter » garde les scènes ; « Refaire » et « Tout enlever » les
   enlèvent (le second vide aussi le dossier). Une nouvelle proposition appliquée remplace les scènes sur mesure précédentes.
-  **À faire au prochain déploiement de `wl-motion`** : passer `MOTEUR_COMMIT` au moteur 1.6.1 (une figure n'est plus glissée entre un
-  paragraphe et un encart du site déjà posé). La fonction déployée le 12/12/2026 pose encore le moteur 1.6.0 : pour certains lecteurs,
-  un dessin sur mesure peut se retrouver juste au-dessus d'un encart (le fichier des dessins se charge pendant que les encarts se
-  placent). Essai du test de conformité sur la vraie page (article TMS, 12/12/2026) : 14 contrôles sur 15 réussis dans les trois
-  vues, le quinzième a justement vu ce cas.
+  Moteur 1.6.1 branché le 12/12/2026 (`MOTEUR_COMMIT`) : une figure n'est jamais glissée entre un paragraphe et un encart du site
+  déjà posé (le fichier des dessins se charge pendant que les encarts se placent : sans cette garde, un dessin pouvait se retrouver
+  juste au-dessus d'un encart). Défaut vu en essayant le test de conformité sur la vraie page (article TMS) AVANT toute mise en
+  service : aucun article n'a reçu de scènes sur mesure avec le moteur 1.6.0.
   Banc d'essai hors ligne de toute la chaîne (sans IA ni Ghost) : voir les tests `scenes_test.ts` ; toute évolution du moteur ou de
   `moConformite` se rejoue sur un article d'essai avant de changer `MOTEUR_COMMIT`.
 - **Deux temps** (11/12/2026, Jonathan : un premier jet doit rester léger et peu coûteux, certains articles n'ont besoin que de ça) :
