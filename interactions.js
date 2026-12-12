@@ -613,13 +613,13 @@
         var s = document.createElement("style"); s.id = "ph-immersif-style";
         s.textContent = [
           ".tag-hash-motion .gh-post-upgrade-cta-content{position:relative}",
-          ".ph-immersif{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#0f0f0f;color:#00ff77;border:1px solid #00ff77;font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1;font-weight:700;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;z-index:2;animation:phImm 2.2s ease-out infinite}",
-          ".ph-immersif i{display:block;width:8px;height:8px;border-radius:50%;background:#00ff77;animation:phImmPt 1.1s ease-in-out infinite}",
+          ".ph-immersif{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:#00ff77;color:#0f0f0f;border:2px solid #0f0f0f;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1;font-weight:700;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;z-index:2;animation:phImm 2.2s ease-out infinite}",
+          ".ph-immersif i{display:block;width:8px;height:8px;border-radius:50%;background:#0f0f0f;animation:phImmPt 1.1s ease-in-out infinite}",
           "@keyframes phImm{0%{box-shadow:0 0 0 0 rgba(0,255,119,.55)}70%{box-shadow:0 0 0 12px rgba(0,255,119,0)}100%{box-shadow:0 0 0 0 rgba(0,255,119,0)}}",
           "@keyframes phImmPt{50%{opacity:.2}}",
           "@media (prefers-reduced-motion:reduce){.ph-immersif,.ph-immersif i{animation:none}}",
-          "html.white-mode body .ph-immersif{background-color:#0f0f0f!important;color:#00ff77!important;border-color:#00ff77!important}",
-          "html.white-mode body .ph-immersif i{background-color:#00ff77!important}"
+          "html.white-mode body .ph-immersif{background-color:#00ff77!important;color:#0f0f0f!important;border-color:#0f0f0f!important}",
+          "html.white-mode body .ph-immersif i{background-color:#0f0f0f!important}"
         ].join("");
         document.head.appendChild(s);
       }
