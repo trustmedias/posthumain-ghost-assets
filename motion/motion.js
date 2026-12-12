@@ -8,7 +8,7 @@
   var script = d.currentScript;
   var q = new URLSearchParams(location.search);
   var BUCKET = 'https://jfmzhndapfmvdhphuwfm.supabase.co/storage/v1/object/public/motion/';
-  var API = w.PHMotion = { version: '1.6.1', fx: {}, _score: [] };
+  var API = w.PHMotion = { version: '1.6.2', fx: {}, _score: [] };
   API.register = function (name, factory) { API.fx[name] = factory; };
   API.score = function (lines) { API._score = API._score.concat(lines || []); };
 
@@ -93,7 +93,7 @@
     // grid-column : dans un thème en grille (gh-canvas), une carte absolue se repère sinon sur la colonne du texte
     '.phm-card.phm-side{position:absolute;margin:0;grid-column:1/-1!important;transform:translate3d(40px,0,0) rotate(2deg)}',
     '.phm-card.phm-side.phm-left{transform:translate3d(-40px,0,0) rotate(-2deg)}',
-    '.phm-card.phm-flow{margin:1.3em 0}',
+    '.phm-card.phm-flow{margin:1.3em 0 0}',
     '.phm-card.phm-in{opacity:1;transform:none}',
     // carte de marge qui accompagne le lecteur (1.4.0) : décalage vertical par transformation seulement, sans transition pendant le suivi
     '.phm-card.phm-side.phm-in{transform:translate3d(0,var(--y,0px),0)}',
@@ -120,9 +120,9 @@
     'html.white-mode body .phm-bar i:last-child{background-color:#00a34c!important}',
     'html.white-mode body .phm-over{background-color:rgba(255,255,255,.88)!important}',
     // figures posées dans le fil du texte
-    '.phm-fig{position:relative;box-sizing:border-box;margin:1.9em 0;color:var(--f);font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1.35;opacity:0;transform:translate3d(0,20px,0);transition:opacity .7s ease,transform .9s cubic-bezier(.2,.8,.2,1)}',
+    '.phm-fig{position:relative;box-sizing:border-box;margin:1.9em 0 0;color:var(--f);font-family:"Fira Mono",Menlo,Consolas,monospace;font-size:12px;line-height:1.35;opacity:0;transform:translate3d(0,20px,0);transition:opacity .7s ease,transform .9s cubic-bezier(.2,.8,.2,1)}',
     '.phm-fig.phm-in{opacity:1;transform:none}',
-    '.phm-lock{margin:1.6em 0}',
+    '.phm-lock{margin:1.6em 0 0}',
     '.phm-lk{display:block;text-decoration:none!important;color:var(--f)!important;border:1px dashed var(--a);border-left:3px solid var(--a);background:rgba(0,255,119,.07);padding:16px 18px;border-radius:4px;cursor:pointer}',
     '.phm-lk .phm-k{font-size:11px;letter-spacing:.09em;text-transform:uppercase;opacity:.75;margin-bottom:10px;line-height:1.3}',
     '.phm-lk .phm-v{font-size:40px;line-height:1;font-weight:700;color:var(--a);white-space:nowrap}',

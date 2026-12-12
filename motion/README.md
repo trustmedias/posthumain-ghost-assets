@@ -133,6 +133,10 @@ une adresse libre) ; fichier absent ou illisible : la scène n'est pas construit
 - 1.6.1 : une figure n'est jamais glissée entre un paragraphe et un encart du site déjà posé sous lui (le moteur peut démarrer après
   les encarts quand il attend un pack ou le fichier des dessins) : elle est abandonnée pour cette lecture. Dans l'autre sens, les encarts
   évitent d'eux-mêmes les figures déjà en place (`articles.js` ne se pose qu'entre deux paragraphes nus).
+- 1.6.2 : plus d'espace en trop SOUS les blocs posés par le moteur (figures, scènes, cartes sous le paragraphe sur téléphone, carte
+  verrouillée). Le contenu des articles est une grille : les marges ne s'y fondent pas, la marge basse du bloc (1,9 em) s'ajoutait à celle
+  que le thème donne au paragraphe suivant (28 px), soit environ 51 px sous une figure contre 23 au-dessus (vu par Jonathan le 12/12/2026).
+  Marge basse à 0 : l'espace sous le bloc est celui du thème, comme entre deux paragraphes.
 - Aperçu sans rien écrire : un `<script type="application/json" id="ph-motion-essai">{"scenes":{…}}</script>` dans la page fournit les
   dessins et force le moteur (c'est ce que fait le test de conformité du Writinglab).
 
