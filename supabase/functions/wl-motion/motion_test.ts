@@ -74,7 +74,7 @@ Deno.test("appliquer : encart mail, configuration et chargeur en tête (avant le
   const r = appliquer(lex, effets, POST);
   assertEquals(r, { poses: 2, gratuits: 1, perdus: 0, config: "[motion-config titles=1 progress=1]" });
   const e = lex.root.children;
-  assert(e[0].html.includes("data-ph-motion-mail") && e[0].visibility.web.nonMember === false && e[0].visibility.email.memberSegment === "status:-free", "encart mail en tête, e-mail seulement, abonnés payants");
+  assert(e[0].html.includes("data-ph-motion-mail") && e[0].visibility.web.nonMember === false && e[0].visibility.email.memberSegment === "status:free,status:-free", "encart mail en tête, e-mail seulement, tous les inscrits");
   assert(e[1].html.includes("motion-config titles=1 progress=1") && e[1].visibility.email.memberSegment === "", "configuration web seulement");
   assert(e[2].html.includes("/motion/motion.js") && e[2].html.includes(" defer"), "chargeur");
   assert(e[3].html.includes("data-motion='[motion card") && e[4].children[0].text.startsWith("Sur Upwork"), "carte devant son paragraphe");
@@ -104,10 +104,10 @@ Deno.test("cartes : reconnues, apostrophes protégées, encart sans police entre
   const c = carteBalise(`[motion card kind=stat value="8" label="clics avec l'IA"]`);
   assert(estMotion(c) && c.html.includes("l&#39;IA") && !/data-motion='[^']*'[^ ]/.test(c.html.replace(/ style=.*/, "")), "attribut bien fermé");
   const m = encartMail(POST.uuid);
-  assert(m.includes('href="https://posthumain.com/p/' + POST.uuid + '/"') && m.includes("ouvrir cet article dans le navigateur&nbsp;→"));
+  assert(m.includes('href="https://posthumain.com/p/' + POST.uuid + '/"') && m.includes("ARTICLE IMMERSIF") && m.includes("ouvrez-le dans votre navigateur&nbsp;→"));
   assert(!/font-family:[^;"]*['"]/.test(m.replace(/style="/g, "")), "pas de nom de police entre guillemets");
   assert(!/<(div|p|span)\b/.test(m), "table seulement");
-  assertEquals([segmentMail("paid"), segmentMail("tiers"), segmentMail("public"), segmentMail("members")], ["status:-free", "status:-free", "status:free,status:-free", "status:free,status:-free"]);
+  assertEquals([segmentMail("paid"), segmentMail("tiers"), segmentMail("public"), segmentMail("members")], ["status:free,status:-free", "status:free,status:-free", "status:free,status:-free", "status:free,status:-free"]);
   let erreur = ""; try { encartMail("x"); } catch (e) { erreur = String(e); } assert(erreur.includes("invalide"));
 });
 
