@@ -26,7 +26,8 @@ Deno.test("propositions nettoyées et passages recopiés à l'identique dans le 
   assertEquals(m.includes("X le confirme : « a »."), true);
   assertEquals(m.includes("« b »"), true);
   assertEquals(m.includes("une photo de vous"), true); // mention nom / fonction / photo (28/11/2026)
-  assertEquals(m.includes("nous le corrigerons rapidement"), true); // relecture après coup (11/12/2026)
+  assertEquals(m.includes("peuvent paraître tels quels") && m.includes("possible à tout moment"), true); // calendrier et corrections (15/12/2026)
   assertEquals(/d’ici le|considérerons/.test(m), false); // plus de date limite ni d'accord tacite
+  assertEquals(mailRelecture({ nom: "X", titre: "T", en: true, passages: [], echeance: new Date(c.echeance) }).includes("published as they stand"), true);
   assertEquals(mailRelecture({ nom: "X", titre: "T", en: true, passages: [], echeance: new Date(c.echeance) }).includes("a photo of you"), true);
 });

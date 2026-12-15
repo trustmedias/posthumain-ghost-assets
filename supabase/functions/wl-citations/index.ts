@@ -21,6 +21,7 @@
 // Règles de calcul (échéance, auto-validation, mail) : citations.ts, testées hors ligne (deno test supabase/functions/wl-citations).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { parEmail, type Membre } from "./equipe.ts";
+import { CONSIGNE_MERCI, relecturePromise } from "../_shared/reponse.ts";
 import { bilanValidation, CIT_JOURS, dateLongue, echeanceDe, mailRelecture, passage, propsPropres } from "./citations.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -133,7 +134,7 @@ Deno.serve(async (req) => {
     if (!me) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
 
     if (b.action === "citations_lire" || b.action === "citations_enregistrer" || b.action === "citations_validation") {
-      const { data: f0 } = await db.from("wl_fiches").select("fiche_id,article_id,article_titre,redacteur,statut,contact_nom,contact_email,langue,reponse_le,reponse_preuve,historique,mail_sujet,suite_corps,suites,copies").eq("fiche_id", String(b.fiche_id || "")).limit(1);
+      const { data: f0 } = await db.from("wl_fiches").select("fiche_id,article_id,article_titre,redacteur,statut,contact_nom,contact_email,langue,reponse_le,reponse_preuve,historique,mail_sujet,suite_corps,suite_consigne,suites,copies,mail_corps,relance_corps").eq("fiche_id", String(b.fiche_id || "")).limit(1);
       const f = f0 && f0[0];
       if (!f) return out({ ok: false, why: "fiche introuvable" }, 404);
       const peut = me.chef || f.redacteur === me.id;
@@ -166,7 +167,8 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const envoyees: any[] = Array.isArray(f.suites) ? f.suites : (pj(f.suites) || []);
       if (etape === "demander") {
-        if (f.suite_corps) return out({ ok: false, why: "une réponse attend déjà d’être envoyée dans cette fiche : envoyez-la ou écartez-la d’abord" });
+        // Le remerciement préparé d'office (15/12/2026) cède la place : le mail des passages remercie déjà, un seul mail suffit.
+        if (f.suite_corps && f.suite_consigne !== CONSIGNE_MERCI) return out({ ok: false, why: "une réponse attend déjà d’être envoyée dans cette fiche : envoyez-la ou écartez-la d’abord" });
         if (!["envoyé", "a répondu", "relance", "inséré"].includes(String(f.statut))) return out({ ok: false, why: "pas de mail possible dans le fil de cette fiche (statut : " + f.statut + ")" });
         const emailOk = (e: string) => /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(e);
         const pv = pj(f.reponse_preuve) || {}, contact = String(f.contact_email || "").trim().toLowerCase(), de = String(pv.de || "").trim().toLowerCase();
@@ -188,7 +190,7 @@ Deno.serve(async (req) => {
         const base = String(f.mail_sujet || "").trim();
         const sujet = (/^\s*(re|tr|fwd?)\s*:/i.test(base) ? base : "Re: " + base).slice(0, 300);
         const nomA = dest === destContact ? nom : String((copiesF.find((x) => x.email === dest) || {}).nom || "");
-        const corps = mailRelecture({ nom: nomA, titre: String(f.article_titre || ""), en, passages: liste.map(passage), echeance: ech });
+        const corps = mailRelecture({ nom: nomA, titre: String(f.article_titre || ""), en, passages: liste.map(passage), echeance: ech, promise: relecturePromise(f) });
         hist.push({ t: now.toISOString(), e: "passages envoyés à " + nom + " pour relecture (mail préparé, à valider ; ne bloque pas l’insertion, corrections éventuelles après coup)", par: me.id });
         // Rangé comme une réponse dans le fil (mêmes colonnes que wl-tel suite_rediger) : relu, puis « Valider et envoyer » dans la fiche.
         await db.from("wl_fiches").update({ suite_sujet: sujet, suite_corps: corps, suite_consigne: "Passages envoyés pour relecture (texte fixe, recopiés à l’identique ; ne bloque pas l’insertion).", suite_a: dest, suite_cc: cc, suite_prete_le: now.toISOString(), historique: JSON.stringify(hist.slice(-60)) }).eq("fiche_id", f.fiche_id);

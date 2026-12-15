@@ -34,6 +34,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe, parEmail, type Membre } from "./equipe.ts";
 import { CATALOGUE } from "./catalogue.ts";
+import { relecturePromise, trier } from "../_shared/reponse.ts"; // tri des réponses (15/12/2026)
 import { contexteKb } from "./kb.ts"; // base de connaissances par domaine (Paramètres → Base de connaissances), 23/10/2026
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -678,6 +679,15 @@ Deno.serve(async (req) => {
       if (error) return out({ ok: false, why: "enregistrement impossible" }, 500);
       return out({ ok: true });
     }
+    // « A-t-il répondu à vos questions ? » (15/12/2026) : le membre tranche quand la règle hésite ou se trompe. « oui » prépare le remerciement.
+    if (b.action === "reponse_tri") {
+      let q = db.from("wl_fiches").select("fiche_id,reponse").eq("fiche_id", String(b.fiche_id || "")).limit(1); if (!me.chef) q = q.eq("redacteur", me.id);
+      const { data } = await q; const f = data && data[0];
+      if (!f) return out({ ok: false, why: "fiche introuvable (ou pas la vôtre)" }, 404);
+      if (!String(f.reponse || "").trim()) return out({ ok: false, why: "aucun message reçu dans cette fiche" });
+      const r = await trier(db, f.fiche_id, { etat: b.oui === true ? "repondu" : "pas_de_reponse", par: me.id });
+      return out({ ok: true, tri: r.etat, merci: r.merci });
+    }
     // ---------- Réponse dans le fil d'une fiche d'interview (capacité du catalogue dont l'exécuteur est « suite_rediger ») ----------
     if (b.action === "suites") {
       let q = db.from("wl_fiches").select("fiche_id,suite_sujet,suite_corps,suite_consigne,suite_a,suite_cc,suite_prete_le,suites").neq("statut", "archivé").order("updated_at", { ascending: false }).limit(400);
@@ -801,8 +811,18 @@ Deno.serve(async (req) => {
         const nomA = nomDe(dest);
         const pour = redirige ? "Ce message est adressé à " + (nomA ? nomA + " (" + dest + ")" : dest) + ", que " + (f.contact_nom || "le contact") + " a mis(e) en copie de sa réponse ; " + (f.contact_nom || "le contact") + " reste en copie. " +
           "N'invente pas sa fonction : si la réponse du contact la précise (assistante, secrétaire…), tu peux t'appuyer dessus. Formule d'appel avec le nom de cette personne s'il est connu (sinon « Bonjour, » / « Dear Sir or Madam, »), et fais le lien avec le contact (« comme convenu avec le Professeur X… »). " : "";
+        // 15/12/2026 (Jonathan) : calendrier de publication et corrections, dits au contact quand il a répondu (ici, et dans le mail des
+        // passages, wl-citations), une seule fois par fil.
+        const ditDelais = envoyees.some((x) => /tels? quels?|telles? quelles?|as (they|it) stands?|as[- ]is\b/i.test(String((x && x.corps) || "")));
+        // Relecture proposée dans un mail d'avant le 11/12/2026 : la promesse est tenue.
+        const delais = f.reponse_tri !== "repondu" || redirige ? "" : relecturePromise(f)
+          ? "Nous avons proposé à cette personne de relire ses citations avant publication : n'annonce jamais le contraire (tu peux rappeler que nous lui enverrons les passages qui la citent). "
+          : !ditDelais
+          ? "INFORMATION À DONNER UNE FOIS : si, dans sa réponse, le contact répond sur le fond à nos questions, ajoute après les remerciements, en deux phrases courtes et courtoises, que pour tenir nos délais ses propos peuvent être publiés tels quels, sans attendre de validation ; que s'il souhaite ajuster quelque chose, il suffit de répondre à ce message (pris en compte avant la publication si son retour nous parvient à temps) ; et que même après, l'article en ligne reste modifiable à tout moment. C'est la seule chose que tu ajoutes à la consigne. " +
+            "Ne le dis PAS si son message ne contient pas encore de réponse sur le fond (accord de principe, rendez-vous, question, refus), ni s'il demande à relire ou pose une condition à la publication de ses propos : dans ce cas, suis la consigne sans annoncer le contraire de ce qu'il demande. Si la consigne du membre traite déjà ce point, c'est elle qui compte. "
+          : "";
         const sys = "Tu es la Secrétaire du Writinglab de Posthumain (média suisse francophone sur la science et la technologie, posthumain.com). Tu rédiges une réponse courte dans le FIL d'une demande d'interview, au nom de " + (owner.nom || me.nom) + ". " + pour +
-          "Langue : " + (en ? "anglais" : "français") + ". Vouvoiement, ton cordial et professionnel, 3 à 8 phrases, naturel (pas de formules creuses). Suis fidèlement la consigne du membre : n'ajoute aucun engagement, aucune date, aucun fait qui n'y est pas. " +
+          "Langue : " + (en ? "anglais" : "français") + ". Vouvoiement, ton cordial et professionnel, 3 à 8 phrases, naturel (pas de formules creuses). Suis fidèlement la consigne du membre : n'ajoute aucun engagement, aucune date, aucun fait qui n'y est pas. " + delais +
           "Réponds au dernier message du contact s'il y en a un, sans le recopier. " + (telOk ? "Donne ce numéro de téléphone tel quel : " + telOk + "." : "Ne mentionne aucun numéro de téléphone et n'en invente aucun.") +
           (redirige ? " Commence par la formule d'appel indiquée ci-dessus" : " Commence par la formule d'appel avec le nom du contact (« Bonjour Monsieur X, » / « Dear Dr X, »)") + ", termine par une formule de politesse courte, SANS signature ni nom : la signature est ajoutée à l'envoi. Réponds avec l'outil « mail ».";
         const user = "Contact : " + [f.contact_nom, f.contact_role, f.contact_institution].filter(Boolean).join(", ") + "\nArticle : " + (f.article_titre || "") +

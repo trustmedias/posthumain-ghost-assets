@@ -10,6 +10,7 @@
 // 28/10/2026 : colonne « copies » (fiches et courrier) = personnes mises en copie par le contact (JSON texte), relevée par n8n.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe } from "./equipe.ts";
+import { trier } from "../_shared/reponse.ts"; // 15/12/2026 : vraie réponse, message à vérifier ou simple mot (refus, rendez-vous)
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const BUCKET = "writinglab";
@@ -136,8 +137,16 @@ async function apresEcriture(table: string, action: string, row: Record<string, 
       // 04/12/2026 : réponse automatique (absence) repérée par la relève : notification distincte, pour ne pas faire croire à une vraie réponse
       for (const f of data || []) {
         const dern = parse(f.historique).slice(-1)[0] || {}, auto = /^réponse automatique/.test(String(dern.e || ""));
-        await push([String(f.redacteur || ""), ...CHEFS], (auto ? "🤖 Réponse automatique de " : "📬 Réponse de ") + (f.contact_nom || "votre contact"),
-          auto ? "Absence ou message automatique. Sa vraie réponse sera rangée dans la fiche quand elle arrivera." : "Pour « " + (f.article_titre || "") + " » : la réponse est rangée dans sa fiche.", "suivi");
+        // 15/12/2026 : la personne a-t-elle répondu aux questions ? Si oui, son mail de remerciement est préparé dans la fiche (à valider).
+        // Une panne du tri ne bloque rien : la notification part comme avant.
+        let tri = "repondu", merci = false;
+        try { const r = await trier(db, String(f.fiche_id)); tri = r.etat; merci = r.merci; } catch (e) { console.error("tri de la réponse", f.fiche_id, e); }
+        const nomF = f.contact_nom || "votre contact", pour = "Pour « " + (f.article_titre || "") + " » : ";
+        const [titre, texte] = auto ? ["🤖 Réponse automatique de " + nomF, "Absence ou message automatique. Sa vraie réponse sera rangée dans la fiche quand elle arrivera."]
+          : tri === "pas_de_reponse" ? ["✉️ Message de " + nomF, pour + "il ne répond pas aux questions (refus, rendez-vous, question…). À lire dans sa fiche."]
+          : tri === "a_verifier" ? ["📬 Message de " + nomF, pour + "a-t-il répondu aux questions ? Dites-le dans sa fiche."]
+          : ["📬 Réponse de " + nomF, pour + "la réponse est rangée dans sa fiche" + (merci ? ", le remerciement est prêt à valider." : ".")];
+        await push([String(f.redacteur || ""), ...CHEFS], titre, texte, "suivi");
       }
     }
   } catch (_) { /* jamais bloquant */ }

@@ -9,6 +9,7 @@
 // nous ») : la page envoie aussi « deja », les personnes déjà sollicitées pour d'AUTRES articles. Elles ne reviennent plus dans
 // « contacts » ; seules celles qui travaillent précisément sur le sujet de l'article sont signalées à part (« deja_interroges », 2 au
 // plus), et la page les montre sous « 💡 Déjà interrogés pour d'autres articles ». Ne bloque jamais : hors mode « contacts », ou si la demande n'a pas la forme attendue, rien ne change.
+// 15/12/2026 (Jonathan) : le premier mail s'ouvre sur le travail de la personne : « pourquoi » donne donc d'abord ce travail précis.
 const j = $json || {};
 if (!j.ok || j.mode !== 'contacts' || !j.body || !Array.isArray(j.body.messages) || !j.body.messages[0]) return [{ json: j }];
 const avant = String(j.body.messages[0].content || '');
@@ -30,10 +31,10 @@ const user = avant.slice(0, cut)
   + '2. les chercheurs qui publient sur CE sujet précis sans être cités : autres équipes et laboratoires du domaine dans le monde, auteurs d’articles scientifiques récents (PubMed, Google Scholar, arXiv, revues), chercheurs interrogés par d’autres médias sur ce sujet, équipes concurrentes ou partenaires académiques des entreprises dont parle l’article ;\n'
   + '3. des voix indépendantes, francophones quand c’est possible (France, Suisse, Belgique, Québec) : universitaires, cliniciens, éthiciens ou spécialistes reconnus qui n’ont pas participé aux travaux.\n'
   + 'Préfère les chercheurs et universitaires, qui répondent aux journalistes, aux porte-parole d’entreprise, qui répondent rarement. Varie les institutions. '
-  + 'Vérifie avec la recherche web qui ils sont et leur poste actuel. Classe-les du plus pertinent au moins pertinent ; dans « pourquoi », dis en une phrase ce qu’elle ou il peut apporter à l’article.\n'
+  + 'Vérifie avec la recherche web qui ils sont et leur poste actuel. Classe-les du plus pertinent au moins pertinent ; dans « pourquoi », dis d’abord sur quoi elle ou il travaille PRÉCISÉMENT (étude, projet ou résultat que tu as vu pendant la recherche, jamais supposé), puis ce qu’elle ou il peut apporter à l’article, en 350 caractères au plus : le mail d’interview s’ouvrira sur ce travail.\n'
   + 'Adresse e-mail : seulement une adresse PROFESSIONNELLE publiée officiellement (page de l’université ou du labo, article scientifique « corresponding author »), avec l’URL où elle figure ; '
   + 'sinon laisse "" et indique dans "ou_trouver" comment la joindre (formulaire, service presse, page du labo…) : une personne pertinente sans adresse publiée reste dans la liste. N’invente ni ne devine jamais une adresse. ' + uneAdresse
-  + '\nJSON : {"contacts":[{"nom":"…","role":"…","institution":"…","pourquoi":"ce qu’elle ou il peut apporter, en une phrase","email":"…","source_email":"url ou chaîne vide","profil_url":"page officielle de la personne ou chaîne vide","ou_trouver":"…","langue":"fr ou en"}]' + (deja.length ? ',"deja_interroges":[{"nom":"…","pourquoi":"ce qu’elle ou il apporterait à cet article précis"}]' : '') + '}'
+  + '\nJSON : {"contacts":[{"nom":"…","role":"…","institution":"…","pourquoi":"son travail précis, puis ce qu’elle ou il peut apporter","email":"…","source_email":"url ou chaîne vide","profil_url":"page officielle de la personne ou chaîne vide","ou_trouver":"…","langue":"fr ou en"}]' + (deja.length ? ',"deja_interroges":[{"nom":"…","pourquoi":"ce qu’elle ou il apporterait à cet article précis"}]' : '') + '}'
   + '\n\nRéponds UNIQUEMENT avec le JSON demandé, sans texte autour.';
 const body = Object.assign({}, j.body, { max_tokens: Math.max(Number(j.body.max_tokens) || 0, 6000), messages: [{ role: 'user', content: user }],
   tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 8 }] });
