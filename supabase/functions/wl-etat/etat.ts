@@ -4,6 +4,7 @@
 // Toute évolution de l'état se fait ICI ; la branche « etat » de n8n ne sert plus que de secours quand Supabase ne répond pas : la garder
 // à l'identique tant qu'elle existe.
 // deno-lint-ignore-file no-explicit-any
+import { relecturePromise } from "../_shared/reponse.ts";
 
 // Boîtes branchées dans n8n (SMTP pour envoyer, IMAP pour relever) : même liste que le nœud « Accès » du workflow.
 export const BOITES_BRANCHEES = ["jonathan", "valisoa", "subs", "redaction"];
@@ -67,7 +68,9 @@ export function assembler(s: Sources) {
     relance_envoyee_le: r.relance_envoyee_le || null, rebond: r.rebond === true || r.rebond === "true", rebond_motif: r.rebond_motif || "", rebond_le: r.rebond_le || null,
     // personnes en copie de la réponse du contact (28/10/2026) ; null = jamais relevé (la page les fait rattraper une fois)
     copies: r.copies == null ? null : J(r.copies, []),
-    canal: canalDe(brutes[r.fiche_id]), canal_choisi: String(brutes[r.fiche_id].reponse_canal || "") }));
+    canal: canalDe(brutes[r.fiche_id]), canal_choisi: String(brutes[r.fiche_id].reponse_canal || ""),
+    // 15/12/2026 : a-t-il vraiment répondu aux questions ? (repondu, a_verifier, pas_de_reponse ; vide = pas classée) ; relecture promise avant publication
+    tri: String(brutes[r.fiche_id].reponse_tri || ""), relecture_promise: !!r.reponse && relecturePromise(brutes[r.fiche_id]) }));
   fiches.sort((x: any, y: any) => String(y.maj).localeCompare(String(x.maj)));
   const messages = s.messages.filter((m: any) => m && !m.supprime_le && (m.texte || m.fichier_path))
     .map((m: any) => ({ id: m.id, auteur: m.auteur, nom: m.nom, texte: m.texte || "", article_id: m.article_id || "", article_titre: m.article_titre || "", le: m.createdAt,

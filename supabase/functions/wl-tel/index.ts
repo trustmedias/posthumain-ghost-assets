@@ -34,6 +34,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe, parEmail, type Membre } from "./equipe.ts";
 import { CATALOGUE } from "./catalogue.ts";
+import { relecturePromise, trier } from "../_shared/reponse.ts"; // tri des réponses (15/12/2026)
 import { contexteKb } from "./kb.ts"; // base de connaissances par domaine (Paramètres → Base de connaissances), 23/10/2026
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -678,6 +679,15 @@ Deno.serve(async (req) => {
       if (error) return out({ ok: false, why: "enregistrement impossible" }, 500);
       return out({ ok: true });
     }
+    // « A-t-il répondu à vos questions ? » (15/12/2026) : le membre tranche quand la règle hésite ou se trompe. « oui » prépare le remerciement.
+    if (b.action === "reponse_tri") {
+      let q = db.from("wl_fiches").select("fiche_id,reponse").eq("fiche_id", String(b.fiche_id || "")).limit(1); if (!me.chef) q = q.eq("redacteur", me.id);
+      const { data } = await q; const f = data && data[0];
+      if (!f) return out({ ok: false, why: "fiche introuvable (ou pas la vôtre)" }, 404);
+      if (!String(f.reponse || "").trim()) return out({ ok: false, why: "aucun message reçu dans cette fiche" });
+      const r = await trier(db, f.fiche_id, { etat: b.oui === true ? "repondu" : "pas_de_reponse", par: me.id });
+      return out({ ok: true, tri: r.etat, merci: r.merci });
+    }
     // ---------- Réponse dans le fil d'une fiche d'interview (capacité du catalogue dont l'exécuteur est « suite_rediger ») ----------
     if (b.action === "suites") {
       let q = db.from("wl_fiches").select("fiche_id,suite_sujet,suite_corps,suite_consigne,suite_a,suite_cc,suite_prete_le,suites").neq("statut", "archivé").order("updated_at", { ascending: false }).limit(400);
@@ -804,7 +814,10 @@ Deno.serve(async (req) => {
         // 15/12/2026 (Jonathan) : calendrier de publication et corrections, dits au contact quand il a répondu (ici, et dans le mail des
         // passages, wl-citations), une seule fois par fil.
         const ditDelais = envoyees.some((x) => /tels? quels?|telles? quelles?|as (they|it) stands?|as[- ]is\b/i.test(String((x && x.corps) || "")));
-        const delais = f.reponse && !ditDelais && !redirige
+        // Relecture proposée dans un mail d'avant le 11/12/2026 : la promesse est tenue.
+        const delais = f.reponse_tri !== "repondu" || redirige ? "" : relecturePromise(f)
+          ? "Nous avons proposé à cette personne de relire ses citations avant publication : n'annonce jamais le contraire (tu peux rappeler que nous lui enverrons les passages qui la citent). "
+          : !ditDelais
           ? "INFORMATION À DONNER UNE FOIS : si, dans sa réponse, le contact répond sur le fond à nos questions, ajoute après les remerciements, en deux phrases courtes et courtoises, que pour tenir nos délais ses propos peuvent être publiés tels quels, sans attendre de validation ; que s'il souhaite ajuster quelque chose, il suffit de répondre à ce message (pris en compte avant la publication si son retour nous parvient à temps) ; et que même après, l'article en ligne reste modifiable à tout moment. C'est la seule chose que tu ajoutes à la consigne. " +
             "Ne le dis PAS si son message ne contient pas encore de réponse sur le fond (accord de principe, rendez-vous, question, refus), ni s'il demande à relire ou pose une condition à la publication de ses propos : dans ce cas, suis la consigne sans annoncer le contraire de ce qu'il demande. Si la consigne du membre traite déjà ce point, c'est elle qui compte. "
           : "";

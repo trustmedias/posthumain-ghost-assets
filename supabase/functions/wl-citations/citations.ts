@@ -71,16 +71,20 @@ export const MENTION_PHOTO_EN = "Your name, your position and, where a photo of 
 export const MENTION_DELAIS_FR = "Pour tenir nos délais, ces passages peuvent paraître tels quels, sans attendre votre retour. Si l’un d’eux ne vous convient pas, répondez simplement à ce message : si votre retour nous parvient à temps, nous en tiendrons compte avant la publication ; sinon, nous modifierons l’article en ligne, ce qui reste possible à tout moment.";
 export const MENTION_DELAIS_EN = "To meet our deadlines, these passages may be published as they stand, without waiting for your feedback. If any of them does not suit you, simply reply to this message: if we hear from you in time, we will take it into account before publication; otherwise, we will amend the online article, which remains possible at any time.";
 
-export function mailRelecture(o: { nom: string; titre: string; en: boolean; passages: string[]; echeance?: Date }) {
+// Relecture proposée dans un mail d'avant le 11/12/2026 : on ne dit pas à ces personnes que l'on publie sans attendre.
+export const MENTION_PROMISE_FR = "Si l’un de ces passages ne vous convient pas, répondez simplement à ce message et nous le corrigerons. L’article en ligne reste modifiable à tout moment.";
+export const MENTION_PROMISE_EN = "If any of these passages does not suit you, simply reply to this message and we will correct it. The online article can be amended at any time.";
+
+export function mailRelecture(o: { nom: string; titre: string; en: boolean; passages: string[]; echeance?: Date; promise?: boolean }) {
   const liste = o.passages.map((p, i) => "Passage " + (i + 1) + (o.en ? ":" : " :") + "\n" + p).join("\n\n");
   if (o.en) {
     return "Dear " + (o.nom || "Sir or Madam") + ",\n\nThank you again for your answers. For your review, here are the passages of our article “" + o.titre +
       "” that quote you, as they appear in the article (in French, translated from your answers):\n\n" + liste +
-      "\n\n" + MENTION_DELAIS_EN + "\n\n" + MENTION_PHOTO_EN + "\n\nBest regards,";
+      "\n\n" + (o.promise ? MENTION_PROMISE_EN : MENTION_DELAIS_EN) + "\n\n" + MENTION_PHOTO_EN + "\n\nBest regards,";
   }
   return "Bonjour " + (o.nom || "Madame, Monsieur") + ",\n\nMerci encore pour vos réponses. Voici, pour relecture, les passages de notre article « " + o.titre +
     " » qui reprennent vos propos, tels qu’ils y figurent :\n\n" + liste +
-    "\n\n" + MENTION_DELAIS_FR + "\n\n" + MENTION_PHOTO_FR + "\n\nBien cordialement,";
+    "\n\n" + (o.promise ? MENTION_PROMISE_FR : MENTION_DELAIS_FR) + "\n\n" + MENTION_PHOTO_FR + "\n\nBien cordialement,";
 }
 
 // Date d'envoi réelle de la demande : celle fixée à la main (« déjà envoyée »), sinon la première « suite envoyée » de l'historique

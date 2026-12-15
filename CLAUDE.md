@@ -80,9 +80,17 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - **Premier mail** (nœuds n8n « Claude — préparer », constante `PREMIER_MAIL`, et « Mail — statut de l'article ») : il s'ouvre sur le travail
   de la personne, puis la demande, les questions, et Posthumain en une seule phrase à la fin. Pas d'argumentaire, pas de résumé de l'article.
   Le fait précis de l'ouverture vient de `pourquoi`, trouvé par la recherche (`n8n/writinglab-claude-contacts.js`) : jamais inventé.
-- **Une fois la réponse reçue** : le calendrier de publication et les corrections possibles à tout moment sont dits dans la réponse de
-  remerciement (`wl-tel`, `suite_rediger`, une seule fois par fil) et dans le mail des passages (`MENTION_DELAIS_*`, `wl-citations`).
-  Si la personne demande à relire ou pose une condition, la réponse ne dit pas le contraire.
+  Échéance d'office : un jour précis, 3 jours ouvrés plus tard (jamais « 48 heures » : règle anti-spam).
+- **Tri des messages reçus** (`supabase/functions/_shared/reponse.ts`, règles fixes, sans IA) : la personne a-t-elle répondu à nos
+  questions ? Notre propre mail recopié dessous est d'abord retiré, puis : la moitié des questions recopiées ou numérotées, chacune suivie
+  d'un vrai texte, ou 200 mots à elle, ou le téléphone. Colonnes `wl_fiches.reponse_tri` (`repondu`, `a_verifier`, `pas_de_reponse` ; null =
+  fiche d'avant, traitée comme avant) et `reponse_tri_par`. Appelé par `wl-db` à chaque message rangé (jamais bloquant) et par `wl-tel`
+  `reponse_tri` quand un membre tranche dans la fiche. Les réponses automatiques sont repérées avant, par la relève n8n.
+- **Remerciement** : au passage à `repondu`, `mailMerci` le prépare dans le fil (colonnes `suite_*`, texte fixe), à valider comme toute
+  réponse. Il dit que les propos peuvent paraître tels quels et que l'article reste modifiable. Une relecture promise (mails d'avant le
+  11/12/2026) est tenue : autre texte, et un avertissement dans la fiche. Le mail des passages (`wl-citations`) le remplace s'il attend encore.
+- Déploiement : `wl-db`, `wl-tel`, `wl-citations`, `wl-etat` importent `../_shared/reponse.ts` (code épinglé par commit, lu sur GitHub).
+  Tests : `deno test supabase/functions/_shared/reponse_test.ts`.
 
 ## Writinglab : le Correcteur (relecture des brouillons, fonction `wl-relecture`)
 

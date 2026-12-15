@@ -15,5 +15,5 @@ const canalDe = (r) => {
 const it = $input.first().json;
 if (!it || !Array.isArray(it.fiches)) return [{ json: it }];
 const rows = {}; for (const i of $('Fiches — toutes').all()) { const r = i.json; if (r && r.fiche_id) rows[r.fiche_id] = r; }
-it.fiches = it.fiches.map((f) => { const r = rows[f.fiche_id] || {}; return Object.assign(f, { canal: canalDe(r), canal_choisi: String(r.reponse_canal || '') }); });
+it.fiches = it.fiches.map((f) => { const r = rows[f.fiche_id] || {}; return Object.assign(f, { canal: canalDe(r), canal_choisi: String(r.reponse_canal || ''), tri: String(r.reponse_tri || '') }); });
 return [{ json: it }];
