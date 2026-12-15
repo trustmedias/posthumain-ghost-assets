@@ -117,7 +117,8 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   sources depuis Supabase (Europe), sans cache et sans IA (le web_fetch d'Anthropic sert des copies en cache : le 08/12, LégisQuébec en
   panne avait été jugé « ok »). Signaler, jamais bloquer : plafond 25 s, toute erreur = relecture sans vérification. Pas de fausse alerte :
   401/403/429/451/999 = « protégé » (jamais mort) ; 404/410 = page introuvable, 5xx ou pas de réponse = site en panne, seulement après
-  DEUX échecs à 3 s d'écart. Les liens morts sont donnés au Correcteur (il propose un remplaçant, lui-même revérifié à la fin) et affichés
+  DEUX échecs à 3 s d'écart. L'adresse d'ARRIVÉE compte (15/12/2026, lien du BLS) : une source qui mène à une page d'accueil est « accueil », à corriger, même si
+  le site refuse ensuite les robots ; `verdictsLiens` interdit alors « vérifiée » dans l'audit. Essai libre : `diag_liens { urls }`. Les liens morts sont donnés au Correcteur (il propose un remplaçant, lui-même revérifié à la fin) et affichés
   dans l'écran de validation (« 🔗 Liens qui ne s'ouvrent pas »). Diagnostic gratuit (secret du tic) : action `diag_liens { post_id }`.
   Tests hors ligne : `deno test supabase/functions/wl-relecture/liens_test.ts`.
 - Déploiement : `index.ts`, `blocs.ts`, `premium.ts`, `comparaison.ts`, `equipe.ts`, `kb.ts`, `liens.ts` (copies identiques à celles de wl-tel).
