@@ -2,8 +2,9 @@
 // Avant : tout mail reçu passait pour une réponse (un refus, un rendez-vous, une question sur le délai) et la fiche proposait de placer ses
 // citations. Règles fixes, sans IA. Ce n'est qu'un classement : il ne bloque rien, un membre peut toujours dire « il a bien répondu ».
 //   repondu        → la moitié des questions au moins sont recopiées (80 % de leurs mots) ou numérotées, chacune suivie d'un vrai texte ;
-//                    ou 200 mots écrits par la personne ; ou une réponse reçue par téléphone ;
-//   a_verifier     → une partie seulement, ou un texte assez long (90 à 200 mots) sans reprise des questions ;
+//                    ou un texte libre qui parle du sujet de nos questions (voir « sujets ») : 120 mots et la moitié des questions
+//                    touchées, ou 200 mots et une seule ; ou une réponse reçue par téléphone ;
+//   a_verifier     → une partie seulement, un texte assez long (90 mots et plus) qui n'en parle pas, ou un court (40) qui en parle ;
 //   pas_de_reponse → le reste (refus, absence, rendez-vous, question).
 // Piège : la plupart des gens répondent avec NOTRE mail recopié dessous, donc avec toutes nos questions (refus du 14/12). Ce qui vient de
 // nos mails est d'abord retiré ; seuls comptent les mots de la personne.
@@ -21,17 +22,28 @@ const ENTETE = /^\s*>*\s*(from|sent|to|cc|subject|de|envoy[ée]|[àa]|objet|date
 const MENTION = /(intended (only )?for the (use of the )?(person|individual|recipient)|if you (have received|believe) this (e-?mail|communication|message)|external (sender|email))/i;
 const ORDINAL = /^\s*(?:pour |concernant |sur )?(?:la |the |ma )?(premi[eè]re|first|deuxi[eè]me|seconde?|troisi[eè]me|third|quatri[eè]me|fourth|cinqui[eè]me|fifth)\s+question/i;
 const RANGS = [/^(premi|first)/i, /^(deuxi|second)/i, /^(troisi|third)/i, /^(quatri|fourth)/i, /^(cinqui|fifth)/i];
-const N = 5, VRAI_TEXTE = 8, LONG = 200, DOUTE = 90;
+const N = 5, VRAI_TEXTE = 8, LONG = 200, MOYEN = 120, DOUTE = 90, COURT = 40;
 
 export const mots = (s: unknown): string[] => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/<https?:[^>]*>|https?:\S+/g, " ").match(/[a-z0-9]+/g) || [];
 const J = (v: any): any[] => { if (Array.isArray(v)) return v; try { const x = JSON.parse(String(v || "[]")); return Array.isArray(x) ? x : []; } catch { return []; } };
+
+// Sujets (15/12/2026, Jonathan : « imagine qu'elle réponde sans numéroter ni réciter ») : qui répond parle forcément de ce qu'on lui demande.
+// Une question est touchée quand deux de ses mots importants (5 lettres et plus, comparés sur leur début : « emploi », « emplois ») sont dans
+// le texte de la personne. Aucun dictionnaire : seuls les mots vides français et anglais sont écartés. On essaie les questions telles
+// qu'envoyées et celles de la fiche (écrites en français) : une réponse en français à un mail anglais est reconnue aussi.
+const VIDES = new Set("votre notre cette elles leurs entre aussi alors apres avant encore comment pourquoi quelle quels quelles selon seraient serait avoir etaient etait toute toutes toujours chaque depuis faudrait which their there these those would could should about after before being where while whose other every still between because through across question questions reponse reponses answer answers article posthumain interview".split(" "));
+const cles = (m: string[]) => new Set(m.filter((x) => x.length >= 5 && !VIDES.has(x) && !/^\d+$/.test(x)).map((x) => x.slice(0, 6)));
+export function sujets(siens: string[], listes: string[][]): number {
+  const t = cles(siens);
+  return Math.max(0, ...listes.map((qs) => qs.filter((q) => [...cles(mots(q))].filter((x) => t.has(x)).length >= 2).length));
+}
 
 function nosMots(textes: string[]) {
   const s = new Set<string>();
   for (const t of textes) { const m = mots(t); for (let i = 0; i + N <= m.length; i++) s.add(m.slice(i, i + N).join(" ")); }
   return s;
 }
-function segment(seg: string, questions: string[], notre: Set<string>): Analyse & { texte: string } {
+function segment(seg: string, questions: string[], notre: Set<string>, listes: string[][]): Analyse & { texte: string } {
   const tk: { m: string; hors: boolean; l: number }[] = [], puces: { num: number; i: number }[] = [], lignes: string[] = [];
   for (const par of seg.split(/\n\s*\n/)) {
     const conf = MENTION.test(par.replace(/\s+/g, " "));
@@ -72,8 +84,10 @@ function segment(seg: string, questions: string[], notre: Set<string>): Analyse 
   const texte = lignes.filter((_, k) => aElle.has(k)).join("\n");
   const r = (etat: Tri, par: string) => ({ etat, par, traitees, propres, texte });
   if (questions.length && traitees >= seuil) return r("repondu", recopiees >= enumerees ? "questions recopiées" : "réponses numérotées");
-  if (propres >= LONG) return r("repondu", "réponse rédigée");
-  if (traitees > 0 || propres >= DOUTE) return r("a_verifier", traitees ? "réponse partielle" : "texte assez long");
+  const touchees = sujets(m.filter((_, i) => propre[i]), listes);
+  if (propres >= LONG && (touchees >= 1 || !questions.length)) return r("repondu", "réponse rédigée");
+  if (propres >= MOYEN && questions.length && touchees >= seuil) return r("repondu", "réponse rédigée");
+  if (traitees > 0 || propres >= DOUTE || (propres >= COURT && touchees >= 2)) return r("a_verifier", traitees ? "réponse partielle" : touchees ? "parle du sujet" : "texte assez long");
   return r("pas_de_reponse", "");
 }
 
@@ -92,7 +106,7 @@ export function analyser(f: any, dernier = false): Analyse & { texte: string } {
   const textes: string[] = [];
   for (const s of segs) {
     if (AUTO.test(s)) continue;
-    const r = TEL.test(s) ? { etat: "repondu" as Tri, par: "réponse par téléphone", traitees: questions.length, propres: mots(s).length, texte: s } : segment(s, questions, notre);
+    const r = TEL.test(s) ? { etat: "repondu" as Tri, par: "réponse par téléphone", traitees: questions.length, propres: mots(s).length, texte: s } : segment(s, questions, notre, [questions, J(f.questions).map(String)]);
     textes.push(r.texte);
     if (rang[r.etat] > rang[best.etat] || (rang[r.etat] === rang[best.etat] && r.propres > best.propres)) best = r;
   }

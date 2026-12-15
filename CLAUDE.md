@@ -83,7 +83,8 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   Échéance d'office : un jour précis, 3 jours ouvrés plus tard (jamais « 48 heures » : règle anti-spam).
 - **Tri des messages reçus** (`supabase/functions/_shared/reponse.ts`, règles fixes, sans IA) : la personne a-t-elle répondu à nos
   questions ? Notre propre mail recopié dessous est d'abord retiré, puis : la moitié des questions recopiées ou numérotées, chacune suivie
-  d'un vrai texte, ou 200 mots à elle, ou le téléphone. Colonnes `wl_fiches.reponse_tri` (`repondu`, `a_verifier`, `pas_de_reponse` ; null =
+  d'un vrai texte, ou le téléphone, ou un texte LIBRE (ni numéro, ni question recopiée) qui parle du sujet : 120 mots et la moitié des
+  questions touchées, ou 200 mots et une seule (`sujets` : deux mots importants de la question dans sa réponse ; français et anglais). Colonnes `wl_fiches.reponse_tri` (`repondu`, `a_verifier`, `pas_de_reponse` ; null =
   fiche d'avant, traitée comme avant) et `reponse_tri_par`. Appelé par `wl-db` à chaque message rangé (jamais bloquant) et par `wl-tel`
   `reponse_tri` quand un membre tranche dans la fiche. Les réponses automatiques sont repérées avant, par la relève n8n.
 - **Remerciement** : au passage à `repondu`, `mailMerci` le prépare dans le fil (colonnes `suite_*`, texte fixe), à valider comme toute
