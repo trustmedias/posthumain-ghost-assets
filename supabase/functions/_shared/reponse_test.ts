@@ -7,6 +7,10 @@ const MAIL = "Bonjour Professeur Exemple,\n\nNous préparons un article sur les 
 const CITE = "Le 15 décembre 2026 à 10:00, Posthumain a écrit :\n" + MAIL.split("\n").map((l) => "> " + l).join("\n");
 const L = "nous décodons des intentions motrices simples et certainement pas des pensées complexes chez nos patients.";
 const f = (reponse: string, plus = {}) => ({ fiche_id: "f1", statut: "a répondu", langue: "fr", contact_nom: "Paul Exemple", contact_email: "paul@exemple.ch", questions: JSON.stringify(Q), mail_corps: MAIL, mail_sujet: "Interview", message_id: "<wl-1@posthumain.com>", historique: "[]", suites: [], reponse, ...plus });
+// Réponses libres : ni numéro, ni question recopiée.
+const LIBRE = "Bonjour,\n\nMerci pour votre intérêt. L’image que le grand public se fait de la télépathie vient surtout du cinéma. Les interfaces que nous utilisons au laboratoire décodent des mouvements que la personne essaie de faire, jamais ses pensées intimes.\n\nCe qui bloque encore, c’est la durée de vie des électrodes : le signal baisse au bout de quelques mois, et les patients ne peuvent pas être réopérés sans arrêt. Un usage à la maison, au quotidien, demande aussi un réglage que les familles puissent faire seules, sans ingénieur à côté.\n\nRelier deux cerveaux entre eux a été essayé, avec un débit minuscule. Une vraie communication directe, riche comme une conversation, n’est pas une perspective que je vois arriver de mon vivant. Je préfère le dire franchement à vos lecteurs.\n\nBien à vous";
+const COURTE = "Bonjour, en deux mots : les interfaces décodent des gestes, la télépathie reste du cinéma, et l’obstacle pour les patients au quotidien est la durée de vie des implants. Le reste relève de la spéculation, je préfère ne pas m’avancer davantage. Bonne journée";
+const REFUS = Array(5).fill("Je vous remercie sincèrement de votre message, mais mon emploi du temps de cette fin d’année ne me laisse aucune disponibilité. Entre les cours, les examens et deux déplacements à l’étranger, je dois renoncer à toute sollicitation jusqu’au mois de février et je vous prie de m’en excuser.").join(" ");
 const CAS: [string, string, string][] = [
   ["refus, notre mail recopié dessous", "Je vais décliner cette fois-ci.\n\n" + CITE, "pas_de_reponse"],
   ["accord de principe", "Avec plaisir, je vous réponds vendredi.\n\n" + CITE, "pas_de_reponse"],
@@ -17,7 +21,11 @@ const CAS: [string, string, string][] = [
   ["« Première question »", "Première question : " + L + "\n\nDeuxième question : " + L, "repondu"],
   ["numéros seuls", "1) " + L + "\n2) " + L + "\n3) " + L, "repondu"],
   ["réponse par téléphone", "📞 Réponse reçue par téléphone le 09.12.2026 17:32\n\nRésumé : …", "repondu"],
-  ["texte suivi de plus de 200 mots", Array(14).fill(L).join(" "), "repondu"],
+  ["texte libre de plus de 200 mots, sur le sujet", LIBRE + "\n\n" + LIBRE, "repondu"],
+  ["texte libre de 130 mots, ni numéro ni question recopiée", LIBRE, "repondu"],
+  ["texte libre, notre mail recopié dessous", LIBRE + "\n\n" + CITE, "repondu"],
+  ["réponse courte et libre, sur le sujet", COURTE, "a_verifier"],
+  ["long refus qui ne parle pas du sujet", REFUS, "a_verifier"],
   ["une question sur trois", "1. " + L + "\nLe reste dépasse mon domaine.", "a_verifier"],
   ["refus puis vraie réponse", "Pas maintenant.\n\n— — —\n\n1. " + L + "\n2. " + L, "repondu"],
 ];
@@ -57,4 +65,14 @@ Deno.test("un membre tranche : sa décision tient, un brouillon en cours n'est j
   db.ligne.reponse += "\n\n— — —\n\nÀ bientôt."; await trier(db, "f1"); assertEquals(db.ligne.reponse_tri, "pas_de_reponse");
   db.ligne.suite_corps = "brouillon de la journaliste";
   const r = await trier(db, "f1", { etat: "repondu", par: "valisoa" }); assertEquals([r.merci, db.ligne.reponse_tri, db.ligne.suite_corps], [false, "repondu", "brouillon de la journaliste"]);
+});
+
+// Les échanges se font en français ou en anglais : mêmes règles, et une réponse en français à un mail anglais est reconnue.
+const QE = ["How far is the popular image of telepathy from what brain interfaces can decode today?", "What is the main obstacle to daily use by patients at home?", "Is direct brain-to-brain communication a realistic prospect?"];
+const ME = "Dear Professor Example,\n\nWe are preparing an article on implants.\n\n" + QE.map((q, i) => (i + 1) + ". " + q).join("\n") + "\n\nBest regards,";
+const LE = "Hi,\n\nHappy to help. The popular image comes from films. What our interfaces decode is the movement a person is trying to make, never private thoughts, so telepathy is the wrong word and I try to avoid it in front of students.\n\nFor people living with paralysis, the obstacle is how long the electrodes last. The signal fades after some months, and patients cannot have surgery again and again. Daily use at home also needs a setup that a family can manage without an engineer in the room.\n\nLinking two brains has been tried, at a tiny rate. Rich direct communication, the kind you get in a conversation, is not a prospect I expect to see in my lifetime, and I would rather say so plainly to your readers.\n\nBest";
+Deno.test("tri : texte libre en anglais, et en français sur un mail anglais", () => {
+  assertEquals(analyser(f(LE, { langue: "en", mail_corps: ME })).etat, "repondu");
+  assertEquals(analyser(f(LIBRE, { langue: "en", mail_corps: ME })).etat, "repondu");
+  assertEquals(analyser(f("Thank you for reaching out. I am travelling until Monday and will get back to you with my answers as soon as I can, probably in the middle of next week if the deadline still allows it. Please let me know.", { langue: "en", mail_corps: ME })).etat, "pas_de_reponse");
 });
