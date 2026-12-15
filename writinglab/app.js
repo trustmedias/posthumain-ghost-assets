@@ -3860,7 +3860,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   var RELECTURE_FN = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/wl-relecture';
   function rlApi(body) { return supa(RELECTURE_FN, body); }
   var RL_CATS = { redaction: '✍️ Rédaction', anti_ia: '🤖 Tics d’IA', fact_check: '🔎 Faits vérifiés', vulgarisation: '💡 Vulgarisation', putaclic: '🎯 Accroche', sommaire: '🧭 Sommaire', premium: '💎 Premium', sources: '🔗 Sources', hors_france: '🌍 Hors France', vitrine: '🪧 Vitrine' };
-  var RL_VERDICT_S = { ok: ['✅', 'vérifiée', 'g'], corrigee: ['🛠️', 'corrigée', 'a'], remplacee: ['🔁', 'remplacée', 'a'], ajoutee: ['➕', 'ajoutée', 'b'], retiree: ['➖', 'retirée', 'r'], inaccessible: ['🔒', 'inaccessible', ''] };
+  var RL_VERDICT_S = { ok: ['✅', 'vérifiée', 'g'], corrigee: ['🛠️', 'corrigée', 'a'], remplacee: ['🔁', 'remplacée', 'a'], ajoutee: ['➕', 'ajoutée', 'b'], retiree: ['➖', 'retirée', 'r'], inaccessible: ['🔒', 'inaccessible', ''], a_remplacer: ['❌', 'à corriger', 'r'] };
   var RL_VERDICT_G = { juste: ['✅', 'juste', 'g'], imprecision: ['🟡', 'imprécision', 'a'], faute: ['🔴', 'faute', 'r'], non_verifie: ['❔', 'non vérifié', ''] };
   var RL_JOURS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Jeu'], [5, 'Ven'], [6, 'Sam'], [0, 'Dim']];
   function chargerRelectures() {
@@ -4627,7 +4627,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     // en un coup d'œil
     var sa = R.sources_audit || [], gr = R.graphiques || [], cpt = function (l, k) { return l.filter(function (y) { return y.verdict === k; }).length; };
     h += '<div class="rl-chips"><span class="tag">' + ((R.corrections || []).length + (R.insertions || []).length) + ' bloc(s) corrigé(s)</span>' +
-      (sa.length ? '<span class="tag">🔗 ' + sa.length + ' source(s) : ' + cpt(sa, 'ok') + ' ✅' + (cpt(sa, 'corrigee') + cpt(sa, 'remplacee') + cpt(sa, 'ajoutee') + cpt(sa, 'retiree') ? ', ' + (cpt(sa, 'corrigee') + cpt(sa, 'remplacee') + cpt(sa, 'ajoutee') + cpt(sa, 'retiree')) + ' 🛠️' : '') + (cpt(sa, 'inaccessible') ? ', ' + cpt(sa, 'inaccessible') + ' 🔒' : '') + '</span>' : '') +
+      (sa.length ? '<span class="tag">🔗 ' + sa.length + ' source(s) : ' + cpt(sa, 'ok') + ' ✅' + (cpt(sa, 'corrigee') + cpt(sa, 'remplacee') + cpt(sa, 'ajoutee') + cpt(sa, 'retiree') ? ', ' + (cpt(sa, 'corrigee') + cpt(sa, 'remplacee') + cpt(sa, 'ajoutee') + cpt(sa, 'retiree')) + ' 🛠️' : '') + (cpt(sa, 'inaccessible') ? ', ' + cpt(sa, 'inaccessible') + ' 🔒' : '') + (cpt(sa, 'a_remplacer') ? ', ' + cpt(sa, 'a_remplacer') + ' ❌' : '') + '</span>' : '') +
       (gr.length ? '<span class="tag">📊 ' + gr.length + ' graphique(s) : ' + cpt(gr, 'juste') + ' ✅' + (cpt(gr, 'imprecision') ? ', ' + cpt(gr, 'imprecision') + ' 🟡' : '') + (cpt(gr, 'faute') ? ', ' + cpt(gr, 'faute') + ' 🔴' : '') + '</span>' : '') + '</div>';
     var av = (R.a_verifier || []);
     if (av.length) h += '<div class="if-n"><b>👀 À vérifier vous-même</b><ul class="mb-ul">' + av.map(function (y) { return '<li>' + esc(y) + '</li>'; }).join('') + '</ul></div>';
@@ -4635,10 +4635,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var LK = R.liens;
     if (LK && (LK.total || LK.nouveaux)) {
       var lkPb = (LK.problemes || []), lkNv = (LK.nouveaux_problemes || []);
-      var lkEt = { mort: '❌ page introuvable', panne: '❌ site en panne', a_verifier: '🟡 à ouvrir à la main' };
-      var lkRemp = function (n) { var y = sa.filter(function (z) { return Number(z.n) === Number(n); })[0]; return y && (y.verdict === 'remplacee' || y.verdict === 'retiree') ? ' — le Correcteur propose un remplacement (carte des sources)' : ' — à remplacer'; };
+      var lkEt = { accueil: '❌ page d’accueil, pas la source exacte', mort: '❌ page introuvable', panne: '❌ site en panne', a_verifier: '🟡 à ouvrir à la main' };
+      var lkRemp = function (n) { var y = sa.filter(function (z) { return Number(z.n) === Number(n); })[0]; return y && (y.verdict === 'remplacee' || y.verdict === 'corrigee' || y.verdict === 'retiree') ? ' — le Correcteur propose un remplacement (carte des sources)' : ' — à remplacer'; };
       var lkLi = function (l, neuf) { return '<li>' + (neuf ? 'Nouveau lien proposé, ' : '') + 'source ' + esc(String(l.n)) + ' · <a href="' + url(l.url) + '" target="_blank" rel="noopener">' + esc(l.domaine || l.url) + '</a> : ' + (lkEt[l.etat] || esc(l.etat)) + ' (' + esc(l.detail || '') + ')' + (neuf ? '' : (l.etat === 'a_verifier' ? '' : esc(lkRemp(l.n)))) + '</li>'; };
-      if (lkPb.length || lkNv.length) h += '<div class="if-n"><b>🔗 Liens qui ne s’ouvrent pas</b><div class="cz-s">Vérifiés directement depuis l’Europe, sans copie en cache' + (LK.le ? ', ' + esc(when(LK.le)) : '') + '.</div><ul class="mb-ul">' + lkPb.map(function (l) { return lkLi(l, false); }).join('') + lkNv.map(function (l) { return lkLi(l, true); }).join('') + '</ul></div>';
+      if (lkPb.length || lkNv.length) h += '<div class="if-n"><b>🔗 Liens à corriger</b><div class="cz-s">Vérifiés directement depuis l’Europe, sans copie en cache' + (LK.le ? ', ' + esc(when(LK.le)) : '') + '.</div><ul class="mb-ul">' + lkPb.map(function (l) { return lkLi(l, false); }).join('') + lkNv.map(function (l) { return lkLi(l, true); }).join('') + '</ul></div>';
       else if (LK.total) h += '<p class="cz-s">🔗 Liens vérifiés depuis l’Europe : ' + LK.ouverts + '/' + LK.total + ' s’ouvrent' + (LK.proteges ? ', ' + LK.proteges + ' protégé(s) contre les robots (normal)' : '') + (LK.nouveaux ? ' · ' + LK.nouveaux + ' nouveau(x) lien(s) proposé(s) vérifié(s)' : '') + '.</p>';
     }
     // vitrine

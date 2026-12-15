@@ -28,7 +28,7 @@ import { equipe, parEmail, type Membre } from "./equipe.ts";
 import { contexteKb } from "./kb.ts";
 import { blocsPayants, extraitGuide, marquerCoupure, messageConversion, normaliserCoupure, OUTIL_CONVERSION, poserCoupure, raisonRefus, systemeConversion } from "./premium.ts";
 import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, normaliserCorrections, remplacerImage, remplacerLegende } from "./blocs.ts";
-import { estProbleme, type Lien, noteLiensPourIA, urlsSources, verifierLiens } from "./liens.ts";
+import { estProbleme, type Lien, noteLiensPourIA, urlsSources, verdictsLiens, verifierLiens } from "./liens.ts";
 import { bilan, changementsHumains, changementsIA, mapperVerdict, messageJuge, nbChangementsJournaliste, type Ordre, OUTIL_VERDICT, type Revision, systemeJuge, textesDe } from "./comparaison.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -193,7 +193,7 @@ function systeme(skill: string, guide: string, lundi: string, kb: string) {
       "Chaque correction a un « resume » d'une phrase (ce qui change et pourquoi), des « details » s'il y a plusieurs changements dans le bloc, ses « categories » et, pour un fait corrigé, l'URL de la source qui le justifie. Le rédacteur en chef valide chaque correction une par une sur son téléphone : ne touche pas un bloc sans raison, mais corrige vraiment tout ce qui doit l'être.",
       "La visibilité de l'article (premium ou non) et son statut ne changent jamais. Un article est premium seulement si sa visibilité est paid ou tiers.",
     ].map((x) => "- " + x).join("\n"),
-    "=== MÉTHODE : LA RELECTURE DU LUNDI ===\n1. Correction complète selon le skill revise-article ci-dessous (toutes ses passes, y compris la passe premium si l'article est premium, et sa vérification de préservation pour le texte que tu rends).\n2. Audit complet des sources, puis 3. audit des graphiques, selon les consignes de Jonathan plus bas. Outils : web_search et web_fetch. Ouvre CHAQUE URL de la liste des sources avec web_fetch. Une page qui refuse le serveur (403, anti-robot) est « inaccessible » (lien sans doute valide), jamais déclarée morte. Les graphiques te sont joints en images après l'article ; un graphique dont l'image manque est « non_verifie ». Pour chaque graphique qui n'est pas « juste », écris dans « a_corriger » la seule chose à corriger, en une phrase (la note garde l'explication complète) ; la légende fait partie du graphique : si elle est fausse ou incomplète, donne la légende corrigée complète dans « legende_corrigee », même quand les chiffres du graphique sont bons.",
+    "=== MÉTHODE : LA RELECTURE DU LUNDI ===\n1. Correction complète selon le skill revise-article ci-dessous (toutes ses passes, y compris la passe premium si l'article est premium, et sa vérification de préservation pour le texte que tu rends).\n2. Audit complet des sources, puis 3. audit des graphiques, selon les consignes de Jonathan plus bas. Outils : web_search et web_fetch. Ouvre CHAQUE URL de la liste des sources avec web_fetch. Le verdict « ok » veut dire que tu as ouvert la page EXACTE du lien et qu'elle soutient la phrase : des chiffres retrouvés ailleurs (index de recherche, autre page) ne suffisent pas. Un lien qui arrive sur une page d'accueil, même après une redirection, n'est jamais « ok » : trouve l'adresse exacte et corrige-le, ou remplace-le. Une page qui refuse le serveur (403, anti-robot) est « inaccessible » (lien sans doute valide), jamais déclarée morte. Les graphiques te sont joints en images après l'article ; un graphique dont l'image manque est « non_verifie ». Pour chaque graphique qui n'est pas « juste », écris dans « a_corriger » la seule chose à corriger, en une phrase (la note garde l'explication complète) ; la légende fait partie du graphique : si elle est fausse ou incomplète, donne la légende corrigée complète dans « legende_corrigee », même quand les chiffres du graphique sont bons.",
     "=== SKILL posthumain-revision:revise-article (SKILL.md) ===\n" + skill,
     "=== SKILL : references/revision-guide.md ===\n" + guide,
     "=== CONSIGNES DE JONATHAN (relecture du lundi ; elles priment sur le skill quand elles le contredisent) ===\n" + lundi,
@@ -470,7 +470,7 @@ async function bilanLiens(row: any, corrections: { bloc: number; html?: string; 
       const aVoir = urlsSources(String(cs.html)).filter((s) => !connus.has(s.url));
       if (aVoir.length) nouveaux = (await verifierLiens(aVoir, { plafond: 25000 })) || [];
       const pb = nouveaux.filter(estProbleme);
-      if (pb.length) cs.alertes = (cs.alertes || []).concat(pb.map((l) => "lien proposé qui ne s'ouvre pas : source " + l.n + " (" + l.domaine + ", " + l.detail + ")"));
+      if (pb.length) cs.alertes = (cs.alertes || []).concat(pb.map((l) => (l.etat === "accueil" ? "lien proposé qui mène à une page d'accueil : source " : "lien proposé qui ne s'ouvre pas : source ") + l.n + " (" + l.domaine + ", " + l.detail + ")"));
     }
     if (!avant && !nouveaux.length) return null;
     const garder = (l: Lien) => ({ n: l.n, url: l.url, domaine: l.domaine, etat: l.etat, detail: l.detail });
@@ -527,6 +527,9 @@ async function terminer(row: any, msg: any) {
   const liste = (v: any, n2: number, max: number) => (Array.isArray(v) ? v : []).map((x) => court(x, max)).filter(Boolean).slice(0, n2);
   const nbFetch = contenu.filter((c) => c.type === "server_tool_use" && c.name === "web_fetch").length;
   const liensRes = await bilanLiens(row, n.corrections);
+  // liens de la carte des sources telle qu'elle sera après les corrections proposées
+  const carteS = ((row.blocs || []) as Bloc[]).find((b) => b.t === "sources");
+  const finales = urlsSources(String((carteS && n.corrections.find((c) => c.bloc === carteS.i && !!c.html)?.html) || carteS?.html || ""));
   const resultat = {
     ...(liensRes ? { liens: liensRes } : {}),
     resume: court(o.resume, 800), type_article: o.type_article === "premium" ? "premium" : "actu",
@@ -534,7 +537,7 @@ async function terminer(row: any, msg: any) {
     extrait: champ(o.extrait, m.extrait || "", 300), meta_title: champ(o.meta_title, m.meta_title || "", 300), meta_description: champ(o.meta_description, m.meta_description || "", 300),
     corrections: n.corrections, insertions: n.insertions, rejets: n.rejets,
     // deno-lint-ignore no-explicit-any
-    sources_audit: (Array.isArray(o.sources_audit) ? o.sources_audit : []).slice(0, 40).map((x: any) => ({ n: Number(x?.n) || 0, url: court(x?.url, 600), verdict: court(x?.verdict, 20), note: court(x?.note, 700) })),
+    sources_audit: verdictsLiens((Array.isArray(o.sources_audit) ? o.sources_audit : []).slice(0, 40).map((x: any) => ({ n: Number(x?.n) || 0, url: court(x?.url, 600), verdict: court(x?.verdict, 20), note: court(x?.note, 700) })), [...(liensRes?.problemes || []), ...(liensRes?.nouveaux_problemes || [])], finales),
     // deno-lint-ignore no-explicit-any
     graphiques: (Array.isArray(o.graphiques) ? o.graphiques : []).slice(0, 12).map((x: any) => ({ bloc: Number(x?.bloc), verdict: court(x?.verdict, 20), note: court(x?.note, 700), a_corriger: court(x?.a_corriger, 400), legende_corrigee: court(x?.legende_corrigee, 600), a_refaire: x?.a_refaire === true, src: ((row.blocs || []).find((b: Bloc) => b.i === Number(x?.bloc)) || {}).src || "", refaire: specGraphique(x?.refaire) })),
     suggestions: liste(o.suggestions, 12, 600), a_verifier: liste(o.a_verifier, 12, 600), preservation: court(o.preservation, 1200),
@@ -1079,6 +1082,7 @@ Deno.serve(async (req) => {
       // ⚖️ comparaison : diagnostic gratuit de l'historique d'un article (aucun appel à Claude), puis essai de bout en bout
       if (b.action === "diag_revisions") return out(await diagRevisions(String(b.post_id || "")));
       // 🔗 liens des sources d'un article, vérifiés comme au lancement d'une relecture (aucun appel à Claude, rien n'est écrit)
+      if (b.action === "diag_liens" && Array.isArray(b.urls)) return out({ ok: true, liens: await verifierLiens(b.urls.slice(0, 20).map((u: unknown, k: number) => ({ n: k + 1, url: String(u) })), { plafond: 25000 }) });
       if (b.action === "diag_liens") { const p = await lirePost(String(b.post_id || "")); const bs = extraireBlocs(p.lexical).find((x) => x.t === "sources");
         return out({ ok: true, titre: p.title, liens: bs ? await verifierLiens(urlsSources(String(bs.html || "")), { plafond: 25000 }) : [] }); }
       if (b.action === "essai_comparaison") return out(await comparer(String(b.post_id || ""), "essai"));
