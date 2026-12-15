@@ -3176,7 +3176,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (!c) return '';
     var h = '<div class="cv">';
     if (c.etat === 'proposees') {
-      h += '<b>📝 Relecture par ' + nom + ' (facultative)</b><p>Insérez sans attendre : la relecture ne bloque rien. Vous pouvez envoyer à ' + nom + ' les passages qui le citent (la Secrétaire prépare dans le fil un mail qui les reprend mot pour mot) ; s’il demande un changement, on corrige l’article après coup.</p>' +
+      h += '<b>📮 Passages à envoyer à ' + nom + '</b><p>Insérez sans attendre : cet envoi ne bloque rien. Faites-le quand même à chaque fois : c’est ce mail qui prévient ' + nom + ' que ses propos peuvent paraître tels quels et que l’article reste modifiable à tout moment. La Secrétaire le prépare dans le fil, avec les passages mot pour mot ; en cas de demande de changement, on corrige, même après publication.</p>' +
         '<div class="acts"><button data-act="cv-demander" data-id="' + id + '"' + (b ? ' disabled' : '') + '>📮 Envoyer les passages à ' + nom + '</button><button data-act="cv-deja" data-id="' + id + '">📨 Je les lui ai déjà envoyés</button></div>';
     } else if (c.etat === 'a_valider') {
       var x = S.suites && S.suites.l[f.fiche_id], attend = !c.envoyee_le && x && x.corps, auto = citAutoLe(c);

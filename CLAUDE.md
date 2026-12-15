@@ -75,6 +75,15 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   part, dans `deja_interroges` (2 au plus). La page les montre sous « 💡 Déjà interrogés pour d'autres articles » (« Avez-vous pensé
   à … ? », avec l'article d'origine et si la personne avait répondu) : jamais de mail préparé d'office pour elles, la journaliste décide.
 
+## Writinglab : les mails d'interview (15/12/2026)
+
+- **Premier mail** (nœuds n8n « Claude — préparer », constante `PREMIER_MAIL`, et « Mail — statut de l'article ») : il s'ouvre sur le travail
+  de la personne, puis la demande, les questions, et Posthumain en une seule phrase à la fin. Pas d'argumentaire, pas de résumé de l'article.
+  Le fait précis de l'ouverture vient de `pourquoi`, trouvé par la recherche (`n8n/writinglab-claude-contacts.js`) : jamais inventé.
+- **Une fois la réponse reçue** : le calendrier de publication et les corrections possibles à tout moment sont dits dans la réponse de
+  remerciement (`wl-tel`, `suite_rediger`, une seule fois par fil) et dans le mail des passages (`MENTION_DELAIS_*`, `wl-citations`).
+  Si la personne demande à relire ou pose une condition, la réponse ne dit pas le contraire.
+
 ## Writinglab : le Correcteur (relecture des brouillons, fonction `wl-relecture`)
 
 - Reprend la relecture du lundi (skill `posthumain-revision:revise-article` + audit des sources + audit des graphiques) en
