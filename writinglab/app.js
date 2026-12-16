@@ -6924,15 +6924,34 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       return '<div class="cz-l"><div><b>' + (p.montant ? '+' + p.montant : '0') + '</b> <span class="tag ' + st[2] + '">' + st[0] + ' ' + esc(st[1]) + '</span>' + (me.chef ? ' · ' + esc(membre(p.membre).nom) : '') + '<div class="cz-s">' + esc(p.contact || '') + ' — ' + esc(p.article_titre || '') + ' · ' + esc(when(p.created_at)) + (me.chef ? '<br>' + esc(p.motif || '') : '') + '</div></div>' +
         (me.chef && (p.statut === 'a_verifier' || excPieces(p)) ? '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">' + (p.statut === 'a_verifier' ? '<button class="btn small go" data-act="pc-ok" data-id="' + p.id + '">✅ Valider</button><button class="btn small red" data-act="pc-annule" data-id="' + p.id + '">✖️ Annuler</button>' : '') + (excPieces(p) ? '<button class="btn small" data-act="pc-exc" data-id="' + p.id + '">🎁 Faire une exception</button>' : '') + '</div>' : '') + '</div>';
     }).join('');
+    if (me.chef) h += confianceHTML(r);
     h += '<details class="cz-d"><summary>Barème</summary><p>' + barDetail() + '</p></details>';
     if (me.chef && testRec()) h += '<div class="cz-l" style="border-color:rgba(255,176,32,.5)">🧪 <b>Mode récompense (test) actif</b> : vous gagnez aussi des pièces, avec votre propre caisse. Désactivable dans ⚙️ Paramètres.</div>';
-    if (me.chef) h += '<details class="cz-d"><summary>Réglages et contrôles (visible par vous seul)</summary><p>Une pièce n’est accordée que si le mail est parti du lab, que la réponse arrive dans le fil de ce mail (en-têtes vérifiés côté serveur ; depuis une autre adresse que celle du chercheur et hors de son domaine : « à vérifier »), et que la citation est insérée depuis le lab. Une seule récompense par fiche ; webmail gratuit, adresse de l’équipe ou réponse très courte → « à vérifier ».</p>' +
+    if (me.chef) h += '<details class="cz-d"><summary>Réglages et contrôles (visible par vous seul)</summary><p>Une pièce n’est accordée que si le mail est parti du lab, que la réponse arrive dans le fil de ce mail (en-têtes vérifiés côté serveur ; depuis une autre adresse que celle du chercheur et hors de son domaine : « à vérifier »), et que la citation est insérée depuis le lab. Une seule récompense par fiche ; webmail gratuit, adresse de l’équipe ou réponse très courte → « à vérifier ». Ce qui est coché dans « Confiance par journaliste » se valide tout seul ; l’adresse de l’équipe, jamais.</p>' +
       '<div class="row" style="gap:8px;align-items:center">Valeur d’une pièce : <input class="in" id="wl-taux" value="' + String(tx).replace('.', ',') + '" style="width:90px" inputmode="decimal"> € <button class="btn small" data-act="pc-taux">Enregistrer</button></div>' + barEdit('in') + '</details>';
     var arch = (r.conversions || []).filter(function (c) { return c.statut !== 'a_facturer' && (me.chef || c.membre === me.id); });
     if (arch.length) h += '<details class="cz-d"><summary>Archives (' + arch.length + ')</summary>' + arch.map(function (c) {
       return '<div class="cz-l"><b>' + (c.type === 'conversion' ? eurTxt(Number(c.montant)) : '↺ remis à zéro') + '</b> · ' + c.pieces + ' pièces · ' + esc(membre(c.membre).nom) + '<div class="cz-s">' + (c.statut === 'facture' ? '✅ ajouté à la facture ' + esc(when(c.facture_le)) + (c.facture_note ? ' · ' + esc(c.facture_note) : '') : 'remis à zéro ' + esc(when(c.created_at))) + '</div></div>';
     }).join('') + '</details>';
     return h + '</div>';
+  }
+  // Confiance par journaliste (16/12/2026) : ce qui se valide sans passer par le rédacteur en chef (wl-push « confiance », codes de
+  // supabase/functions/_shared/confiance.ts). Rien de coché par défaut.
+  var CONFIANCE = [
+    ['nom', 'Il répond d’une autre adresse, et on y reconnaît son nom', 'Par exemple korbmann@universite.edu qui répond de paul.korbmann@gmail.com.'],
+    ['autre', 'Il répond d’une autre adresse, sans qu’on y reconnaisse son nom', 'Confiance totale : rien ne montre que c’est bien lui.'],
+    ['telephone', 'Il a répondu par téléphone', 'Pas de preuve par mail.'],
+    ['webmail', 'Il écrit d’une messagerie gratuite surveillée', 'Celles cochées dans ⚙️ Paramètres → Contrôle des pièces.'],
+    ['courte', 'Sa réponse est très courte', 'Moins de 120 caractères.']
+  ];
+  function confianceHTML(r) {
+    var c = r.confiance || {};
+    return '<div class="cz-t">🛡️ Confiance par journaliste</div><p class="cz-s">Cochez ce qui se valide tout seul. Le reste vous attend « à vérifier ». Rien n’est coché pour une nouvelle personne : elle pourrait créer une adresse au nom du chercheur et se répondre elle-même.</p>' +
+      gagnants().map(function (w) {
+        var l = c[w.id] || [];
+        return '<details class="cz-d"' + (S.cfO === w.id ? ' open' : '') + '><summary>' + esc(membre(w.id).nom) + tagTest(w.id) + ' · ' + (l.length ? l.length + ' cas validé' + pl(l.length) + ' tout seul' + pl(l.length) : 'tout passe par vous') + '</summary>' +
+          CONFIANCE.map(function (x) { return '<label class="chk"><input type="checkbox" data-cf="' + esc(w.id) + ':' + x[0] + '"' + (l.indexOf(x[0]) >= 0 ? ' checked' : '') + '><span>' + esc(x[1]) + '<span class="set-s" style="display:block;margin-top:1px">' + esc(x[2]) + '</span></span></label>'; }).join('') + '</details>';
+      }).join('');
   }
   // Barème des pièces (31/10/2026) : bonus « avant la première publication » + 3 paliers après publication, réglables par le rédacteur
   // en chef (wl-push action « bareme », clé bareme_pieces = { avant, paliers }). L'ancien format (tableau des 3 paliers) reste lu.
@@ -7006,9 +7025,9 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var tel = !!(f.reponse && pv && pv.lien === 'telephone');
     var etiq = !f.reponse ? '📬 réponse' : tel ? '📞 réponse par téléphone' : v || !D().me.chef ? '📬 réponse reçue' : parCourrier ? '📬 réponse hors du fil' : '📝 réponse saisie à la main';
     var note = '';
-    if (tel) note = 'Réponse reçue par téléphone' + (chefFiche ? '.' : ' : pas de preuve par mail, les pièces éventuelles passent « à vérifier » au Comptable.');
+    if (tel) note = 'Réponse reçue par téléphone' + (chefFiche || (p && p.statut !== 'a_verifier') ? '.' : ' : pas de preuve par mail, le rédacteur en chef peut avoir à valider les pièces.');
     else if (f.reponse && v && pv && pv.lien === 'meme_domaine') note = 'Réponse reçue dans le fil, depuis ' + pv.de + ' (autre adresse du même domaine que le contact).';
-    else if (f.reponse && v && pv && pv.lien === 'autre_adresse') note = 'Réponse reçue dans le fil, depuis ' + pv.de + ' : une autre adresse que celle du contact' + (chefFiche ? '.' : ', les pièces passent « à vérifier » au Comptable.');
+    else if (f.reponse && v && pv && pv.lien === 'autre_adresse') note = 'Réponse reçue dans le fil, depuis ' + pv.de + ' : une autre adresse que celle du contact' + (chefFiche || (p && p.statut !== 'a_verifier') ? '.' : ', le rédacteur en chef peut avoir à valider les pièces.');
     else if (f.reponse && !v && D().me.chef && !chefFiche) note = parCourrier ? 'Réponse reçue hors du fil (sans référence à notre mail) : pas de pièces automatiques.' : 'Réponse ajoutée à la main : pas de pièces automatiques.';
     return '<div class="parc">' + et(!!f.envoye_le, '✉️ envoyée') + '<i></i>' + et(!!f.reponse, etiq) + '<i></i>' + et(f.statut === 'inséré', '✅ citée') +
       (chefFiche ? '' : '<i></i>' + et(p && p.statut === 'acquis', p ? (PST2[p.statut] || ['🪙'])[0] + ' ' + (p.montant || 0) + ' pièces' : '🪙 pièces')) + '</div>' +
@@ -7817,6 +7836,14 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     else if (t.getAttribute && t.getAttribute('data-wm') != null && S.params && e.type === 'change') {
       var lst = []; S.root.querySelectorAll('[data-wm]').forEach(function (c) { if (c.checked) lst = lst.concat(WEBMAILS[Number(c.getAttribute('data-wm'))][1]); });
       pushApi({ action: 'parametres_set', webmails: lst }).then(function (r) { if (r && r.ok) { S.params.webmails = r.webmails; toast('🛡️ Contrôle des pièces mis à jour.'); } else toast('⚠️ ' + ((r && r.why) || 'impossible'), true); });
+    }
+    else if ((k = t.getAttribute('data-cf')) && e.type === 'change') {
+      var cf = k.split(':'), mis = !!t.checked; S.cfO = cf[0];
+      pushApi({ action: 'confiance', membre: cf[0], code: cf[1], actif: mis }).then(function (r) {
+        if (r && r.ok) { if (S.pieces) S.pieces.confiance = r.confiance; toast(mis ? '🛡️ ' + membre(cf[0]).nom + ' : ce cas se valide maintenant tout seul.' : '🛡️ ' + membre(cf[0]).nom + ' : ce cas repasse par vous.'); }
+        else toast('⚠️ ' + ((r && r.why) || 'impossible'), true);
+        if (S.panel === 'compta') paintPanel();
+      }, function () { toast('⚠️ Réglage non enregistré : réessayez.', true); if (S.panel === 'compta') paintPanel(); });
     }
     else if (t.id === 'wl-sig') sigLire();
     else if ((k = t.getAttribute('data-nc')) && S.newCamp) { S.newCamp[k] = t.value; }

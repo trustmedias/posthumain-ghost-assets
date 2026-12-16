@@ -5,6 +5,7 @@
 // « dictee » : remise en forme d'un message dicté (ponctuation, majuscules, mots mal reconnus) par Claude Haiku 5.5, effort minimal.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe, parEmail, parId, chefs, type Membre } from "./equipe.ts";
+import { CODES, lireConfiance } from "../_shared/confiance.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // Équipe (23/10/2026) : table wl_equipe via equipe.ts (cache 60 s) ; « chef » = rôle chef (avant : identifiant « jonathan » codé en dur).
@@ -141,6 +142,8 @@ function nettoyerSig(html: unknown): string {
 async function modeTest(qui: string) { const { data } = await db.from("wl_reglages").select("valeur").eq("cle", "recompense_test_" + qui).limit(1); return !!(data && data[0] && data[0].valeur === "1"); }
 // Messageries gratuites à faire passer en « à vérifier » (liste de domaines cochés par le rédacteur en chef ; vide par défaut).
 async function webmails(): Promise<string[]> { const { data } = await db.from("wl_reglages").select("valeur").eq("cle", "webmails_a_verifier").limit(1); try { const v = JSON.parse(String((data && data[0] && data[0].valeur) || "[]")); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } }
+// Confiance par journaliste (16/12/2026) : cas « à vérifier » que le rédacteur en chef laisse se valider tout seuls, voir _shared/confiance.ts.
+async function confiances() { const { data } = await db.from("wl_reglages").select("valeur").eq("cle", "confiance_pieces").limit(1); return lireConfiance(data && data[0] && data[0].valeur); }
 // Signature texte de wl_equipe → HTML simple (1re ligne en gras, liens cliquables), pour les membres sans signature par défaut ci-dessus.
 function sigHtml(t: string): string {
   const e = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -211,7 +214,7 @@ Deno.serve(async (req) => {
       const email = String(x.contact_email || "").toLowerCase(), de = String((pv && pv.de) || email).toLowerCase();
       preuves[x.fiche_id] = { de, lien: (pv && pv.lien) || (de === email ? "meme_adresse" : dom(de) && dom(de) === dom(email) ? "meme_domaine" : "autre_adresse") };
     }
-    return out({ ok: true, moi: qui, chef, recompense_test, membres, totaux, soldes: so, taux: t, bareme, demandes, mois: moisZurich(), jour: jourZurich(), conversions: cs || [], pieces: ps || [], verifiees: (vs || []).map((x: any) => x.fiche_id), preuves });
+    return out({ ok: true, ...(chef ? { confiance: await confiances() } : {}), moi: qui, chef, recompense_test, membres, totaux, soldes: so, taux: t, bareme, demandes, mois: moisZurich(), jour: jourZurich(), conversions: cs || [], pieces: ps || [], verifiees: (vs || []).map((x: any) => x.fiche_id), preuves });
   }
   if (b.action === "taux") {
     if (!estChef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
@@ -219,6 +222,15 @@ Deno.serve(async (req) => {
     if (!isFinite(t) || t < 0 || t > 100) return out({ ok: false, why: "taux invalide" }, 400);
     await db.from("wl_reglages").upsert({ cle: "taux_piece", valeur: String(t), updated_at: new Date().toISOString() }, { onConflict: "cle" });
     return out({ ok: true, taux: t });
+  }
+  if (b.action === "confiance") {
+    if (!estChef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
+    const m = String(b.membre || ""), code = String(b.code || "");
+    if (!(await parId(db, m, true)) || !CODES.includes(code)) return out({ ok: false, why: "membre ou réglage inconnu" }, 400);
+    const c = await confiances(), l = (c[m] || []).filter((x) => x !== code); if (b.actif === true) l.push(code); c[m] = l;
+    const { error } = await db.from("wl_reglages").upsert({ cle: "confiance_pieces", valeur: JSON.stringify(c), updated_at: new Date().toISOString() }, { onConflict: "cle" });
+    if (error) return out({ ok: false, why: "enregistrement impossible" }, 500);
+    return out({ ok: true, confiance: lireConfiance(c) });
   }
   if (b.action === "bareme") {
     if (!estChef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);

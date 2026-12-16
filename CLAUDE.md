@@ -93,6 +93,18 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - Déploiement : `wl-db`, `wl-tel`, `wl-citations`, `wl-etat` importent `../_shared/reponse.ts` (code épinglé par commit, lu sur GitHub).
   Tests : `deno test supabase/functions/_shared/reponse_test.ts`.
 
+## Writinglab : pièces « à vérifier » et confiance par journaliste (16/12/2026)
+
+- Jonathan : un chercheur répond souvent de son adresse personnelle, c'est reconnaissable ; mais une personne malintentionnée pourrait créer
+  une adresse au nom du chercheur et se répondre. Donc : reconnaître le nom ne suffit jamais seul, c'est un RÉGLAGE PAR JOURNALISTE.
+- `_shared/identite.ts` (`memePersonne`, calcul de texte, sans IA) : le nom du contact ou son identifiant d'origine est-il dans l'adresse ?
+  Au moindre doute, non. Réglé sur les contacts du lab au 16/12/2026 (79 adresses, 6 156 croisements entre personnes : aucun faux oui).
+- `_shared/confiance.ts` : codes `nom`, `autre`, `telephone`, `webmail`, `courte` ; réglage `confiance_pieces` de `wl_reglages`
+  (`{ membre: [codes] }`, vide par défaut). Posé chez le Comptable (« 🛡️ Confiance par journaliste », rédacteur en chef seul, action
+  `confiance` de `wl-push`), lu par `recompenser` dans `wl-db`. L'adresse de l'équipe est toujours à vérifier. Le motif garde la trace
+  (« validé d'office (confiance) : … ») et le rédacteur en chef reste prévenu à chaque gain.
+- Déploiement : `wl-db`, `wl-push`. Tests : `deno test --allow-read supabase/functions/_shared/identite_test.ts`.
+
 ## Writinglab : le Correcteur (relecture des brouillons, fonction `wl-relecture`)
 
 - Reprend la relecture du lundi (skill `posthumain-revision:revise-article` + audit des sources + audit des graphiques) en
