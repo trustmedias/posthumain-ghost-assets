@@ -10,6 +10,8 @@
 // 28/10/2026 : colonne « copies » (fiches et courrier) = personnes mises en copie par le contact (JSON texte), relevée par n8n.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe } from "./equipe.ts";
+import { memePersonne } from "../_shared/identite.ts"; // 16/12/2026 : même personne depuis une autre adresse
+import { type Doute, lireConfiance, trancher } from "../_shared/confiance.ts"; // 16/12/2026 : ce qui se valide tout seul, par journaliste
 import { trier } from "../_shared/reponse.ts"; // 15/12/2026 : vraie réponse, message à vérifier ou simple mot (refus, rendez-vous)
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -169,7 +171,8 @@ async function webmailsAVerifier(): Promise<string[]> {
 // L'adresse de l'expéditeur ne décide plus seule : un chercheur répond souvent depuis une autre adresse (pn@ au lieu de info@).
 //  - même adresse que le contact → vérifiée ;
 //  - même domaine (pn@intotheminds.com pour info@intotheminds.com) → vérifiée, preuve « autre adresse du même domaine » ;
-//  - autre domaine (adresse personnelle…) → vérifiée, mais les pièces passent « à vérifier » (voir recompenser) ;
+//  - autre domaine (adresse personnelle…) → vérifiée, mais les pièces passent « à vérifier » (voir recompenser), sauf si le rédacteur en
+//    chef a coché ce cas pour cette journaliste (confiance.ts) : adresse où l'on reconnaît le nom du contact (identite.ts), ou toute adresse ;
 //  - aucune référence à notre mail → non vérifiée, même si l'adresse est la bonne (réponse hors du fil).
 // La vraie adresse de l'expéditeur est gardée dans reponse_preuve.de ; lien = meme_adresse | meme_domaine | autre_adresse.
 const domaineDe = (e: string) => String(e || "").toLowerCase().trim().split("@")[1] || "";
@@ -251,15 +254,20 @@ async function recompenser(data: any[] | null, meta: any = null) {
     if (CHEFS.includes(qui) && !(await modeTest(qui))) continue;
     const email = String(f.contact_email || "").toLowerCase(), dom = email.split("@")[1] || "";
     const pr = preuveDe(f), domDe = domaineDe(pr.de);
-    const doutes: string[] = [];
-    if (ADRESSES_EQUIPE.includes(email) || dom === "posthumain.com" || ADRESSES_EQUIPE.includes(pr.de) || domDe === "posthumain.com") doutes.push("adresse de l'équipe");
-    else if (pr.lien === "autre_adresse") doutes.push("réponse dans le fil depuis une autre adresse (" + pr.de + ")");
-    else if (pr.lien === "telephone") doutes.push("réponse par téléphone"); // 23/10/2026 : pas de preuve par les en-têtes de mail → le chef valide
-    { const wm = await webmailsAVerifier(), d2 = wm.includes(dom) ? dom : wm.includes(domDe) ? domDe : ""; if (d2) doutes.push("adresse de messagerie gratuite (" + d2 + ")"); }
-    if (String(f.reponse || "").replace(/\s+/g, " ").trim().length < 120) doutes.push("réponse très courte");
+    const doutes: Doute[] = [];
+    if (ADRESSES_EQUIPE.includes(email) || dom === "posthumain.com" || ADRESSES_EQUIPE.includes(pr.de) || domDe === "posthumain.com") doutes.push({ code: "equipe", texte: "adresse de l'équipe" });
+    else if (pr.lien === "autre_adresse") {
+      const reconnu = memePersonne(String(f.contact_nom || ""), email, pr.de);
+      doutes.push({ code: reconnu ? "nom" : "autre", texte: "réponse dans le fil depuis une autre adresse (" + pr.de + ")" + (reconnu ? ", " + reconnu : ", son nom n'y est pas reconnu") });
+    }
+    else if (pr.lien === "telephone") doutes.push({ code: "telephone", texte: "réponse par téléphone" }); // 23/10/2026 : pas de preuve par les en-têtes de mail → le chef valide
+    { const wm = await webmailsAVerifier(), d2 = wm.includes(dom) ? dom : wm.includes(domDe) ? domDe : ""; if (d2) doutes.push({ code: "webmail", texte: "adresse de messagerie gratuite (" + d2 + ")" }); }
+    if (String(f.reponse || "").replace(/\s+/g, " ").trim().length < 120) doutes.push({ code: "courte", texte: "réponse très courte" });
+    const { data: cf } = doutes.length ? await db.from("wl_reglages").select("valeur").eq("cle", "confiance_pieces").limit(1) : { data: null };
+    const avis = trancher(doutes, lireConfiance(cf && cf[0] && cf[0].valeur)[qui] || []);
     const bm = await bareme(meta, f);
-    const statut = bm.montant === 0 ? "manque" : doutes.length ? "a_verifier" : "acquis";
-    const motif = [bm.note].concat(doutes).join(" · ");
+    const statut = bm.montant === 0 ? "manque" : avis.verifier ? "a_verifier" : "acquis";
+    const motif = [bm.note].concat(avis.notes).join(" · ");
     const { data: ins } = await db.from("wl_pieces").upsert({ membre: qui, fiche_id: f.fiche_id, montant: bm.montant, statut, motif, article_titre: String(f.article_titre || "").slice(0, 300), contact: String(f.contact_nom || "").slice(0, 160) }, { onConflict: "fiche_id", ignoreDuplicates: true }).select();
     if (ins && ins.length) {
       if (statut === "acquis") await push([qui], "🪙 +" + bm.montant + " pièces !", "Parcours complet avec " + (f.contact_nom || "votre contact") + " : interview envoyée, réponse reçue, citation dans l'article (" + bm.note + ").", "pieces");
