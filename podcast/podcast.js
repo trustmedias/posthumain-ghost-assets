@@ -155,7 +155,7 @@
       if (!s.url || s.verrou || !s.debut) return;
       var deb = Date.parse(s.debut), fin = deb + Number(s.duree || 0);
       var deja = P.sources[s.id];
-      if (deja && deja.deb !== deb && deja.quand > P.ctx.currentTime + 0.05) { try { deja.src.stop(); } catch (e) { /* rien */ } delete P.sources[s.id]; deja = null; if (P.lances) delete P.lances[s.id]; } // reprogrammé avant d'avoir commencé
+      if (deja && deja.deb !== deb && deja.quand > P.ctx.currentTime + 0.05) { try { deja.src.stop(); } catch (e) { /* rien */ } delete P.sources[s.id]; deja = null; if (P.lances) delete P.lances[s.id]; restaurer(s.id); } // reprogrammé avant d'avoir commencé
       // une réplique déjà entendue ne se rejoue jamais (07/12/2026, Jonathan : « une réplique d'Opus s'est répétée ») : quand une
       // intervention s'insère, le serveur peut décaler une réplique que cette page avait déjà commencée ; une fois finie, elle repartait
       if (deja || (P.lances && P.lances[s.id]) || fin < now - 150 || deb - now > 40000) return;
@@ -179,11 +179,26 @@
         src.onended = function () { if (P.sources[s.id] && P.sources[s.id].src === src) delete P.sources[s.id]; };
       });
     });
+    // 16/12/2026 (Jonathan : « mon iPhone chauffe ») : chaque réplique décodée pèse ~1 Mo par 10 s et restait en mémoire jusqu'à la fin
+    // (des centaines de Mo pour une émission de 20 min) : on ne garde que les sons à venir ou finis depuis moins de 20 s
+    var utiles = {};
+    P.segs.forEach(function (s) { if (s.url && s.debut && Date.parse(s.debut) + Number(s.duree || 0) > now - 20000) utiles[s.url] = 1; });
+    Object.keys(P.tampons).forEach(function (u) { if (!utiles[u]) delete P.tampons[u]; });
   }
   // coupure de parole (07/12/2026) : quand une IA coupe la parole, la voix coupée baisse vite, comme quelqu'un qui se fait
   // interrompre et lâche sa phrase (jamais un arrêt sec). Marche dans les deux sens : la coupeuse programmée après ou avant la coupée.
-  function baisser(e, t) {
-    if (!e || !e.g || e.baisse) return; e.baisse = true;
+  // 16/12/2026 (Jonathan : « Opus a été muté trop tôt avant Fable, 2-3 s de silence ») : une voix baissée ou tue À CAUSE d'une autre
+  // réplique retrouve son volume si cette réplique est reprogrammée avant d'avoir commencé (le serveur l'a décalée) ; sinon elle se
+  // taisait à l'ancienne heure, pour une voix qui n'arrivait plus.
+  function restaurer(id) {
+    Object.keys(P.sources).forEach(function (k) {
+      var e = P.sources[k]; if (!e || !e.g || (e.tuePar !== id && e.baissePar !== id)) return;
+      try { var t = P.ctx.currentTime; e.g.gain.cancelScheduledValues(t); e.g.gain.setValueAtTime(e.v, t); } catch (x) { /* rien */ }
+      e.tue = e.baisse = false; e.tuePar = e.baissePar = null;
+    });
+  }
+  function baisser(e, t, par) {
+    if (!e || !e.g || e.baisse) return; e.baisse = true; e.baissePar = par;
     var pr = e.g.gain, t0 = Math.max(P.ctx.currentTime, t + 0.35);
     try { pr.setValueAtTime(e.v, t0); pr.linearRampToValueAtTime(e.v * 0.22, t0 + 0.32); } catch (x) { /* rien */ }
   }
@@ -193,8 +208,8 @@
     P.segs.forEach(function (o) {
       if (o.fond || o.id === s.id || !o.debut || o.voix === s.voix) return;
       var od = Date.parse(o.debut), of = od + Number(o.duree || 0);
-      if (s.coupe && od < deb && of > deb) baisser(P.sources[o.id], q + (deb - maintenant()) / 1000); // s coupe o
-      if (o.coupe && od > deb && od < fin) baisser(P.sources[s.id], q + (od - maintenant()) / 1000);  // o coupera s
+      if (s.coupe && od < deb && of > deb) baisser(P.sources[o.id], q + (deb - maintenant()) / 1000, s.id); // s coupe o
+      if (o.coupe && od > deb && od < fin) baisser(P.sources[s.id], q + (od - maintenant()) / 1000, o.id);  // o coupera s
     });
   }
   // GARDE « jamais deux voix en même temps » (10/12/2026, Jonathan : « je n'ai pas envie que ça bugue chez tout le monde ») : dernier
@@ -203,8 +218,8 @@
   // en douceur une seconde après le départ de l'autre : on n'entend jamais deux IA parler ensemble plus de deux secondes.
   // Génériques et couche de fond (rires) hors jeu. Chaque intervention est comptée (SY.gardes) et remonte au serveur.
   var GARDE_MS = 2000; // 🎛️ 10/12/2026, Jonathan : 1,5 s ne laissait pas assez de marge au-dessus des coupures de parole voulues (0,95 s au plus)
-  function taire(e, t) {
-    if (!e || !e.g || e.tue) return; e.tue = true;
+  function taire(e, t, par) {
+    if (!e || !e.g || e.tue) return; e.tue = true; e.tuePar = par;
     var t0 = Math.max(P.ctx.currentTime, t);
     try { e.g.gain.cancelScheduledValues(t0); e.g.gain.setTargetAtTime(0, t0, 0.15); } catch (x) { /* rien */ }
   }
@@ -218,7 +233,7 @@
       if (Math.min(a[1], b[1]) - Math.max(a[0], b[0]) <= GARDE_MS) return;
       var premiere = b[0] <= a[0] ? o : s, seconde = premiere === o ? s : o;
       if (P.sources[premiere.id].tue) return;
-      taire(P.sources[premiere.id], q + (voixDe(seconde)[0] - now) / 1000 + 1);
+      taire(P.sources[premiere.id], q + (voixDe(seconde)[0] - now) / 1000 + 1, seconde.id);
       SY.gardes = (SY.gardes || 0) + 1;
     });
   }
@@ -608,9 +623,12 @@
     var calibrer = function () { w = cv.clientWidth; h = cv.clientHeight; if (!w || !h) return; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); var n = Math.ceil(w / taille); cols = []; for (var i = 0; i < n; i++) cols.push(Math.random() * -h / taille); };
     calibrer();
     var calme = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 16/12/2026 : scène hors de l'écran = pluie et animations en pause ; sans son, la pluie tourne trois fois moins vite
+    var vu = true, tic = 0;
+    try { var io = new IntersectionObserver(function (es) { vu = es[0].isIntersecting; sc.classList.toggle('horsvue', !vu); }); io.observe(sc); } catch (e) { /* vieux navigateur : toujours vu */ }
     var image = function () {
       if (!cv.isConnected) { clearInterval(SC.pluie); return; }
-      if (document.hidden) return;
+      if (document.hidden || !vu || (!P.lecture && (tic++ % 3))) return;
       if (cv.clientWidth !== w || cv.clientHeight !== h) calibrer();
       ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'source-over'; ctx.font = '600 ' + (taille - 1) + 'px "Fira Mono", ui-monospace, monospace';
@@ -636,7 +654,8 @@
         P.an.getByteTimeDomainData(buf);
         var s = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; s += v * v; }
         var n = Math.min(1, Math.sqrt(s / buf.length) * 4.2); SC.niv = SC.niv * 0.6 + n * 0.4;
-        sc.style.setProperty('--niv', SC.niv.toFixed(3));
+        // 16/12/2026 : le niveau restyle toute la scène ; ~25 fois par seconde au plus, et seulement s'il a vraiment bougé
+        var tn = Date.now(); if (!SC.nivT || tn - SC.nivT > 40) { SC.nivT = tn; if (Math.abs(SC.niv - (SC.nivVu || 0)) > 0.02) { SC.nivVu = SC.niv; sc.style.setProperty('--niv', SC.niv.toFixed(2)); } }
       }
       if (P.lecture && S.onglet === 'direct') { var tt = Date.now(); if (!SC.stT || tt - SC.stT > 70) { SC.stT = tt; majSousTitre(); } } // le sous-titre s'écrit en douceur
       if (P.lecture) SC.raf = requestAnimationFrame(tour);
@@ -865,7 +884,7 @@
   function sourdine(cle, oui) {
     if (oui) MUETS[cle] = Date.now(); else delete MUETS[cle];
     var muet = Object.keys(MUETS).some(function (k) { return Date.now() - MUETS[k] < 240000; }); // jamais muet plus de 4 min (filet)
-    if (P.ctx && P.sortie) { try { var g = P.sortie.gain, t = P.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(muet ? 0 : 1, t + 0.25); } catch (e) { P.sortie.gain.value = muet ? 0 : 1; } }
+    if (P.ctx && P.sortie) { try { var g = P.sortie.gain, t = P.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(muet ? 0 : 1, t + (muet ? 0.12 : 0.25)); } catch (e) { P.sortie.gain.value = muet ? 0 : 1; } }
   }
   setInterval(function () { if (Object.keys(MUETS).length) sourdine('_verif', false); }, 30000); // filet : une sourdine oubliée finit par tomber
   try { var BC = new BroadcastChannel('posthumain-plateau'); BC.onmessage = function (ev) { var d = ev && ev.data; if (d && d.type === 'sourdine') sourdine('studio', !!d.muet); }; } catch (e) { /* navigateur sans BroadcastChannel */ }
@@ -877,6 +896,9 @@
     fermerMicro(S.enreg);
     var voulu = deviceId || LS.get('phpc-micro') || '';
     S.enreg = { etat: 'ouverture' }; majFormVocal();
+    // 16/12/2026 (Jonathan : « on entend une demi-seconde le podcast au début de l'enregistrement ») : le son de l'émission est coupé
+    // DÈS le toucher, et l'enregistrement ne démarre qu'une fois la baisse finie (300 ms au moins après) ; l'écran dit « Parlez… » à ce moment-là
+    sourdine('question', true);
     try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) { /* Safari ancien */ }
     var contraintes = function (id) { return { audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }; };
     navigator.mediaDevices.getUserMedia(contraintes(voulu)).catch(function (err) {
@@ -889,7 +911,9 @@
       var piste = flux.getAudioTracks()[0], reglage = piste && piste.getSettings ? piste.getSettings() : {};
       var types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'], type = types.filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
       var rec = new MediaRecorder(flux, type ? { mimeType: type, audioBitsPerSecond: 64000 } : undefined), morceaux = [];
-      sourdine('question', true);
+      var ouv = S.enreg, att = Math.max(0, (MUETS.question || Date.now()) + 300 - Date.now());
+      setTimeout(function () {
+      if (S.enreg !== ouv) { try { flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* rien */ } try { if (ctx.state !== 'closed') ctx.close().catch(function () {}); } catch (e) { /* rien */ } return; } // annulé pendant l'attente
       var E = S.enreg = { etat: 'enreg', flux: flux, ctx: ctx, rec: rec, micro: reglage.deviceId || voulu || '', micros: [], debut: Date.now(), voix: 0, son: 0, somme: 0, n: 0, pcm: [], frequence: ctx.sampleRate, hist: [] };
       if (E.micro) LS.set('phpc-micro', E.micro);
       navigator.mediaDevices.enumerateDevices().then(function (ds) { if (S.enreg !== E) return; E.micros = ds.filter(function (d) { return d.kind === 'audioinput' && d.deviceId !== 'communications'; }); majFormVocal(); }).catch(function () { /* rien */ });
@@ -946,6 +970,7 @@
         });
       };
       rec.start(250); majFormVocal();
+      }, att);
     }).catch(function () { fermerMicro(S.enreg); S.enreg = null; sourdine('question', false); P.aRelancer = true; majFormVocal(); toast('Micro refusé ou introuvable : autorisez le micro pour ce site, ou écrivez votre question.', true); });
   }
   // onde qui défile (les 6 dernières secondes, une barre toutes les 50 ms) : verte quand c'est une voix
@@ -1143,7 +1168,8 @@
   }
   function majSousTitre(st, tmp) {
     st = st || root.querySelector('.pc-sous-titre'); if (!st) return;
-    tmp = tmp || document.createElement('div'); tmp.innerHTML = sousTitreHTML(); var n = tmp.firstChild;
+    var hs = sousTitreHTML(); if (st._h === hs) return; st._h = hs; // 16/12/2026 : rien à refaire si le sous-titre n'a pas changé (appelé ~14 fois par seconde)
+    tmp = tmp || document.createElement('div'); tmp.innerHTML = hs; var n = tmp.firstChild;
     if (n && (st.innerHTML !== n.innerHTML || st.className !== n.className)) { st.innerHTML = n.innerHTML; st.className = n.className; st.setAttribute('style', n.getAttribute('style') || ''); }
     var tx = st.querySelector('.st-t'); if (tx && tx.scrollHeight > tx.clientHeight) tx.scrollTop = tx.scrollHeight; // la dernière ligne toujours visible
   }
@@ -1152,9 +1178,10 @@
     majScene();
     var pl = root.querySelector('.pc-plateau'), st = root.querySelector('.pc-sous-titre'), so = root.querySelector('.pc-sommaire'), bt = root.querySelector('.pc-ecouter .pc-petit');
     var tmp = document.createElement('div');
-    if (pl) { tmp.innerHTML = plateauHTML(); if (tmp.firstChild && pl.innerHTML !== tmp.firstChild.innerHTML) pl.innerHTML = tmp.firstChild.innerHTML; }
+    // 16/12/2026 : le HTML n'est relu (et comparé) que s'il a changé depuis le dernier passage, au lieu de 3 fois par seconde
+    if (pl) { var hp = plateauHTML(); if (pl._h !== hp) { pl._h = hp; tmp.innerHTML = hp; if (tmp.firstChild && pl.innerHTML !== tmp.firstChild.innerHTML) pl.innerHTML = tmp.firstChild.innerHTML; } }
     if (st) majSousTitre(st, tmp);
-    if (so) { tmp.innerHTML = sommaireHTML(P.replay || (S.d && S.d.emission) || {}); if (tmp.firstChild && so.innerHTML !== tmp.firstChild.innerHTML) so.innerHTML = tmp.firstChild.innerHTML; }
+    if (so) { var hm = sommaireHTML(P.replay || (S.d && S.d.emission) || {}); if (so._h !== hm) { so._h = hm; tmp.innerHTML = hm; if (tmp.firstChild && so.innerHTML !== tmp.firstChild.innerHTML) so.innerHTML = tmp.firstChild.innerHTML; } }
     if (bt && P.replay) bt.textContent = duree(Math.min(P.replay.total, maintenant() - P.replay.t0)) + ' / ' + duree(P.replay.total);
   }
   function majRebours() {
