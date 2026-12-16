@@ -212,6 +212,10 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Encart cadeau : `offrir/encart.html` (source unique mail + web), arrêt automatique à la date `CADEAU_JUSQUAU`.
 - Encart interview : gabarit `encarts/interview.html` (tables + styles en ligne, prévu aussi pour les mails), données de la fonction
   Supabase `wl-portrait` (GET public). Il ne renvoie QUE vers un article premium publié contenant l'interview, jamais vers un gratuit.
+- **Encart interview allégé** (16/12/2026, Jonathan : trop long, répétitif, « ça fait peur de regarder ce qu'il y a dedans ») : les trois lignes
+  vertes « > TIRÉ DE NOTRE ENQUÊTE PREMIUM », « > NOTRE QUESTION » et « > SA RÉPONSE » (ou « EXTRAIT DE L'INTERVIEW ») sont retirées du
+  gabarit, rien d'autre : titre de l'enquête, « Nous avons interrogé : », question et réponse restent. Ne pas les remettre ; pour alléger
+  encore, enlever du texte sans toucher aux tables (compatibilité des logiciels de mail). Ce qui suit décrit le reste de l'encart.
 - Contenu de l'encart interview (28/11/2026) : le contexte d'abord. Bloc teinté de vert « > TIRÉ DE NOTRE ENQUÊTE PREMIUM » (ou ARTICLE
   PREMIUM) avec le titre en gros (29/11/2026 : trop discret avant), puis « Nous avons interrogé : », photo, nom,
   fonction, puis « > NOTRE QUESTION » (colonne `question` de `wl_portraits`) et le début de sa réponse, coupé avant ce que le lecteur veut
