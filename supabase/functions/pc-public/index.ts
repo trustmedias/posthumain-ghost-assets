@@ -4,7 +4,7 @@
 // premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
 // Questions (sur un article choisi), vote « on veut Jonathan » et invocation de Fable : abonnés premium seulement, double modération IA.
 import {
-  config, cors, court, db, deposer, emailDuJeton, estChef, estTesteur, ghost, json, jourZurich, limite, SITE, membreGhost, moderer, plateau, propre, chatRefus, sansBalises, secret, sha, transcrire, zurich,
+  config, cors, court, db, deposer, emailDuJeton, estChef, estTesteur, ghost, json, jourZurich, limite, limiteVocale, SITE, membreGhost, moderer, plateau, propre, chatRefus, sansBalises, secret, sha, transcrire, zurich,
   type Config,
 } from "./pc.ts";
 
@@ -352,7 +352,7 @@ Deno.serve(async (req) => {
         questions: action === "etat" ? await questionsPubliques(e, c, email) : [],
         chat: action === "etat" ? await chatPublic(e, c, email, b.chat_depuis ? Number(b.chat_depuis) : null) : undefined,
         plateau: publicPlateau(c, e), jonathan: { photo: await photoJonathan(c) }, telegram: c.telegram.actif ? { bot: c.telegram.bot, chaine: c.telegram.lien_groupe || "", canal: /^@\w{4,}$/.test(String(c.telegram.chaine || "")) ? c.telegram.chaine : "", lie: action === "etat" && email ? await telegramLie(email) : undefined } : null,
-        regles: { mes_questions: action === "etat" ? await mesQuestions(e, email) : 0, questions_attente_s: Math.max(0, Number((c.questions as Row).attente_s ?? 30)), questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
+        regles: { mes_questions: action === "etat" ? await mesQuestions(e, email) : 0, questions_attente_s: Math.max(0, Number((c.questions as Row).attente_s ?? 30)), questions_max: c.questions.max_par_auditeur, longueur_max: c.questions.longueur_max, longueur_vocale: limiteVocale(c), vocal_max_s: Number((c.questions as Row).vocal_max_s) || 40, manitou: c.manitou.invocation_premium, manitou_restant: e ? Math.max(0, c.manitou.interventions_max - Number(e.manitou_utilise || 0)) : 0 },
       }, 200, h);
     }
 
@@ -401,7 +401,7 @@ Deno.serve(async (req) => {
       const voixS = Number(b.mesure?.voix_s) || 0, audible = voixS >= 1 && texte.replace(/[^\p{L}]/gu, "").length >= 6;
       const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
       const jeton = await sha(`${url}|${email}|${duree}|${audible ? 1 : 0}|${gain}|${await secret("podcast_cron_secret")}`);
-      return json({ ok: true, url, type: ext, duree_ms: duree, texte: propre(texte, c.questions.longueur_max), audible, gain, jeton }, 200, h);
+      return json({ ok: true, url, type: ext, duree_ms: duree, texte: propre(texte, limiteVocale(c)), audible, gain, jeton }, 200, h);
     }
 
     // ---------- chat : tous les membres (gratuits compris) ; les visiteurs sont invités à s'inscrire gratuitement
@@ -462,7 +462,7 @@ Deno.serve(async (req) => {
         const { count } = await db.from("pc_votes").select("id", { count: "exact", head: true }).eq("emission_id", e.id).eq("type", "jonathan");
         return json({ ok: true, deja: !!error, votes: count || 0, seuil: c.jonathan.seuil_votes }, 200, h);
       }
-      const texte = propre(b.texte, c.questions.longueur_max);
+      const texte = propre(b.texte, limiteVocale(c)); // la limite de l'écrit est vérifiée plus bas, une fois l'enregistrement authentifié
       if (action === "question" && texte.length < 8) return json({ ok: false, why: "Votre question est trop courte." }, 400, h);
       // une question toutes les N s (08/12/2026) : la page grise le bouton avec un compte à rebours ; le serveur tient la même règle
       if (action === "question") {
@@ -499,8 +499,10 @@ Deno.serve(async (req) => {
       let vocal: Row = null;
       if (action === "question" && b.vocal && b.vocal.url) {
         const v = b.vocal, attendu = await sha(`${v.url}|${email}|${Math.round(Number(v.duree_ms) || 0)}|${v.audible ? 1 : 0}|${v.gain}|${await secret("podcast_cron_secret")}`);
-        if (attendu === String(v.jeton || "")) vocal = { url: String(v.url), type: String(v.type || "webm").slice(0, 8), duree_ms: Math.round(Number(v.duree_ms)), audible: !!v.audible, gain: Number(v.gain) || 1, transcription: propre(String(v.transcription || ""), 600) };
+        if (attendu === String(v.jeton || "")) vocal = { url: String(v.url), type: String(v.type || "webm").slice(0, 8), duree_ms: Math.round(Number(v.duree_ms)), audible: !!v.audible, gain: Number(v.gain) || 1, transcription: propre(String(v.transcription || ""), limiteVocale(c)) };
       }
+      // question écrite (ou enregistrement non authentifié) : la limite de l'écrit ; une question dictée n'est jamais coupée
+      if (!vocal && texte.length > c.questions.longueur_max) return json({ ok: false, why: `Votre question est trop longue : ${c.questions.longueur_max} caractères au plus.` }, 400, h);
       const voixAntenne = !!vocal && vocal.audible && b.voix_antenne === true;
       const aModerer = voixAntenne && vocal.transcription && vocal.transcription !== texte ? `${texte}\n[ce qui sera entendu à l'antenne] ${vocal.transcription}` : texte;
       // l'article choisi dans l'onglet Questions (seulement un des articles proposés)

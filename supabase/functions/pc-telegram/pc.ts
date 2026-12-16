@@ -41,6 +41,12 @@ export function chatRefus(t: string): string {
   if (/(.)\1{7,}/.test(t)) return "Message refusé : pas de répétitions.";
   return "";
 }
+// Longueur des questions (16/12/2026, Jonathan : « la question dictée a été coupée, ça ne correspond pas à l'audio ; et c'est trop
+// court de toute façon ») : une seule règle pour l'écrit et la voix. Écrit : longueur_max (700 caractères, soit ce qu'on dit en 40 s
+// environ, à ~17 caractères par seconde). Dictée : jamais coupée, la limite suit la durée d'enregistrement (22 caractères par seconde,
+// débit rapide), plafonnée à 1 200.
+export const limiteVocale = (c: { questions: { longueur_max: number } & Record<string, unknown> }) =>
+  Math.min(1200, Math.max(Number(c.questions.longueur_max) || 700, Math.round((Number(c.questions.vocal_max_s) || 40) * 22)));
 export const court = (s: unknown, n = 200) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 export function waitUntil(p: Promise<unknown>) {
   // deno-lint-ignore no-explicit-any
@@ -103,7 +109,7 @@ export const DEFAUT = {
   public_vise: "un grand public curieux, pas des spécialistes : un ado de 16 ans ou quelqu’un qui écoute en faisant la cuisine doit pouvoir tout suivre", // à qui on parle : règle commune à toutes les IA (Jonathan, 06/12 : « trop intellectuel, dur à suivre »)
   preparation_min: 60,
   paliers: { actif: false, seuils: [{ premium: 0, soirs: 2 }, { premium: 150, soirs: 3 }, { premium: 300, soirs: 5 }], ordre: [3, 6, 5, 2, 4] },
-  questions: { max_par_auditeur: 3, longueur_max: 280, evaporation: 3, trolls_charries_max: 1, intervalle_s: 60, fin_direct_min: 5, vocal_max_s: 40 }, // fin_direct_min : dans les dernières minutes du direct, les questions vont à l'émission suivante
+  questions: { max_par_auditeur: 3, longueur_max: 700, evaporation: 3, trolls_charries_max: 1, intervalle_s: 60, fin_direct_min: 5, vocal_max_s: 40 }, // fin_direct_min : dans les dernières minutes du direct, les questions vont à l'émission suivante
   ecoute: { anonyme_s: 180, gratuit_s: 600 },
   budget: { par_emission_usd: 6, mensuel_usd: 60 },
   manitou: { mots_max: 40, interventions_max: 2, invocation_premium: true },
