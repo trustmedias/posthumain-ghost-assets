@@ -634,6 +634,8 @@ button { font: inherit; color: inherit; }
 .pc-vocal.rec .pc-btn { margin-left: auto; min-height: 42px; background: var(--rouge); color: #fff; box-shadow: none; }
 .pc-rec-pt { width: 12px; height: 12px; background: var(--rouge); box-shadow: 0 0 10px var(--rouge); animation: scClic 1s steps(1) infinite; }
 .pc-rec-t { font-family: var(--mono); font-size: 14px; color: var(--fort); min-width: 92px; }
+.pc-rec-t.fin { color: #ff5a5a; }
+.pc-compteur.trop { color: #ff5a5a; }
 .pc-rec-niv { flex: 1 1 80px; height: 8px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .pc-rec-niv i { display: block; height: 100%; width: 0; background: var(--signal); box-shadow: 0 0 8px var(--signal); transition: width .05s; }
 /* test du micro (07/12/2026) : onde en direct, état, choix du micro */

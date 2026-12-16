@@ -817,7 +817,14 @@
   // Abonnés premium : on enregistre (40 s au plus), le navigateur mesure s'il y a bien une voix (énergie dans la bande de la parole,
   // 300–3400 Hz), le serveur garde l'audio tel quel et le transcrit SANS remise en forme ; le texte brut revient dans le champ, à corriger
   // si besoin. Case « Diffuser ma voix à l'antenne » : décochée d'office, mémorisée une fois cochée. Non-abonnés : fenêtre d'abonnement.
-  var VOCAL_MAX_S = 40, MICRO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg>';
+  // Longueurs (16/12/2026, Jonathan : la question dictée était coupée par le champ, sans rapport avec l'audio, et rien n'affichait la
+  // limite) : une question écrite a sa limite (700 caractères ≈ 40 s de parole), une question dictée n'est jamais coupée (sa limite suit
+  // la durée d'enregistrement, longueur_vocale). Les deux limites sont écrites sur la page, et le compteur passe au rouge s'il déborde.
+  function regle(k, defaut) { var g = S.d && S.d.regles; return (g && Number(g[k])) || defaut; }
+  function vocalMax() { return regle('vocal_max_s', 40); }
+  function maxQuestion() { return S.vocal ? regle('longueur_vocale', 880) : regle('longueur_max', 700); }
+  function compteurTxt(n) { var m = maxQuestion(); return n + ' / ' + m + ' caractères' + (n > m ? ' : raccourcissez un peu' : ''); }
+  var MICRO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg>';
   // Micro (07/12/2026, Jonathan) : un seul geste pour commencer, un pour finir. « Poser ma question à voix haute » enregistre tout de
   // suite, avec le choix du micro (mémorisé), l'onde qui défile et l'état (« on vous entend »), qui servent de test : un autre micro
   // choisi = l'enregistrement repart dessus. Une pause n'affiche jamais « aucun son » une fois la voix entendue.
@@ -825,13 +832,13 @@
   function vocalHTML() {
     var E = S.enreg;
     if (E && E.etat === 'ouverture') return '<div class="pc-vocal"><span class="pc-rec-attente"></span><span class="pc-petit">Ouverture du micro… (autorisez-le si le navigateur le demande)</span></div>';
-    if (E && E.etat === 'enreg') return '<div class="pc-vocal rec"><div class="pc-vocal-tete"><span class="pc-rec-pt"></span><span class="pc-rec-t" id="pc-rec-t">0:00 / 0:' + VOCAL_MAX_S + '</span><span class="pc-mic-etat" id="pc-mic-etat">Parlez…</span></div>' +
+    if (E && E.etat === 'enreg') return '<div class="pc-vocal rec"><div class="pc-vocal-tete"><span class="pc-rec-pt"></span><span class="pc-rec-t" id="pc-rec-t">0:00 / 0:' + vocalMax() + '</span><span class="pc-mic-etat" id="pc-mic-etat">Parlez…</span></div>' +
       '<canvas class="pc-onde" id="pc-onde" width="640" height="84" aria-hidden="true"></canvas>' + micsHTML(E) + (P.lecture ? '<p class="pc-petit pc-mic-nom">🔇 Le son de l’émission est coupé le temps de l’enregistrement, il revient à la fin.</p>' : '') +
       '<div class="ligne2"><button type="button" class="pc-btn" data-act="vocal-stop">Terminer</button><button type="button" class="pc-lien" data-act="vocal-recommencer">Recommencer</button><button type="button" class="pc-lien" data-act="vocal-annuler">Annuler</button></div></div>';
     if (E && E.etat === 'envoi') return '<div class="pc-vocal"><span class="pc-rec-attente"></span><span class="pc-petit">Transcription de votre question…</span></div>';
     if (S.vocal) return '<div class="pc-vocal ok"><audio controls preload="metadata" src="' + esc(S.vocal.url) + '"></audio><div class="ligne"><button type="button" class="pc-lien" data-act="vocal-refaire">Réenregistrer</button><button type="button" class="pc-lien" data-act="vocal-oublier">Supprimer l’enregistrement</button></div>' +
       (S.vocal.audible ? '<p class="pc-astuce">Votre question est transcrite ci-dessous, telle quelle : corrigez-la si besoin, elle aide les IA à bien la comprendre.</p>' : '<p class="pc-astuce err">On vous entend mal : votre voix ne pourra pas passer à l’antenne, mais le plateau lira votre question écrite.</p>') + '</div>';
-    return '<button type="button" class="pc-btn secondaire pc-micro-btn" data-act="vocal">' + MICRO + '<span>Poser ma question à voix haute</span></button><p class="pc-astuce" style="margin-top:6px">Ou écrivez-la :</p>';
+    return '<button type="button" class="pc-btn secondaire pc-micro-btn" data-act="vocal">' + MICRO + '<span>Poser ma question à voix haute</span></button><p class="pc-astuce" style="margin-top:6px">' + vocalMax() + ' secondes au plus. Ou écrivez-la (' + regle('longueur_max', 700) + ' caractères au plus) :</p>';
   }
   function micsHTML(E) {
     var l = E.micros || [];
@@ -906,8 +913,9 @@
           else { txt = 'Parlez…'; cl = ''; }
           if (st.textContent !== txt) { st.textContent = txt; st.className = 'pc-mic-etat ' + cl; }
         }
-        var sec = (now - E.debut) / 1000, t = sh.getElementById('pc-rec-t'); if (t) t.textContent = Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0') + ' / 0:' + VOCAL_MAX_S;
-        if (sec >= VOCAL_MAX_S) arreterEnreg();
+        var sec = (now - E.debut) / 1000, vm = vocalMax(), reste = Math.ceil(vm - sec), t = sh.getElementById('pc-rec-t');
+        if (t) { t.textContent = Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0') + ' / 0:' + vm + (reste <= 10 ? ' · encore ' + Math.max(0, reste) + ' s' : ''); t.classList.toggle('fin', reste <= 10); }
+        if (sec >= vm) arreterEnreg();
       }, 50);
       rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) morceaux.push(ev.data); };
       rec.onstop = function () {
@@ -1011,11 +1019,11 @@
       }).join('') + '</div>' + (choisi ? '<button type="button" class="pc-lien pc-changer" data-act="art-changer">Changer d’article</button>' : '');
       if (choisi) {
         h += '<p class="pc-etape"><span>2</span>Votre question</p><div class="pc-form">' + vocalHTML() +
-          '<label for="pc-q" class="pc-sr">Votre question</label><textarea id="pc-q" maxlength="' + ((d.regles && d.regles.longueur_max) || 280) + '" placeholder="Une question, une objection, une vanne pour une IA…">' + esc(S.texte) + '</textarea>' +
+          '<label for="pc-q" class="pc-sr">Votre question</label><textarea id="pc-q" maxlength="' + maxQuestion() + '" placeholder="Une question, une objection, une vanne pour une IA…">' + esc(S.texte) + '</textarea>' +
           // décochée d'office ; une fois cochée, elle le reste (mémorisée sur cet appareil). Décochée : jamais nommé à l'antenne
           (S.vocal && S.vocal.audible ? '<label class="pc-case"><input type="checkbox" id="pc-voix"' + (S.voixAntenne ? ' checked' : '') + '><span>Diffuser ma voix à l’antenne (sinon, le plateau lit ma question)</span></label>' : '') +
           '<label class="pc-case"><input type="checkbox" id="pc-nom"' + (S.citerPrenom ? ' checked' : '') + '><span>Le plateau peut citer mon prénom' + (d.pseudo ? ' (« une question de ' + esc(d.pseudo) + ' »)' : '') + '</span></label>' +
-          '<div class="ligne"><span class="pc-petit" id="pc-compteur">' + S.texte.length + ' / ' + ((d.regles && d.regles.longueur_max) || 280) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
+          '<div class="ligne"><span class="pc-petit pc-compteur' + (S.texte.length > maxQuestion() ? ' trop' : '') + '" id="pc-compteur">' + compteurTxt(S.texte.length) + '</span><button type="button" class="pc-btn" data-act="envoyer"' + (S.texte.trim().length < 8 || S.texte.length > maxQuestion() ? ' disabled' : '') + '>Envoyer au plateau</button></div>' +
           '<p class="pc-astuce">' + (r === 'premium' ? 'Sans cette case, votre question est lue sans votre nom. Deux IA vérifient chaque question avant l’antenne. ' + ((d.regles && d.regles.questions_max) || 3) + ' questions par émission au plus.' : 'Les questions au plateau sont réservées aux abonnés premium.') + '</p></div>';
       }
     }
@@ -1174,7 +1182,7 @@
     if (el.textContent !== txt) el.textContent = txt;
     void hud; // hors antenne, le coin du cadre ne montre que STANDBY : le compte à rebours est au centre
   }
-  function majCompteur() { var t = sh.getElementById('pc-q'), c = sh.getElementById('pc-compteur'), b = root.querySelector('[data-act="envoyer"]'); if (t && c) c.textContent = t.value.length + ' / ' + t.maxLength; if (t && b) b.disabled = t.value.trim().length < 8; majAttentes(); }
+  function majCompteur() { var t = sh.getElementById('pc-q'), c = sh.getElementById('pc-compteur'), b = root.querySelector('[data-act="envoyer"]'), trop = !!t && t.value.length > maxQuestion(); if (t && c) { c.textContent = compteurTxt(t.value.length); c.classList.toggle('trop', trop); } if (t && b) b.disabled = t.value.trim().length < 8 || trop; majAttentes(); }
   // ---------------------------------------------------------------- délais d'envoi visibles (08/12/2026, Jonathan : « les personnes ne comprennent
   // pas pourquoi elles n'arrivent pas à envoyer ; le bouton doit devenir plus foncé ») : après un message du chat ou une question, le bouton
   // d'envoi s'assombrit et affiche le compte à rebours donné par le serveur (qui applique la même règle) ; au maximum de questions, il le dit.
@@ -1191,7 +1199,7 @@
       var lib = plein ? 'Maximum atteint pour cette émission' : rq ? 'Prochaine question dans ' + rq + ' s' : b.getAttribute('data-l');
       if (b.textContent !== lib) b.textContent = lib;
       b.classList.toggle('attente', !!(plein || rq));
-      if (plein || rq) b.disabled = true; else { var tq = sh.getElementById('pc-q'); b.disabled = !!tq && tq.value.trim().length < 8; }
+      if (plein || rq) b.disabled = true; else { var tq = sh.getElementById('pc-q'); b.disabled = !!tq && (tq.value.trim().length < 8 || tq.value.length > maxQuestion()); }
     }
     var go = C.el && C.el.querySelector('.pc-chat-go');
     if (go && !C.envoi) {
