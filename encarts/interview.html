@@ -2,10 +2,12 @@
      POSTHUMAIN — Encart « interview » (mail + web). Le contexte d'abord (28/11/2026, Jonathan) : l'enquête pour laquelle nous l'avons
      interrogé, qui il est, la question que nous lui avons posée, puis le début de sa réponse, coupé juste avant ce que le lecteur veut
      savoir, et un bouton vers l'article PREMIUM où se lit la suite. Tables + styles en ligne (Gmail, Apple Mail, Outlook, web).
-     Champs (valeurs échappées) : {{BANDEAU}} {{URL}} {{GENRE}} (en capitales : ENQUÊTE PREMIUM, ARTICLE PREMIUM) {{TITRE}} {{PHOTO}} {{NOM}} {{FONCTION}} {{QUESTION}} {{LIBELLE}}
+     Champs (valeurs échappées) : {{BANDEAU}} {{URL}} {{TITRE}} {{PHOTO}} {{NOM}} {{FONCTION}} {{QUESTION}}
      {{CITATION_HTML}} {{SUITE}} {{BOUTON}} {{PIED}}. CITATION_HTML (seul champ NON échappé, fabriqué par
      citationFondue de wl-portrait/portrait.ts) : sa réponse mot pour mot, guillemets pour ses mots exacts (rien pour des propos rapportés),
      derniers mots en fondu vers le noir. Sans question : le bloc entre QUESTION-DEBUT et QUESTION-FIN est retiré avant affichage.
+     Allégé le 16/12/2026 (Jonathan : « trop long, illisible, ça fait peur à regarder ») : plus de lignes vertes « TIRÉ DE NOTRE… », « NOTRE
+     QUESTION », « SA RÉPONSE ». Ne pas les remettre. {{GENRE}} et {{LIBELLE}}, encore fournis par les scripts, ne sont plus affichés.
      Polices SANS guillemets (30/11/2026) : Ghost, en préparant le mail, transforme font-family:'Fira Mono' en CSS invalide et Gmail /
      Outlook (nouveau) jettent alors TOUT le style de l'élément (couleurs, marges, bouton). Le site remet Fira Mono (encarts/articles.js).
      Rempli par encarts/articles.js (web) et par wl-portrait (mails : GET ?rendu=mail). Données : fonction Supabase wl-portrait (photo validée par la journaliste dans le Writinglab).
@@ -26,8 +28,7 @@
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:0;">
               <tr>
                 <td bgcolor="#123522" style="background-color:#123522;border-left:4px solid #00f170;padding:12px 14px;font-family:Menlo,Consolas,monospace;">
-                  <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;letter-spacing:0.5px;">&gt; TIRÉ DE NOTRE {{GENRE}}</div>
-                  <a href="{{URL}}" style="display:block;padding-top:5px;font-size:17px;line-height:24px;color:#ffffff;text-decoration:none;font-weight:bold;">{{TITRE}}</a>
+                  <a href="{{URL}}" style="display:block;font-size:17px;line-height:24px;color:#ffffff;text-decoration:none;font-weight:bold;">{{TITRE}}</a>
                 </td>
               </tr>
             </table>
@@ -56,8 +57,7 @@
         <!--QUESTION-DEBUT-->
         <tr>
           <td style="padding:18px 20px 0 20px;border:0;font-family:Menlo,Consolas,monospace;">
-            <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;">&gt; NOTRE QUESTION</div>
-            <div style="font-size:16px;line-height:23px;color:#ffffff;font-weight:bold;padding-top:4px;">{{QUESTION}}</div>
+            <div style="font-size:16px;line-height:23px;color:#ffffff;font-weight:bold;">{{QUESTION}}</div>
           </td>
         </tr>
         <!--QUESTION-FIN-->
@@ -67,8 +67,7 @@
               <tr>
                 <td width="3" bgcolor="#00f170" style="width:3px;background-color:#00f170;font-size:0;line-height:0;border:0;">&nbsp;</td>
                 <td style="padding:2px 0 2px 14px;border:0;font-family:Menlo,Consolas,monospace;">
-                  <div style="font-size:11px;line-height:16px;color:#00f170;font-weight:bold;">{{LIBELLE}}</div>
-                  <div style="font-size:15px;line-height:23px;color:#ebebeb;padding-top:4px;">{{CITATION_HTML}}</div>
+                  <div style="font-size:15px;line-height:23px;color:#ebebeb;">{{CITATION_HTML}}</div>
                 </td>
               </tr>
             </table>
