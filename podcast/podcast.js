@@ -13,6 +13,8 @@
 
   // ---------------------------------------------------------------- coquille plein écran (Shadow DOM)
   var ICI = (document.currentScript && document.currentScript.src) || '';
+  // logo du site (17/12/2026, Jonathan : « le logo Posthumain du site, puis /podcast en plus petit »), taille fixe : aucun saut au chargement
+  var LOGO = 'https://storage.ghost.io/c/ff/1a/ff1a0836-0870-4803-888c-ae1b8c48d937/content/images/2025/04/tlj-logo-icon-work-in-prog-5.png';
   var CSS = ICI ? ICI.replace(/podcast\.js(\?.*)?$/, 'podcast.css') : 'https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@main/podcast/podcast.css';
   var host = document.createElement('div'); host.id = 'phpc-app'; document.body.appendChild(host);
   var sh = host.attachShadow({ mode: 'open' });
@@ -27,7 +29,7 @@
     ':host([data-mode="light"]) .pc-charge i{border-color:rgba(0,150,72,.18);border-top-color:#00a650;box-shadow:0 0 14px rgba(0,166,80,.28)}:host([data-mode="light"]) .pc-charge span{color:#00843f}' +
     '.pc-charge.fini{opacity:0}@keyframes pc-tour{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.pc-charge i{animation-duration:2.4s}}</style>' +
     '<link rel="stylesheet" href="' + CSS + '">' +
-    '<div class="pc-coque"><header class="pc-barre"><a class="pc-marque" href="/" aria-label="Retour sur posthumain.com">posthumain<b>/podcast</b></a>' +
+    '<div class="pc-coque"><header class="pc-barre"><a class="pc-marque" href="/" aria-label="Retour sur posthumain.com"><img src="' + LOGO + '" alt="Posthumain" width="34" height="34"><b>/podcast</b></a>' +
     '<div class="pc-actions"><span id="pc-compte"></span><button type="button" class="pc-mode" data-act="mode"></button></div></header>' +
     '<nav class="pc-onglets" role="tablist" aria-label="Sections de l’émission"></nav>' +
     '<main class="pc-page" id="pc"><div class="pc-carte"><div class="pc-squelette" style="width:40%"></div><div class="pc-squelette"></div><div class="pc-squelette" style="width:70%"></div></div></main></div>' +
