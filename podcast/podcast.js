@@ -19,12 +19,19 @@
   var MODE = window.PHTheme ? window.PHTheme.get() : (document.documentElement.classList.contains('white-mode') ? 'light' : 'dark');
   host.setAttribute('data-mode', MODE);
   sh.innerHTML = '<style>:host{all:initial;position:fixed;inset:0;z-index:3999000;display:block;overflow:hidden;background:#0f0f0f;color:#e6ebe7;font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;visibility:visible}:host([data-mode="light"]){background:#f4f6f3;color:#1a1f1c}' +
-    '.pc-coque{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;opacity:0;transition:opacity .2s}.pc-coque.pret{opacity:1}</style>' +
+    '.pc-coque{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;opacity:0;transition:opacity .2s}.pc-coque.pret{opacity:1}' +
+    // roue de chargement (17/12/2026, Jonathan : « écran noir 1 à 2 s, on dirait que c'est cassé ») : même roue, au même endroit, que celle
+    // de l'en-tête (head.html), posée PAR-DESSUS la coque invisible : elle ne prend aucune place et s'efface quand la page se montre
+    '.pc-charge{position:absolute;inset:0;pointer-events:none;transition:opacity .25s}.pc-charge i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(0,241,112,.16);border-top-color:#00f170;box-shadow:0 0 18px rgba(0,241,112,.35),inset 0 0 12px rgba(0,241,112,.12);animation:pc-tour .9s linear infinite}' +
+    '.pc-charge span{position:absolute;left:0;right:0;top:calc(50% + 48px);text-align:center;font:600 11px/1 Menlo,Consolas,monospace;letter-spacing:.26em;text-transform:uppercase;color:#00f170;opacity:.75}' +
+    ':host([data-mode="light"]) .pc-charge i{border-color:rgba(0,150,72,.18);border-top-color:#00a650;box-shadow:0 0 14px rgba(0,166,80,.28)}:host([data-mode="light"]) .pc-charge span{color:#00843f}' +
+    '.pc-charge.fini{opacity:0}@keyframes pc-tour{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.pc-charge i{animation-duration:2.4s}}</style>' +
     '<link rel="stylesheet" href="' + CSS + '">' +
     '<div class="pc-coque"><header class="pc-barre"><a class="pc-marque" href="/" aria-label="Retour sur posthumain.com">posthumain<b>/podcast</b></a>' +
     '<div class="pc-actions"><span id="pc-compte"></span><button type="button" class="pc-mode" data-act="mode"></button></div></header>' +
     '<nav class="pc-onglets" role="tablist" aria-label="Sections de l’émission"></nav>' +
-    '<main class="pc-page" id="pc"><div class="pc-carte"><div class="pc-squelette" style="width:40%"></div><div class="pc-squelette"></div><div class="pc-squelette" style="width:70%"></div></div></main></div>';
+    '<main class="pc-page" id="pc"><div class="pc-carte"><div class="pc-squelette" style="width:40%"></div><div class="pc-squelette"></div><div class="pc-squelette" style="width:70%"></div></div></main></div>' +
+    '<div class="pc-charge" aria-hidden="true"><i></i><span>Connexion au plateau</span></div>';
   var coque = sh.querySelector('.pc-coque'), root = sh.getElementById('pc'), nav = sh.querySelector('.pc-onglets');
   var lienCss = sh.querySelector('link');
   // la page n'apparaît qu'une fois DESSINÉE avec ses données (10/12/2026, Jonathan : « gros souci de CLS au chargement : la barre de menu
@@ -32,7 +39,11 @@
   // vide, puis tout sautait à l'arrivée des données (encart de 130 à 830 px, menu de 13 à 63 px). Le voile sombre de l'en-tête
   // (podcast/head.html) couvre l'attente ; serveur lent : le squelette se montre quand même au bout de 3,5 s.
   var montre = false, cssPret = false, dessinPret = false;
-  function montrer() { if (montre) return; montre = true; coque.classList.add('pret'); }
+  function montrer() {
+    if (montre) return; montre = true; coque.classList.add('pret');
+    var ch = sh.querySelector('.pc-charge'); if (ch) { ch.classList.add('fini'); setTimeout(function () { if (ch.parentNode) ch.parentNode.removeChild(ch); }, 400); }
+    try { document.documentElement.classList.add('phpc-pret'); } catch (e) { /* rien */ } // la roue de l'en-tête s'arrête aussi (elle tournait derrière)
+  }
   function montrerSiPret() { if (cssPret && dessinPret) requestAnimationFrame(function () { requestAnimationFrame(montrer); }); }
   new Promise(function (ok) { lienCss.addEventListener('load', ok); lienCss.addEventListener('error', ok); }).then(function () { cssPret = true; montrerSiPret(); setTimeout(montrer, 3500); });
   setTimeout(montrer, 6000);
