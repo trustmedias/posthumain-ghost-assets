@@ -4,5 +4,12 @@
 html{background:#0f0f0f}html.white-mode{background:#f4f6f3}
 html::before{content:"";position:fixed;inset:0;z-index:3998999;background:inherit}
 html,body{overflow:hidden!important}
+/* roue de chargement vert néon (17/12/2026, Jonathan : « écran noir pendant 1 à 2 secondes ») : visible dès le premier octet, au centre ;
+   podcast.js en pose une identique au même endroit, puis l'efface quand la page est dessinée (classe phpc-pret). transform seul : aucun saut. */
+html::after{content:"";position:fixed;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;z-index:3998999;box-sizing:border-box;border-radius:50%;border:3px solid rgba(0,241,112,.16);border-top-color:#00f170;box-shadow:0 0 18px rgba(0,241,112,.35),inset 0 0 12px rgba(0,241,112,.12);animation:phpc-tour .9s linear infinite}
+html.white-mode::after{border-color:rgba(0,150,72,.18);border-top-color:#00a650;box-shadow:0 0 14px rgba(0,166,80,.28)}
+html.phpc-pret::after{display:none}
+@keyframes phpc-tour{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){html::after{animation-duration:2.4s}}
 </style>
 <script>try{if(/(?:^|;\s*)tlj_theme=white/.test(document.cookie))document.documentElement.classList.add('white-mode')}catch(e){}</script>
