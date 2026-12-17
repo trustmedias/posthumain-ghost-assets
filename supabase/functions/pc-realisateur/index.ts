@@ -1354,13 +1354,24 @@ async function verifierBudget(e: Em, c: Config) {
 }
 
 // ============================================================================ démarrage, fin, replay
+// Notification push (17/12/2026, Jonathan : « faut pas qu'elle soit vide, sinon les gens ne l'ouvrent pas ») : logo Posthumain en icône
+// (192 × 192, version réduite par Ghost) et couverture du premier article du soir en grande image (Android, Chrome ordinateur ; l'iPhone
+// ne montre que l'icône).
+const ICONE_PUSH = "https://storage.ghost.io/c/ff/1a/ff1a0836-0870-4803-888c-ae1b8c48d937/content/images/size/w192h192/2025/04/tlj-logo-icon-work-in-prog-5.png";
+export function imagePush(e: Em): string {
+  const arts = Array.isArray(e?.dossier?.articles) ? e.dossier.articles : [];
+  const img = String(arts.find((a: Em) => /^https:\/\/\S+\.(jpe?g|png|webp)$/i.test(String(a?.image || "")))?.image || "");
+  if (!img) return "";
+  // version 1200 px servie par Ghost (plus légère) ; adresse inchangée si elle n'a pas la forme attendue
+  return img.replace(/\/content\/images\/(?!size\/)/, "/content/images/size/w1200/");
+}
 async function annoncer(e: Em, c: Config) {
   const mises: Record<string, unknown> = {};
   const { wd } = jourZurich();
   if (c.notifications === false) return; // 🔔 notifications coupées : ni push ni Telegram (l'émission reste publique)
   if (!e.test && c.push.actif && (c.push.jours || []).includes(wd) && !e.push_envoye && env("WEBPUSHR_KEY")) {
     await fetch("https://api.webpushr.com/v1/notification/send/all", { method: "POST", headers: { webpushrKey: env("WEBPUSHR_KEY"), webpushrAuthToken: env("WEBPUSHR_TOKEN"), "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "🔴 " + c.nom + " commence", message: court(e.titre || c.sous_titre, 200), target_url: SITE + "/podcast/?ref=push-podcast" }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+      body: JSON.stringify({ title: "🔴 " + c.nom + " commence", message: court(e.titre || c.sous_titre, 200), target_url: SITE + "/podcast/?ref=push-podcast", icon: ICONE_PUSH, ...(imagePush(e) ? { image: imagePush(e) } : {}) }), signal: AbortSignal.timeout(10000) }).catch(() => {});
     mises.push_envoye = true;
   }
   if (!e.test && c.telegram.actif && c.telegram.chaine && !e.telegram_annonce) {
