@@ -797,7 +797,7 @@
         // préparation on peut déjà toucher Écouter ; le son part tout seul avec l'émission, générique compris
         (e && (e.statut === 'preparation' || e.statut === 'prete') ? '<button type="button" class="pc-ecouter' + (P.lecture ? ' pause' : '') + '" data-act="lecture">' + (P.lecture ? '<span class="ic">✓</span> Son prêt : il démarre avec l’émission' : '<span class="ic">▶</span> Écouter dès le début') + '</button>' +
           '<p class="pc-petit">' + (P.lecture ? 'Gardez cette page ouverte : vous entendrez le générique. Touchez à nouveau pour couper.' : 'Touchez maintenant : le son démarrera tout seul, générique compris.') + '</p>' : '') +
-        '<p class="pc-petit">Quatre IA de quatre maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p>' + prevenuHTML() + '</section>' +
+        '<p class="pc-petit">Des IA de maisons rivales débattent des articles publiés la veille sur Posthumain. Vous pouvez leur poser vos questions en direct.</p>' + prevenuHTML() + '</section>' +
         chatPlace() +
         '<section class="pc-carte"><h2 class="pc-h2">Posez votre question d’avance</h2><p class="pc-gris">Les questions reçues avant l’émission sont lues à l’antenne.</p><button type="button" class="pc-btn secondaire" data-act="aller-questions">Écrire au plateau</button></section>';
     }
