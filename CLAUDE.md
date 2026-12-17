@@ -188,6 +188,12 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Ordre (28/11/2026) : 1. interview (première place, après le 3e paragraphe : elle ne doit pas arriver trop tard) ; 2. cadeau, 5 paragraphes
   plus loin ; 3. une 2e interview d'un AUTRE chercheur, seulement dans les articles longs (`LONG` = 16 paragraphes de texte), vers les deux
   tiers. Jamais plus de 2 interviews. Sans interview à montrer (ou liste muette après `ATTENTE`), le cadeau prend la première place.
+- **Abonnés premium : moins d'encarts** (16/12/2026, Jonathan : « ils voient tous les encarts, ça peut les saouler ; on pousse moins la pub pour
+  eux ») : pas d'interview en haut, une seule vers les deux tiers (articles courts compris), choisie parmi celles qu'ils ont MANQUÉES :
+  ni un article premium déjà ouvert, ni un encart vu `VUES_MAX` (3) fois. Mémoire dans leur navigateur (`localStorage` « ph-itw » : `lus`,
+  `vus`), rien n'est envoyé. Rien à montrer = pas d'encart. Le cadeau reste pour eux jusqu'au 25/12 (les non-abonnés voient la promo à sa
+  place), seulement dans les articles assez longs pour les deux.
+  Le brief n'est pas concerné. Anonymes et inscrits gratuits : rien ne change.
 - En service sur TOUS les articles gratuits depuis le 28/11/2026 : dernière ligne du Code injection (footer) du site, script épinglé par
   commit complet (`…@<COMMIT>/encarts/articles.js`). Une évolution du script ne se voit sur le site qu'après avoir changé ce commit.
 - Avant toute modification du Code injection : sauvegarder l'ancienne version complète dans la table Supabase `site_sauvegardes`

@@ -10,6 +10,9 @@
      2. « Offrez Posthumain » (offrir/encart.html), jusqu'à Noël (CADEAU_JUSQUAU) ; pour les non-abonnés, jusqu'au 24/12 à minuit,
         l'encart promo de Noël (encarts/noel.html, PROMO_JUSQUAU) prend sa place.
      3. Une 2e interview, d'un AUTRE chercheur (et si possible d'un autre article), seulement dans les articles longs (LONG paragraphes), vers les deux tiers.
+   Abonnés premium (16/12/2026, Jonathan : « ils voient tous les encarts, ça peut les saouler ») : pas d'interview en haut ; une seule, vers
+   les deux tiers de l'article, et seulement parmi celles qu'ils ont manquées : ni un article premium déjà ouvert, ni un encart déjà vu
+   VUES_MAX fois (mémoire du navigateur, rien n'est envoyé). Plus rien à montrer → pas d'encart. L'encart cadeau garde sa place jusqu'à Noël.
    Quelle interview (01/12/2026) : rayon de l'article d'abord, puis tirage de Thompson sur les mesures (vus, clics, abonnements) de wl-portrait.
    Règles de placement (Jonathan, 28/11/2026) :
      - articles gratuits seulement : jamais sur un premium ni un actu premium, jamais sur une page ;
@@ -27,6 +30,7 @@
   var MIN_PARAGRAPHES = 3;            // 🎛️ paragraphes de texte au moins entre le sommaire et le premier encart
   var ECART = 5;                      // 🎛️ paragraphes de texte au moins entre deux encarts
   var LONG = 16;                      // 🎛️ paragraphes de texte au moins pour qu'un article reçoive une 2e interview
+  var VUES_MAX = 3;                   // 🎛️ abonnés premium : un même encart interview n'est plus proposé après ce nombre de vues
   var ATTENTE = 4000;                 // 🎛️ ms : si la liste des interviews ne répond pas, on place le reste sans elle
   var CADEAU_JUSQUAU = '2026-12-26';  // 🎛️ l'encart « Offrez Posthumain pour Noël » s'arrête tout seul ce jour-là
   // 🎛️ promo de Noël (10/12/2026, Jonathan : 1 € par mois pendant 3 mois ou 49 € la 1re année, jusqu'au 24/12 à minuit) : les lecteurs
@@ -83,7 +87,8 @@
   var signal = function (t, id) {
     try { var c = JSON.stringify({ action: 'stat', t: t, id: id }); if (!(navigator.sendBeacon && navigator.sendBeacon(INTERVIEWS, new Blob([c], { type: 'text/plain' })))) fetch(INTERVIEWS, { method: 'POST', body: c, keepalive: true }).catch(function () {}); } catch (er) {}
   };
-  function mesurer(host, R, id) {
+  // signal : (t, id) avec t = « vu » ou « clic ». Non-abonnés : envoyé à wl-portrait. Abonnés : noté seulement dans leur navigateur.
+  function mesurer(host, R, id, signal) {
     var clique = false;
     R.addEventListener('click', function (ev) { var a = ev.target && ev.target.closest && ev.target.closest('a'); if (a && !clique) { clique = true; signal('clic', id); } });
     if (!('IntersectionObserver' in window)) return;
@@ -93,6 +98,20 @@
       if (!visible && minuteur) { clearTimeout(minuteur); minuteur = 0; }
     }, { threshold: [0, 0.5] });
     io.observe(host);
+  }
+  // Mémoire des abonnés premium, dans leur navigateur : articles premium ouverts (« lus ») et encarts vus (« vus » : { fiche: nombre }).
+  var memoire = function () { try { var m = JSON.parse(localStorage.getItem('ph-itw') || '{}') || {}; return { lus: Array.isArray(m.lus) ? m.lus : [], vus: m.vus && typeof m.vus === 'object' ? m.vus : {} }; } catch (er) { return { lus: [], vus: {} }; } };
+  var retenir = function (m) { try { localStorage.setItem('ph-itw', JSON.stringify({ lus: m.lus.slice(-300), vus: m.vus })); } catch (er) {} };
+  var chemin = function (u) { try { return new URL(u, location.href).pathname.replace(/\/+$/, ''); } catch (er) { return ''; } };
+  function noterLu() { var m = memoire(), ici = chemin(location.href); if (m.lus.indexOf(ici) < 0) { m.lus.push(ici); retenir(m); } }
+  function noterVu(t, id) { if (t !== 'vu') return; var m = memoire(); m.vus[id] = (Number(m.vus[id]) || 0) + 1; retenir(m); }
+  // Interviews manquées : celles du rayon de l'article d'abord, mais chaque vue fait reculer d'un rang, pour ne pas revoir toujours la
+  // même (le tirage « qui fait s'abonner » n'a pas de sens pour un abonné).
+  function manquees(liste, rayons) {
+    var m = memoire(), n = function (e) { return Number(m.vus[e.id]) || 0; };
+    return liste.filter(function (e) { return m.lus.indexOf(chemin(e.url)) < 0 && n(e) < VUES_MAX; })
+      .map(function (e) { return { e: e, s: score(e, rayons) - n(e), n: n(e), h: Math.random() }; })
+      .sort(function (x, y) { return y.s - x.s || x.n - y.n || x.h - y.h; }).map(function (x) { return x.e; });
   }
   // Tirage de Thompson (même méthode que wl-portrait/portrait.ts) : e.b = [a_clic, b_clic, a_abo, b_abo] calculés par le serveur
   // d'après les affichages, clics et abonnements de chaque interview. Un tirage par page vue : les plus convaincantes sortent le plus souvent.
@@ -125,7 +144,12 @@
   var auPlus = function (p, ms) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, ms); })]); };
   function go() {
     var B = document.body && document.body.classList;
-    if (!B || !B.contains('post-template') || B.contains('tag-premium') || B.contains('tag-actu-premium')) return;
+    if (!B || !B.contains('post-template')) return;
+    if (B.contains('tag-premium') || B.contains('tag-actu-premium')) {
+      // article premium ouvert en entier (pas de paywall à l'écran) : son interview n'est plus « manquée »
+      if (!document.querySelector('.gh-post-upgrade-cta')) noterLu();
+      return;
+    }
     // Tag interne « #sans-encarts » sur l'article (11/12/2026, Jonathan) : aucun encart automatique, ni cadeau ni interview.
     if (B.contains('tag-hash-sans-encarts') || B.contains('tag-hash-sans-encart')) return;
     var c = document.querySelector('.gh-content');
@@ -141,16 +165,23 @@
       promo ? texte(BASE + 'encarts/noel.html') : ''
     ]).then(function (v) {
       var gabarit = String(v[1] || ''), htmlCadeau = sansCommentaires(v[2]), payant = !!(v[3] && v[3].paid), htmlPromo = payant ? '' : sansCommentaires(v[4]);
-      var l = gabarit.trim() ? ordre(v[0] && v[0].encarts, rayonsArticle((v[0] && v[0].rayons) || {})) : [];
+      var rayons = rayonsArticle((v[0] && v[0].rayons) || {}), l = gabarit.trim() ? ordre(v[0] && v[0].encarts, rayons) : [];
+      if (payant) l = manquees(l, rayons);
       // Ce qu'on a à montrer, dans l'ordre ; chaque encart prend la première place libre à ECART paragraphes du précédent.
       var suite = [];
-      if (l[0]) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'haut' });
+      if (l[0] && !payant) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'haut' });
       if (htmlPromo) suite.push({ id: 'ph-encart-noel', html: htmlPromo, suivi: 'ref=site-encart-noel' });
-      else if (htmlCadeau) suite.push({ id: 'ph-encart-cadeau', html: htmlCadeau });
+      else if (htmlCadeau && !payant) suite.push({ id: 'ph-encart-cadeau', html: htmlCadeau });
       // 2e interview : un autre chercheur, et de préférence d'un autre article premium (01/12/2026 : un article peut avoir plusieurs
       // interviews, une fiche par chercheur ; deux encarts vers le même article seraient redondants). À défaut, le même article.
       var url0 = l[0] && l[0].url, deux = l.slice(1).filter(function (e) { return e.url !== url0; })[0] || l[1];
-      if (deux && places.total >= LONG) suite.push({ id: 'ph-encart-interview-2', e: deux, ou: 'bas', min: Math.ceil(places.total * 2 / 3) });
+      if (payant) {
+        // le cadeau à sa place habituelle, seulement s'il laisse la sienne à l'interview du bas
+        var bas = Math.ceil(places.total * 2 / 3), haut = MIN_PARAGRAPHES + ECART;
+        if (htmlCadeau && (!l[0] || bas >= haut + ECART)) suite.push({ id: 'ph-encart-cadeau', html: htmlCadeau, min: haut });
+        if (l[0]) suite.push({ id: 'ph-encart-interview', e: l[0], ou: 'bas', min: bas });
+      }
+      else if (deux && places.total >= LONG) suite.push({ id: 'ph-encart-interview-2', e: deux, ou: 'bas', min: Math.ceil(places.total * 2 / 3) });
       var rang = -1e9, k = 0, H = window.innerHeight || document.documentElement.clientHeight || 800;
       // déjà sous les yeux du lecteur (ou au-dessus, s'il a fait défiler pendant le chargement) : pas d'insertion là
       var vu = function (e) { return e.getBoundingClientRect().bottom < H + 200; };
@@ -175,7 +206,7 @@
           BOUTON: q ? 'Lire toute sa réponse →' : 'Lire l’interview →', PIED: 'Interview exclusive, réalisée pour Posthumain.' };
         var g = sansCommentaires(q ? gabarit : gabarit.replace(/<!--QUESTION-DEBUT-->[\s\S]*?<!--QUESTION-FIN-->/g, ''));
         var R = poser(place.apres, x.id, g.replace(/\{\{([A-Z_]+)\}\}/g, function (m, c2) { return champs[c2] == null ? '' : c2 === 'CITATION_HTML' ? champs[c2] : esc(champs[c2]); }));
-        if (R) { suivre(R, 'ref=site-interview-' + String(e.id || '').replace(/[^a-z0-9]/gi, '')); if (!payant && e.id) mesurer(R.host, R, e.id); }
+        if (R) { suivre(R, 'ref=site-interview-' + String(e.id || '').replace(/[^a-z0-9]/gi, '')); if (e.id) mesurer(R.host, R, e.id, payant ? noterVu : signal); }
       });
     });
   }
