@@ -29,6 +29,14 @@ function memo<T>(cle: string, ms: number, f: () => Promise<T>): Promise<T> {
 // mêmes lectures que la base, mais une erreur de la base remonte (jamais mise en cache comme « vide »)
 async function lire<T>(q: PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> { const { data, error } = await q; if (error) throw error; return data; }
 const configMemo = () => memo("config", 5000, () => config());
+// prénom lu à l'antenne ou affiché (17/12/2026) : le premier mot du nom du compte Ghost, que le membre choisit lui-même ; s'il ne passe pas
+// le filtre de courtoisie du chat, la personne reste anonyme (jamais de refus : sa question ou son message passe sans prénom)
+function prenomSur(nom: string): string | null {
+  const p = propre(String(nom || "").split(/\s+/)[0], 24).replace(/[^\p{L}\p{M}'’-]/gu, "");
+  if (p.length < 2) return null;
+  try { if (chatRefus(p)) return null; } catch (_) { /* rien */ }
+  return p;
+}
 const chefMemo = (email: string | null) => email ? memo("chef:" + email, 60_000, () => estChef(email)) : Promise.resolve(false);
 
 // 🧪 Mode test (06/12/2026) : une émission de test n'existe que pour la rédaction (rédacteur en chef vérifié côté serveur) ;
@@ -400,8 +408,11 @@ Deno.serve(async (req) => {
       // voix audible : le navigateur mesure la voix dans la bande de la parole (300–3400 Hz) ; le serveur exige aussi des mots reconnus
       const voixS = Number(b.mesure?.voix_s) || 0, audible = voixS >= 1 && texte.replace(/[^\p{L}]/gu, "").length >= 6;
       const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
-      const jeton = await sha(`${url}|${email}|${duree}|${audible ? 1 : 0}|${gain}|${await secret("podcast_cron_secret")}`);
-      return json({ ok: true, url, type: ext, duree_ms: duree, texte: propre(texte, limiteVocale(c)), audible, gain, jeton }, 200, h);
+      // 17/12/2026 (audit avant la première) : la transcription faite ICI est signée avec le reste. Avant, seule la page la renvoyait : un
+      // abonné pouvait enregistrer n'importe quoi, renvoyer une fausse transcription anodine, et sa voix passait à l'antenne sans contrôle.
+      const dit = propre(texte, limiteVocale(c));
+      const jeton = await sha(`${url}|${email}|${duree}|${audible ? 1 : 0}|${gain}|${await sha(dit)}|${await secret("podcast_cron_secret")}`);
+      return json({ ok: true, url, type: ext, duree_ms: duree, texte: dit, audible, gain, jeton }, 200, h);
     }
 
     // ---------- chat : tous les membres (gratuits compris) ; les visiteurs sont invités à s'inscrire gratuitement
@@ -443,7 +454,7 @@ Deno.serve(async (req) => {
         if ((meme || []).some((x: Row) => String(x.texte).toLowerCase() === texte.toLowerCase())) return json({ ok: false, why: "Vous venez d'écrire la même chose." }, 400, h);
       }
       // prénom seulement si la personne l'a voulu (même case que pour les questions) ; jamais nommée à l'antenne
-      const prenom = !reaction && b.citer_prenom === true && nomMembre ? (propre(nomMembre.split(/\s+/)[0], 24) || null) : null;
+      const prenom = !reaction && b.citer_prenom === true && nomMembre ? prenomSur(nomMembre) : null;
       const { data, error } = await db.from("pc_chat").insert({ emission_id: e!.id, membre: email, prenom, code, premium, type: reaction ? "reaction" : "message", texte }).select("id").limit(1);
       if (error) return json({ ok: false, why: "Message non envoyé, réessayez." }, 500, h);
       return json({ ok: true, id: data?.[0]?.id, attente_s: reaction ? undefined : c.chat.intervalle_s, message: reaction ? undefined : versPublic({ id: data?.[0]?.id, membre: email, prenom, code, premium, texte }, email) }, 200, h);
@@ -455,7 +466,7 @@ Deno.serve(async (req) => {
       const e = await emissionCourante(voitTests);
       // le prénom n'est lu à l'antenne que si l'abonné a coché « citer mon prénom » (Jonathan, 06/12) ; sinon jamais nommé.
       // Toujours le prénom de son compte Ghost, jamais un pseudo saisi.
-      const pseudo = b.citer_prenom === true && nomMembre ? (propre(nomMembre.split(/\s+/)[0], 24) || null) : null;
+      const pseudo = b.citer_prenom === true && nomMembre ? prenomSur(nomMembre) : null;
       if (action === "vote_jonathan") {
         if (!e || e.statut !== "direct") return json({ ok: false, why: "Le vote n'est ouvert que pendant le direct." }, 409, h);
         const { error } = await db.from("pc_votes").insert({ emission_id: e.id, email, type: "jonathan" });
@@ -498,7 +509,8 @@ Deno.serve(async (req) => {
       // la transcription est modérée avec le texte (c'est ce que les auditeurs entendront)
       let vocal: Row = null;
       if (action === "question" && b.vocal && b.vocal.url) {
-        const v = b.vocal, attendu = await sha(`${v.url}|${email}|${Math.round(Number(v.duree_ms) || 0)}|${v.audible ? 1 : 0}|${v.gain}|${await secret("podcast_cron_secret")}`);
+        const v = b.vocal, dit = propre(String(v.transcription || ""), limiteVocale(c));
+        const attendu = await sha(`${v.url}|${email}|${Math.round(Number(v.duree_ms) || 0)}|${v.audible ? 1 : 0}|${v.gain}|${await sha(dit)}|${await secret("podcast_cron_secret")}`);
         if (attendu === String(v.jeton || "")) vocal = { url: String(v.url), type: String(v.type || "webm").slice(0, 8), duree_ms: Math.round(Number(v.duree_ms)), audible: !!v.audible, gain: Number(v.gain) || 1, transcription: propre(String(v.transcription || ""), limiteVocale(c)) };
       }
       // question écrite (ou enregistrement non authentifié) : la limite de l'écrit ; une question dictée n'est jamais coupée
