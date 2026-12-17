@@ -53,3 +53,12 @@ Deno.test("après toi : la même voix enchaîne", () => {
   const a = apresToi(nom, { voix: "opus", origine: "deroule" }, { voix: "opus", origine: "deroule" });
   if (!/encore toi/.test(a)) throw new Error(a);
 });
+
+Deno.test("balises rares : une seule, pas de raclement de gorge, aucune juste après une autre", async () => {
+  const { moinsDeBalises } = await import("./replique.ts");
+  eq(moinsDeBalises("[laughs] Ha ! [chuckles] Bon, [sighs] d'accord."), "[laughs] Ha ! Bon, d'accord.");
+  eq(moinsDeBalises("[clears throat] Précisons la technique."), "Précisons la technique.");
+  eq(moinsDeBalises("[chuckles] Bien vu.", ["Gemini : [laughs] Ha !", "Opus : rien"]), "Bien vu.");
+  eq(moinsDeBalises("[interrupting] Attends ! [laughs] Non."), "[interrupting] Attends ! [laughs] Non.");
+  eq(moinsDeBalises("Sans balise du tout.", ["[laughs] x"]), "Sans balise du tout.");
+});

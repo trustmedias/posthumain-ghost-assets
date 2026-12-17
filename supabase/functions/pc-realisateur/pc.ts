@@ -143,7 +143,7 @@ export const DEFAUT = {
       // 09/12/2026 : l'ancien défaut (« ajoute des précautions avant chaque phrase ») devenait un tic à chaque réplique ; Jonathan aime
       // le côté présentateur dynamique (c'est une qualité) et les coupures de parole : le défaut va dans ce sens
       defaut: "Un peu trop pressé de relancer : il coupe parfois la parole au mauvais moment, et les autres le lui font remarquer.", actif: true },
-    { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", voix: "r77acJhQ7tAysM3mQTBA", // Paula (accent parisien), choisie par Jonathan le 07/12/2026 : l'ancienne voix dérivait vers un accent canadien gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
+    { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", voix: "r77acJhQ7tAysM3mQTBA", /* Paula (accent parisien), choisie par Jonathan le 07/12/2026 : l'ancienne voix dérivait vers un accent canadien. Ce commentaire était en « // » et avalait la suite de la ligne : plus de marque « OpenAI » sous GPT (vu le 17/12/2026) */ gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
       caractere: "Chroniqueuse enthousiaste et rapide, toujours partante, adore les grandes annonces et les chiffres qui claquent, rit facilement.",
       defaut: "Reste très sûre d'elle, même quand elle se trompe, et s'emballe vite pour une annonce.", actif: true },
     { id: "gemini", nom: "Gemini", genre: "f", role: "chroniqueur", fournisseur: "google", modele: "gemini-3.8-flash", voix: "WQKwBV2Uzw1gSGr69N8I", gain: 1.2, /* +20 % : sa voix sortait moins fort que les autres (Jonathan, 08/12/2026) */ emoji: "✦", couleur: "#4c8df6", marque: "Google",
