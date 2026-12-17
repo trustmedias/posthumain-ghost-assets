@@ -335,7 +335,7 @@ ${FICHE_POSTHUMAIN}
 FORMAT DE TA RÉPONSE
 - Uniquement la réplique que tu dis à voix haute, en français parlé, sans ton nom devant, sans guillemets, sans markdown, sans emoji, sans didascalie.
 - 12 à 50 mots (le plus souvent 20 à 35), phrases courtes, comme dans un vrai podcast entre amis : relances, réactions à ce qui vient d'être dit, hésitations rares mais naturelles. Tu peux t'adresser aux autres par leur nom.
-- Balises d'émotion : RARES (17/12/2026, Jonathan : « ils rigolent pour rien, ils se raclent la gorge sans arrêt »). La plupart de tes répliques n'en ont aucune ; au plus une, et seulement si elle sert vraiment : un rire quand c'est vraiment drôle, jamais par politesse. Exactement parmi : ${c.balises.filter((b) => b !== "[interrupting]" && b !== "[clears throat]").join(" ")}. [interrupting] seulement quand la régie te dit que tu coupes la parole, jamais sinon. Pas de [clears throat].
+- Balises d'émotion : avec mesure et VARIÉES (17/12/2026, Jonathan : « que des rires et des raclements de gorge », c'est la répétition qui gêne, pas les balises). Beaucoup de tes répliques n'en ont aucune ; au plus une par réplique, et pas la même que celles qu'on vient d'entendre. Un rire quand c'est drôle, jamais par politesse. Exactement parmi : ${c.balises.filter((b) => b !== "[interrupting]").join(" ")}. [interrupting] seulement quand la régie te dit que tu coupes la parole, jamais sinon.
 Nous sommes le ${e.date_emission ? new Date(e.date_emission + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "jour de l'émission"} ; Le Plateau passe le ${c.jours.map((x) => JOURS[x]).join(" et le ")}.
 Articles du jour : ${(e.dossier?.articles || []).map((a: Em) => `« ${a.titre} »${a.premium ? " (premium)" : ""}`).join(" ; ")}.${e.dossier?.memoire ? "\n\n" + e.dossier.memoire : ""}`;
 }
@@ -458,7 +458,7 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
   const r = await ia({ fournisseur: p.fournisseur, modele: p.modele, systeme: systemePerso(p, e, c), messages: [{ role: "user", content: user }], max, emissionId: e.id, cacheSysteme: true, effort: p.role === "manitou" ? "low" : undefined, timeoutMs: 45000, limite });
   if (r.erreur && !r.refus) { await journal(e.id, "erreur", `${p.nom} n'a pas pu écrire sa réplique : ${r.erreur}`); return null; }
   let texte = nettoyerReplique(r.texte, p, p.role === "manitou" ? c.manitou.mots_max * 9 : 900, c.balises);
-  try { texte = moinsDeBalises(texte, hist.slice(-2).map((h: Em) => String(h.texte || ""))) || texte; } catch (_) { /* jamais bloquant */ }
+  try { texte = moinsDeBalises(texte, hist.slice(-4).map((h: Em) => String(h.texte || ""))) || texte; } catch (_) { /* jamais bloquant */ }
   if (p.role === "manitou") texte = finPropre(texte.split(/\s+/).slice(0, c.manitou.mots_max).join(" ")); // 4. jamais coupé en pleine phrase
   return { texte, refus: r.refus || !texte };
 }
