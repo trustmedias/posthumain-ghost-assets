@@ -54,11 +54,12 @@ Deno.test("après toi : la même voix enchaîne", () => {
   if (!/encore toi/.test(a)) throw new Error(a);
 });
 
-Deno.test("balises rares : une seule, pas de raclement de gorge, aucune juste après une autre", async () => {
+Deno.test("balises variées : une seule par réplique, jamais la même que les répliques récentes, raclement permis", async () => {
   const { moinsDeBalises } = await import("./replique.ts");
   eq(moinsDeBalises("[laughs] Ha ! [chuckles] Bon, [sighs] d'accord."), "[laughs] Ha ! Bon, d'accord.");
-  eq(moinsDeBalises("[clears throat] Précisons la technique."), "Précisons la technique.");
-  eq(moinsDeBalises("[chuckles] Bien vu.", ["Gemini : [laughs] Ha !", "Opus : rien"]), "Bien vu.");
+  eq(moinsDeBalises("[clears throat] Précisons la technique."), "[clears throat] Précisons la technique.");
+  eq(moinsDeBalises("[clears throat] Bon.", ["Gemini : [clears throat] Alors…", "Opus : rien"]), "Bon.");
+  eq(moinsDeBalises("[chuckles] Bien vu.", ["Gemini : [laughs] Ha !", "Opus : rien"]), "[chuckles] Bien vu.");
+  eq(moinsDeBalises("[laughs] Encore ?", ["[laughs] Ha !", "x", "y", "z"]), "Encore ?");
   eq(moinsDeBalises("[interrupting] Attends ! [laughs] Non."), "[interrupting] Attends ! [laughs] Non.");
-  eq(moinsDeBalises("Sans balise du tout.", ["[laughs] x"]), "Sans balise du tout.");
 });

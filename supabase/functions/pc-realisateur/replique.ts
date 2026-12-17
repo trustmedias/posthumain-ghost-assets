@@ -24,11 +24,14 @@ export function balisesPropres(t: string, balises: string[]): string {
 // une seule par réplique ([interrupting] en plus si la régie l'a demandé), jamais de raclement de gorge, et aucune si l'une des deux
 // répliques précédentes en avait déjà une
 export function moinsDeBalises(t: string, precedentes: string[] = []): string {
+  // 17/12/2026, Jonathan : rires et raclements de gorge permis, mais pas en boucle. Au plus une balise par réplique, et jamais la même
+  // que dans les répliques récentes (variété, pas interdiction).
   const re = /\[(?!interrupting\])[a-z ]{3,20}\]\s*/gi;
-  const recentes = precedentes.some((x) => (String(x || "").match(re) || []).length > 0);
+  const cle = (m: string) => m.replace(/[\[\]\s]/g, "").toLowerCase();
+  const recentes = new Set(precedentes.flatMap((x) => (String(x || "").match(re) || []).map(cle)));
   let vu = false;
   const s = String(t || "").replace(re, (m) => {
-    if (/clears throat/i.test(m) || recentes || vu) return "";
+    if (vu || recentes.has(cle(m))) return "";
     vu = true; return m;
   });
   return s.replace(/\s{2,}/g, " ").trim();
