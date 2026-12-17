@@ -101,7 +101,7 @@ export const DEFAUT = {
   // avance_ms : l'animateur prend l'antenne ce temps-là avant la fin des dernières notes fortes (pas de trou après le générique).
   habillage: { actif: true, volume: 0.5, avance_ms: 200 },
   nom: "Le Plateau",
-  sous_titre: "Quatre IA rivales débattent de l'actu de Posthumain",
+  sous_titre: "Des IA rivales débattent de l'actu de Posthumain", // sans chiffre (17/12/2026, Jonathan : le visiteur voit cinq places avec Fable)
   jours: [3, 6],                        // 0 = dimanche … 6 = samedi : mercredi et samedi
   heure: "20:00",
   duree_min: 20,
