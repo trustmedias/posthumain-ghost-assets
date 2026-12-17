@@ -412,7 +412,7 @@ Réponds UNIQUEMENT en JSON : {"titre":"titre de l'émission du jour, 70 caract�
 
 // ============================================================================ écrire et dire une réplique
 async function contexte(e: Em, avant: number, n = 14) {
-  const { data } = await db.from("pc_segments").select("voix,texte,statut,meta").eq("emission_id", e.id).lt("ordre", avant).not("texte", "is", null).not("statut", "in", "(coupe,erreur)").neq("origine", "fond").order("ordre", { ascending: false }).limit(n);
+  const { data } = await db.from("pc_segments").select("voix,texte,statut,meta,origine").eq("emission_id", e.id).lt("ordre", avant).not("texte", "is", null).not("statut", "in", "(coupe,erreur)").neq("origine", "fond").order("ordre", { ascending: false }).limit(n);
   return (data || []).filter((x: Em) => !x.meta?.generique).reverse(); // le générique n'est la réplique de personne
 }
 const nomVoix = (c: Config, v: string) => v === "jonathan" ? "Jonathan (le rédacteur en chef, un humain)" : v === "auditeur" ? "L'auditeur en ligne (un humain)" : (c.personnages.find((p) => p.id === v)?.nom || v);
@@ -447,6 +447,11 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
   // enchaîne sur autre chose) : chaque IA sait qui parle juste après elle. Après une intervention insérée (question, Fable, chat), la
   // réplique suivante est déjà écrite : on lui rend la parole sans lui poser de question nouvelle, à laquelle elle ne répondrait pas.
   try { jeu += apresToi((id) => nomVoix(c, id), s, suivant as Em | undefined); } catch (_) { /* jamais bloquant */ }
+  // 17/12/2026 (essai n° 13 : le salut inséré disait « une discussion de couloir, Gemini, ça m'a fait rire », puis la réplique déjà prête
+  // d'Opus le redisait presque mot pour mot) : une intervention insérée entre une réplique du déroulé et sa réponse déjà écrite ne
+  // commente pas cette réplique, sinon on l'entend deux fois
+  if (s.origine && s.origine !== "deroule" && prec?.origine === "deroule" && suivant?.origine === "deroule" && String(suivant?.texte || "").trim())
+    jeu += `\nNe commente pas la dernière réplique de ${nomVoix(c, prec.voix)} : la réplique déjà prête qui suit y répond (sinon on l'entendrait deux fois). Fais seulement ce que la régie te demande, puis rends la parole.`;
   const notes = contexteReplique(e, s, `${s.consigne || ""} ${prec ? sansBalises(prec.texte || "") : ""}`);
   const user = `${notes ? "TES NOTES pour ce moment (ne les annonce pas, sers-t'en) :\n" + notes + "\n\n" : ""}${p.role === "maitre" && e.statut === "direct" && Number(e.auditeurs) >= AUDIENCE_DITE ? `EN CE MOMENT : ${e.auditeurs} personne${e.auditeurs > 1 ? "s" : ""} connectée${e.auditeurs > 1 ? "s" : ""} au direct${e.dossier?.record ? ` (record des émissions précédentes : ${e.dossier.record})` : ""}. N'en parle que si c'est remarquable (un record, une forte hausse) ou pour saluer ; jamais à chaque réplique.\n\n` : ""}Transcription récente de l'émission :\n${transcription}\n\n— À toi, ${p.nom}.${bloc ? ` Bloc en cours : « ${bloc.titre} »${bloc.conclusion ? " (CONCLUSION de l'émission)" : ""}.` : ""}\nConsigne de la régie pour ta réplique : ${s.consigne || "réagis naturellement à ce qui vient d'être dit"}${jeu}`;
   const max = p.role === "manitou" ? Math.max(60, Math.round(c.manitou.mots_max * 2.2)) : 260;
