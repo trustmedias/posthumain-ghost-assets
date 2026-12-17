@@ -20,6 +20,19 @@ export function balisesPropres(t: string, balises: string[]): string {
   s = s.replace(/[\[\]]/g, " ").replace(/\u0001/g, "[").replace(/\u0002/g, "]");
   return s.replace(/\s{2,}/g, " ").replace(/\s+([,.])/g, "$1").trim();
 }
+// balises d'émotion rares (17/12/2026, émission n° 13 : une réplique sur deux en portait, 12 rires et 5 raclements de gorge en 15 min) :
+// une seule par réplique ([interrupting] en plus si la régie l'a demandé), jamais de raclement de gorge, et aucune si l'une des deux
+// répliques précédentes en avait déjà une
+export function moinsDeBalises(t: string, precedentes: string[] = []): string {
+  const re = /\[(?!interrupting\])[a-z ]{3,20}\]\s*/gi;
+  const recentes = precedentes.some((x) => (String(x || "").match(re) || []).length > 0);
+  let vu = false;
+  const s = String(t || "").replace(re, (m) => {
+    if (/clears throat/i.test(m) || recentes || vu) return "";
+    vu = true; return m;
+  });
+  return s.replace(/\s{2,}/g, " ").trim();
+}
 // réplique coupée par la limite de mots (Fable : « … des preuves publiées. Voilà, ») : on s'arrête à la dernière phrase complète
 export function finPropre(t: string): string {
   const s = String(t || "").trim();

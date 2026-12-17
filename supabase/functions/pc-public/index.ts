@@ -406,7 +406,9 @@ Deno.serve(async (req) => {
       let texte = "";
       try { texte = await transcrire(oct, mime, duree); } catch (_) { texte = ""; }
       // voix audible : le navigateur mesure la voix dans la bande de la parole (300–3400 Hz) ; le serveur exige aussi des mots reconnus
-      const voixS = Number(b.mesure?.voix_s) || 0, audible = voixS >= 1 && texte.replace(/[^\p{L}]/gu, "").length >= 6;
+      // 17/12/2026 (Jonathan : « transcription parfaite, et la page me dit que ma voix n'est pas assez bonne ») : la mesure du navigateur se trompe
+      // sur certains téléphones (iPhone) ; si la transcription a compris une vraie phrase, la voix est audible, quoi qu'en dise la mesure.
+      const voixS = Number(b.mesure?.voix_s) || 0, lettres = texte.replace(/[^\p{L}]/gu, "").length, audible = lettres >= 20 || (voixS >= 1 && lettres >= 6);
       const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
       // 17/12/2026 (audit avant la première) : la transcription faite ICI est signée avec le reste. Avant, seule la page la renvoyait : un
       // abonné pouvait enregistrer n'importe quoi, renvoyer une fausse transcription anodine, et sa voix passait à l'antenne sans contrôle.

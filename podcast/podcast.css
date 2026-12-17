@@ -885,3 +885,6 @@ button { font: inherit; color: inherit; }
 .pc-marque img { display: block; width: 34px; height: 34px; flex: none; margin-right: -3px; } /* le logo a sa propre marge transparente */
 .pc-marque b { font-size: 12px; letter-spacing: .04em; }
 @media (max-width: 350px) { .pc-marque img { width: 30px; height: 30px; } }
+/* 17/12/2026 (Jonathan : le bouton « Copier ma question et ouvrir Telegram » sortait de l'écran sur téléphone) : les boutons de l'encart
+   Telegram passent à la ligne au lieu de déborder */
+.pc-tg-b .pc-btn { white-space: normal; max-width: 100%; min-width: 0; box-sizing: border-box; line-height: 1.25; padding-top: 8px; padding-bottom: 8px; }
