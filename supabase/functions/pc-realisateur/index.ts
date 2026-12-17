@@ -1633,7 +1633,9 @@ const carte = (marque: string, inner: string) => `<!--kg-card-begin: html--><tab
 const etiquette = (t: string) => `<div style="margin:0 0 10px 0;${TRANSP}font-family:${MONO};font-size:12px;line-height:18px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;color:${SOMBRE};">${encre(escM(t))}</div>`;
 // texte d'un encart : t est du HTML sûr (échappé par l'appelant) ; le gras passe par gras(), jamais par <strong>
 const pc = (t: string) => `<div style="margin:0 0 8px 0;${TRANSP}font-size:16px;line-height:24px;color:${SOMBRE};">${encre(t)}</div>`;
-const figure = (src: string, alt: string, legende: string) => `<figure class="kg-card kg-image-card kg-card-hascaption"><img src="${src}" class="kg-image" alt="${escM(alt)}" loading="lazy" width="1600"><figcaption>${legende}</figcaption></figure>`;
+// hauteur obligatoire (17/12/2026, Jonathan : images géantes dans Outlook classique) : sans elle, Ghost écrit width="auto" dans le mail et
+// Outlook classique, qui ignore max-width, affiche l'image en taille réelle. Avec largeur ET hauteur, Ghost écrit 600 × 450. Images en 1600 × 1200.
+const figure = (src: string, alt: string, legende: string) => `<figure class="kg-card kg-image-card kg-card-hascaption"><img src="${src}" class="kg-image" alt="${escM(alt)}" loading="lazy" width="1600" height="1200"><figcaption>${legende}</figcaption></figure>`;
 const MEDIAS = "https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@343b057a4a242e730696fba1f48aae805c8e2699/podcast/medias/";
 function prochaineDate(c: Config, apres = Date.now()): Date | null {
   const [h, m] = String(c.heure || "20:00").split(":").map(Number);
