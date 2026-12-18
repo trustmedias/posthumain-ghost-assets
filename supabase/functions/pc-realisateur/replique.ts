@@ -52,7 +52,10 @@ export function apresToi(nomDe: (id: string) => string, s: { voix: string; origi
   if (!nom) return "";
   if (suivant.meta?.interrompt) return ""; // elle va te couper : la consigne d'interruption suffit
   const dejaEcrite = s.origine && s.origine !== "deroule" && suivant.origine === "deroule" && !!String(suivant.texte || "").trim();
+  // 18/12/2026 (essai n° 14) : une question d'auditeur sur le sujet précédent, puis Gemini enchaîne avec sa réplique déjà prête sur le sujet en
+  // cours (« même pas un record ») : tout le monde a cru qu'elle parlait encore du robot. Qui rend la parole RAMÈNE le sujet en quelques mots.
+  const suite = String(suivant.texte || "").replace(/\[[a-z ]{3,20}\]\s*/gi, "").replace(/\s+/g, " ").trim().slice(0, 260);
   return dejaEcrite
-    ? `\nJuste après toi, ${nom} reprend le fil du débat avec une réplique déjà prête : ne pose aucune nouvelle question et ne lance aucun nouveau sujet (personne n'y répondrait). Si tu passes la parole, c'est à ${nom} et à personne d'autre, d'un mot (« ${nom}, on reprend », « ${nom}, tu disais ? »).`
+    ? `\nJuste après toi, ${nom} reprend le fil du débat avec une réplique déjà prête : « ${suite} ». Ne pose aucune nouvelle question et ne lance aucun nouveau sujet (personne n'y répondrait). Termine en rendant la parole à ${nom}, et à personne d'autre, en RAMENANT LE SUJET de cette réplique en quelques mots, pour que l'auditeur comprenne qu'on y revient (« ${nom}, on revient à … », « revenons à …, ${nom} ? ») ; ne dis rien de ce qu'elle va dire.`
     : `\nJuste après toi, c'est ${nom} qui parle. Tu n'es pas obligé de passer la parole ; mais si tu poses une question à quelqu'un ou si tu donnes la parole à la fin de ta réplique, c'est à ${nom}, jamais à un autre.`;
 }
