@@ -972,7 +972,7 @@
           var fr = new FileReader();
           fr.onload = function () {
             var b64 = String(fr.result || '').split(',')[1] || '';
-            api('vocal', { audio: b64, mime: blob.type, duree_ms: duree, mesure: { voix_s: Math.round(E.voix * 10) / 10, gain: Math.round(gain * 100) / 100 } }).then(function (r) {
+            api('vocal', { audio: b64, mime: blob.type, duree_ms: duree, mesure: { voix_s: Math.round(E.voix * 10) / 10, son_s: Math.round(E.son * 10) / 10, rms: Math.round(moy * 10000) / 10000, gain: Math.round(gain * 100) / 100 } }).then(function (r) {
               S.enreg = null;
               if (!r || !r.ok) { if (r && (r.why === 'premium' || r.why === 'connexion')) fenetre('vocal'); else toast((r && r.why) || 'Envoi de l’enregistrement impossible.', true); majFormVocal(); return; }
               S.vocal = r; if (r.texte) { S.texte = r.texte; LS.set('phpc-q', S.texte); }

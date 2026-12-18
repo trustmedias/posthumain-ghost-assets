@@ -4,7 +4,7 @@
 // premium tout ; la CONCLUSION n'est jamais envoyée aux non-premium (ni son audio, ni son texte).
 // Questions (sur un article choisi), vote « on veut Jonathan » et invocation de Fable : abonnés premium seulement, double modération IA.
 import {
-  config, cors, court, db, deposer, emailDuJeton, estChef, estTesteur, ghost, json, jourZurich, limite, limiteVocale, SITE, membreGhost, moderer, plateau, propre, chatRefus, sansBalises, secret, sha, transcrire, zurich,
+  config, cors, court, db, deposer, journal, emailDuJeton, estChef, estTesteur, ghost, json, jourZurich, limite, limiteVocale, SITE, membreGhost, moderer, plateau, propre, chatRefus, sansBalises, secret, sha, transcrire, zurich,
   type Config,
 } from "./pc.ts";
 
@@ -405,10 +405,14 @@ Deno.serve(async (req) => {
       const url = await deposer(`auditeurs/${jourZurich().iso}/${(await sha(String(email) + Date.now() + Math.random())).slice(0, 24)}.${ext}`, oct, mime.split(";")[0]);
       let texte = "";
       try { texte = await transcrire(oct, mime, duree); } catch (_) { texte = ""; }
-      // voix audible : le navigateur mesure la voix dans la bande de la parole (300–3400 Hz) ; le serveur exige aussi des mots reconnus
-      // 17/12/2026 (Jonathan : « transcription parfaite, et la page me dit que ma voix n'est pas assez bonne ») : la mesure du navigateur se trompe
-      // sur certains téléphones (iPhone) ; si la transcription a compris une vraie phrase, la voix est audible, quoi qu'en dise la mesure.
-      const voixS = Number(b.mesure?.voix_s) || 0, lettres = texte.replace(/[^\p{L}]/gu, "").length, audible = lettres >= 20 || (voixS >= 1 && lettres >= 6);
+      // voix audible (18/12/2026, Jonathan : « j'ai peur que ça envoie trop de mauvaise qualité ») : jugée sur la TRANSCRIPTION, à
+      // proportion de la durée. Sur les vraies questions des essais, 9 à 13 lettres comprises par seconde ; la seule mauvaise, 4,4. Il faut
+      // une vraie phrase (20 lettres) ET 5 lettres par seconde : bruit, voix lointaine ou long silence sont refusés. La mesure du navigateur
+      // ne décide plus (elle s'était trompée sur iPhone le 17/12 : 12 lettres/s, refusée) ; elle est seulement gardée au journal.
+      const voixS = Number(b.mesure?.voix_s) || 0, lettres = texte.replace(/[^\p{L}]/gu, "").length;
+      const parSeconde = duree > 0 ? lettres / (duree / 1000) : 0, audible = lettres >= 20 && parSeconde >= 5;
+      journal(null, "info", `Vocal d'auditeur : ${audible ? "audible" : "refusé à l'antenne"} (${lettres} lettres comprises en ${(duree / 1000).toFixed(1)} s, soit ${parSeconde.toFixed(1)}/s ; mesure de la page : voix ${voixS} s, son ${Number(b.mesure?.son_s) || 0} s, volume ${Number(b.mesure?.rms) || 0})`,
+        { lettres, duree_ms: duree, par_seconde: Math.round(parSeconde * 10) / 10, audible, mesure: { voix_s: voixS, son_s: Number(b.mesure?.son_s) || 0, rms: Number(b.mesure?.rms) || 0, gain: Number(b.mesure?.gain) || 0 } }).catch(() => {});
       const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
       // 17/12/2026 (audit avant la première) : la transcription faite ICI est signée avec le reste. Avant, seule la page la renvoyait : un
       // abonné pouvait enregistrer n'importe quoi, renvoyer une fausse transcription anodine, et sa voix passait à l'antenne sans contrôle.
