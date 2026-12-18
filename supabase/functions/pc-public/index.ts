@@ -407,10 +407,11 @@ Deno.serve(async (req) => {
       try { texte = await transcrire(oct, mime, duree); } catch (_) { texte = ""; }
       // voix audible (18/12/2026, Jonathan : « j'ai peur que ça envoie trop de mauvaise qualité ») : jugée sur la TRANSCRIPTION, à
       // proportion de la durée. Sur les vraies questions des essais, 9 à 13 lettres comprises par seconde ; la seule mauvaise, 4,4. Il faut
-      // une vraie phrase (20 lettres) ET 5 lettres par seconde : bruit, voix lointaine ou long silence sont refusés. La mesure du navigateur
+      // une vraie phrase (20 lettres) ET 3 lettres par seconde (5 d'abord ; Jonathan : trop strict, la question courte « Steve Urkel »,
+      // 4,4/s, s'entendait bien : la durée compte aussi le silence avant et après une phrase courte) : bruit, voix lointaine, long silence refusés. La mesure du navigateur
       // ne décide plus (elle s'était trompée sur iPhone le 17/12 : 12 lettres/s, refusée) ; elle est seulement gardée au journal.
       const voixS = Number(b.mesure?.voix_s) || 0, lettres = texte.replace(/[^\p{L}]/gu, "").length;
-      const parSeconde = duree > 0 ? lettres / (duree / 1000) : 0, audible = lettres >= 20 && parSeconde >= 5;
+      const parSeconde = duree > 0 ? lettres / (duree / 1000) : 0, audible = lettres >= 20 && parSeconde >= 3;
       journal(null, "info", `Vocal d'auditeur : ${audible ? "audible" : "refusé à l'antenne"} (${lettres} lettres comprises en ${(duree / 1000).toFixed(1)} s, soit ${parSeconde.toFixed(1)}/s ; mesure de la page : voix ${voixS} s, son ${Number(b.mesure?.son_s) || 0} s, volume ${Number(b.mesure?.rms) || 0})`,
         { lettres, duree_ms: duree, par_seconde: Math.round(parSeconde * 10) / 10, audible, mesure: { voix_s: voixS, son_s: Number(b.mesure?.son_s) || 0, rms: Number(b.mesure?.rms) || 0, gain: Number(b.mesure?.gain) || 0 } }).catch(() => {});
       const gain = Math.max(0.6, Math.min(3, Number(b.mesure?.gain) || 1));
