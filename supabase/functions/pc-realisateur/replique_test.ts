@@ -41,7 +41,8 @@ Deno.test("après toi : la suivante est nommée ; rien si c'est la fin, un audit
 });
 Deno.test("après toi : après une intervention insérée, la réplique suivante déjà écrite ne reçoit pas de question", () => {
   const a = apresToi(nom, { voix: "opus", origine: "manitou" }, { voix: "gemini", origine: "deroule", texte: "[clears throat] Précisons la technique." });
-  if (!/déjà prête/.test(a) || !/ne pose aucune nouvelle question/.test(a) || !/Gemini/.test(a)) throw new Error(a);
+  if (!/déjà prête/.test(a) || !/ne pose aucune nouvelle question/i.test(a) || !/Gemini/.test(a)) throw new Error(a);
+  if (!/Précisons la technique/.test(a) || /clears throat/.test(a) || !/RAMENANT LE SUJET/.test(a)) throw new Error(a);
   // insérée mais la suivante du déroulé n'est pas encore écrite : elle pourra répondre
   const b = apresToi(nom, { voix: "gpt", origine: "question" }, { voix: "gemini", origine: "deroule", texte: "" });
   if (/déjà prête/.test(b) || !/c'est Gemini qui parle/.test(b)) throw new Error(b);
