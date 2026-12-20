@@ -561,10 +561,10 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     (CAT.postes || []).forEach(function (P) { if (P.plan) list.push({ key: P.id, kind: P.id, nom: P.nom, titre: P.titre || '', emoji: P.emoji, hue: P.plan.teinte == null ? 210 : P.plan.teinte, x: P.plan.x, y: P.plan.y, catalogue: true }); });
     // Salle des décisions (22/10/2026) : ce que Telegram montrait et permettait de commander, en propre. Chaque poste = une entrée
     // de DECISIONS (plus bas) ; la future « Décisions vidéo » s'ajoute ici avec sa propre clé, sans toucher au reste.
-    list.push({ key: 'radar', kind: 'radar', nom: 'Le Radar', titre: 'Les sujets du jour', emoji: '📡', x: 1130, y: 590, device: true });
-    list.push({ key: 'votes', kind: 'votes', nom: 'Votes du public', titre: 'posthumain.com/vote', emoji: '🗳️', x: 1470, y: 590, device: true });
+    list.push({ key: 'radar', kind: 'radar', nom: 'Le Radar', titre: 'Les sujets du jour', emoji: '📡', x: 1075, y: 590, device: true }); // 20/12/2026 : 1130 → 1075 (place pour la Révision vidéo)
+    list.push({ key: 'votes', kind: 'votes', nom: 'Votes du public', titre: 'posthumain.com/vote', emoji: '🗳️', x: 1555, y: 590, device: true }); // 20/12/2026 : 1470 → 1555
     // 🎬 Révision vidéo (20/12/2026) : les remarques de la rédaction sur les vidéos avant publication (wl-revision, sans IA).
-    list.push({ key: 'revision', kind: 'revision', nom: 'Révision vidéo', titre: 'Les défauts des vidéos', emoji: '🎬', x: 1300, y: 590, device: true });
+    list.push({ key: 'revision', kind: 'revision', nom: 'Révision vidéo', titre: 'Les défauts des vidéos', emoji: '🎬', x: 1312, y: 590, device: true });
     return list;
   }
   function P(key) { return people().filter(function (p) { return p.key === key; })[0]; }
@@ -699,6 +699,12 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         '<path d="M0 -5 L0 -51 A46 46 0 0 1 40 -28 Z" fill="rgba(0,255,119,.18)"><animateTransform attributeName="transform" type="rotate" from="0 0 -5" to="360 0 -5" dur="6s" repeatCount="indefinite"/></path>';
       var pts = Math.min(((S.radar || {}).sujets || []).length, 7);
       for (var j = 0; j < pts; j++) { var an = j * 2.3, rr = 12 + (j * 9) % 32; s += '<circle cx="' + (Math.cos(an) * rr).toFixed(1) + '" cy="' + (-5 + Math.sin(an) * rr).toFixed(1) + '" r="3" fill="#7dffb8" filter="url(#glow)"/>'; }
+    } else if (p.kind === 'revision') {
+      // écran 16:9 avec la barre de lecture ; un repère par vidéo à revoir
+      var nv = S.rev && S.rev.videos ? Math.min(S.rev.videos.length, 6) : 0;
+      s += '<rect x="-96" y="-58" width="192" height="104" rx="8" fill="#0c1310" stroke="rgba(0,255,119,.3)"/><rect x="-86" y="-50" width="172" height="76" rx="4" fill="#050a08"/>' +
+        '<path d="M-10 -26 L14 -12 L-10 2 Z" fill="#00ff77" opacity=".85"/><rect x="-80" y="34" width="160" height="4" rx="2" fill="rgba(0,255,119,.2)"/><rect x="-80" y="34" width="64" height="4" rx="2" fill="#00ff77"/>';
+      for (var q = 0; q < nv; q++) s += '<rect x="' + (-70 + q * 26) + '" y="30" width="3" height="12" rx="1" fill="#ffb020"/>';
     } else if (p.kind === 'votes') {
       s += '<rect x="-70" y="-30" width="140" height="80" rx="8" fill="#1d2a24" stroke="rgba(0,255,119,.3)"/><rect x="-40" y="-36" width="80" height="8" rx="3" fill="#0a0f0c" stroke="rgba(0,255,119,.4)"/>' +
         '<rect x="-14" y="-62" width="28" height="34" rx="2" fill="#f3ead6" transform="rotate(-6 0 -45)"/><text x="0" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#00ff77" font-family="monospace">VOTE</text>';
