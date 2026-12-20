@@ -6,23 +6,26 @@
 //
 // Actions (corps JSON, toujours avec { token } = jeton d'identité du membre Ghost, comme wl-interphone) :
 //   etat                                     droits, types de bugs, barème, vidéos à revoir, révisions (les siennes ; toutes pour le chef)
-//   ouvrir   { ref, guid }                   ouvre (ou reprend) SA révision de cette version + lecteur Bunny signé (6 h) + remarques
+//   ouvrir   { ref, guid } | { revision_id } ouvre (ou reprend) SA révision de cette version, ou relit une révision (la sienne ; toutes pour
+//                                            le chef, en lecture) + lecteur Bunny signé (6 h) de la version EN LIGNE + remarques
 //   remarque { revision_id, id?, t, type, texte, capture?: { nom, type, data(base64) }, sans_capture? }   ajoute ou modifie (≤ 100)
 //   retirer  { id }                          retire une de ses remarques (révision pas encore envoyée)
 //   envoyer  { revision_id }                 envoie la révision : statut « envoyee », pièces gagnées (barème), le chef est prévenu
+//   accord   { id, oui }                     rédacteur en chef : accorde ou refuse le clip payant qu'une remarque demande (attente_accord)
 //   reglages { acces?, types?, bareme? }     rédacteur en chef seulement
+// Audit du 20/12/2026 : tv-video « replace » garde la ligne (même ref) et SUPPRIME l'ancienne vidéo Bunny. Donc : le lecteur montre
+// toujours la version en ligne de la vidéo ; un brouillon commencé sur la version d'avant est repris sur la nouvelle (jamais perdu) ;
+// une révision envoyée se relit par son id, même quand sa version n'existe plus.
 // Accès : rédacteur en chef, et les membres actifs listés dans revision_acces (wl_reglages). Une vidéo = une ligne tv_videos (ref
 // « docu-<job> », plus tard « long-<job> ») avec sa vidéo Bunny encodée ; un nouveau rendu (tv-video replace) = une nouvelle version.
-// Secrets : SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, BUNNY_STREAM_LIBRARY_ID, BUNNY_STREAM_TOKEN_KEY, BUNNY_STREAM_EMBED_HOST,
-// TV_ADMIN_SECRET (pushs confiés à wl-db). Déploiement : index.ts, revision.ts, equipe.ts (copie de wl-db/equipe.ts), verify_jwt
-// désactivé. Tests : deno test supabase/functions/wl-revision/revision_test.ts
+// Réglages d'environnement : lus dans socle.ts seulement (Supabase, lecteur Bunny signé, pushs confiés à wl-db).
+// Déploiement : index.ts, socle.ts, revision.ts, equipe.ts (copie de wl-db/equipe.ts), verify_jwt désactivé.
+// Tests : deno test supabase/functions/wl-revision/revision_test.ts
 // deno-lint-ignore-file no-explicit-any
-import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe, type Membre } from "./equipe.ts";
-import { acces, bareme, CAPTURE_MAX, embedSigne, genre, jobDe, MAX_REMARQUES, mmss, remarquePropre, typesPropres } from "./revision.ts";
+import { db, env, lecteurSigne, pousser } from "./socle.ts";
+import { acces, apresRefus, bareme, CAPTURE_MAX, genre, jobDe, MAX_REMARQUES, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
 
-const env = (k: string) => (Deno.env.get(k) || "").trim();
-const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const SITE = "https://posthumain.com";
 const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
 const BUCKET = "writinglab";
@@ -77,19 +80,20 @@ const peutVoir = (moi: Membre, R: { acces: string[] }) => moi.chef || R.acces.in
 async function videos() {
   const depuis = new Date(Date.now() - 60 * 864e5).toISOString();
   const { data } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,created_at,updated_at,published_at")
-    .in("status", ["ready", "live"]).not("bunny_guid", "is", null).not("ref", "is", null).gte("created_at", depuis)
-    .order("created_at", { ascending: false }).limit(8);
+    .in("status", ["ready", "live"]).not("bunny_guid", "is", null).or("ref.like.docu-*,ref.like.long-*").gte("created_at", depuis)
+    .order("created_at", { ascending: false }).limit(12);
   return (data || []).filter((v: any) => /^(docu|long)-/.test(String(v.ref || "")));
 }
 
 async function liens(paths: string[]) {
   const m = new Map<string, string>();
   const p = paths.filter(Boolean);
-  if (p.length) { const { data } = await db.storage.from(BUCKET).createSignedUrls(p, 3600); for (const d of data || []) if (d.path) m.set(d.path, d.signedUrl); }
+  if (p.length) { const { data } = await db.storage.from(BUCKET).createSignedUrls(p, 6 * 3600); for (const d of data || []) if (d.path) m.set(d.path, d.signedUrl); }
   return m;
 }
 function formeRemarque(r: any, url: string) {
-  return { id: r.id, t: Number(r.t), mmss: mmss(Number(r.t)), type: r.type, texte: r.texte || "", capture: r.capture_path ? url || "" : "", statut: r.statut, reponse: r.reponse || "", le: r.created_at };
+  return { id: r.id, t: Number(r.t), mmss: mmss(Number(r.t)), type: r.type, texte: r.texte || "", capture: r.capture_path ? url || "" : "", statut: r.statut, reponse: r.reponse || "",
+    credits: Number(r.credits) || 0, accord: r.accord || "", le: r.created_at };
 }
 
 async function revisionsDe(moi: Membre) {
@@ -98,26 +102,34 @@ async function revisionsDe(moi: Membre) {
   const { data } = await q;
   const revs = data || [];
   const ids = revs.map((r: any) => r.id);
-  const compte: Record<number, { n: number; faites: number; refusees: number }> = {};
+  const vide = () => ({ n: 0, faites: 0, refusees: 0, accords: 0, credits: 0 });
+  const compte: Record<number, ReturnType<typeof vide>> = {};
   if (ids.length) {
-    const { data: rm } = await db.from("wl_remarques").select("revision_id,statut").in("revision_id", ids);
+    const { data: rm } = await db.from("wl_remarques").select("revision_id,statut,credits").in("revision_id", ids);
     for (const x of rm || []) {
-      const c = compte[x.revision_id] = compte[x.revision_id] || { n: 0, faites: 0, refusees: 0 };
+      const c = compte[x.revision_id] = compte[x.revision_id] || vide();
       c.n++; if (x.statut === "corrigee") c.faites++; if (x.statut === "pas_retenue") c.refusees++;
+      if (x.statut === "attente_accord") { c.accords++; c.credits += Number(x.credits) || 0; }
     }
   }
-  return revs.map((r: any) => ({ ...r, ...(compte[r.id] || { n: 0, faites: 0, refusees: 0 }) }));
+  return revs.map((r: any) => ({ ...r, ...(compte[r.id] || vide()) }));
+}
+
+// Vidéos déjà payées à ce membre (une seule fois par vidéo, toutes versions confondues) : clé « revision:<ref>:<membre> » de wl_pieces.
+async function payees(membreId: string): Promise<Set<string>> {
+  const { data } = await db.from("wl_pieces").select("fiche_id").eq("membre", membreId).like("fiche_id", "revision:%");
+  return new Set((data || []).map((x: any) => refPayee(String(x.fiche_id), membreId)).filter(Boolean));
 }
 
 async function etat(moi: Membre) {
   const R = await reglages();
   if (!peutVoir(moi, R)) return { ok: true, droits: { voir: false, chef: false } };
-  const [vs, revs, eq] = await Promise.all([videos(), revisionsDe(moi), equipe(db)]);
+  const [vs, revs, eq, pay] = await Promise.all([videos(), revisionsDe(moi), equipe(db), payees(moi.id)]);
   return {
     ok: true, droits: { voir: true, chef: moi.chef }, moi: moi.id, types: R.types, bareme: R.bareme, max: MAX_REMARQUES,
     acces: moi.chef ? R.acces : undefined,
     equipe: moi.chef ? eq.filter((m) => m.actif && !m.chef).map((m) => ({ id: m.id, nom: m.nom })) : undefined,
-    videos: vs.map((v: any) => ({ ref: v.ref, guid: v.bunny_guid, titre: v.title, kind: genre(v.ref), duree: v.duration, statut: v.status, le: v.updated_at || v.created_at })),
+    videos: vs.map((v: any) => ({ ref: v.ref, guid: v.bunny_guid, titre: v.title, kind: genre(v.ref), duree: v.duration, statut: v.status, le: v.updated_at || v.created_at, paye: pay.has(v.ref) })),
     revisions: revs.map((r: any) => ({ ...r, nom: (eq.find((m) => m.id === r.membre) || { nom: r.membre }).nom })),
   };
 }
@@ -133,26 +145,54 @@ async function maRevision(moi: Membre, id: number) {
 async function ouvrir(moi: Membre, b: any) {
   const R = await reglages();
   if (!peutVoir(moi, R)) throw new Error("accès réservé : demandez au rédacteur en chef");
-  const ref = String(b.ref || ""), guid = String(b.guid || "");
+  let rev: any = null, reprise = 0;
+  const rid = Number(b.revision_id) || 0;
+  if (rid) { // relire une révision : la sienne, ou n'importe laquelle pour le rédacteur en chef (lecture seule)
+    const { data } = await db.from("wl_revisions").select("*").eq("id", rid).limit(1);
+    rev = data && data[0];
+    if (!rev || (rev.membre !== moi.id && !moi.chef)) throw new Error("révision introuvable");
+  }
+  const ref = rev ? String(rev.ref) : String(b.ref || ""), guid = rev ? String(rev.bunny_guid) : String(b.guid || "");
   const { data: v0 } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration").eq("ref", ref).limit(1);
   const v = v0 && v0[0];
-  // Le chef peut rouvrir une ancienne révision (autre version) en lecture : on accepte un guid qui n'est plus celui de la ligne
-  // seulement si une révision existe déjà pour lui ; sinon, seule la version en ligne s'ouvre.
-  if (!v) throw new Error("vidéo introuvable");
-  let { data: r0 } = await db.from("wl_revisions").select("*").eq("ref", ref).eq("bunny_guid", guid).eq("membre", moi.id).limit(1);
-  let rev = r0 && r0[0];
+  const enLigne = !!(v && v.bunny_guid && ["ready", "live"].includes(v.status));
   if (!rev) {
-    if (guid !== v.bunny_guid || !["ready", "live"].includes(v.status)) throw new Error("cette version n’est plus en ligne : rouvrez la liste");
-    const { data: ins, error } = await db.from("wl_revisions").upsert({ ref, bunny_guid: guid, job: jobDe(ref), kind: genre(ref), titre: String(v.title || "").slice(0, 300), membre: moi.id },
-      { onConflict: "ref,bunny_guid,membre", ignoreDuplicates: false }).select();
-    if (error) throw new Error(error.message);
-    rev = ins && ins[0];
+    if (!v) throw new Error("vidéo introuvable");
+    const { data: r0 } = await db.from("wl_revisions").select("*").eq("ref", ref).eq("membre", moi.id).order("created_at", { ascending: false });
+    const miennes = r0 || [];
+    rev = miennes.find((x: any) => x.bunny_guid === guid) || null;
+    if (!rev) {
+      if (!enLigne || guid !== v.bunny_guid) throw new Error("cette version n’est plus en ligne : rouvrez la liste");
+      const titre = String(v.title || "").slice(0, 300);
+      const brouillon = miennes.find((x: any) => x.statut === "en_cours");
+      if (brouillon) { // brouillon commencé sur la version précédente (remplacée depuis) : repris sur la nouvelle, avec ses remarques
+        const { data: up, error } = await db.from("wl_revisions").update({ bunny_guid: guid, titre, updated_at: new Date().toISOString() }).eq("id", brouillon.id).eq("statut", "en_cours").select();
+        if (error) throw new Error(error.message);
+        rev = up && up[0];
+        const { count } = await db.from("wl_remarques").select("id", { count: "exact", head: true }).eq("revision_id", brouillon.id);
+        reprise = count || 0;
+      } else {
+        const { data: ins, error } = await db.from("wl_revisions").upsert({ ref, bunny_guid: guid, job: jobDe(ref), kind: genre(ref), titre, membre: moi.id },
+          { onConflict: "ref,bunny_guid,membre", ignoreDuplicates: false }).select();
+        if (error) throw new Error(error.message);
+        rev = ins && ins[0];
+      }
+    }
   }
-  const lib = env("BUNNY_STREAM_LIBRARY_ID") || String(v.bunny_library_id || "");
-  const url = await embedSigne({ lib, guid, cle: env("BUNNY_STREAM_TOKEN_KEY"), hote: env("BUNNY_STREAM_EMBED_HOST") || undefined });
+  if (!rev) throw new Error("révision introuvable : rouvrez la liste");
+  // Lecteur : toujours la version EN LIGNE de la vidéo (l'ancienne vidéo Bunny est supprimée quand une version la remplace).
+  // version : « revue » (celle des remarques), « nouvelle » (une version plus récente est en ligne), « absente » (en préparation ou retirée).
+  let lecteur = "", version = "absente";
+  if (enLigne) {
+    lecteur = await lecteurSigne(v.bunny_guid, String(v.bunny_library_id || ""));
+    version = v.bunny_guid === rev.bunny_guid ? "revue" : "nouvelle";
+  }
   const { data: rm } = await db.from("wl_remarques").select("*").eq("revision_id", rev.id).order("t");
   const m = await liens((rm || []).map((x: any) => x.capture_path));
-  return { ok: true, revision: rev, lecteur: url, duree: v.duration || null, remarques: (rm || []).map((x: any) => formeRemarque(x, m.get(x.capture_path) || "")), types: R.types, max: MAX_REMARQUES };
+  const mienne = rev.membre === moi.id;
+  const auteur = mienne ? moi.nom : ((await equipe(db)).find((x) => x.id === rev.membre) || { nom: rev.membre }).nom;
+  return { ok: true, revision: rev, mienne, auteur, lecteur, version, reprise, paye: (await payees(rev.membre)).has(rev.ref), duree: (enLigne && v.duration) || null,
+    remarques: (rm || []).map((x: any) => formeRemarque(x, m.get(x.capture_path) || "")), types: R.types, max: MAX_REMARQUES };
 }
 
 function slug(s: string) {
@@ -160,9 +200,10 @@ function slug(s: string) {
 }
 
 async function remarque(moi: Membre, b: any) {
+  const R = await reglages();
+  if (!peutVoir(moi, R)) throw new Error("accès réservé : demandez au rédacteur en chef");
   const rev = await maRevision(moi, Number(b.revision_id) || 0);
   if (rev.statut !== "en_cours") throw new Error("révision déjà envoyée : elle ne se modifie plus");
-  const R = await reglages();
   const { data: v0 } = await db.from("tv_videos").select("duration").eq("ref", rev.ref).limit(1);
   const p = remarquePropre(b, R.types, (v0 && v0[0] && v0[0].duration) || null);
   if (typeof p === "string") throw new Error(p);
@@ -179,7 +220,8 @@ async function remarque(moi: Membre, b: any) {
   const row: Record<string, unknown> = { revision_id: rev.id, t: p.t, type: p.type, texte: p.texte, updated_at: new Date().toISOString() };
   const f = b.capture && typeof b.capture === "object" && b.capture.data ? b.capture : null;
   if (f) {
-    const bytes = Uint8Array.from(atob(String(f.data)), (c) => c.charCodeAt(0));
+    let bytes = new Uint8Array(0);
+    try { bytes = Uint8Array.from(atob(String(f.data)), (c) => c.charCodeAt(0)); } catch { throw new Error("capture illisible : reprenez-la"); }
     if (!bytes.length || bytes.length > CAPTURE_MAX) throw new Error("capture vide ou trop lourde (4 Mo au plus)");
     const type = /^image\/(png|jpeg|webp)$/.test(String(f.type)) ? String(f.type) : "image/jpeg";
     const path = `revisions/${rev.id}/${crypto.randomUUID().slice(0, 8)}-${slug(String(f.nom || "capture"))}`;
@@ -205,20 +247,13 @@ async function retirer(moi: Membre, b: any) {
   const { data } = await db.from("wl_remarques").select("id,revision_id,capture_path").eq("id", id).limit(1);
   const r = data && data[0];
   if (!r) return { ok: true, id };
+  if (!peutVoir(moi, await reglages())) throw new Error("accès réservé : demandez au rédacteur en chef");
   const rev = await maRevision(moi, r.revision_id);
   if (rev.statut !== "en_cours") throw new Error("révision déjà envoyée : elle ne se modifie plus");
   if (r.capture_path) await db.storage.from(BUCKET).remove([r.capture_path]).catch(() => {});
   const { error } = await db.from("wl_remarques").delete().eq("id", id);
   if (error) throw new Error(error.message);
   return { ok: true, id };
-}
-
-// Pushs : confiés à wl-db (même liste d'abonnés), en tâche de fond.
-function pousser(to: string[], title: string, message: string) {
-  const secret = env("TV_ADMIN_SECRET"); if (!secret || !to.length) return;
-  const p = fetch(env("SUPABASE_URL") + "/functions/v1/wl-db", { method: "POST", signal: AbortSignal.timeout(20000), headers: { "Content-Type": "application/json", "x-tv-secret": secret },
-    body: JSON.stringify({ action: "push", to, title, message, ancre: "revision" }) }).then(() => {}).catch(() => {});
-  try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_) { /* rien */ }
 }
 
 async function envoyer(moi: Membre, b: any) {
@@ -228,6 +263,7 @@ async function envoyer(moi: Membre, b: any) {
   const n = count || 0;
   if (!n) throw new Error("ajoutez au moins une remarque avant d’envoyer");
   const R = await reglages();
+  if (!peutVoir(moi, R)) throw new Error("accès réservé : demandez au rédacteur en chef");
   // Pièces dès l'envoi (choix de Jonathan, 20/12/2026), une seule fois par vidéo et par personne (clé « revision:<ref>:<membre> »,
   // fiche_id unique dans wl_pieces) : une nouvelle version du même docu ne se paie pas deux fois. Le rédacteur en chef n'en gagne pas.
   let pieces = 0;
@@ -245,6 +281,29 @@ async function envoyer(moi: Membre, b: any) {
   pousser(chefs, "🎬 Révision de " + moi.nom, `« ${String(rev.titre || "").slice(0, 80)} » : ${n} remarque${n > 1 ? "s" : ""}, l’atelier la traite au prochain passage.`);
   if (pieces) pousser([moi.id], "🪙 +" + pieces + " pièces !", "Merci pour la révision de « " + String(rev.titre || "").slice(0, 80) + " ».");
   return { ok: true, pieces, n };
+}
+
+// Clip IA payant demandé par une remarque : l'atelier ne lance rien sans l'accord du rédacteur en chef (il pose « attente_accord » et
+// le coût estimé). Oui : la remarque redevient « à traiter » (accord noté), l'atelier la reprend au passage suivant. Non : « pas retenue ».
+async function accord(moi: Membre, b: any) {
+  if (!moi.chef) throw new Error("réservé au rédacteur en chef");
+  const id = Number(b.id) || 0;
+  const { data } = await db.from("wl_remarques").select("*").eq("id", id).limit(1);
+  const r = data && data[0];
+  if (!r) throw new Error("remarque introuvable");
+  if (r.statut !== "attente_accord") throw new Error("cette remarque n’attend plus d’accord");
+  const oui = b.oui === true, le = new Date().toISOString();
+  const patch: Record<string, unknown> = { accord: oui ? "oui" : "non", accord_par: moi.id, accord_le: le, updated_at: le, statut: oui ? "a_traiter" : "pas_retenue" };
+  if (!oui) patch.reponse = apresRefus(r.reponse);
+  const { data: up, error } = await db.from("wl_remarques").update(patch).eq("id", id).eq("statut", "attente_accord").select();
+  if (error) throw new Error(error.message);
+  if (!up || !up.length) throw new Error("déjà décidé : rouvrez la révision");
+  const { data: reste } = await db.from("wl_remarques").select("statut").eq("revision_id", r.revision_id).in("statut", ["a_traiter", "attente_accord"]);
+  const fini = !(reste || []).length;
+  if (fini) await db.from("wl_revisions").update({ statut: "traitee", traitee_le: le, updated_at: le }).eq("id", r.revision_id).eq("statut", "en_traitement");
+  else await db.from("wl_revisions").update({ prise_le: null, updated_at: le }).eq("id", r.revision_id).eq("statut", "en_traitement"); // l'atelier peut la reprendre tout de suite
+  const x = up[0];
+  return { ok: true, id, statut: x.statut, accord: x.accord, reponse: x.reponse || "", revision_statut: fini ? "traitee" : "en_traitement" };
 }
 
 async function changerReglages(moi: Membre, b: any) {
@@ -282,6 +341,7 @@ Deno.serve(async (req) => {
     if (b.action === "remarque") return out(await remarque(qui.moi, b));
     if (b.action === "retirer") return out(await retirer(qui.moi, b));
     if (b.action === "envoyer") return out(await envoyer(qui.moi, b));
+    if (b.action === "accord") return out(await accord(qui.moi, b));
     if (b.action === "reglages") return out(await changerReglages(qui.moi, b));
     return out({ ok: false, why: "action inconnue" }, 400);
   } catch (e) {

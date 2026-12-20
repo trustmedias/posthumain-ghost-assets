@@ -60,6 +60,34 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - Déploiement : `index.ts`, `interphone.ts`, `equipe.ts` (copie de wl-db/equipe.ts), `verify_jwt` désactivé.
   Tests : `deno test --allow-read supabase/functions/wl-interphone/interphone_test.ts`.
 
+## Writinglab : 🎬 Révision vidéo (fonction `wl-revision`, 20/12/2026)
+
+- Jonathan : sa journaliste regarde le dernier rendu d'un docu, met sur pause à chaque défaut, choisit un type, précise ; elle envoie la
+  révision (pièces versées à l'envoi, une fois par vidéo) ; un atelier Claude quotidien corrige et répond remarque par remarque. AUCUNE IA
+  dans le lab. Tables `wl_revisions`, `wl_remarques` ; réglages `revision_acces`, `revision_bareme`, `revision_types` (`wl_reglages`).
+  L'atelier suit `docs/revision-video.md` du dépôt `posthumain-motion` et lit la vue `wl_revisions_a_traiter` (la règle vit dans la vue).
+- **Une vidéo remplacée garde sa ligne `tv_videos` (même `ref`) mais change de `bunny_guid`, et l'ancienne vidéo Bunny est supprimée.**
+  Donc : le lecteur montre toujours la version EN LIGNE ; un brouillon commencé sur la version d'avant est repris sur la nouvelle à
+  l'ouverture (jamais perdu) ; une révision envoyée se relit par son id (`ouvrir { revision_id }`, bouton « Voir »), le rédacteur en chef
+  lit celles de toute l'équipe (lecture seule).
+- **Clip IA payant** : l'atelier ne lance rien ; il pose la remarque en `attente_accord` avec `credits` ; le rédacteur en chef accorde ou
+  refuse dans le bureau (action `accord`) ; accordée, elle redevient `a_traiter` (`accord = oui`) et l'atelier la reprend. Une révision
+  `en_traitement` restée plus de 3 heures avec une remarque `a_traiter` est reprise au passage suivant (`prise_le`) : rien ne reste bloqué.
+- Page (`app.js`, bloc « Révision vidéo ») — ne pas défaire :
+  - l'écran de révision n'est JAMAIS repeint par un rafraîchissement du lab (`rvPeindre` ne pose l'écran qu'une fois par ouverture) :
+    le lecteur ne se recharge pas, le texte en cours ne saute pas ; seuls `rvMaj('form' | 'liste' | 'pied' | 'barre' | 'tete')` redessinent ;
+  - le lecteur (iframe) n'est chargé qu'APRÈS player.js : dans l'autre ordre, son « prêt » était perdu et la pause n'était jamais vue ;
+    sans player.js (4 s), la vidéo s'affiche quand même et le moment se note à la main ;
+  - les champs portent la classe `in` (jamais `pin`, réservée aux feuilles `.paper`) ; le style du site Ghost s'applique sinon ;
+  - la remarque en cours d'écriture est gardée dans le navigateur (`wl-rv-b`) ; les captures sont réduites à 1600 px en JPEG avant l'envoi
+    (collées avec Ctrl+V ou choisies) ; la confirmation `PHL.confirmer` sépare titre et détail par une ligne vide.
+- Banc d'essai hors ligne (vraie `app.js`, faux serveur, faux lecteur qui parle player.js) : `scripts/revision-banc/` ; le rejouer avant
+  toute évolution de l'écran : `node scripts/revision-banc/essai-journaliste.mjs` et `node scripts/revision-banc/essai-cas.mjs` (tout doit être ✓).
+- Déploiement : `index.ts`, `socle.ts` (seul fichier qui lit l'environnement), `revision.ts`, `equipe.ts` (copie de wl-db/equipe.ts),
+  `verify_jwt` désactivé. Tests : `deno test supabase/functions/wl-revision/revision_test.ts`.
+- La procédure de la journaliste (`writinglab/procedures/revision-video.html` → PDF) est épinglée par commit dans `PROCEDURES` (app.js) :
+  la changer = refaire le PDF, pousser, puis mettre le nouveau commit dans l'adresse.
+
 ## Writinglab : recherche des chercheurs à interviewer (11/12/2026)
 
 - Plainte de la journaliste : « le lab trouve peu de chercheurs ». Le nœud n8n « Claude — contacts (vivier) » (après « Claude — préparer »,

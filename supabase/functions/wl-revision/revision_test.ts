@@ -1,6 +1,6 @@
 // deno test supabase/functions/wl-revision/revision_test.ts
 const assertEquals = (a: unknown, b: unknown) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error("attendu " + y + "\nobtenu  " + x); };
-import { acces, bareme, embedSigne, genre, jobDe, mmss, remarquePropre, typesPropres } from "./revision.ts";
+import { acces, apresRefus, bareme, embedSigne, genre, jobDe, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
 
 const T = typesPropres('[{"id":"anatomie","emoji":"🖐️","nom":"Main"},{"id":"autre","emoji":"💬","nom":"Autre"},{"id":"sens","emoji":"🤔","nom":"Sens"}]');
 
@@ -42,4 +42,15 @@ Deno.test("lien Bunny signé : jeton = sha256(clé + guid + expiration)", async 
   assertEquals(u.searchParams.get("expires"), "1000000060");
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("kabc1000000060"));
   assertEquals(u.searchParams.get("token"), Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, "0")).join(""));
+});
+
+Deno.test("pièces déjà versées : la ref d'une clé, seulement pour son membre", () => {
+  assertEquals(refPayee("revision:docu-20261217-1952-x:valisoa", "valisoa"), "docu-20261217-1952-x");
+  assertEquals(refPayee("revision:docu-20261217-1952-x:valisoa", "autre"), "");
+  assertEquals(refPayee("photo:123", "valisoa"), "");
+});
+
+Deno.test("clip refusé : la proposition de l'atelier reste, la décision s'ajoute", () => {
+  assertEquals(apresRefus("Clip à refaire (≈ 40 crédits)."), "Clip à refaire (≈ 40 crédits). Clip non refait : décision du rédacteur en chef.");
+  assertEquals(apresRefus(null), "Clip non refait : décision du rédacteur en chef.");
 });

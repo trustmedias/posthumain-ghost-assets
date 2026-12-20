@@ -54,6 +54,18 @@ export function remarquePropre(b: any, types: TypeBug[], duree: number | null): 
   return { t, type, texte };
 }
 
+// Pièces : clé « revision:<ref>:<membre> » de wl_pieces → la ref payée à ce membre (vide si la clé n'est pas à lui).
+export function refPayee(ficheId: string, membre: string): string {
+  const m = /^revision:(.+):([^:]+)$/.exec(ficheId);
+  return m && m[2] === membre ? m[1] : "";
+}
+
+// Clip payant refusé par le rédacteur en chef : la réponse de l'atelier (ce qu'il proposait) est gardée, la décision ajoutée.
+export function apresRefus(reponse: unknown): string {
+  const r = String(reponse || "").trim();
+  return ((r ? r.replace(/[\s.]+$/, "") + ". " : "") + "Clip non refait : décision du rédacteur en chef.").slice(0, 1500);
+}
+
 // m:ss (ou h:mm:ss) pour l'affichage et le compte rendu.
 export function mmss(t: number): string {
   const s = Math.max(0, Math.floor(Number(t) || 0)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;

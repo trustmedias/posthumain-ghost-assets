@@ -572,7 +572,7 @@
       "nom": "Révision vidéo",
       "emoji": "🎬",
       "aide": "Le dernier rendu des documentaires (et bientôt des versions longues) : on met sur pause à chaque défaut, on choisit son type et on précise ; l'atelier Claude corrige une fois par jour. Chaque révision envoyée rapporte des pièces.",
-      "actions": ["▶ Réviser une vidéo : pause, type de bug, précision, capture facultative (100 remarques au plus)", "✏️ Modifier ou 🗑 retirer une remarque avant l'envoi", "📤 Envoyer la révision (pièces gagnées tout de suite)", "Voir ce que l'atelier a corrigé ou pas retenu, remarque par remarque", "⚙️ Réglages (rédacteur en chef) : qui peut réviser, pièces par révision, types de bugs"],
+      "actions": ["▶ Réviser une vidéo : pause, type de bug, précision, capture facultative collée ou choisie (100 remarques au plus)", "⏪ Reculer ou avancer de 1 ou 5 secondes, cliquer sur la frise pour retrouver l'image exacte", "✏️ Modifier ou 🗑 retirer une remarque avant l'envoi", "📤 Envoyer la révision (pièces gagnées tout de suite, une fois par vidéo)", "Voir ce que l'atelier a corrigé ou pas retenu, remarque par remarque, même après une nouvelle version", "💳 Rédacteur en chef : lire les révisions de l'équipe, accorder ou refuser un clip payant à refaire", "⚙️ Réglages (rédacteur en chef) : qui peut réviser, pièces par révision, types de bugs"],
       "acces": "réglé par le rédacteur en chef"
     },
     {
