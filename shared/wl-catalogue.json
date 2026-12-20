@@ -568,6 +568,14 @@
       "acces": "tous"
     },
     {
+      "id": "revision",
+      "nom": "Révision vidéo",
+      "emoji": "🎬",
+      "aide": "Le dernier rendu des documentaires (et bientôt des versions longues) : on met sur pause à chaque défaut, on choisit son type et on précise ; l'atelier Claude corrige une fois par jour. Chaque révision envoyée rapporte des pièces.",
+      "actions": ["▶ Réviser une vidéo : pause, type de bug, précision, capture facultative (100 remarques au plus)", "✏️ Modifier ou 🗑 retirer une remarque avant l'envoi", "📤 Envoyer la révision (pièces gagnées tout de suite)", "Voir ce que l'atelier a corrigé ou pas retenu, remarque par remarque", "⚙️ Réglages (rédacteur en chef) : qui peut réviser, pièces par révision, types de bugs"],
+      "acces": "réglé par le rédacteur en chef"
+    },
+    {
       "id": "studio",
       "nom": "Le Studio (émission IA)",
       "emoji": "🎙️",

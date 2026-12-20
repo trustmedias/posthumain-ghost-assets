@@ -118,7 +118,8 @@ export async function ghost(path: string, init: RequestInit = {}): Promise<any> 
 export async function ghostUploadImage(srcUrl: string, baseName: string): Promise<string> {
   const r = await fetch(srcUrl);
   if (!r.ok) throw new Error(`image ${r.status}`);
-  const type = (r.headers.get("content-type") || "image/jpeg").split(";")[0];
+  const t0 = (r.headers.get("content-type") || "").split(";")[0].trim();
+  const type = t0.startsWith("image/") ? t0 : "image/jpeg"; // le lien de l'usine peut répondre en octet-stream
   const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
   const blob = new Blob([await r.arrayBuffer()], { type });
   const fd = new FormData();

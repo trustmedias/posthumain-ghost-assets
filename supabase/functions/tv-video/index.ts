@@ -5,11 +5,27 @@
 //              publish_at?, exclusive_days?, slug?, ref? }
 //            → Bunny va chercher le MP4, une page Ghost réservée aux abonnés est créée en brouillon,
 //              puis publiée automatiquement quand Bunny a fini l'encodage (webhook + rattrapage toutes les 10 min).
+//            hold: true (11/12/2026, Jonathan : le docu antibiotiques s'est publié sans son accord) → la page reste
+//              en brouillon après l'encodage (statut « ready ») ; la réponse donne un release_code à usage unique.
 //   status   { guid? | key? | ref? }          → état d'un docu (ou des 20 derniers)
 //   due      { days_ahead? }                  → exclusivités arrivées (ou arrivant) au bout de leurs 3 mois
 //   promote  { guid, youtube_id, keep_bunny? } → bascule YouTube : page Ghost publique avec la vidéo YouTube,
 //              étiquette #posthumain-tv retirée, vidéo supprimée de Bunny ; le catalogue /tv suit tout seul.
+//   youtube_due  {}                          → (18/12/2026) le docu à envoyer sur YouTube maintenant (réservé : un seul
+//              envoi même si deux exécutions tombent ensemble) + ceux envoyés dont on attend l'identifiant YouTube.
+//              Réglage Videolab « Avant-première Posthumain TV » (formats.tv_avant_premiere, activé par défaut) :
+//              activé = après exclusive_until (90 j) ; coupé = 5 min après la mise en ligne sur Posthumain TV.
+//   youtube_note { sent?: { key, ok, error? }, found?: [{ key, youtube_id }], rotate?, garder? }
+//              → note l'envoi / l'identifiant YouTube trouvé, puis fait la rotation si rotate.
+//   rotate   { garder? (20) }                 → FIFO : au-delà des `garder` docus les plus récents encore sur Posthumain TV,
+//              le plus ancien DÉJÀ SUR YOUTUBE (youtube_id noté) passe sur YouTube (même page Ghost, vidéo YouTube),
+//              sa vidéo Bunny est gardée 7 jours puis supprimée. Sans youtube_id : jamais touché.
+//            Règle : sur posthumain.com un docu n'apparaît qu'une fois ; la vidéo YouTube ne s'affiche qu'à la rotation.
 // Sans secret :
+//   release  { ref, code }                    → ✅ de Jonathan sur Telegram : publie la page retenue (code à usage unique)
+//   replace  { ref, code, video_url, body_html? } → (20/12/2026) nouveau rendu du même docu : nouvelle vidéo Bunny sur la
+//              même page, l'ancienne supprimée une fois la nouvelle encodée (code = release_code, posé par create ou en SQL)
+//   retire   { ref, code }                    → (20/12/2026) docu remplacé par une autre ligne : page en brouillon, Bunny à J+7
 //   sync                                      → fait avancer les docus en cours (appelé par pg_cron)
 //   POST ?hook=bunny                          → webhook Bunny (signature vérifiée si BUNNY_STREAM_READONLY_KEY)
 // L'état de Bunny est toujours relu par l'API avant d'agir : un faux webhook ne peut rien publier de travers.
@@ -76,6 +92,21 @@ async function ensureGhostDraft(row: VideoRow): Promise<VideoRow> {
 
 async function finalize(row: VideoRow, length: number) {
   const now = Date.now();
+  // Retenue (hold) : page Ghost laissée en brouillon jusqu'au ✅ de Jonathan (action release)
+  if ((row as any).hold) {
+    const held: VideoRow = { ...row, duration: length };
+    const cur0 = (await ghost(`/posts/${row.ghost_post_id}/?fields=id,updated_at,status`))?.posts?.[0];
+    if (!cur0) throw new Error("ghost_post_missing");
+    if (cur0.status !== "published") {
+      await ghost(`/posts/${row.ghost_post_id}/`, {
+        method: "PUT",
+        body: JSON.stringify({ posts: [{ updated_at: cur0.updated_at, lexical: exclusiveLexical(held), status: "draft" }] }),
+      });
+    }
+    await update(row.key, { status: "ready", duration: length, error: null });
+    await purgeReplaced(row);
+    return;
+  }
   const at = row.publish_at && new Date(row.publish_at).getTime() > now + 60_000 ? new Date(row.publish_at) : new Date(now);
   const until = new Date(at.getTime() + (row.exclusive_days || 90) * DAY).toISOString();
   const ready: VideoRow = { ...row, duration: length, exclusive_until: until };
@@ -102,6 +133,16 @@ async function finalize(row: VideoRow, length: number) {
     status: "live", duration: length, exclusive_until: until, published_at: at.toISOString(),
     ghost_url: p?.url || row.ghost_url, error: null,
   });
+  await purgeReplaced(row);
+}
+
+// Ancienne vidéo Bunny d'un docu remplacé (action replace) : supprimée une fois la nouvelle encodée et posée sur la page.
+async function purgeReplaced(row: VideoRow) {
+  const old = (row as any).replaced_guid as string | null;
+  if (!old || old === row.bunny_guid) return;
+  try { await bunny(`/videos/${old}`, { method: "DELETE" }); }
+  catch (e) { if (!String(e).includes(" 404 ")) { console.warn("purge", String(e)); return; } }
+  await update(row.key, { replaced_guid: null });
 }
 
 // Fait avancer un docu d'une étape : GUID → page brouillon → encodage terminé → publication.
@@ -110,7 +151,9 @@ async function advance(row: VideoRow): Promise<string> {
     if (!row.bunny_guid) {
       const guid = await findGuid(row.key);
       if (!guid) {
-        if (Date.now() - new Date(row.created_at).getTime() > 3 * 3600_000) {
+        // depuis l'envoi à Bunny (create, ou replace qui remet la ligne en « fetching » : updated_at)
+        const t0 = Math.max(new Date(row.created_at).getTime(), new Date((row as any).updated_at || row.created_at).getTime());
+        if (Date.now() - t0 > 3 * 3600_000) {
           await update(row.key, { status: "error", error: "Bunny n'a jamais reçu la vidéo (URL source inaccessible ?)" });
           return "error";
         }
@@ -123,7 +166,7 @@ async function advance(row: VideoRow): Promise<string> {
     const v = await bunny(`/videos/${row.bunny_guid}`);
     if (v?.status === 4 && Number(v.length) > 0) {
       await finalize(row, Math.round(Number(v.length)));
-      return "live";
+      return (row as any).hold ? "ready" : "live";
     }
     if (v?.status === 5 || v?.status === 6) {
       await update(row.key, { status: "error", error: `Encodage Bunny en échec (statut ${v.status})` });
@@ -153,7 +196,7 @@ async function actionCreate(b: any) {
   const ref = str(b.ref, 120) || null;
   if (ref) {
     const existing = await rowBy("ref", ref);
-    if (existing) return json({ ok: true, duplicate: true, video: publicRow(existing) });
+    if (existing) return json({ ok: true, duplicate: true, video: publicRow(existing), release_code: (existing as any).release_code || null });
   }
   const { lib } = bunnyConfig();
   if (!lib) return json({ error: "bunny_not_configured" }, 503);
@@ -165,8 +208,10 @@ async function actionCreate(b: any) {
     publishAt = t.toISOString();
   }
   const key = "ph" + crypto.randomUUID().replace(/-/g, "").slice(0, 10);
+  const hold = b.hold === true;
+  const release_code = hold ? crypto.randomUUID().replace(/-/g, "") : null;
   const row: Partial<VideoRow> & Record<string, unknown> = {
-    key, ref, status: "fetching", title,
+    key, ref, status: "fetching", title, hold, release_code,
     slug: str(b.slug, 180).toLowerCase().replace(/[^a-z0-9-]/g, "") || null,
     excerpt: str(b.excerpt, 300) || null,
     description: str(b.description, 8000) || null,
@@ -200,7 +245,125 @@ async function actionCreate(b: any) {
     await sleep(1500);
     state = await advance((await rowBy("key", key))!);
   }
-  return json({ ok: true, video: publicRow((await rowBy("key", key))!) });
+  return json({ ok: true, video: publicRow((await rowBy("key", key))!), release_code });
+}
+
+// ✅ de Jonathan : publie tout de suite une page retenue (hold). Code à usage unique donné par create.
+async function actionRelease(b: any) {
+  const ref = str(b.ref, 120), code = str(b.code, 64);
+  if (!ref || !code) return json({ error: "ref_et_code_requis" }, 400);
+  const row = await rowBy("ref", ref);
+  if (!row) return json({ error: "inconnu" }, 404);
+  const rc = String((row as any).release_code || "");
+  if (!(row as any).hold) return json({ ok: true, already: true, video: publicRow(row) });
+  if (!rc || !safeEqual(code, rc)) return json({ error: "unauthorized" }, 401);
+  await update(row.key, { hold: false, release_code: null, publish_at: null });
+  const fresh = { ...(await rowBy("key", row.key))!, hold: false, publish_at: null } as VideoRow;
+  if (fresh.status === "ready") {
+    await finalize(fresh, fresh.duration || 0);
+  } else if (fresh.status === "fetching" || fresh.status === "encoding") {
+    await advance(fresh); // encodage pas fini : la synchro publiera à la fin (plus de retenue)
+  }
+  return json({ ok: true, video: publicRow((await rowBy("key", row.key))!) });
+}
+
+// Code à usage unique (release_code) : posé par create (docu retenu) ou à la main en SQL par l'atelier pour une
+// opération précise. Sans lui, replace et retire ne font rien.
+async function rowByCode(b: any): Promise<VideoRow | Response> {
+  const ref = str(b.ref, 120), code = str(b.code, 64);
+  if (!ref || !code) return json({ error: "ref_et_code_requis" }, 400);
+  const row = await rowBy("ref", ref);
+  if (!row) return json({ error: "inconnu" }, 404);
+  const rc = String((row as any).release_code || "");
+  if (!rc || !safeEqual(code, rc)) return json({ error: "unauthorized" }, 401);
+  return row;
+}
+
+// 20/12/2026 (Jonathan : « tout remplacer » par la version corrigée) : un nouveau rendu du même docu remplace la vidéo
+// d'une ligne existante (create refuse un 2e envoi du même ref). Même page Ghost ; l'ancienne vidéo Bunny reste en ligne
+// jusqu'à ce que la nouvelle soit encodée et posée sur la page (purgeReplaced). Le code reste valable (release après).
+async function actionReplace(b: any) {
+  const got = await rowByCode(b);
+  if (got instanceof Response) return got;
+  let row = got;
+  const video_url = httpsUrl(b.video_url);
+  if (!video_url) return json({ error: "video_url_https_requis" }, 400);
+  if (!["live", "ready", "encoding", "fetching", "error"].includes(row.status)) return json({ error: `statut_${row.status}` }, 409);
+  const old = row.bunny_guid;
+  if (old) { // l'ancienne vidéo perd la marque [clé] : findGuid ne trouvera que la nouvelle
+    try { await bunny(`/videos/${old}`, { method: "POST", body: JSON.stringify({ title: `${row.title} (remplacée)` }) }); }
+    catch (e) { return json({ error: "bunny_rename_failed", detail: String(e).slice(0, 300) }, 502); }
+  }
+  const patch: Record<string, unknown> = {
+    source_url: video_url, bunny_guid: null, replaced_guid: old || (row as any).replaced_guid || null,
+    status: "fetching", attempts: 0, error: null, encode_progress: 0, duration: null,
+  };
+  if (typeof b.body_html === "string" && b.body_html.trim()) patch.body_html = b.body_html.slice(0, 200_000);
+  // Nouvelle couverture (les liens de l'usine meurent quand la release est refaite) : copiée dans Ghost, posée sur la page
+  const thumb = httpsUrl(b.thumbnail_url);
+  if (thumb) {
+    let img = thumb;
+    try { img = await ghostUploadImage(thumb, `posthumain-tv-${row.key}-${Date.now()}`); }
+    catch (e) { console.warn("cover", String(e)); }
+    patch.thumbnail_url = thumb; patch.feature_image = img;
+    if (row.ghost_post_id && img !== thumb) {
+      try {
+        const cur = (await ghost(`/posts/${row.ghost_post_id}/?fields=id,updated_at`))?.posts?.[0];
+        if (cur) await ghost(`/posts/${row.ghost_post_id}/`, { method: "PUT", body: JSON.stringify({ posts: [{ updated_at: cur.updated_at, feature_image: img }] }) });
+      } catch (e) { console.warn("cover page", String(e)); }
+    }
+  }
+  await update(row.key, patch);
+  try {
+    const r = await bunny(`/videos/fetch`, { method: "POST", body: JSON.stringify({ url: video_url, title: `${row.title} [${row.key}]` }) });
+    if (r && r.success === false) throw new Error(r.message || "fetch_refused");
+  } catch (e) {
+    await update(row.key, { status: "error", error: `Bunny fetch: ${String(e).slice(0, 400)}` });
+    return json({ error: "bunny_fetch_failed", detail: String(e).slice(0, 400) }, 502);
+  }
+  row = (await rowBy("key", row.key))!;
+  return json({ ok: true, video: publicRow(row) });
+}
+
+// Retrait d'un docu (remplacé par une autre ligne) : page Ghost repassée en brouillon, sort du catalogue /tv,
+// vidéo Bunny supprimée dans 7 jours par rotate (le MP4 reste dans la release GitHub). Le code est consommé.
+async function actionRetire(b: any) {
+  const got = await rowByCode(b);
+  if (got instanceof Response) return got;
+  const row = got;
+  if (row.ghost_post_id) {
+    const cur = (await ghost(`/posts/${row.ghost_post_id}/?fields=id,updated_at,status`))?.posts?.[0];
+    if (cur && cur.status !== "draft") {
+      await ghost(`/posts/${row.ghost_post_id}/`, { method: "PUT", body: JSON.stringify({ posts: [{ updated_at: cur.updated_at, status: "draft" }] }) });
+    }
+  }
+  await update(row.key, {
+    status: "retired", release_code: null, hold: false, youtube_claimed_at: null,
+    bunny_delete_after: new Date(Date.now() + 7 * DAY).toISOString(),
+  });
+  return json({ ok: true, video: publicRow((await rowBy("key", row.key))!) });
+}
+
+// Page Ghost passée sur la vidéo YouTube (publique, sans l'étiquette d'exclusivité). Bunny supprimé sauf keepBunny.
+async function promoteRow(row: VideoRow, yt: string, keepBunny: boolean, extra: Record<string, unknown> = {}) {
+  if (!row.ghost_post_id) throw new Error("pas_de_page_ghost");
+  const cur = (await ghost(`/posts/${row.ghost_post_id}/?include=tags&fields=id,updated_at`))?.posts?.[0];
+  if (!cur) throw new Error("page_ghost_introuvable");
+  const tags = (cur.tags || []).filter((t: any) => t.name !== EXCLUSIVE_TAG).map((t: any) => ({ id: t.id }));
+  await ghost(`/posts/${row.ghost_post_id}/`, {
+    method: "PUT",
+    body: JSON.stringify({ posts: [{ updated_at: cur.updated_at, lexical: promotedLexical(row, yt), visibility: "public", tags }] }),
+  });
+  let bunnyDeleted = false;
+  if (!keepBunny && row.bunny_guid) {
+    try { await bunny(`/videos/${row.bunny_guid}`, { method: "DELETE" }); bunnyDeleted = true; }
+    catch (e) { console.warn("bunny delete", String(e)); }
+  }
+  await update(row.key, {
+    status: "promoted", youtube_id: yt, promoted_at: new Date().toISOString(), error: null,
+    ...(bunnyDeleted ? { bunny_deleted_at: new Date().toISOString() } : {}), ...extra,
+  });
+  return bunnyDeleted;
 }
 
 async function actionPromote(b: any) {
@@ -211,20 +374,112 @@ async function actionPromote(b: any) {
   if (!row) return json({ error: "inconnu" }, 404);
   if (row.status === "promoted") return json({ ok: true, already: true, video: publicRow(row) });
   if (!row.ghost_post_id) return json({ error: "pas_de_page_ghost" }, 409);
-  const cur = (await ghost(`/posts/${row.ghost_post_id}/?include=tags&fields=id,updated_at`))?.posts?.[0];
-  if (!cur) return json({ error: "page_ghost_introuvable" }, 404);
-  const tags = (cur.tags || []).filter((t: any) => t.name !== EXCLUSIVE_TAG).map((t: any) => ({ id: t.id }));
-  await ghost(`/posts/${row.ghost_post_id}/`, {
-    method: "PUT",
-    body: JSON.stringify({ posts: [{ updated_at: cur.updated_at, lexical: promotedLexical(row, yt), visibility: "public", tags }] }),
-  });
   let bunnyDeleted = false;
-  if (!b.keep_bunny) {
-    try { await bunny(`/videos/${guid}`, { method: "DELETE" }); bunnyDeleted = true; }
-    catch (e) { console.warn("bunny delete", String(e)); }
-  }
-  await update(row.key, { status: "promoted", youtube_id: yt, promoted_at: new Date().toISOString(), error: null });
+  try { bunnyDeleted = await promoteRow(row, yt, !!b.keep_bunny); }
+  catch (e) { if (String(e).includes("page_ghost_introuvable")) return json({ error: "page_ghost_introuvable" }, 404); throw e; }
   return json({ ok: true, bunny_deleted: bunnyDeleted, video: publicRow((await rowBy("key", row.key))!) });
+}
+
+// ---------------------------------------------------------------------------
+// Envoi sur YouTube et rotation FIFO (Jonathan, 18/12/2026 23:40). L'usine (n8n) fait l'envoi par Postiz.
+const YT_RE = /^[A-Za-z0-9_-]{11}$/;
+const GARDER = 20, BUNNY_SURSIS_J = 7, YT_ESSAIS = 3;
+
+async function avantPremiere(): Promise<boolean> {
+  const { data } = await db.from("vl_reglages").select("valeur").eq("cle", "formats").maybeSingle();
+  const v = (data as any)?.valeur?.tv_avant_premiere;
+  return typeof v === "boolean" ? v : true; // absent ou illisible : avant-première (comportement prévu depuis le début)
+}
+
+async function actionYoutubeDue(_b: any) {
+  const ap = await avantPremiere();
+  const now = Date.now(), nowIso = new Date(now).toISOString();
+  let q = db.from("tv_videos").select("*").eq("status", "live").eq("hold", false)
+    .is("youtube_id", null).is("youtube_sent_at", null).lt("youtube_attempts", YT_ESSAIS)
+    .not("source_url", "is", null).lte("published_at", new Date(now - 5 * 60_000).toISOString());
+  if (ap) q = q.lte("exclusive_until", nowIso);
+  const { data: cands } = await q.order("published_at", { ascending: true }).limit(5);
+  let envoyer: any = null;
+  for (const r of (cands || []) as any[]) {
+    // réservation atomique : une seule exécution l'envoie (30 min de verrou)
+    const { data: got } = await db.from("tv_videos")
+      .update({ youtube_claimed_at: nowIso, updated_at: nowIso }).eq("key", r.key)
+      .or(`youtube_claimed_at.is.null,youtube_claimed_at.lt.${new Date(now - 30 * 60_000).toISOString()}`)
+      .is("youtube_sent_at", null).select("key");
+    if (got && got.length) {
+      envoyer = {
+        key: r.key, title: r.title, excerpt: r.excerpt, description: r.description, theme: r.theme, series: r.series,
+        source_url: r.source_url, feature_image: r.feature_image, thumbnail_url: r.thumbnail_url, ghost_url: r.ghost_url,
+        duration: r.duration, published_at: r.published_at,
+      };
+      break;
+    }
+  }
+  const { data: att } = await db.from("tv_videos").select("key,title,youtube_sent_at").not("youtube_sent_at", "is", null)
+    .is("youtube_id", null).gte("youtube_sent_at", new Date(now - 14 * DAY).toISOString()).order("youtube_sent_at");
+  return json({ ok: true, avant_premiere: ap, garder: GARDER, envoyer, verifier: att || [] });
+}
+
+async function rotate(garder: number) {
+  const lignes: string[] = [];
+  const nowIso = new Date().toISOString();
+  const { data: live } = await db.from("tv_videos").select("*").eq("status", "live").eq("hold", false)
+    .lte("published_at", nowIso).order("published_at", { ascending: false });
+  const trop = ((live || []) as VideoRow[]).slice(garder);
+  let n = 0;
+  for (const r of trop.reverse()) { // le plus ancien d'abord
+    if (n >= 3) break;
+    if (!r.youtube_id || !YT_RE.test(r.youtube_id)) continue; // pas encore vérifié sur YouTube : il reste sur Posthumain TV
+    try {
+      await promoteRow(r, r.youtube_id, true, { bunny_delete_after: new Date(Date.now() + BUNNY_SURSIS_J * DAY).toISOString() });
+      lignes.push(`📼 « ${r.title} » : retiré de Posthumain TV, la page montre maintenant la vidéo YouTube (Bunny supprimé dans ${BUNNY_SURSIS_J} jours).`);
+      n++;
+    } catch (e) { lignes.push(`⚠️ Rotation « ${r.title} » : ${String(e).slice(0, 160)}`); }
+  }
+  const { data: del } = await db.from("tv_videos").select("*").in("status", ["promoted", "retired"]).is("bunny_deleted_at", null)
+    .not("bunny_delete_after", "is", null).lte("bunny_delete_after", nowIso).limit(5);
+  for (const r of (del || []) as VideoRow[]) {
+    try {
+      if (r.bunny_guid) await bunny(`/videos/${r.bunny_guid}`, { method: "DELETE" });
+      await update(r.key, { bunny_deleted_at: new Date().toISOString() });
+      lignes.push(r.status === "retired" ? `🗑️ « ${r.title} » (version remplacée) : vidéo supprimée de Bunny.` : `🗑️ « ${r.title} » : vidéo supprimée de Bunny (elle reste sur YouTube).`);
+    } catch (e) { lignes.push(`⚠️ Suppression Bunny « ${r.title} » : ${String(e).slice(0, 160)}`); }
+  }
+  return { encore_sur_tv: (live || []).length - n, lignes };
+}
+
+async function actionYoutubeNote(b: any) {
+  const lignes: string[] = [];
+  const s = b.sent;
+  if (s && typeof s === "object" && str(s.key, 40)) {
+    const r = await rowBy("key", str(s.key, 40));
+    if (r) {
+      if (s.ok === true) {
+        await update(r.key, { youtube_sent_at: new Date().toISOString(), youtube_error: null, youtube_claimed_at: null });
+        lignes.push(`📤 « ${r.title} » envoyé sur YouTube (Postiz). La page posthumain.com garde la vidéo Posthumain TV.`);
+      } else {
+        const att = ((r as any).youtube_attempts || 0) + 1;
+        await update(r.key, { youtube_attempts: att, youtube_error: str(s.error, 500) || "échec", youtube_claimed_at: null });
+        lignes.push(`⚠️ Envoi YouTube de « ${r.title} » raté (essai ${att}/${YT_ESSAIS}) : ${str(s.error, 200)}`);
+      }
+    }
+  }
+  for (const f of Array.isArray(b.found) ? b.found.slice(0, 20) : []) {
+    const key = str(f?.key, 40), yt = str(f?.youtube_id, 11);
+    if (!key || !YT_RE.test(yt)) continue;
+    const r = await rowBy("key", key);
+    if (r && !r.youtube_id) {
+      await update(key, { youtube_id: yt });
+      lignes.push(`✅ « ${r.title} » est sur YouTube : https://youtu.be/${yt}`);
+    }
+  }
+  let rot = null;
+  if (b.rotate) {
+    const g = Number.isFinite(Number(b.garder)) ? Math.max(5, Math.min(100, Math.round(Number(b.garder)))) : GARDER;
+    rot = await rotate(g);
+    lignes.push(...rot.lignes);
+  }
+  return json({ ok: true, lignes, encore_sur_tv: rot?.encore_sur_tv ?? null });
 }
 
 async function actionDue(b: any) {
@@ -267,6 +522,13 @@ Deno.serve(async (req) => {
   let b: any;
   try { b = JSON.parse(raw || "{}"); } catch { return json({ error: "bad_json" }, 400); }
   if (b?.action === "sync") return json({ ok: true, sync: await runSync() });
+  if (b?.action === "release") {
+    try { return await actionRelease(b); } catch (e) { return json({ error: "internal", detail: String(e).slice(0, 500) }, 500); }
+  }
+  if (b?.action === "replace" || b?.action === "retire") {
+    try { return b.action === "replace" ? await actionReplace(b) : await actionRetire(b); }
+    catch (e) { return json({ error: "internal", detail: String(e).slice(0, 500) }, 500); }
+  }
 
   const secret = env("TV_ADMIN_SECRET");
   if (!secret || !safeEqual(req.headers.get("x-tv-secret") || "", secret)) return json({ error: "unauthorized" }, 401);
@@ -276,7 +538,13 @@ Deno.serve(async (req) => {
       case "promote": return await actionPromote(b);
       case "due": return await actionDue(b);
       case "status": return await actionStatus(b);
-      default: return json({ error: "action_inconnue", actions: ["create", "status", "due", "promote", "sync"] }, 400);
+      case "youtube_due": return await actionYoutubeDue(b);
+      case "youtube_note": return await actionYoutubeNote(b);
+      case "rotate": {
+        const g = Number.isFinite(Number(b.garder)) ? Math.max(5, Math.min(100, Math.round(Number(b.garder)))) : GARDER;
+        return json({ ok: true, ...(await rotate(g)) });
+      }
+      default: return json({ error: "action_inconnue", actions: ["create", "status", "due", "promote", "youtube_due", "youtube_note", "rotate", "sync", "release", "replace", "retire"] }, 400);
     }
   } catch (e) {
     return json({ error: "internal", detail: String(e).slice(0, 500) }, 500);
