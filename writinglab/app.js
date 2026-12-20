@@ -1478,7 +1478,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       }).join('') || '<div class="muted">Rien ici.</div>') + '</div></div>';
     }).join('') + '</div>';
   }
-  var CATS = [['factures', '🧾 Factures'], ['documents', '📄 Documents'], ['images', '🖼️ Images'], ['contrats', '✍️ Contrats'], ['articles', '📰 Articles'], ['autres', '📦 Autres']];
+  var CATS = [['procedures', '📘 Procédures'], ['factures', '🧾 Factures'], ['documents', '📄 Documents'], ['images', '🖼️ Images'], ['contrats', '✍️ Contrats'], ['articles', '📰 Articles'], ['autres', '📦 Autres']];
   function catNom(c) { var x = CATS.filter(function (k) { return k[0] === c; })[0]; return x ? x[1] : '📦 Autres'; }
   function taille(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
   function fichierHTML(f) {
@@ -1880,8 +1880,14 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // Classeur : tiroir replié sur le bord droit (poignée), ouvert par-dessus le fil sans rien pousser ; plein écran sur mobile.
   // 02/11/2026 : le classeur range aussi les factures émises (PDF du Comptable, wl-facture « liste » : chacun ne voit que les siennes,
   // le rédacteur en chef les voit toutes). Avant, il ne montrait que les pièces jointes de l'interphone : une facture émise n'y figurait pas.
+  // Procédures (20/12/2026) : fiches pour l'équipe, rangées dans le classeur sous « 📘 Procédures ». Le PDF est dans le dépôt
+  // (writinglab/procedures/, source HTML à côté), servi par jsDelivr épinglé par commit : changer le commit après chaque mise à jour.
+  var PROCEDURES = [
+    { nom: 'Procédure — Réviser une vidéo.pdf', le: '2026-12-20T20:00:00Z', url: 'https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@63fdb131367331645b112654058cfba6400995d8/writinglab/procedures/revision-video.pdf' }
+  ];
   function classeurFichiers() {
     var l = D().messages.filter(function (m) { return m.fichier; }).map(function (m) { return { nom: m.nom, le: m.le, fichier: m.fichier }; });
+    PROCEDURES.forEach(function (p) { l.push({ nom: '📘 Procédures', le: p.le, fichier: { nom: p.nom, categorie: 'procedures', type: 'application/pdf', url: p.url } }); });
     ((S.factures || {}).factures || []).filter(function (f) { return f.pdf_path; }).forEach(function (f) {
       l.push({ nom: '🧮 Le Comptable', le: f.emise_le || f.created_at, fichier: { nom: 'Facture ' + moisTxt(f.mois) + (D().me.chef ? ' · ' + (f.nom || membre(f.membre).nom) : '') + ' · N° ' + f.numero + '.pdf', categorie: 'factures', type: 'application/pdf', url: f.url || '' } });
     });
@@ -2767,7 +2773,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (!R.ok) return h + '<div class="pb"><p class="muted">⚠️ ' + esc(R.why || 'indisponible') + '</p><button class="btn small" data-act="rv-recharger">↻ Réessayer</button></div>';
     if (!R.droits || !R.droits.voir) return h + '<div class="pb"><p>Ce bureau est réservé aux personnes choisies par le rédacteur en chef.</p></div>';
     var b = R.bareme || {}, s = '<div class="pb"><p class="cz-s">Regardez la vidéo et mettez sur pause à chaque défaut : choisissez son type, précisez, ajoutez la remarque. À la fin, envoyez la révision : l’atelier corrige au prochain passage (une fois par jour).' +
-      (R.droits.chef ? '' : ' Chaque révision envoyée rapporte <b>🪙 ' + b.docu + ' pièces</b> pour un documentaire, <b>' + b.long + '</b> pour une version longue.') + '</p>';
+      (R.droits.chef ? '' : ' Chaque révision envoyée rapporte <b>🪙 ' + b.docu + ' pièces</b> pour un documentaire, <b>' + b.long + '</b> pour une version longue.') + '</p>' +
+      '<p><a href="' + esc(PROCEDURES[0].url) + '" target="_blank" rel="noopener" data-stop="1">📘 Lire la procédure (PDF)</a> <span class="muted">· aussi dans le classeur de l’Interphone</span></p>';
     s += '<h3 class="rv-h">À revoir</h3>';
     if (!(R.videos || []).length) s += '<p class="muted">Aucune vidéo à revoir pour l’instant.</p>';
     (R.videos || []).forEach(function (v) {
