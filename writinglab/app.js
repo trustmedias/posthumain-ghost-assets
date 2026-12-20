@@ -2999,7 +2999,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     "#wl .rv-side{display:flex;flex-direction:column;gap:12px;min-width:0}#wl .rv-card{border:1px solid rgba(0,255,119,.35);border-radius:10px;padding:12px;background:rgba(0,255,119,.04)}" +
     "#wl .rv-card.flash{animation:rvFlash .9s ease-out}@keyframes rvFlash{0%{box-shadow:0 0 0 0 rgba(0,255,119,.7)}100%{box-shadow:0 0 0 14px rgba(0,255,119,0)}}" +
     "#wl .rv-t{display:flex;gap:8px;align-items:center;margin-bottom:8px}#wl .rv-tin{width:90px;font-variant-numeric:tabular-nums;text-align:center}" +
-    "#wl .rv-types{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#wl .rv-types .chip{cursor:pointer;font-size:13px}#wl #rv-texte{width:100%;box-sizing:border-box}" +
+    "#wl .rv-types{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#wl .rv-types .chip{cursor:pointer;font-size:13px}#wl #rv-texte,#wl #rv-types{width:100%;box-sizing:border-box}" +
     "#wl .rv-ac{gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}#wl .rv-l{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}" +
     "#wl .rv-m{display:flex;gap:8px;align-items:flex-start;padding:8px;border-radius:8px;background:rgba(255,255,255,.03)}#wl .rv-m.on{outline:1px solid #00ff77}" +
     "#wl .rv-time{font-variant-numeric:tabular-nums;font-weight:700;color:#00ff77;background:none;border:1px solid rgba(0,255,119,.4);border-radius:6px;padding:2px 6px;cursor:pointer}" +
