@@ -120,7 +120,11 @@ export async function ouvrirLab(srv, { mobile = false, pjRetard = 0, pjPanne = f
   const me = srv.E.chef ? { id: 'jonathan', nom: 'Jonathan Paiano', role: 'chef', chef: true } : { id: 'valisoa', nom: 'Valisoa Rasolofo', role: 'redaction' };
   await ctx.route('**/*', async (route) => {
     const u = route.request().url();
-    if (u === 'https://posthumain.com/writinglab/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="wl-root"></div>
+    if (u === 'https://posthumain.com/writinglab/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><style>/* règles du thème du site posthumain.com qui touchent le lab (relevées le 20/12/2026) */
+a{color:rgb(0,255,119)!important;text-decoration:none!important}
+.gh-btn,button{border:none;padding:10px 20px;font-weight:bold;text-transform:uppercase;box-shadow:rgb(0,255,119) 0 0 6px;font-family:"Fira Mono",monospace!important;background-color:rgb(0,255,119)!important;color:rgb(6,6,6)!important;border-radius:0!important}
+input,textarea,select{padding:8px 10px;box-shadow:rgba(0,255,119,.376) 0 0 4px;background-color:rgb(15,15,15)!important;color:rgb(0,255,119)!important;border:1px solid rgb(0,255,119)!important;font-family:"Fira Mono",monospace!important;border-radius:0!important}</style>
+<body><div id="wl-root"></div>
 <script src="/core.js"></script><script src="/app.js"></script><script>window.WRITINGLAB_START({ root: document.getElementById('wl-root'), call: function(){ return Promise.resolve({ ok: false, why: 'banc' }); } });</script></body></html>` });
     if (u.endsWith('/core.js')) return route.fulfill({ contentType: 'application/javascript; charset=utf-8', body: core });
     if (u.endsWith('/app.js')) return route.fulfill({ contentType: 'application/javascript; charset=utf-8', body: app });

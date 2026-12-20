@@ -69,6 +69,19 @@ try {
   ok('remarque avec capture enregistrée', srv.E.remarques.length === 2 && srv.E.derniereCapture && srv.E.derniereCapture.type === 'image/jpeg' && srv.E.derniereCapture.octets < 4 * 1024 * 1024, srv.E.derniereCapture);
   ok('moment de la 2e remarque = 5:02', srv.E.remarques[1].t === 302, srv.E.remarques[1].t);
   await photo(page, '03-deux-remarques');
+  // habillage : le thème du site force le fond vert et les coins carrés de tout <button> ; le bureau doit garder les siens
+  const css = await page.evaluate(() => { const g = (sel, p) => { const e = document.querySelector(sel); return e ? getComputedStyle(e)[p] : 'absent'; };
+    return { typeFond: g('.rv-ty:not(.on)', 'backgroundColor'), typeCoin: g('.rv-ty', 'borderTopLeftRadius'), tempsFond: g('.rv-time', 'backgroundColor'), tempsTexte: g('.rv-time', 'color'),
+      pointCoin: g('.rv-dot', 'borderTopLeftRadius'), pointFond: g('.rv-dot', 'backgroundColor'), moment: g('#rv-t', 'color'), momentLarg: g('#rv-t', 'width'), texteFond: g('#rv-texte', 'backgroundColor') }; });
+  ok('habillage : type non choisi pas vert, coins ronds', css.typeFond !== 'rgb(0, 255, 119)' && css.typeCoin === '10px', css);
+  ok('habillage : heure d’une remarque = texte vert sur fond transparent', css.tempsFond === 'rgba(0, 0, 0, 0)' && css.tempsTexte === 'rgb(0, 255, 119)');
+  ok('habillage : point de la frise rond et orange', css.pointCoin === '50%' && css.pointFond === 'rgb(255, 176, 32)');
+  ok('habillage : moment en vert, 96 px', css.moment === 'rgb(0, 255, 119)' && css.momentLarg === '96px');
+  await page.click('.rv-ty[data-id="son"]');
+  ok('habillage : type choisi bien visible (fond vert)', (await page.$eval('.rv-ty.on', (e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 255, 119)' && (await page.$eval('.rv-ty.on', (e) => getComputedStyle(e).color)) === 'rgb(5, 23, 13)');
+  await photo(page, '03b-type-choisi');
+  await page.click('.rv-ty[data-id="son"]');
+  ok('re-clic : type désélectionné', !(await page.$('.rv-ty.on')));
   // 7. modifier la première
   await page.click('.rv-m [data-act="rv-edit"]'); await sleep(200);
   ok('modification : formulaire rempli', (await val('#rv-texte')) === 'La main gauche reste en l’air' && !!(await page.$('.rv-mod')));
