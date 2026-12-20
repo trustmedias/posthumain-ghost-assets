@@ -1883,7 +1883,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // Procédures (20/12/2026) : fiches pour l'équipe, rangées dans le classeur sous « 📘 Procédures ». Le PDF est dans le dépôt
   // (writinglab/procedures/, source HTML à côté), servi par jsDelivr épinglé par commit : changer le commit après chaque mise à jour.
   var PROCEDURES = [
-    { nom: 'Procédure — Réviser une vidéo.pdf', le: '2026-12-20T20:00:00Z', url: 'https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@63fdb131367331645b112654058cfba6400995d8/writinglab/procedures/revision-video.pdf' }
+    { nom: 'Procédure — Réviser une vidéo.pdf', le: '2026-12-20T23:30:00Z', url: 'https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@6766f20c761b982a3abdacfb6aa0d0d572947406/writinglab/procedures/revision-video.pdf' }
   ];
   function classeurFichiers() {
     var l = D().messages.filter(function (m) { return m.fichier; }).map(function (m) { return { nom: m.nom, le: m.le, fichier: m.fichier }; });
