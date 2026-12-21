@@ -122,9 +122,11 @@ async function chefsIds(): Promise<string[]> {
 // Validation par les journalistes (26/11/2026, Jonathan) : une relecture leur est ouverte quand elle a été lancée un des jours cochés
 // (heure de Zurich) ; jamais une conversion en actu premium ni un essai. Mêmes écrans que le rédacteur en chef pour ces relectures-là :
 // liste, détail, validation, graphiques. Tout le reste (lancer, écarter, réglages, coûts, comparaisons) reste au rédacteur en chef.
+// 21/12/2026 : une enquête premium (tag Ghost « premium », noté dans meta.premium au lancement) leur est ouverte QUEL QUE SOIT le jour :
+// celle de la semaine est rédigée et relue le lundi, jour réservé au chef pour les actus, et la journaliste ne la voyait donc jamais.
 const jourZurichDe = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? -1 : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", weekday: "short" }).format(d)); };
 // deno-lint-ignore no-explicit-any
-const pourJournaliste = (row: any, jours: number[]) => !!row && row?.meta?.mode !== "actu_premium" && !row?.meta?.essai && jours.includes(jourZurichDe(String(row.created_at || "")));
+const pourJournaliste = (row: any, jours: number[]) => !!row && row?.meta?.mode !== "actu_premium" && !row?.meta?.essai && jours.length > 0 && (row?.meta?.premium === true || jours.includes(jourZurichDe(String(row.created_at || ""))));
 async function pushValideurs(id: number, title: string, message: string) {
   try {
     const to = await chefsIds();
@@ -442,6 +444,8 @@ async function lancer(postId: string, qui: string, auto = false, essai = false) 
   try { const bs = blocs.find((b) => b.t === "sources"); if (bs) liens = await verifierLiens(urlsSources(String(bs.html || "")), { plafond: 25000 }); } catch (_) { liens = null; }
   const messages = [{ role: "user", content: await messageInitial({ ...p, liens }, blocs) }];
   const meta = { ...(liens ? { liens, liens_le: new Date().toISOString() } : {}), titre: p.title || "", extrait: p.custom_excerpt || "", meta_title: p.meta_title || "", meta_description: p.meta_description || "", visibilite: p.visibility, statut: p.status,
+    // deno-lint-ignore no-explicit-any
+    ...((p.tags || []).some((t: any) => String(t.slug) === "premium") ? { premium: true } : {}),
     og_title: p.og_title || "", twitter_title: p.twitter_title || "", image: p.feature_image || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, apercu: p.uuid ? SITE + "/p/" + p.uuid + "/" : "", skill: await reglage("relecture_skill_version"), ...(essai ? { essai: true } : {}) };
   const { data: row, error } = await db.from("wl_relectures").insert({ post_id: p.id, titre: p.title || "", statut: "en_cours", auto, lance_par: qui, post_maj: p.updated_at, blocs, meta }).select("id").limit(1);
   if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
