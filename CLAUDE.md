@@ -405,7 +405,9 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   section « Guide pratique — la procédure pas à pas » de `write-enquete-premium` (dépôt `claude-ghost-posthumain-investigator`,
   plugin 1.5.0) : chaque étape vérifiée sur l'aide officielle du moment (jamais un menu, un bouton ou un prix de mémoire ; ce qui
   n'a pas pu être vérifié est dit dans la phrase), disponibilité France / Belgique / Suisse / Canada, date de vérification écrite,
-  consignes prêtes à copier, procédure derrière le paywall, captures officielles. Relecture = §12 du guide de révision de
+  consignes prêtes à copier, procédure derrière le paywall, captures officielles. Actus et guides gratuits = mêmes règles, sous-section
+  « Procédure pas à pas » de `write-article` (dépôt `claude-ghost-redactor`, plugin 1.8.0 ; sans budget pour vérifier sur l'aide
+  officielle, pas de procédure : le nœud n8n ne donne des pages en plus qu'aux premiums). Relecture = §12 du guide de révision de
   `revise-article` (dépôt `claude-posthumain-article-corrector`, 0.7.8). Une règle de guide se change LÀ, jamais dans n8n ni dans
   `wl_reglages` : la fusion sur main la pousse à l'Usine (Skills API), au Correcteur (`relecture_skill`, `relecture_guide`) et aux plugins.
 - **Usine** : nœud n8n « Guide pratique — consignes » (workflow « Posthumain — Radar + Usine articles », entre « Budget & sortie unique »
