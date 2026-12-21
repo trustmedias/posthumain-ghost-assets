@@ -1,6 +1,8 @@
 // GUIDES — CAPTURES D'ÉCRAN OFFICIELLES, 2/3 (21/12/2026). Nœud « Captures — figures », avant « Charts a rendre ? ».
 // Assemble les captures téléversées par « Ghost — upload capture » (une ligne par capture, même ordre que « Captures —
 // recherche ») en figures Ghost. Sort TOUJOURS une seule ligne : celle de « Photos — figures », avec les captures en plus.
+// Le rapport des photos y est remis d'aplomb : « Photos — recherche » note « retirée » tout marqueur de capture (elle ne les
+// traite pas) ; ces lignes sont remplacées par ce qui est vraiment arrivé à chaque capture. « Prepare notif brouillon » lit ici.
 let base = {};
 try { base = $("Photos — figures").first().json || {}; } catch (e) { base = {}; }
 const out = Object.assign({}, base, { captures: [], capturesReport: [] });
@@ -23,5 +25,11 @@ try {
     });
   }
   out.capturesReport = rapport;
+  const caps = (Array.isArray(premier.capturesMarkers) ? premier.capturesMarkers : []).map((m) => String(m).toUpperCase());
+  if (caps.length) {
+    const vise = (t) => { const u = String(t || "").toUpperCase(); return caps.some((m) => u.indexOf(m) !== -1); };
+    out.photosDropped = (Array.isArray(base.photosDropped) ? base.photosDropped : []).filter((d) => !vise(d && d.placeholder));
+    out.photosReport = (Array.isArray(base.photosReport) ? base.photosReport : []).filter((l) => !(String(l).indexOf("📷") === 0 && vise(l))).concat(rapport);
+  }
 } catch (e) { out.captures = []; }
 return [{ json: out }];

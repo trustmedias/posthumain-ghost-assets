@@ -6,8 +6,8 @@
 // données (domaines de l'éditeur seulement), les fait juger à l'œil (bon écran, lisible, rien de privé) et sort une ligne par
 // capture pour « Ghost — upload capture ». Sans capture : une ligne { noCapture: true }.
 // Sans danger : un marqueur non servi est retiré par « Photos — insertion », comme toute photo introuvable. Ne bloque jamais.
-const rapport = [];
-const rien = () => [{ json: { noCapture: true, capturesReport: rapport } }];
+const rapport = [], marqueurs = [];
+const rien = () => [{ json: { noCapture: true, capturesReport: rapport, capturesMarkers: marqueurs } }];
 try {
   const T0 = Date.now(), DELAI = 150000, reste = () => DELAI - (Date.now() - T0);
   const MAX_CAPTURES = 3, MAX_PAGES = 3, MAX_ESSAIS = 6, MIN_OCTETS = 12 * 1024, MAX_OCTETS = 3.6 * 1024 * 1024, MIN_LARGEUR = 480;
@@ -20,9 +20,13 @@ try {
   try { cfg = $("Config usine").first().json || {}; } catch (e) { cfg = {}; }
   const key = String(cfg.POSTHUMAIN_ANTHROPIC_KEY || "");
   const html = String(art.html || "");
-  const marqueur = (s) => { const t = String(s || "").trim().toUpperCase(); return (t.indexOf("[[PHOTO_") === 0 && t.slice(-2) === "]]" && /^[0-9]+$/.test(t.slice(8, -2))) ? t : ""; };
+  // Dans le champ photos, une capture s'écrit « CAPTURE:[[PHOTO_n]] » : « Photos — recherche » ne la prend alors pas pour une photo (ni recherche, ni place).
+  const marqueur = (s) => { let t = String(s || "").trim().toUpperCase(); if (t.indexOf("CAPTURE:") === 0) t = t.slice(8).trim(); return (t.indexOf("[[PHOTO_") === 0 && t.slice(-2) === "]]" && /^[0-9]+$/.test(t.slice(8, -2))) ? t : ""; };
   const deja = new Set((Array.isArray(base.photos) ? base.photos : []).map((p) => marqueur(p && p.placeholder)));
-  const specs = (Array.isArray(art.photos) ? art.photos : []).filter((p) => p && (p.capture === true || String(p.kind || "").toLowerCase() === "capture") && marqueur(p.placeholder) && html.toUpperCase().indexOf(marqueur(p.placeholder)) !== -1 && !deja.has(marqueur(p.placeholder))).slice(0, MAX_CAPTURES);
+  const toutes = (Array.isArray(art.photos) ? art.photos : []).filter((p) => p && (p.capture === true || String(p.kind || "").toLowerCase() === "capture" || String(p.placeholder || "").trim().toUpperCase().indexOf("CAPTURE:") === 0) && marqueur(p.placeholder) && html.toUpperCase().indexOf(marqueur(p.placeholder)) !== -1 && !deja.has(marqueur(p.placeholder)));
+  toutes.forEach((p) => { if (marqueurs.indexOf(marqueur(p.placeholder)) === -1) marqueurs.push(marqueur(p.placeholder)); });
+  const specs = toutes.slice(0, MAX_CAPTURES);
+  toutes.slice(MAX_CAPTURES).forEach((p) => rapport.push("🖥️ " + marqueur(p.placeholder) + " retirée : plafond de " + MAX_CAPTURES + " captures"));
   if (!specs.length) return rien();
   if (!key) { rapport.push("🖥️ captures ignorées (clé Anthropic absente)"); return rien(); }
 
@@ -157,7 +161,7 @@ try {
     bin.fileName = fileName; bin.mimeType = c.mime;
     const credit = String(x.spec.maker || "").trim() || domaine(c.page || c.url);
     const caption = (x.b.caption || String(x.spec.caption || "")).replace(/[ .]+$/, "");
-    out.push({ json: { noCapture: false, placeholder: x.tag, fileName, mime: c.mime, w: c.w, h: c.h, source: c.url, page: c.page, credit, caption, lang: x.b.lang, token, ghostUrl, capturesReport: rapport }, binary: { data: bin } });
+    out.push({ json: { noCapture: false, placeholder: x.tag, fileName, mime: c.mime, w: c.w, h: c.h, source: c.url, page: c.page, credit, caption, lang: x.b.lang, token, ghostUrl, capturesReport: rapport, capturesMarkers: marqueurs }, binary: { data: bin } });
   }
   return out;
 } catch (e) {

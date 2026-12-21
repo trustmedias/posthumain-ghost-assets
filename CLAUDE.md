@@ -436,10 +436,14 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - **Sans danger par construction** : les captures n'ont pas de marqueur à elles. Un marqueur non servi (page absente, contrôle en
   panne, nœud en erreur) est retiré par « Photos — insertion » comme toute photo introuvable. Essais hors ligne du 21/12/2026 (17 cas,
   dont le vrai « Photos — insertion » à la suite) : `/home/claude/guide/essai-captures.js` de la session.
-- Limites connues, à reprendre en réécrivant « Photos — recherche » : elle dépense une recherche et un contrôle sur chaque capture
-  avant de la refuser, et son rapport dit « retirée » pour un marqueur que « Captures » a ensuite servi (`capturesReport` dit vrai) ;
-  ses 2 places vont aux 2 premiers marqueurs de l'article, d'où « la vraie photo avant les captures ». Le contrôle ne sait pas si
-  l'interface a changé depuis la capture : la journaliste le vérifie. Tutoriels de sites tiers : refusés (pas officiels).
+- **Ni recherche inutile ni faux rapport** (21/12/2026, Jonathan : « pourquoi ça fait un coup inutile, pourquoi le rapport est faux ? ») :
+  dans le champ photos, la capture s'écrit `"placeholder": "CAPTURE:[[PHOTO_n]]"` (le marqueur du texte reste `[[PHOTO_n]]`). « Photos —
+  recherche » ne lui trouve alors pas de description : elle ne lance ni recherche ni contrôle et ne lui donne aucune de ses 2 places.
+  Elle note seulement « retirée : marqueur sans description » ; « Captures — figures » retire ces lignes de `photosReport` /
+  `photosDropped` et met à leur place ce qui est arrivé à chaque capture. « Prepare notif brouillon » (Telegram et Marbre) lit donc
+  le rapport dans « Captures — figures » (source `n8n/usine-prepare-notif-brouillon.js`, deux références changées).
+- Choix de Jonathan : sources officielles seulement pour commencer (tutoriels de sites tiers refusés) ; une seule vraie photo dans un
+  guide qui a des captures. Le contrôle ne sait pas si l'interface a changé depuis la capture : la journaliste le vérifie.
 
 ## Radar premium : sujets écartés, contre-épreuve, guide pratique (21/12/2026)
 
