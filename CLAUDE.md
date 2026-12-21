@@ -418,6 +418,15 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   CLS 0 partout, aucun décalage du texte lu. Le bouton est un `<div>`, jamais un `<p>` : les encarts (`articles.js`) ne se posent
   qu'entre deux paragraphes, donc jamais contre lui. Toute évolution : rejouer ces cas avant de changer le commit du footer.
 
+- **Skills non modifiés** (21/12/2026, question de Jonathan) : les règles du guide ne sont PAS dans les skills d'écriture ; l'Usine
+  les ajoute à la consigne du skill, pour les premiums au format guide seulement. Un guide écrit à la main avec le skill (hors Usine)
+  ne les reçoit donc pas : les y verser le jour où on écrit des guides à la main (dépôts privés des skills, seule source).
+- **Correcteur** : les intertitres `<h3>` et les listes sont des blocs MODIFIABLES pour lui (images et cartes : protégées). Un seul
+  « Étape N : » réécrit et la procédure n'est plus reconnue par le site. Règle ajoutée aux consignes de Jonathan (`wl_reglages`,
+  clé `relecture_lundi`, section « E. GUIDES PRATIQUES », elles priment sur le skill) : début « Étape N : » et numérotation intacts,
+  étapes ni fusionnées ni raccourcies, menus / boutons / prix changés seulement sur preuve de la page officielle de l'éditeur.
+  C'est une consigne, pas un verrou : à durcir dans `blocs.ts` (refuser une correction qui retire « Étape N : ») si elle ne suffit pas.
+
 ## Guides : captures d'écran officielles dans les étapes (21/12/2026)
 
 - Jonathan : « montrer de vraies captures d'écran issues de guides officiels ; pas de chez nous, trop complexe ; 2-3 images de plus,
