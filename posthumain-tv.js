@@ -9,8 +9,10 @@
  *     Ghost ne livre cette carte qu'aux abonnés payants : c'est elle qui ouvre la porte.
  *   - Code injection DE LA PAGE (Page settings → Code injection → Page footer) :
  *     <script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@<COMMIT>/posthumain-tv.js" defer></script>
- *     Version FIGÉE par hash de commit (le cache jsDelivr de @main peut servir l'ancienne version des heures) :
- *     après chaque modification de ce fichier, mettre le nouveau hash dans le Code injection de la page /tv.
+ *     Version FIGÉE par hash de commit (le cache jsDelivr de @main peut servir l'ancienne version des heures).
+ *     Depuis le 21/12/2026, tv-admin s'en charge : réglage tv_settings « page » = { commit, voile } puis seo_sync
+ *     (il change le hash dans le pied des pages /tv et /tv/home, pose le voile de chargement dans leur en-tête, et
+ *     range l'ancien Code injection dans site_sauvegardes). Retour arrière : remettre l'ancien commit et voile:false.
  *
  * FONCTIONNEMENT :
  *   - Abonné (la carte #ph-catalogue est présente) → catalogue plein écran.
@@ -389,6 +391,17 @@
     '#phc .phc-tag-st{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;padding:2px 6px;border-radius:3px;background:var(--surface-2);color:var(--soft)}',
     '#phc .phc-tag-st.live{background:rgba(61,255,143,.15);color:var(--accent)}',
     '#phc .phc-tag-st.error{background:rgba(255,107,107,.15);color:#ff6b6b}',
+    /* Squelettes de chargement (21/12/2026) : opacité seule, aucun calcul de mise en page ; retirés dès que le catalogue arrive */
+    '#phc .phc-sk{display:block;background:var(--surface-2);border-radius:6px;animation:phc-sk 1s ease-in-out infinite alternate}',
+    '#phc .phc-hero-art.phc-sk{border-radius:0}',
+    '#phc .phc-sk-l{height:12px;margin:3px 0}',
+    '#phc .phc-sk-h{height:46px;width:82%}',
+    '#phc .phc-sk-b{height:46px;width:150px;margin-top:8px}',
+    '#phc h2 .phc-sk-l{width:170px;height:16px}',
+    '@keyframes phc-sk{from{opacity:.4}to{opacity:1}}',
+    /* Animations lentes en pause quand on ne les voit pas (lecteur ou fiche ouverts, haut de page défilé) : pas de travail
+       graphique pour rien sur téléphone */
+    '#phc.phc-noscroll .phc-hero-art img,#phc .phc-hors .phc-hero-art img,#phc .phc-hors .phl-mosaic{animation-play-state:paused}',
     '@media (prefers-reduced-motion:reduce){#phc *{animation:none!important;transition:none!important}}'
   ].join('\n');
   // Verrou de défilement de la page (seule règle posée dans le document)
@@ -430,6 +443,30 @@
   scope.appendChild(root);
   function focused() { return (scope.activeElement !== undefined ? scope.activeElement : document.activeElement) || null; }
   document.documentElement.classList.add('phc-lock');
+  // Voile de chargement (21/12/2026, Jonathan : « on voit la page Ghost derrière le temps que tout charge ») : l'en-tête de la
+  // page (constante VOILE de tv-admin/seo.ts) couvre le thème Ghost dès le premier octet, avec une roue. Dès que l'application est
+  // dessinée par-dessus (deux images plus tard), le voile est retiré : sa roue ne tourne pas pour rien derrière.
+  var voileOte = false;
+  function oterVoile() {
+    if (voileOte) return; voileOte = true;
+    try { document.documentElement.classList.add('phtv-pret'); } catch (e) {}
+  }
+  (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(function () {
+    (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(oterVoile);
+  });
+  setTimeout(oterVoile, 400); // onglet en arrière-plan : requestAnimationFrame ne passe pas
+  // Animations lentes : en pause quand leur bloc sort de l'écran (un seul observateur pour toute la page)
+  var veilleur = null;
+  function surveiller(sel) {
+    if (!('IntersectionObserver' in window)) return;
+    try {
+      if (!veilleur) veilleur = new IntersectionObserver(function (l) {
+        l.forEach(function (e) { e.target.classList.toggle('phc-hors', !e.isIntersecting); });
+      }, { root: root });
+      var el = $(sel, root);
+      if (el) veilleur.observe(el);
+    } catch (e) {}
+  }
 
   // ---------------------------------------------------------------------------
   // Données : Content API Ghost
@@ -491,6 +528,64 @@
         return true;
       });
     });
+  }
+  // Fonds sans texte (21/12/2026, Jonathan : en haut de la page et dans la fiche d'un documentaire, l'image SANS le titre,
+  // qui est déjà écrit en dessous ; le catalogue garde les miniatures avec titre, comme sur YouTube). Le rendu dépose le
+  // fond sur Bunny et le déclare ; tv-admin (action publique « fonds ») rend la liste. Rattachement : identifiant Bunny ou
+  // YouTube, sinon le titre. Gardée 12 h dans le navigateur (affichage immédiat), rafraîchie en fond. Jamais bloquant :
+  // sans liste, ou si l'image ne se charge pas (data-full), la miniature habituelle s'affiche.
+  var FONDS_KEY = 'ph-tv-fonds', FONDS_TTL = 12 * 3600000, FONDS_HOST = 'https://posthumain-clips-fr.b-cdn.net/fonds-miniature/';
+  function fondsEnCache() {
+    try {
+      var c = JSON.parse(localStorage.getItem(FONDS_KEY) || 'null');
+      return c && Array.isArray(c.l) ? c : null;
+    } catch (e) { return null; }
+  }
+  function loadFonds() {
+    return fetch(ADMIN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'fonds' }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !Array.isArray(j.fonds)) return null;
+        var l = j.fonds.filter(function (f) { return f && typeof f.url === 'string' && f.url.indexOf(FONDS_HOST) === 0; });
+        try { localStorage.setItem(FONDS_KEY, JSON.stringify({ t: Date.now(), l: l })); } catch (e) {}
+        return l;
+      })
+      .catch(function () { return null; });
+  }
+  function cleTitre(t) {
+    var x = String(t || '').toLowerCase();
+    try { x = x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+    return x.replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  // pose v.art sur les vidéos qui ont un fond ; rend true si quelque chose a changé
+  function poserFonds(liste) {
+    if (!liste || !liste.length) return false;
+    var change = false;
+    VIDEOS.forEach(function (v) {
+      var k = cleTitre(v.title), was = v.was ? String(v.was).replace(/^bn-/, '') : '', f = null, i;
+      for (i = 0; i < liste.length && !f; i++) {
+        var x = liste[i];
+        if ((x.bn && (x.bn === v.bunnyId || x.bn === was)) || (x.yt && x.yt === v.yt)) f = x;
+      }
+      for (i = 0; i < liste.length && !f; i++) if (liste[i].titre && k && cleTitre(liste[i].titre) === k) f = liste[i];
+      var art = f ? f.url : '';
+      if ((v.art || '') !== art) { v.art = art; change = true; }
+    });
+    return change;
+  }
+  // image sans texte déjà à l'écran (haut de page, fiche ouverte) : remplacée une fois chargée, sans trou
+  function rafraichirArts() {
+    [].forEach.call(root.querySelectorAll('img[data-art-de]'), function (img) {
+      var v = byId[img.getAttribute('data-art-de')];
+      var veut = v ? (v.art || sized(v.img, 1200)) : '';
+      if (!veut || img.getAttribute('src') === veut) return;
+      var pre = new Image();
+      pre.onload = function () { img.src = veut; };
+      pre.src = veut;
+    });
+  }
+  function artImg(v) {
+    return '<img src="' + esc(v.art || sized(v.img, 1200)) + '" alt="" data-full="' + esc(v.img) + '" data-art-de="' + esc(v.id) + '">';
   }
   function loadPrice() {
     var api = contentApi();
@@ -613,6 +708,7 @@
       var t = $('#phc-top', root);
       if (t) t.classList.toggle('solid', root.scrollTop > 40);
     }, { passive: true });
+    surveiller('.phl-hero');
     root.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[href^="#phl-"]');
       if (!a) return;
@@ -794,6 +890,21 @@
       var top = $('#phc-top', root);
       if (top) top.classList.toggle('solid', root.scrollTop > 40);
     }, { passive: true });
+    surveiller('#phc-hero');
+  }
+  // Squelettes façon Netflix, le temps que le catalogue arrive (première visite, ou mémoire du navigateur vide)
+  function squelettes() {
+    var h = $('#phc-hero', root), r = $('#phc-rows', root);
+    var carte = '<span class="phc-card" aria-hidden="true"><span class="phc-thumb phc-sk"></span><span class="phc-cap">' +
+      '<span class="phc-sk phc-sk-l" style="width:82%"></span><span class="phc-sk phc-sk-l" style="width:46%"></span></span></span>';
+    var rang = '<section class="phc-row" aria-hidden="true"><h2><span class="phc-sk phc-sk-l"></span></h2><div class="phc-track">' +
+      carte + carte + carte + carte + carte + '</div></section>';
+    if (h) h.innerHTML = '<div class="phc-hero-art phc-sk"></div><div class="phc-hero-copy" aria-hidden="true">' +
+      '<span class="phc-sk phc-sk-l" style="width:38%"></span><span class="phc-sk phc-sk-h"></span>' +
+      '<span class="phc-sk phc-sk-l" style="width:74%"></span><span class="phc-sk phc-sk-l" style="width:56%"></span>' +
+      '<span class="phc-sk phc-sk-b"></span></div>';
+    if (r) r.innerHTML = rang + rang;
+    root.setAttribute('aria-busy', 'true');
   }
 
   function metaLine(v) {
@@ -813,7 +924,7 @@
       VIDEOS.filter(function (x) { return !isDone(x.id); })[0] || VIDEOS[0];
     var resume = inProgress(v.id);
     el.innerHTML =
-      '<div class="phc-hero-art"><img src="' + esc(sized(v.img, 1200)) + '" alt="" data-full="' + esc(v.img) + '"></div>' +
+      '<div class="phc-hero-art">' + artImg(v) + '</div>' +
       '<div class="phc-hero-copy">' +
       '<div class="phc-eyebrow">' + srcBadge(v) + (isNew(v) ? '<span class="phc-new">Nouveau</span>' : '') + '<span>Documentaire</span></div>' +
       '<h1>' + esc(v.title) + '</h1>' + metaLine(v) +
@@ -930,7 +1041,7 @@
     var resume = inProgress(v.id);
     var sc = $('#phc-scrim', root);
     sc.innerHTML = '<div class="phc-sheet" role="dialog" aria-modal="true" aria-label="' + esc(v.title) + '">' +
-      '<div class="phc-sheet-art"><img src="' + esc(sized(v.img, 1200)) + '" alt="" data-full="' + esc(v.img) + '">' +
+      '<div class="phc-sheet-art">' + artImg(v) +
       '<button type="button" class="phc-x" data-close aria-label="Fermer">' + svg('x') + '</button></div>' +
       '<div class="phc-sheet-body"><div>' + srcBadge(v) + '</div><h3>' + esc(v.title) + '</h3>' + metaLine(v) +
       (v.desc ? '<p>' + esc(v.desc) + '</p>' : '') +
@@ -955,6 +1066,7 @@
     sc.hidden = true;
     sc.innerHTML = '';
     syncScrollLock();
+    if (catAttente && !calqueOuvert()) { poserCatalogue(catAttente); catAttente = null; renderAll(); }
   }
 
   // ---------------------------------------------------------------------------
@@ -1153,12 +1265,19 @@
       try { player.destroy(); } catch (e) {}
       player = null;
     }
+    // player.js garde un écouteur « message » sur la fenêtre pour chaque lecteur créé, sans moyen de le retirer : on le
+    // rend muet et on lui retire l'iframe, sinon chaque documentaire regardé resterait en mémoire jusqu'à la fermeture
+    if (bunny) {
+      try { bunny.off('timeupdate'); bunny.off('pause'); bunny.off('ended'); bunny.off('ready'); } catch (e) {}
+      try { bunny.receive = function () {}; bunny.elem = null; bunny.keeper = null; } catch (e) {}
+    }
     bunny = null; // l'iframe disparaît avec le contenu du lecteur
     if (!keepOpen) {
       var pl = $('#phc-player', root);
       if (pl) { pl.hidden = true; pl.innerHTML = ''; }
       current = null;
       syncScrollLock();
+      if (catAttente) { poserCatalogue(catAttente); catAttente = null; }
       renderAll(); // met à jour « Reprendre », barres de progression, hero
     }
   }
@@ -1489,28 +1608,98 @@
     }
     return moved;
   }
-  // Lien direct : /tv/?v=<id> ouvre la fiche du documentaire
+  // Lien direct : /tv/?v=<id> ouvre la fiche du documentaire. Lu une seule fois : le catalogue gardé dans le navigateur peut
+  // ne pas encore connaître un documentaire tout neuf ; on réessaie alors quand le catalogue frais arrive.
+  var voulu = null;
   function openFromUrl() {
-    var want = '';
-    try { want = new URLSearchParams(location.search).get('v') || ''; } catch (e) {}
-    if (!want) want = decodeURIComponent((/[#&]v=([^&]+)/.exec(location.hash) || [])[1] || '');
+    if (voulu === null) {
+      var w = '';
+      try { w = new URLSearchParams(location.search).get('v') || ''; } catch (e) {}
+      if (!w) { try { w = decodeURIComponent((/[#&]v=([^&]+)/.exec(location.hash) || [])[1] || ''); } catch (e) {} }
+      voulu = w;
+      if (w) { try { history.replaceState(history.state, '', location.pathname); } catch (e) {} }
+    }
+    var want = voulu;
     if (!want) return;
-    try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
     if (!byId[want] && legacy[want]) want = legacy[want];
-    if (byId[want]) openSheet(want);
+    if (byId[want]) { voulu = ''; openSheet(want); }
   }
 
-  loadCatalogue().then(function (videos) {
+  // ---------------------------------------------------------------------------
+  // Démarrage (21/12/2026, Jonathan : chargement rapide, squelettes « comme Netflix »). La coque s'affiche tout de suite.
+  // Le catalogue de la dernière visite, gardé dans le navigateur, se dessine sans attendre ; il est ensuite relu chez Ghost
+  // et redessiné SEULEMENT s'il a changé (jamais pendant une lecture ou une fiche ouverte : à leur fermeture).
+  // Première visite : squelettes, puis le catalogue. Ghost injoignable : le catalogue gardé reste affiché.
+  var CAT_KEY = 'phc-cat', CAT_MAX = 7 * 86400000;
+  var listeFonds = null, pret = false, catAttente = null;
+  function catEnCache() {
+    try {
+      var c = JSON.parse(localStorage.getItem(CAT_KEY) || 'null');
+      if (!c || !Array.isArray(c.v) || !c.v.length || Date.now() - (c.t || 0) > CAT_MAX) return null;
+      return c.v.filter(function (v) { return v && typeof v.id === 'string' && v.id && typeof v.title === 'string'; });
+    } catch (e) { return null; }
+  }
+  function garderCat(videos) {
+    try {
+      localStorage.setItem(CAT_KEY, JSON.stringify({ t: Date.now(), v: videos.map(function (v) {
+        var o = {}; for (var k in v) if (k !== 'art') o[k] = v[k]; return o;
+      }) }));
+    } catch (e) {}
+  }
+  function signature(l) {
+    return JSON.stringify(l.map(function (v) { return [v.id, v.title, v.img, v.desc, v.duration, v.theme, v.series, v.source, v.url, v.was, v.date]; }));
+  }
+  function calqueOuvert() {
+    var p = $('#phc-player', root), sc = $('#phc-scrim', root), ad = $('#phc-adm', root);
+    return !!((p && !p.hidden) || (sc && !sc.hidden) || (ad && !ad.hidden));
+  }
+  function poserCatalogue(videos) {
     VIDEOS = videos;
+    byId = {};
     VIDEOS.forEach(function (v) { byId[v.id] = v; });
+    try { poserFonds(listeFonds); } catch (e) {}
     migrateLegacy();
-    shell();
+  }
+  function premierDessin(videos) {
+    poserCatalogue(videos);
+    root.removeAttribute('aria-busy');
     renderAll();
+    pret = true;
     openFromUrl();
     initialSync();
-    initAdmin();
+  }
+
+  shell();
+  initAdmin();
+  var fondsCache = fondsEnCache();
+  if (fondsCache) listeFonds = fondsCache.l;
+  var fondsFrais = !fondsCache || Date.now() - (fondsCache.t || 0) > FONDS_TTL ? loadFonds() : null;
+  if (fondsFrais) fondsFrais.then(function (l) {
+    if (!l) return;
+    listeFonds = l;
+    try { if (pret && poserFonds(l)) rafraichirArts(); } catch (e) {}
+  });
+  var enCache = catEnCache();
+  if (enCache && enCache.length) premierDessin(enCache);
+  else squelettes();
+
+  loadCatalogue().then(function (videos) {
+    garderCat(videos);
+    if (!pret) {
+      // première visite : la liste des fonds sans texte a 1,2 s au plus pour arriver (sinon la miniature, remplacée ensuite)
+      var attente = fondsFrais && !listeFonds
+        ? Promise.race([fondsFrais, new Promise(function (ok) { setTimeout(ok, 1200); })]) : Promise.resolve();
+      return attente.then(function () { premierDessin(videos); });
+    }
+    if (signature(videos) === signature(VIDEOS)) return;
+    if (calqueOuvert()) { catAttente = videos; return; }
+    poserCatalogue(videos);
+    renderAll();
+    openFromUrl();
   }).catch(function (err) {
-    root.innerHTML = ICONS + '<div class="phc-loading">Posthumain TV n\'a pas pu se charger. Recharge la page dans un instant.</div>';
     if (window.console) console.warn('[posthumain-tv]', err);
+    if (pret) return; // le catalogue gardé dans le navigateur reste affiché
+    root.removeAttribute('aria-busy');
+    root.innerHTML = ICONS + '<div class="phc-loading">Posthumain TV n\'a pas pu se charger. Recharge la page dans un instant.</div>';
   });
 });

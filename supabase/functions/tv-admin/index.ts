@@ -13,10 +13,10 @@
 //   top                                → vidéos les plus regardées (nombre de spectateurs agrégé), pour la page /tv/home
 //   seo_sync                           → idempotent, appelé toutes les heures par pg_cron
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { bunny, bunnyConfig, env, ghost, json, memberEmail } from "./shared.ts";
+import { bunny, bunnyConfig, env, ghost, json, memberEmail, sha256hex } from "./shared.ts";
 import {
   blockFor, describe, getOrg, landingLd, LANDING_SLUG, parseMeta, seoBlockOf, SERIES_LABELS, TAG_FILTER, THEME_LABELS,
-  tvPageLd, TV_PAGE_SLUG, videoLd, withSeoBlock,
+  tvPageLd, TV_PAGE_SLUG, videoLd, withSeoBlock, hasTvScript, pinScript, voileOf, withVoile,
 } from "./seo.ts";
 
 const ORIGINS = ["https://posthumain.com", "https://www.posthumain.com"];
@@ -37,6 +37,25 @@ function cors(origin: string): Record<string, string> {
   };
   if (ORIGINS.includes(origin)) h["Access-Control-Allow-Origin"] = origin;
   return h;
+}
+
+// ---------------------------------------------------------------------------
+// Fonds sans texte (21/12/2026, Jonathan : en haut de la page /tv et dans la fiche d'un documentaire, l'image sans le
+// titre ; la miniature avec titre reste pour le catalogue). Le rendu GitHub dépose le fond sur Bunny et le déclare à
+// tv-video (table tv_fonds, par job). La page /tv les rattache à ses vidéos par l'identifiant Bunny ou YouTube (docus,
+// via tv_videos), sinon par le titre (versions longues). Lecture publique : rien de secret (images publiques).
+const FOND_BASE = "https://posthumain-clips-fr.b-cdn.net/fonds-miniature/";
+async function fonds() {
+  const { data: f } = await db.from("tv_fonds").select("job,url,titre,updated_at").order("job", { ascending: false }).limit(300);
+  const jobs = (f || []).filter((x: any) => typeof x.url === "string" && x.url.startsWith(FOND_BASE));
+  if (!jobs.length) return [];
+  const { data: v } = await db.from("tv_videos").select("ref,bunny_guid,youtube_id")
+    .in("ref", jobs.flatMap((x: any) => [`docu-${x.job}`, `long-${x.job}`]));
+  const parRef = new Map((v || []).map((r: any) => [String(r.ref).replace(/^(docu|long)-/, ""), r]));
+  return jobs.map((x: any) => {
+    const r: any = parRef.get(x.job) || {};
+    return { url: x.url, titre: x.titre || "", bn: r.bunny_guid || "", yt: r.youtube_id || "" };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -69,6 +88,14 @@ async function putPost(kind: "posts" | "pages", id: string, fields: Record<strin
   return (await ghost(`/${kind}/${id}/`, { method: "PUT", body: JSON.stringify({ [kind]: [{ ...fields, updated_at: cur.updated_at }] }) }))?.[kind]?.[0];
 }
 
+// Sauvegarde avant d'écrire dans le Code injection d'une page (règle du dépôt) : sans sauvegarde réussie, on n'écrit pas.
+async function sauvegarder(cle: string, contenu: string, motif: string) {
+  const { error } = await db.from("site_sauvegardes").insert({
+    cle, sha256: await sha256hex(contenu), octets: new TextEncoder().encode(contenu).length, motif, contenu,
+  });
+  if (error) throw new Error(`sauvegarde: ${error.message}`);
+}
+
 // ---------------------------------------------------------------------------
 // Référencement
 async function seoSync(onlyPostId?: string) {
@@ -83,17 +110,32 @@ async function seoSync(onlyPostId?: string) {
     }
   }
   const listed = posts.filter((p) => p.status === "published").map((p) => ({ url: p.url, title: p.title }));
+  // Pages /tv et /tv/home : données structurées, voile de chargement et version figée de posthumain-tv.js (réglage
+  // tv_settings « page » : { commit, voile } ; vide = on ne touche ni au voile ni au script). Voile et version changent
+  // ensemble le Code injection de la page : l'ancien contenu est d'abord rangé dans site_sauvegardes.
+  const reglage = await getSetting("page", { commit: "", voile: false } as { commit: string; voile: boolean });
   const pages: Record<string, string> = {};
   for (const [pg, ld] of [
     [tvPage, tvPage && tvPageLd(listed, org, describe(tvPage))],
     [landing, landing && landingLd(listed, org, describe(landing))],
   ] as Array<[any, unknown]>) {
     if (!pg) continue;
-    const block = blockFor(ld, !indexable);
-    if (seoBlockOf(pg.codeinjection_head) !== block) {
-      await putPost("pages", pg.id, { codeinjection_head: withSeoBlock(pg.codeinjection_head, block) });
-      pages[pg.slug] = "mis à jour";
-    } else pages[pg.slug] = "à jour";
+    const head0 = String(pg.codeinjection_head || ""), foot0 = String(pg.codeinjection_foot || "");
+    const app = hasTvScript(foot0);
+    const foot1 = app && reglage.commit ? pinScript(foot0, String(reglage.commit)) : foot0;
+    const seo = withSeoBlock(head0, blockFor(ld, !indexable));
+    // le voile ne va que sur une page qui charge l'application (sinon elle resterait couverte 12 s pour rien)
+    const head1 = app ? withVoile(seo, reglage.voile === true) : seo;
+    const fields: Record<string, unknown> = {};
+    if (head1 !== head0) fields.codeinjection_head = head1;
+    if (foot1 !== foot0) fields.codeinjection_foot = foot1;
+    if (!Object.keys(fields).length) { pages[pg.slug] = "à jour"; continue; }
+    // sauvegarde seulement quand le voile ou le script changent (pas pour une simple mise à jour des données structurées)
+    if (foot1 !== foot0 || voileOf(head0) !== voileOf(head1)) {
+      await sauvegarder(`page-${pg.slug}`, JSON.stringify({ head: head0, foot: foot0 }), "tv-admin : voile de chargement ou version de posthumain-tv.js");
+    }
+    await putPost("pages", pg.id, fields);
+    pages[pg.slug] = "mis à jour";
   }
   return { videos: posts.length, updated, pages, indexable };
 }
@@ -185,6 +227,8 @@ Deno.serve(async (req) => {
       const top = Object.entries(a.started).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([id, n]) => ({ id, viewers: n }));
       return json({ ok: true, top }, 200, { ...h, "Cache-Control": "public, max-age=600" });
     }
+
+    if (b.action === "fonds") return json({ ok: true, fonds: await fonds() }, 200, { ...h, "Cache-Control": "public, max-age=600" });
 
     // --- admin
     if (!ORIGINS.includes(origin)) return json({ error: "origin_not_allowed" }, 403, h);

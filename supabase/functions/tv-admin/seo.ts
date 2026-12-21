@@ -61,6 +61,52 @@ export function withSeoBlock(existing: string | null, block: string): string {
   const mine = block ? `${START}\n${block}\n${END}` : "";
   return [mine, rest].filter(Boolean).join("\n");
 }
+// ---------------------------------------------------------------------------
+// Voile de chargement des pages /tv et /tv/home (21/12/2026, Jonathan : « le temps que tout charge, on voit la page Ghost
+// derrière, avec le titre Posthumain TV »). Comme /podcast : le thème Ghost est couvert dès le premier octet par un fond
+// sombre et une roue ; posthumain-tv.js pose la classe phtv-pret sur <html> dès que l'application couvre l'écran.
+// Si le script ne se charge jamais, le voile se lève tout seul au bout de 12 s (la page Ghost reste lisible).
+// Les liens préparent les connexions dont l'application a besoin (polices, fonctions Supabase) : démarrage plus rapide.
+const V_START = "<!-- ph-tv-voile:start -->";
+const V_END = "<!-- ph-tv-voile:end -->";
+export const VOILE = [
+  '<style id="phtv-voile">',
+  "html{background:#06090a}",
+  'html::before{content:"";position:fixed;inset:0;z-index:3999980;background:#06090a;animation:phtv-secours .3s linear 12s forwards}',
+  'html::after{content:"";position:fixed;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;z-index:3999981;box-sizing:border-box;border-radius:50%;border:3px solid rgba(61,255,143,.16);border-top-color:#3dff8f;box-shadow:0 0 18px rgba(61,255,143,.35),inset 0 0 12px rgba(61,255,143,.12);animation:phtv-tour .9s linear infinite,phtv-secours .3s linear 12s forwards}',
+  "html.phtv-pret::before,html.phtv-pret::after{display:none}",
+  "@keyframes phtv-tour{to{transform:rotate(360deg)}}",
+  "@keyframes phtv-secours{to{opacity:0;visibility:hidden}}",
+  "@media (prefers-reduced-motion:reduce){html::after{animation-duration:2.4s,.3s}}",
+  "</style>",
+  "<noscript><style>html::before,html::after{display:none!important}</style></noscript>",
+  '<link rel="preconnect" href="https://fonts.googleapis.com">',
+  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
+  '<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap">',
+  '<link rel="preconnect" href="https://jfmzhndapfmvdhphuwfm.supabase.co">',
+].join("\n");
+export function withVoile(existing: string | null, on: boolean): string {
+  const re = new RegExp(`${V_START}[\\s\\S]*?${V_END}\\n?`, "g");
+  const rest = (existing || "").replace(re, "").trim();
+  const mine = on ? `${V_START}\n${VOILE}\n${V_END}` : "";
+  return [mine, rest].filter(Boolean).join("\n");
+}
+export function voileOf(existing: string | null): string {
+  const m = new RegExp(`${V_START}\\n?([\\s\\S]*?)\\n?${V_END}`).exec(existing || "");
+  return m ? m[1] : "";
+}
+// Version figée de posthumain-tv.js dans le pied de la page : seul le commit change, et seulement s'il y a déjà le script
+const PIN_RE = /(posthumain-ghost-assets@)[0-9a-f]{7,40}(\/posthumain-tv\.js)/g;
+export function hasTvScript(foot: string | null): boolean {
+  PIN_RE.lastIndex = 0;
+  return PIN_RE.test(foot || "");
+}
+export function pinScript(foot: string | null, commit: string): string {
+  const cur = foot || "";
+  if (!/^[0-9a-f]{7,40}$/.test(commit)) return cur;
+  return cur.replace(PIN_RE, `$1${commit}$2`);
+}
+
 export function seoBlockOf(existing: string | null): string {
   const m = new RegExp(`${START}\\n?([\\s\\S]*?)\\n?${END}`).exec(existing || "");
   return m ? m[1] : "";

@@ -36,7 +36,7 @@ const posts: any[] = [
   { id: "p2", title: "Exclu", slug: "b", url: "https://posthumain.com/videos/b/", status: "published", visibility: "paid", published_at: "2026-10-17T10:00:00.000Z", feature_image: null, custom_excerpt: "", html: '<div class="ph-video-meta" data-source="bunny" data-bunny="782049/aaaaaaaa-bbbb" data-exclusive="1" data-until="2027-01-15" data-theme="cerveau" data-series="" data-duration="781" hidden></div>', plaintext: "", codeinjection_head: null, updated_at: "u2" },
 ];
 const pages: any[] = [
-  { id: "tv1", slug: "tv", title: "Posthumain TV", url: "https://posthumain.com/tv/", status: "published", visibility: "paid", meta_description: "Catalogue", codeinjection_head: null, codeinjection_foot: '<script src="https://cdn.jsdelivr.net/gh/x@abc/posthumain-tv.js" defer></script>', updated_at: "u3" },
+  { id: "tv1", slug: "tv", title: "Posthumain TV", url: "https://posthumain.com/tv/", status: "published", visibility: "paid", meta_description: "Catalogue", codeinjection_head: null, codeinjection_foot: '<script src="https://cdn.jsdelivr.net/gh/trustmedias/posthumain-ghost-assets@d53976b/posthumain-tv.js" defer></script>', updated_at: "u3" },
   { id: "lp1", slug: "tv-home", title: "Posthumain TV", url: "https://posthumain.com/tv/home/", status: "published", visibility: "public", meta_description: "Landing", codeinjection_head: null, updated_at: "u4" },
 ];
 let puts = 0;
@@ -112,6 +112,39 @@ check("/tv/home : FAQPage + liste des vidéos", pages[1].codeinjection_head.incl
 const before = puts;
 const s2 = await call({ action: "seo_sync" });
 check("deuxième synchro : rien à réécrire", s2.j.updated === 0 && puts === before, s2.j);
+
+console.log("Voile de chargement et version du script");
+const head0 = pages[0].codeinjection_head, foot0 = pages[0].codeinjection_foot;
+check("sans réglage : ni voile ni changement de script", !head0.includes("ph-tv-voile") && !pages[1].codeinjection_head.includes("ph-tv-voile"));
+tables.tv_settings.push({ key: "page", value: { commit: "0123456789abcdef0123456789abcdef01234567", voile: true } });
+const v1 = await call({ action: "seo_sync" });
+check("réglage posé : la page /tv est mise à jour", v1.j.pages.tv === "mis à jour", v1.j);
+check("voile en tête du Code injection, données structurées gardées", pages[0].codeinjection_head.startsWith("<!-- ph-tv-voile:start -->") && pages[0].codeinjection_head.includes('id="phtv-voile"') && pages[0].codeinjection_head.includes("ph-tv-seo:start") && pages[0].codeinjection_head.includes('"CollectionPage"'), pages[0].codeinjection_head.slice(0, 80));
+check("script figé sur le nouveau commit, le reste du pied intact", pages[0].codeinjection_foot === foot0.replace(/@[0-9a-f]+\/posthumain-tv\.js/, "@0123456789abcdef0123456789abcdef01234567/posthumain-tv.js") && pages[0].codeinjection_foot !== foot0, pages[0].codeinjection_foot);
+check("page sans le script (ici /tv/home) : pas de voile", !pages[1].codeinjection_head.includes("ph-tv-voile"));
+const sauv = (tables.site_sauvegardes || []);
+check("ancien Code injection rangé dans site_sauvegardes avant l'écriture", sauv.length === 1 && sauv[0].cle === "page-tv" && JSON.parse(sauv[0].contenu).foot === foot0 && JSON.parse(sauv[0].contenu).head === head0 && /^[0-9a-f]{64}$/.test(sauv[0].sha256), sauv.map((x: any) => x.cle));
+const avantV = puts;
+const v2 = await call({ action: "seo_sync" });
+check("deuxième synchro : rien à réécrire, pas de nouvelle sauvegarde", v2.j.pages.tv === "à jour" && puts === avantV && (tables.site_sauvegardes || []).length === 1, v2.j);
+tables.tv_settings.find((r: any) => r.key === "page").value = { commit: "zz pas un commit", voile: false };
+await call({ action: "seo_sync" });
+check("voile coupé : retiré ; commit invalide : script inchangé", !pages[0].codeinjection_head.includes("ph-tv-voile") && pages[0].codeinjection_head.includes("ph-tv-seo:start") && pages[0].codeinjection_foot.includes("@0123456789abcdef0123456789abcdef01234567/posthumain-tv.js"), pages[0].codeinjection_foot);
+tables.tv_settings = tables.tv_settings.filter((r: any) => r.key !== "page");
+
+console.log("Fonds sans texte");
+tables.tv_fonds = [
+  { job: "20261217-1952-docu", url: "https://posthumain-clips-fr.b-cdn.net/fonds-miniature/20261217-1952-docu-abc.jpg", titre: "Docu" },
+  { job: "20261021-1540-longue", url: "https://posthumain-clips-fr.b-cdn.net/fonds-miniature/20261021-1540-longue-def.jpg", titre: "Version longue" },
+  { job: "ailleurs", url: "https://ailleurs.example/x.jpg", titre: "Refusé" },
+];
+tables.tv_videos = [{ ref: "docu-20261217-1952-docu", bunny_guid: "guid-1", youtube_id: null }];
+const fo = await call({ action: "fonds" });
+check("fonds public → 200, autre hôte écarté", fo.s === 200 && fo.j.fonds.length === 2, fo.j);
+check("fonds : le docu porte son identifiant Bunny, la version longue son titre",
+  fo.j.fonds.find((x: any) => x.titre === "Docu")?.bn === "guid-1" && fo.j.fonds.find((x: any) => x.titre === "Version longue")?.bn === "", fo.j);
+tables.tv_fonds = []; tables.tv_videos = [];
+check("fonds : liste vide sans erreur", (await call({ action: "fonds" })).j.fonds.length === 0);
 
 console.log("Réglages");
 const ix = await call({ action: "indexing", indexable: true }, "jonathan.paiano@outlook.com");

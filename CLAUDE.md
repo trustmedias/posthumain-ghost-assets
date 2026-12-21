@@ -88,6 +88,30 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - La procédure de la journaliste (`writinglab/procedures/revision-video.html` → PDF) est épinglée par commit dans `PROCEDURES` (app.js) :
   la changer = refaire le PDF, pousser, puis mettre le nouveau commit dans l'adresse.
 
+## Posthumain TV : la page /tv (`posthumain-tv.js`, fonction `tv-admin`, 21/12/2026)
+
+- **Mise en ligne de la page** : `posthumain-tv.js` est figé par commit dans le pied des pages Ghost `/tv` et `/tv/home`. Ne plus le
+  changer à la main : pousser, puis `update tv_settings set value = '{"commit":"<sha complet>","voile":true}' where key = 'page'`
+  et appeler `tv-admin` `seo_sync` (public, lancé aussi toutes les heures). tv-admin range d'abord l'ancien Code injection dans
+  `site_sauvegardes` (clé `page-tv`, `page-tv-home`), sinon il n'écrit pas. Retour arrière : ancien commit et `voile:false`.
+- **Voile de chargement** (Jonathan : « on voit la page Ghost derrière le temps que tout charge ») : constante `VOILE` de `seo.ts`, posée
+  dans l'en-tête de la page (fond sombre et roue dès le premier octet, comme /podcast). Le script pose `phtv-pret` sur `<html>` dès que
+  l'application couvre l'écran ; sans script, le voile se lève seul au bout de 12 s. Le voile n'est posé que sur une page qui charge le script.
+- **Démarrage** : la coque et des squelettes s'affichent tout de suite ; le catalogue de la dernière visite (navigateur, `phc-cat`) se
+  dessine sans attendre, puis il est relu chez Ghost et redessiné seulement s'il a changé, jamais pendant une lecture ou une fiche
+  ouverte. Un lien direct `?v=` vers un documentaire tout neuf s'ouvre à l'arrivée du catalogue frais.
+- **Image sans texte** (Jonathan : en haut de la page et dans la fiche, la miniature SANS le titre, déjà écrit en dessous ; le catalogue
+  garde les miniatures avec titre) : le rendu (dépôt posthumain-motion, `scripts/fond-miniature.sh`) dépose le fond sur Bunny et le
+  déclare (fonction `tv-fond`, table `tv_fonds`) ; `tv-admin` action publique `fonds` ; la page rattache par identifiant Bunny ou
+  YouTube, sinon par le titre. Sans fond, ou image introuvable : la miniature (`data-full`). Rien dans n8n, `tv-video` non touchée.
+- **Économie des téléphones** : les animations lentes (image du haut, mosaïque de /tv/home) sont en pause dès qu'on ne les voit pas
+  (lecteur ou fiche ouverts, bloc défilé hors de l'écran) ; à l'arrêt d'une vidéo Bunny, le lecteur player.js est rendu muet et
+  détaché (il garde sinon un écouteur par vidéo regardée). Toute nouvelle animation : `transform` / `opacity`, et en pause hors écran.
+- Banc d'essai hors ligne (vraie page, faux serveurs) : `node scripts/tv-banc/essai-page.mjs` (tout doit être ✓ ; l'essai du lecteur
+  demande `npm install --no-save --prefix scripts/revision-banc player.js@0.1.0`). Serveur : `deno run -A supabase/tests/tv-admin.test.ts`.
+- Déploiement de `tv-admin` : `index.ts`, `seo.ts`, `shared.ts`, `verify_jwt` désactivé. **`shared.ts` en ligne est une version plus ancienne
+  que celle du dépôt** (sans la vignette YouTube de `promotedLexical`, que tv-admin n'utilise pas) : la reprendre telle quelle en ligne.
+
 ## Writinglab : recherche des chercheurs à interviewer (11/12/2026)
 
 - Plainte de la journaliste : « le lab trouve peu de chercheurs ». Le nœud n8n « Claude — contacts (vivier) » (après « Claude — préparer »,
