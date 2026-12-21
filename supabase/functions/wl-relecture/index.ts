@@ -36,11 +36,19 @@ const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
 const SITE = "https://posthumain.com";
 const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
 const MODELE = "claude-opus-5-5";
+// 21/12/2026 (Jonathan : Opus 5.6 pour vérifier les faits, croiser les sources et retirer les tics d'IA ; « j'ai pas envie d'augmenter
+// les coûts ») : le modèle de la RELECTURE se règle sans redéploiement (wl_reglages, clé « relecture_modele » ; absente ou inconnue =
+// MODELE). Il est noté dans meta.modele au lancement : une relecture garde le même modèle jusqu'au bout, même si le réglage change
+// entre deux tours (un bloc de réflexion d'Opus 5.6 n'est pas relu par un autre modèle). Même tarif pour les deux (4 $ / 20 $).
+// Conversion en actu premium, juge des comparaisons, légendes et graphiques : inchangés (MODELE).
+const MODELES_RELECTURE = ["claude-opus-5-5", "claude-opus-5-6"];
+const modeleValide = (m: unknown) => (MODELES_RELECTURE.includes(String(m || "")) ? String(m) : "");
+async function modeleRelecture() { try { return modeleValide(await reglage("relecture_modele")) || MODELE; } catch (_) { return MODELE; } }
 // Graphiques refaits : Opus 5.5. Un graphique refait relit 230 000 à 410 000 jetons (boucle skill + exécution de code) pour en écrire
 // 2 000 à 3 000 : environ 1,40 €. Sonnet 5.5 essayé le 26/11/2026 (0,19 €, 93 000 jetons) et REFUSÉ par Jonathan le jour même : étiquette
 // « 1,9 millions » (valeur et unité collées sans accord) et échelle moins bien calée que la version d'Opus. Ne pas rebasculer sans nouvel essai
 // comparé à l'œil (action essai_graphique sur une relecture d'essai).
-const MODELE_GRAPHIQUE = MODELE;
+const MODELE_GRAPHIQUE = "claude-opus-5-5";   // jamais le modèle réglable de la relecture : voir ci-dessus
 const TARIF_LOT = { in: 2, out: 10, cw: 2.5, cr: 0.1, web: 0.01 }; // USD par million : moitié du tarif d'Opus 5.5 (4 $ / 20 $, cache 5 $ / 0,20 $) en traitement par lot ; recherche web 10 $ / 1000. Corrigé le 25/11/2026 : c'était encore le tarif d'Opus 4.8, les coûts affichés étaient surestimés d'environ 20 %.
 const ghostUrl = () => (env("GHOST_ADMIN_API_URL") || "https://the-last-journal.ghost.io").replace(/\/+$/g, "");
 const txt = (v: unknown, max: number) => String(v ?? "").slice(0, max);
@@ -238,8 +246,8 @@ async function messageInitial(p: any, blocs: Bloc[]) {
   contenu[contenu.length - 1].cache_control = { type: "ephemeral" };
   return contenu;
 }
-async function paramsRequete(systemeTxt: string, messages: unknown[]) {
-  return { model: MODELE, max_tokens: 48000, thinking: { type: "adaptive" }, output_config: { effort: "high" },
+async function paramsRequete(systemeTxt: string, messages: unknown[], modele = MODELE) {
+  return { model: modeleValide(modele) || MODELE, max_tokens: 48000, thinking: { type: "adaptive" }, output_config: { effort: "high" },
     system: [{ type: "text", text: systemeTxt, cache_control: { type: "ephemeral" } }],
     tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 15 }, { type: "web_fetch_20250910", name: "web_fetch", max_uses: 35, max_content_tokens: 8000 }, OUTIL],
     tool_choice: { type: "auto" }, messages };
@@ -330,7 +338,7 @@ async function paramsPour(row: any, messages: unknown[]) {
   if (estConv(row)) return await paramsConversion(String(row.titre || ""), messages);
   const s = await texteSkill();
   const kb = (await contexteKb(db, "redaction", String(row.titre || "")).catch(() => ({ texte: "" }))).texte;
-  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages);
+  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, row?.meta?.modele);
 }
 // deno-lint-ignore no-explicit-any
 async function messagesDepart(row: any) {
@@ -427,11 +435,13 @@ async function validerConversion(row: any, b: any, me: Membre) {
 }
 
 // ---------- Lancer une relecture ----------
-async function lancer(postId: string, qui: string, auto = false, essai = false) {
+async function lancer(postId: string, qui: string, auto = false, essai = false, modeleEssai = "") {
   // deno-lint-ignore no-explicit-any
   const { data: enCours0 } = await db.from("wl_relectures").select("id,statut,meta").eq("post_id", postId).in("statut", ["en_cours", "prete"]).order("created_at", { ascending: false }).limit(10);
   const enCours = (enCours0 || []).filter((r: { meta?: { mode?: string } }) => r.meta?.mode !== "actu_premium");   // une conversion en actu premium n'empêche pas une relecture
-  if (enCours[0]) return { ok: true, id: enCours[0].id, deja: enCours[0].statut };
+  // un essai qui nomme son modèle sert à comparer deux modèles sur le même texte : il se lance même si une relecture existe déjà
+  if (enCours[0] && !(essai && modeleValide(modeleEssai))) return { ok: true, id: enCours[0].id, deja: enCours[0].statut };
+  const modele = (essai && modeleValide(modeleEssai)) || await modeleRelecture();
   const p = await lirePost(postId);
   // 25/10/2026 (Jonathan) : un article publié se relit sur demande (bouton) ; la relecture AUTOMATIQUE ne prend que les brouillons du jour.
   if (p.status === "published" && auto) throw new Error("article déjà publié : la relecture automatique ne prend que les brouillons");
@@ -446,12 +456,12 @@ async function lancer(postId: string, qui: string, auto = false, essai = false) 
   const meta = { ...(liens ? { liens, liens_le: new Date().toISOString() } : {}), titre: p.title || "", extrait: p.custom_excerpt || "", meta_title: p.meta_title || "", meta_description: p.meta_description || "", visibilite: p.visibility, statut: p.status,
     // deno-lint-ignore no-explicit-any
     ...((p.tags || []).some((t: any) => String(t.slug) === "premium") ? { premium: true } : {}),
-    og_title: p.og_title || "", twitter_title: p.twitter_title || "", image: p.feature_image || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, apercu: p.uuid ? SITE + "/p/" + p.uuid + "/" : "", skill: await reglage("relecture_skill_version"), ...(essai ? { essai: true } : {}) };
+    og_title: p.og_title || "", twitter_title: p.twitter_title || "", image: p.feature_image || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, apercu: p.uuid ? SITE + "/p/" + p.uuid + "/" : "", skill: await reglage("relecture_skill_version"), modele, ...(essai ? { essai: true } : {}) };
   const { data: row, error } = await db.from("wl_relectures").insert({ post_id: p.id, titre: p.title || "", statut: "en_cours", auto, lance_par: qui, post_maj: p.updated_at, blocs, meta }).select("id").limit(1);
   if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
   const id = Number(row[0].id);
   try {
-    const batch = await soumettre(id, 0, await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages));
+    const batch = await soumettre(id, 0, await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, modele));
     await db.from("wl_relectures").update({ batch_id: batch, updated_at: new Date().toISOString() }).eq("id", id);
   } catch (e) {
     await db.from("wl_relectures").update({ statut: "erreur", erreur: court((e as Error).message, 400), updated_at: new Date().toISOString() }).eq("id", id);
@@ -926,7 +936,7 @@ async function paramsCmp(row: any, phase: string, messages: unknown[]) {
     tool_choice: { type: "auto" }, messages };
   const s = await texteSkill();
   const kb = (await contexteKb(db, "redaction", String(row.meta?.titre || "")).catch(() => ({ texte: "" }))).texte;
-  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages);
+  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, row?.meta?.modele);
 }
 async function comparer(postId: string, qui: string, auto = false) {
   const { data: deja } = await db.from("wl_comparaisons").select("id,statut").eq("post_id", postId).in("statut", ["relecture", "jugement", "prete"]).order("created_at", { ascending: false }).limit(1);
@@ -935,7 +945,7 @@ async function comparer(postId: string, qui: string, auto = false) {
   await texteSkill();   // échoue ici, avant toute écriture, si le skill de relecture n'est pas enregistré
   const p = c.p, o = c.origine;
   const meta = { titre: String(o.title || ""), extrait: String(o.custom_excerpt || ""), visibilite: p.visibility, cree: p.created_at, tags: (p.tags || []).map((t: { name: string }) => t.name).filter(Boolean),
-    titre_final: p.title || "", image: p.feature_image || "", url: p.url || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, skill: await reglage("relecture_skill_version") };
+    titre_final: p.title || "", image: p.feature_image || "", url: p.url || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, skill: await reglage("relecture_skill_version"), modele: await modeleRelecture() };
   const ligne = { post_id: p.id, titre: p.title || "", statut: "relecture", auto, lance_par: qui, journaliste: c.journaliste, blocs: c.blocs, meta, humain: c.humain };
   const { data: row, error } = await db.from("wl_comparaisons").insert(ligne).select("id").limit(1);
   if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
@@ -1081,7 +1091,7 @@ Deno.serve(async (req) => {
         let comparaisons: string[] = []; try { comparaisons = await suivreComparaisons(); comparaisons.push("auto : " + await comparaisonAuto()); } catch (e) { comparaisons.push("erreur : " + court((e as Error).message, 200)); }
         return out({ ok: true, lots, auto, comparaisons }); }
       // essai de bout en bout sur un article (même publié) : lecture seule, sans notification ; « valider » refuse un article publié
-      if (b.action === "essai") return out(await lancer(String(b.post_id || ""), "essai", false, true));
+      if (b.action === "essai") return out(await lancer(String(b.post_id || ""), "essai", false, true, String(b.modele || "")));
       if (b.action === "essai_conversion") return out(await lancerConversion(String(b.post_id || ""), "essai", true));
       // ⚖️ comparaison : diagnostic gratuit de l'historique d'un article (aucun appel à Claude), puis essai de bout en bout
       if (b.action === "diag_revisions") return out(await diagRevisions(String(b.post_id || "")));
