@@ -392,6 +392,32 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   (carte « web seulement », la liste d'origine restant en carte « e-mail seulement ») ; le script du site le reconnaît, ne replie rien
   et lui apporte seulement ses gestes. Ne pas reproduire ce montage ailleurs.
 
+## Guides : procédures à suivre étape par étape (21/12/2026)
+
+- Jonathan : « si on fait un guide, les gens doivent vraiment pouvoir le suivre et faire un truc concret, étape par étape » ; et sur le
+  site, « que ça reconnaisse là où on guide la personne, avec des pastilles, comme les PDF de procédures des journalistes ; un truc
+  simple, pas du HTML partout, et sans casser la mise en page des mails ».
+- **Une seule convention, aucun HTML particulier** : chaque étape d'une procédure s'ouvre par un `<h3>` « Étape N : action », numérotées
+  dans l'ordre à partir de 1 ; une suite de clics dans une étape = `<ol>` simple. Plusieurs procédures : chacune repart de « Étape 1 : »
+  sous son `<h2>`. Dans le mail, le RSS et sans JavaScript, c'est un texte normal : rien à faire côté Ghost ni côté mails.
+- **Usine** : nœud n8n « Guide pratique — consignes » (workflow « Posthumain — Radar + Usine articles », entre « Budget & sortie unique »
+  et « Claude — recherche + redaction », source `n8n/usine-guide-pratique.js`, à recopier dans le nœud si elle change). Pour un PREMIUM
+  dont `Radar.Format = guide` seulement : chaque étape vérifiée sur l'aide officielle du moment (jamais un menu, un bouton ou un prix de
+  mémoire ; ce qui n'a pas pu être vérifié est dit dans la phrase, « ou un intitulé proche »), disponibilité France / Belgique / Suisse /
+  Canada, date de vérification écrite, consignes prêtes à copier, procédure derrière le paywall, et 17 pages web_fetch de 8 000 tokens
+  (au lieu de 7 × 5 000). Tout autre article repart tel quel ; à la moindre erreur aussi (il ne bloque jamais).
+- **Site** : `guides/procedures.js`, dernière ligne du Code injection (footer), épinglé par commit complet. Il reconnaît une suite d'au
+  moins 2 intertitres « Étape 1, 2, 3… » de même niveau, enfants directs du contenu, et pose : carte à pastille numérotée, « Étape 2 sur 6 »
+  (sans le total s'il y a un paywall dans la page), bouton « Marquer l'étape comme faite » (mémoire du navigateur, `localStorage`
+  « ph-guide », rien n'est envoyé), petites pastilles sur les `<ol>` de l'étape. Articles publiés à partir de `DEPUIS` (21/12/2026 ;
+  `?guide=procedures` pour essayer sur un ancien). Mode clair prévu ; le thème impose un fond vert à tout `<button>` : garder les
+  règles `.gh-content .ph-et-fin button`.
+- Core Web Vitals : une étape n'est mise en forme que sous l'écran, ou au-dessus avec la page recalée ; celle que le lecteur a sous les
+  yeux en arrivant (page rechargée, ancre) reste en texte simple jusqu'à ce qu'il l'ait quittée. Essais du 21/12/2026 sur une vraie
+  page (390, 768, 1100 et 1860 px, sombre et clair, arrivée en haut / au milieu des étapes / sous les étapes, avec et sans paywall) :
+  CLS 0 partout, aucun décalage du texte lu. Le bouton est un `<div>`, jamais un `<p>` : les encarts (`articles.js`) ne se posent
+  qu'entre deux paragraphes, donc jamais contre lui. Toute évolution : rejouer ces cas avant de changer le commit du footer.
+
 ## Articles animés au défilement : Motion (11/12/2026)
 
 - Idée de Jonathan : un article qui porte le tag interne `#motion` s'anime au défilement (cartes de chiffres, mots barrés, fonds,

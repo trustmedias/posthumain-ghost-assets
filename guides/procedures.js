@@ -43,7 +43,7 @@
       '.gh-content>.ph-et-fin{margin-top:18px}',
       // Le thème impose à tout <button> un fond vert plein (!important) : ici, un bouton discret, à case à cocher.
       '.gh-content .ph-et-fin button{font:inherit;font-size:13px!important;line-height:1.2;font-weight:400;text-transform:none;letter-spacing:0;background:transparent!important;color:#cfcfcf!important;-webkit-text-fill-color:#cfcfcf;border:1px solid rgba(0,255,119,.38);box-shadow:none;padding:8px 12px 8px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:9px;text-align:left;-webkit-appearance:none;appearance:none}',
-      '.ph-et-fin button::before{content:"";flex:0 0 auto;width:14px;height:14px;box-sizing:border-box;border:1px solid #00ff77}',
+      '.ph-et-fin button::before{content:"";flex:0 0 auto;display:block;width:14px;height:14px;overflow:hidden;box-sizing:border-box;border:1px solid #00ff77;font-size:11px;line-height:14px}',
       '.gh-content .ph-et-fin button:hover{border-color:#00ff77;color:#fff!important;-webkit-text-fill-color:#fff}',
       '.gh-content .ph-et-fin button[aria-pressed="true"]{color:#00ff77!important;-webkit-text-fill-color:#00ff77}',
       '.ph-et-fin button[aria-pressed="true"]::before{content:"\\2713";border:0;background:#00ff77;color:#060606;-webkit-text-fill-color:#060606;font-size:11px;line-height:14px;text-align:center;font-weight:700}',
@@ -105,6 +105,7 @@
         if (/^H[1-6]$/.test(e.tagName) && parseInt(e.tagName.slice(1), 10) <= niv) break;
         if (e.tagName === 'HR' || e.tagName === 'DETAILS' || e.tagName === 'ASIDE' || e.tagName === 'SECTION' || e.tagName === 'FOOTER') break;
         if (e.querySelector && e.querySelector('li[id^="source-"]')) break;
+        if (e.tagName === 'P' && /^\s*sources?\s+principales?\s*:?\s*$/i.test(e.textContent || '')) break;
         if (e.classList && (e.classList.contains('gh-post-upgrade-cta') || e.classList.contains('ph-sources'))) break;
         l.push(e); e = e.nextElementSibling;
       }
