@@ -400,12 +400,19 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - **Une seule convention, aucun HTML particulier** : chaque étape d'une procédure s'ouvre par un `<h3>` « Étape N : action », numérotées
   dans l'ordre à partir de 1 ; une suite de clics dans une étape = `<ol>` simple. Plusieurs procédures : chacune repart de « Étape 1 : »
   sous son `<h2>`. Dans le mail, le RSS et sans JavaScript, c'est un texte normal : rien à faire côté Ghost ni côté mails.
+- **Les règles sont dans les skills, dans leurs dépôts** (21/12/2026, Jonathan : « il faut que ça soit écrit dans leur dépôt,
+  ces skills-là sont automatiquement mises à jour pour l'Usine ; ce sont aussi celles que j'installe via les plugins ») : écriture =
+  section « Guide pratique — la procédure pas à pas » de `write-enquete-premium` (dépôt `claude-ghost-posthumain-investigator`,
+  plugin 1.5.0) : chaque étape vérifiée sur l'aide officielle du moment (jamais un menu, un bouton ou un prix de mémoire ; ce qui
+  n'a pas pu être vérifié est dit dans la phrase), disponibilité France / Belgique / Suisse / Canada, date de vérification écrite,
+  consignes prêtes à copier, procédure derrière le paywall, captures officielles. Relecture = §12 du guide de révision de
+  `revise-article` (dépôt `claude-posthumain-article-corrector`, 0.7.8). Une règle de guide se change LÀ, jamais dans n8n ni dans
+  `wl_reglages` : la fusion sur main la pousse à l'Usine (Skills API), au Correcteur (`relecture_skill`, `relecture_guide`) et aux plugins.
 - **Usine** : nœud n8n « Guide pratique — consignes » (workflow « Posthumain — Radar + Usine articles », entre « Budget & sortie unique »
   et « Claude — recherche + redaction », source `n8n/usine-guide-pratique.js`, à recopier dans le nœud si elle change). Pour un PREMIUM
-  dont `Radar.Format = guide` seulement : chaque étape vérifiée sur l'aide officielle du moment (jamais un menu, un bouton ou un prix de
-  mémoire ; ce qui n'a pas pu être vérifié est dit dans la phrase, « ou un intitulé proche »), disponibilité France / Belgique / Suisse /
-  Canada, date de vérification écrite, consignes prêtes à copier, procédure derrière le paywall, et 17 pages web_fetch de 8 000 tokens
-  (au lieu de 7 × 5 000). Tout autre article repart tel quel ; à la moindre erreur aussi (il ne bloque jamais).
+  dont `Radar.Format = guide` seulement, il ne fait que deux choses : dire au rédacteur que la section du skill s'applique, et lui
+  donner 17 pages web_fetch de 8 000 tokens (au lieu de 7 × 5 000 : c'est un réglage de la requête, pas une règle d'écriture).
+  Tout autre article repart tel quel ; à la moindre erreur aussi (il ne bloque jamais).
 - **Site** : `guides/procedures.js`, dernière ligne du Code injection (footer), épinglé par commit complet. Il reconnaît une suite d'au
   moins 2 intertitres « Étape 1, 2, 3… » de même niveau, enfants directs du contenu, et pose : carte à pastille numérotée, « Étape 2 sur 6 »
   (sans le total s'il y a un paywall dans la page), bouton « Marquer l'étape comme faite » (mémoire du navigateur, `localStorage`
@@ -418,20 +425,18 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   CLS 0 partout, aucun décalage du texte lu. Le bouton est un `<div>`, jamais un `<p>` : les encarts (`articles.js`) ne se posent
   qu'entre deux paragraphes, donc jamais contre lui. Toute évolution : rejouer ces cas avant de changer le commit du footer.
 
-- **Skills non modifiés** (21/12/2026, question de Jonathan) : les règles du guide ne sont PAS dans les skills d'écriture ; l'Usine
-  les ajoute à la consigne du skill, pour les premiums au format guide seulement. Un guide écrit à la main avec le skill (hors Usine)
-  ne les reçoit donc pas : les y verser le jour où on écrit des guides à la main (dépôts privés des skills, seule source).
 - **Correcteur** : les intertitres `<h3>` et les listes sont des blocs MODIFIABLES pour lui (images et cartes : protégées). Un seul
-  « Étape N : » réécrit et la procédure n'est plus reconnue par le site. Règle ajoutée aux consignes de Jonathan (`wl_reglages`,
-  clé `relecture_lundi`, section « E. GUIDES PRATIQUES », elles priment sur le skill) : début « Étape N : » et numérotation intacts,
-  étapes ni fusionnées ni raccourcies, menus / boutons / prix changés seulement sur preuve de la page officielle de l'éditeur.
+  « Étape N : » réécrit et la procédure n'est plus reconnue par le site. La règle est dans son skill (§0 et §12 du guide de révision,
+  inventaire et vérification du SKILL.md) : début « Étape N : » et numérotation intacts, étapes ni fusionnées ni raccourcies, menus /
+  boutons / prix changés seulement sur preuve de la page officielle de l'éditeur, captures laissées en place. Rien dans
+  `relecture_lundi` (la section E posée à 15 h 40 le 21/12 en a été retirée le soir même, doublon).
   C'est une consigne, pas un verrou : à durcir dans `blocs.ts` (refuser une correction qui retire « Étape N : ») si elle ne suffit pas.
 
 ## Guides : captures d'écran officielles dans les étapes (21/12/2026)
 
 - Jonathan : « montrer de vraies captures d'écran issues de guides officiels ; pas de chez nous, trop complexe ; 2-3 images de plus,
   que pour les guides, concentrées dans les parties guide ; ma journaliste validera, comme pour les images normales ».
-- **Rédaction** (consigne dans `n8n/usine-guide-pratique.js`) : une capture se déclare comme une photo, `[[PHOTO_n]]` seul sur sa ligne
+- **Rédaction** (règle 5 de la section « Guide pratique » du skill d'enquête) : une capture se déclare comme une photo, `[[PHOTO_n]]` seul sur sa ligne
   DANS l'étape, avec `capture: true`, `show`, `caption`, `maker`, `maker_domains`, `page_urls` (pages officielles où elle figure) et
   `image_url` si connue. 3 au plus, une par étape, aucune avant le paywall ; avec des captures, une seule vraie photo, placée avant.
 - **Usine** (workflow « Posthumain — Radar + Usine articles », cinq nœuds, aucun nœud existant modifié) : « Photos — recherche » refuse
