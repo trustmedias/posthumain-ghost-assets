@@ -169,6 +169,17 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - Le texte du skill est recopié AUTOMATIQUEMENT dans `wl_reglages` (`relecture_skill`, `relecture_guide`, `relecture_skill_version`)
   par la GitHub Action du dépôt privé `claude-posthumain-article-corrector` à chaque fusion sur main (action `skill_maj`, secret
   `relecture_skill_secret`) : GitHub est la seule source, ne jamais le modifier à la main ni le mettre dans ce dépôt public.
+- **Modèle de la relecture : Opus 5.6, 6 recherches web au plus** (21/12/2026, idée de Jonathan : Opus 5.6 pour vérifier les faits,
+  croiser les sources et retirer les tics d'IA, Opus 5.5 pour écrire ; « j'ai pas envie d'augmenter les coûts »). Deux réglages de
+  `wl_reglages`, lus au lancement et notés sur la relecture (`meta.modele`, `meta.recherches`), sans redéploiement : `relecture_modele`
+  (`claude-opus-5-5` ou `claude-opus-5-6` ; absent = 5.5) et `relecture_recherches` (1 à 15 ; absent = 15). Retour arrière = supprimer
+  les deux lignes. Même tarif (4 $ / 20 $), mais Opus 5.6 cherche plus (sa documentation le dit). Essai sur le même brouillon (guide
+  « premier employé IA ») : 5.5 = 4 recherches, 20 corrections, 1,50 € ; 5.6 sans plafond = 15 recherches (le maximum), 29 corrections,
+  1,80 € ; 5.6 plafonné à 6 = 31 corrections, 1,40 €, dont une erreur dangereuse que 5.5 n'avait pas vue. Une seule mesure : comparer
+  le coût moyen des relectures à celui d'avant (1,27 € sur 30 jours) avant de toucher au plafond. Essai d'un autre réglage sur un
+  article (secret du tic, sans notification, lancé même si une relecture existe) : action `essai { post_id, modele, recherches }`.
+  Graphiques, conversion en actu premium, juge des comparaisons et légendes restent sur Opus 5.5. L'Usine (écriture) aussi : Opus 5.6
+  écrit plus court, et la consigne officielle pour l'allonger coûte 15 à 25 % de plus.
 - Graphiques refaits : skill `generate-charts` de l'Usine (Skills API, version latest), en appel direct en tâche de fond (pas de lot),
   avec Opus 5.5 (`MODELE_GRAPHIQUE`, environ 1,40 € par graphique). Sonnet 5.5 essayé puis refusé le 26/11/2026 (« 1,9 millions », échelle
   moins bien calée) : ne pas rebasculer sans essai comparé à l'œil. Essai sans risque sur une relecture d'essai (secret du tic) :
