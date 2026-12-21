@@ -180,6 +180,8 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   1,80 € ; 5.6 plafonné à 6 = 31 corrections, 1,40 €, dont une erreur dangereuse que 5.5 n'avait pas vue. Une seule mesure : comparer
   le coût moyen des relectures à celui d'avant (1,27 € sur 30 jours) avant de toucher au plafond. Essai d'un autre réglage sur un
   article (secret du tic, sans notification, lancé même si une relecture existe) : action `essai { post_id, modele, recherches }`.
+  Sur un article déjà corrigé ou publié, rejouer plutôt la relecture d'origine sur le texte qu'elle avait lu : `essai_rejouer { id,
+  modele, recherches }` (22/12/2026 ; écarter la ligne d'essai une fois lue).
   Graphiques, conversion en actu premium, juge des comparaisons et légendes restent sur Opus 5.5. L'Usine (écriture) aussi : Opus 5.6
   écrit plus court, et la consigne officielle pour l'allonger coûte 15 à 25 % de plus.
 - Graphiques refaits : skill `generate-charts` de l'Usine (Skills API, version latest), en appel direct en tâche de fond (pas de lot),

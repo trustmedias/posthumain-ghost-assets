@@ -484,6 +484,33 @@ async function lancer(postId: string, qui: string, auto = false, essai = false, 
   return { ok: true, id };
 }
 
+// 22/12/2026 (Jonathan : « tu pourrais pas tester sur un autre, juste pour voir ? ») : rejouer une relecture passée SUR LE MÊME TEXTE,
+// celui qu'elle avait lu (ses blocs enregistrés), et non l'article d'aujourd'hui, qui a pu être corrigé et publié depuis. C'est la seule
+// comparaison honnête de deux modèles ou de deux plafonds. Ligne d'essai : sans notification, cachée aux journalistes.
+async function rejouer(idSource: number, modeleEssai: string, recherchesEssai: unknown) {
+  const { data } = await db.from("wl_relectures").select("*").eq("id", idSource).limit(1);
+  const src = data && data[0];
+  if (!src || estConv(src) || !Array.isArray(src.blocs) || !src.blocs.length) return { ok: false, why: "relecture introuvable ou sans texte enregistré" };
+  const modele = modeleValide(modeleEssai) || await modeleRelecture();
+  const recherches = recherchesValides(recherchesEssai) || await recherchesRelecture(src.meta?.premium === true);
+  const s = await texteSkill();
+  const kb = (await contexteKb(db, "redaction", String(src.titre || "")).catch(() => ({ texte: "" }))).texte;
+  const meta = { ...(src.meta || {}), modele, recherches, essai: true, rejoue: idSource, skill: await reglage("relecture_skill_version") };
+  // même message de départ que la relecture d'origine (même date de création) ; gardé dans « suite » pour les tours suivants
+  const messages = await messagesDepart({ ...src, meta });
+  const { data: row, error } = await db.from("wl_relectures").insert({ post_id: src.post_id, titre: src.titre || "", statut: "en_cours", auto: false, lance_par: "essai", post_maj: src.post_maj, blocs: src.blocs, meta, suite: { messages } }).select("id").limit(1);
+  if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
+  const id = Number(row[0].id);
+  try {
+    const batch = await soumettre(id, 0, await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, modele, recherches));
+    await db.from("wl_relectures").update({ batch_id: batch, updated_at: new Date().toISOString() }).eq("id", id);
+  } catch (e) {
+    await db.from("wl_relectures").update({ statut: "erreur", erreur: court((e as Error).message, 400), updated_at: new Date().toISOString() }).eq("id", id);
+    throw e;
+  }
+  return { ok: true, id, modele, recherches };
+}
+
 // ---------- Liens des sources (liens.ts, 08/12/2026) ----------
 // Bilan affiché dans l'écran de validation : liens vérifiés au lancement + liens que le Correcteur a ajoutés ou remplacés (vérifiés
 // à leur tour ; un remplaçant qui ne s'ouvre pas devient une alerte sur la correction des sources). Jamais bloquant : null si rien.
@@ -1096,7 +1123,7 @@ Deno.serve(async (req) => {
   let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
   try {
     // pg_cron : suivi des lots + relecture automatique ; diagnostics (secret du réglage relecture_cron_secret)
-    if (["tic", "diag_blocs", "diag_outils", "essai", "essai_conversion", "direct_resultat", "essai_comparaison", "diag_revisions", "essai_graphique", "diag_liens"].includes(b.action)) {
+    if (["tic", "diag_blocs", "diag_outils", "essai", "essai_conversion", "direct_resultat", "essai_comparaison", "diag_revisions", "essai_graphique", "diag_liens", "essai_rejouer"].includes(b.action)) {
       const s = await reglage("relecture_cron_secret");
       if (!s || String(b.secret || "") !== s) return out({ ok: false, why: "unauthorized" }, 401);
       if (b.action === "direct_resultat") return out(await recevoirDirect(b));
@@ -1106,6 +1133,7 @@ Deno.serve(async (req) => {
         return out({ ok: true, lots, auto, comparaisons }); }
       // essai de bout en bout sur un article (même publié) : lecture seule, sans notification ; « valider » refuse un article publié
       if (b.action === "essai") return out(await lancer(String(b.post_id || ""), "essai", false, true, String(b.modele || ""), b.recherches));
+      if (b.action === "essai_rejouer") return out(await rejouer(Number(b.id), String(b.modele || ""), b.recherches));
       if (b.action === "essai_conversion") return out(await lancerConversion(String(b.post_id || ""), "essai", true));
       // ⚖️ comparaison : diagnostic gratuit de l'historique d'un article (aucun appel à Claude), puis essai de bout en bout
       if (b.action === "diag_revisions") return out(await diagRevisions(String(b.post_id || "")));
