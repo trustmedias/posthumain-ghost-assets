@@ -22,6 +22,15 @@ const POSTS = [
   { id: 'p4', title: 'Sans fond déclaré', url: 'https://posthumain.com/videos/d/', feature_image: 'https://posthumain.com/content/images/2026/10/sans.jpg', custom_excerpt: 'Sans', published_at: '2026-10-13T16:00:00.000Z',
     html: meta({ youtube: 'CCCCCCCCCCC', theme: 'ia', series: '', duration: '380' }) },
 ];
+const P_JOUR = { id: 'p5', title: 'Titre changé depuis (rattaché par le jour)', url: 'https://posthumain.com/videos/e/', feature_image: 'https://posthumain.com/content/images/2026/10/jour.jpg', custom_excerpt: 'Jour', published_at: '2026-10-19T16:45:00.000Z',
+  html: meta({ youtube: 'DDDDDDDDDDD', theme: 'ia', series: 'comment', duration: '410' }) };
+const P_DOUBLE = [1, 2].map((n) => ({ id: 'p6' + n, title: 'Deux vidéos le même jour ' + n, url: 'https://posthumain.com/videos/f' + n + '/', feature_image: 'https://posthumain.com/content/images/2026/10/double' + n + '.jpg', custom_excerpt: 'Double', published_at: '2026-10-15T1' + (5 + n) + ':00:00.000Z',
+  html: meta({ youtube: 'EEEEEEEEEE' + n, theme: 'ia', series: '', duration: '400' }) }));
+const FONDS_JOUR = [
+  { url: FOND + '20261019-1540-comment-une-ia-ecrit-abc.jpg', titre: 'Le titre d’origine', bn: '', yt: '' },
+  { url: FOND + '20261015-1540-comment-on-repere-abc.jpg', titre: 'Autre titre d’origine', bn: '', yt: '' },
+  { url: FOND + '20261013-0949-a-abc.jpg', titre: 'A', bn: '', yt: '' }, { url: FOND + '20261013-1338-b-abc.jpg', titre: 'B', bn: '', yt: '' },
+];
 const FONDS = [
   { url: FOND + 'docu-abc.jpg', titre: 'Autre titre', bn: 'aaaaaaaa-1111-2222-3333-444444444444', yt: '' },            // par identifiant Bunny
   { url: FOND + 'implant-abc.jpg', titre: "Parler sans bouger les lèvres : l'implant qui lit les mots", bn: '', yt: '' }, // par titre (apostrophe différente)
@@ -37,7 +46,7 @@ const HTML = `<!doctype html><html><head><meta charset="utf-8"><script data-key=
 let ok = 0, ko = 0;
 const check = (nom, cond, detail) => { if (cond) { ok++; console.log('  ✓ ' + nom); } else { ko++; console.log('  ✗ ' + nom, detail !== undefined ? JSON.stringify(detail) : ''); } };
 
-async function ouvrir(browser, { fonds = 'ok', delai = 0, artCasse = false, viewport = { width: 1280, height: 800 }, stockage = null, stock = null, posts = POSTS, apiDelai = 0, apiPanne = false, url = 'https://posthumain.com/tv/', attendre = '#phc .phc-hero-art img', html = HTML } = {}) {
+async function ouvrir(browser, { listeFonds = FONDS, fonds = 'ok', delai = 0, artCasse = false, viewport = { width: 1280, height: 800 }, stockage = null, stock = null, posts = POSTS, apiDelai = 0, apiPanne = false, url = 'https://posthumain.com/tv/', attendre = '#phc .phc-hero-art img', html = HTML } = {}) {
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   const erreurs = [];
@@ -62,7 +71,7 @@ async function ouvrir(browser, { fonds = 'ok', delai = 0, artCasse = false, view
         if (delai) await new Promise((r) => setTimeout(r, delai));
         if (fonds === 'panne') return route.fulfill({ status: 500, body: 'x' });
         if (fonds === 'coupe') return route.abort();
-        return route.fulfill({ json: { ok: true, fonds: FONDS } });
+        return route.fulfill({ json: { ok: true, fonds: listeFonds } });
       }
       return route.fulfill({ status: 403, json: { error: 'forbidden' } });
     }
@@ -125,6 +134,21 @@ try {
   check('aucune erreur de la page', t.erreurs.length === 0, t.erreurs);
   const garde = await t.page.evaluate(() => JSON.parse(localStorage.getItem('ph-tv-fonds') || 'null'));
   check('liste gardée dans le navigateur, sans l’autre hôte', garde && garde.l.length === 3, garde && garde.l.length);
+  await t.ctx.close();
+
+  console.log('Titre changé depuis le rendu : rattachement par le jour');
+  const P13 = { id: 'p7', title: 'Seule vidéo du 13, deux fonds ce jour-là', url: 'https://posthumain.com/videos/g/', feature_image: 'https://posthumain.com/content/images/2026/10/treize.jpg', custom_excerpt: 'Treize', published_at: '2026-10-13T16:00:00.000Z',
+    html: meta({ youtube: 'FFFFFFFFFFF', theme: 'ia', series: '', duration: '400' }) };
+  t = await ouvrir(browser, { posts: [P_JOUR, P13].concat(P_DOUBLE), listeFonds: FONDS_JOUR });
+  f = await ouvrirFiche(t.page, 'DDDDDDDDDDD');
+  check('une seule vidéo YouTube et un seul fond ce jour-là : image sans texte', f[0] === FOND + '20261019-1540-comment-une-ia-ecrit-abc.jpg', f);
+  await fermerFiche(t.page);
+  f = await ouvrirFiche(t.page, 'EEEEEEEEEE1');
+  check('deux vidéos le même jour : pas de rattachement, miniature habituelle', /double1\.jpg$/.test(f[0]), f);
+  await fermerFiche(t.page);
+  f = await ouvrirFiche(t.page, 'FFFFFFFFFFF');
+  check('deux fonds le même jour : pas de rattachement, miniature habituelle', /treize\.jpg$/.test(f[0]), f);
+  check('rattachement par le jour : aucune erreur', t.erreurs.length === 0, t.erreurs);
   await t.ctx.close();
 
   console.log('Pannes : la page ne casse jamais');

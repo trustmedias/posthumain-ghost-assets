@@ -557,10 +557,23 @@
     try { x = x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
     return x.replace(/[^a-z0-9]+/g, ' ').trim();
   }
-  // pose v.art sur les vidéos qui ont un fond ; rend true si quelque chose a changé
+  // jour (heure de Zurich) d'une date ISO ; jour du rendu lu dans l'adresse du fond (…/fonds-miniature/AAAAMMJJ-HHMM-…)
+  function jourDe(iso) {
+    try { return new Date(iso).toLocaleDateString('fr-CA', { timeZone: 'Europe/Zurich' }); } catch (e) { return String(iso || '').slice(0, 10); }
+  }
+  function jourFond(x) {
+    var m = /fonds-miniature\/(\d{4})(\d{2})(\d{2})-\d{4}-/.exec(x.url || '');
+    return m ? m[1] + '-' + m[2] + '-' + m[3] : '';
+  }
+  // pose v.art sur les vidéos qui ont un fond ; rend true si quelque chose a changé.
+  // Rattachement, du plus sûr au moins sûr : identifiant Bunny ou YouTube ; titre identique ; enfin, pour une vidéo YouTube
+  // dont le titre a été changé depuis, le jour : la seule vidéo YouTube publiée ce jour-là et le seul fond rendu ce jour-là
+  // (deux candidats d'un côté ou de l'autre = pas de rattachement : la miniature habituelle reste).
   function poserFonds(liste) {
     if (!liste || !liste.length) return false;
-    var change = false;
+    var change = false, parJourF = {}, parJourV = {};
+    liste.forEach(function (x) { var j = jourFond(x); if (j && !x.bn) parJourF[j] = (parJourF[j] || 0) + 1; });
+    VIDEOS.forEach(function (v) { if (v.source !== 'bunny' && v.date) { var j = jourDe(v.date); parJourV[j] = (parJourV[j] || 0) + 1; } });
     VIDEOS.forEach(function (v) {
       var k = cleTitre(v.title), was = v.was ? String(v.was).replace(/^bn-/, '') : '', f = null, i;
       for (i = 0; i < liste.length && !f; i++) {
@@ -568,6 +581,12 @@
         if ((x.bn && (x.bn === v.bunnyId || x.bn === was)) || (x.yt && x.yt === v.yt)) f = x;
       }
       for (i = 0; i < liste.length && !f; i++) if (liste[i].titre && k && cleTitre(liste[i].titre) === k) f = liste[i];
+      if (!f && v.source !== 'bunny' && !v.was && v.date) {
+        var jv = jourDe(v.date);
+        if (parJourV[jv] === 1 && parJourF[jv] === 1) {
+          for (i = 0; i < liste.length && !f; i++) if (!liste[i].bn && jourFond(liste[i]) === jv) f = liste[i];
+        }
+      }
       var art = f ? f.url : '';
       if ((v.art || '') !== art) { v.art = art; change = true; }
     });

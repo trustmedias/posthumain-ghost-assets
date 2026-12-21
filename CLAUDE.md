@@ -103,7 +103,8 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - **Image sans texte** (Jonathan : en haut de la page et dans la fiche, la miniature SANS le titre, déjà écrit en dessous ; le catalogue
   garde les miniatures avec titre) : le rendu (dépôt posthumain-motion, `scripts/fond-miniature.sh`) dépose le fond sur Bunny et le
   déclare (fonction `tv-fond`, table `tv_fonds`) ; `tv-admin` action publique `fonds` ; la page rattache par identifiant Bunny ou
-  YouTube, sinon par le titre. Sans fond, ou image introuvable : la miniature (`data-full`). Rien dans n8n, `tv-video` non touchée.
+  YouTube, sinon par le titre, sinon par le jour (une seule vidéo YouTube et un seul fond ce jour-là : les titres YouTube changent
+  après coup). Sans fond, ou image introuvable : la miniature (`data-full`). Rien dans n8n, `tv-video` non touchée.
 - **Économie des téléphones** : les animations lentes (image du haut, mosaïque de /tv/home) sont en pause dès qu'on ne les voit pas
   (lecteur ou fiche ouverts, bloc défilé hors de l'écran) ; à l'arrêt d'une vidéo Bunny, le lecteur player.js est rendu muet et
   détaché (il garde sinon un écouteur par vidéo regardée). Toute nouvelle animation : `transform` / `opacity`, et en pause hors écran.
