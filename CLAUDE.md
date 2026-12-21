@@ -175,7 +175,8 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   écrit à la main ne se relit qu'à la demande.
 - Rien n'est écrit dans Ghost sans validation humaine (rédacteur en chef, ou journaliste les jours ouverts, voir ci-dessous) ; seul le Lexical est envoyé (blocs protégés intacts).
 - **👩‍💻 Validation par la journaliste** (26/11/2026) : `relecture_auto.journalistes` = jours (0–6, heure de Zurich) dont les relectures
-  s'ouvrent aussi aux journalistes (vide par défaut = rédacteur en chef seul). Elles ont alors `liste`, `detail`, `valider` (jamais `tout`),
+  s'ouvrent aussi aux journalistes (vide par défaut = rédacteur en chef seul). Les enquêtes premium (tag `premium`, `meta.premium`) leur sont
+  ouvertes quel que soit le jour (21/12/2026 : celle de la semaine est relue le lundi, elle restait cachée à la journaliste). Elles ont alors `liste`, `detail`, `valider` (jamais `tout`),
   `refaire_graphique`, `appliquer_graphique` sur ces relectures-là, et la notification « prête ». Jamais : lancer, écarter, convertir en actu
   premium, réglages, coûts, comparaisons. Droits vérifiés côté serveur (`pourJournaliste`) ; `validee_par` garde qui a validé.
   Tests hors ligne : `deno test supabase/functions/wl-relecture/blocs_test.ts`.
