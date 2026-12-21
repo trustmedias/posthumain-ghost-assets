@@ -418,6 +418,29 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   CLS 0 partout, aucun décalage du texte lu. Le bouton est un `<div>`, jamais un `<p>` : les encarts (`articles.js`) ne se posent
   qu'entre deux paragraphes, donc jamais contre lui. Toute évolution : rejouer ces cas avant de changer le commit du footer.
 
+## Guides : captures d'écran officielles dans les étapes (21/12/2026)
+
+- Jonathan : « montrer de vraies captures d'écran issues de guides officiels ; pas de chez nous, trop complexe ; 2-3 images de plus,
+  que pour les guides, concentrées dans les parties guide ; ma journaliste validera, comme pour les images normales ».
+- **Rédaction** (consigne dans `n8n/usine-guide-pratique.js`) : une capture se déclare comme une photo, `[[PHOTO_n]]` seul sur sa ligne
+  DANS l'étape, avec `capture: true`, `show`, `caption`, `maker`, `maker_domains`, `page_urls` (pages officielles où elle figure) et
+  `image_url` si connue. 3 au plus, une par étape, aucune avant le paywall ; avec des captures, une seule vraie photo, placée avant.
+- **Usine** (workflow « Posthumain — Radar + Usine articles », cinq nœuds, aucun nœud existant modifié) : « Photos — recherche » refuse
+  toute capture (son contrôle ne garde que `photo` ou `render`) et laisse le marqueur. « Captures — recherche »
+  (`n8n/usine-captures-recherche.js`, après « Photos — figures ») reprend ces marqueurs : pages et images des DOMAINES DE L'ÉDITEUR
+  seulement (`maker_domains`, https), 6 images au plus par capture, contrôle à l'œil (vraie capture d'interface, écran exact, lisible,
+  rien de privé, pas de filigrane ; français préféré, autre langue signalée), jamais la même image pour deux étapes, 150 s au plus.
+  Puis « Captures à téléverser ? », « Ghost — upload capture » (copie de « Ghost — upload photo »), « Captures — figures »
+  (`…-figures.js` : rend la ligne de « Photos — figures » + `captures`), et « Captures — insertion » (`…-insertion.js`, entre
+  « Construit le post Ghost » et « Photos — insertion ») qui remplace le marqueur par la figure, crédit « © éditeur ».
+- **Sans danger par construction** : les captures n'ont pas de marqueur à elles. Un marqueur non servi (page absente, contrôle en
+  panne, nœud en erreur) est retiré par « Photos — insertion » comme toute photo introuvable. Essais hors ligne du 21/12/2026 (17 cas,
+  dont le vrai « Photos — insertion » à la suite) : `/home/claude/guide/essai-captures.js` de la session.
+- Limites connues, à reprendre en réécrivant « Photos — recherche » : elle dépense une recherche et un contrôle sur chaque capture
+  avant de la refuser, et son rapport dit « retirée » pour un marqueur que « Captures » a ensuite servi (`capturesReport` dit vrai) ;
+  ses 2 places vont aux 2 premiers marqueurs de l'article, d'où « la vraie photo avant les captures ». Le contrôle ne sait pas si
+  l'interface a changé depuis la capture : la journaliste le vérifie. Tutoriels de sites tiers : refusés (pas officiels).
+
 ## Radar premium : sujets écartés, contre-épreuve, guide pratique (21/12/2026)
 
 - Jonathan, devant les propositions du 20/12/2026 (comparatif des abonnements IA, « où vivre dans 5 ans ») : « c'est vraiment de la
