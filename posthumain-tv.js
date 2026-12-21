@@ -174,7 +174,7 @@
     '#phc .phc-hero-copy{position:relative;z-index:2;margin-top:-28px;padding-left:var(--gl);padding-right:var(--gr);display:grid;gap:12px;align-content:end;min-width:0}',
     '#phc .phc-eyebrow{display:flex;gap:10px;align-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}',
     '#phc .phc-new{color:var(--accent-ink);background:var(--accent);padding:3px 7px;border-radius:3px;box-shadow:0 0 14px var(--glow)}',
-    '#phc .phc-hero h1{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(34px,8vw,64px);line-height:.95;color:var(--fg);text-wrap:balance;max-width:17ch}',
+    '#phc .phc-hero h1{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(32px,7.4vw,60px);line-height:.96;color:var(--fg);text-wrap:balance;max-width:26ch}',
     '#phc .phc-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}',
     '#phc .phc-meta .phc-dur{font-family:var(--mono);color:var(--fg)}',
     '#phc .phc-desc{max-width:52ch;color:var(--soft)}',
@@ -189,7 +189,11 @@
     '#phc .phc-ghost[aria-pressed="true"]{color:var(--accent)}',
     '@media (max-width:480px){#phc .phc-btn{padding:11px 15px;font-size:14px;gap:7px}#phc .phc-hide-sm{display:none}}',
     '@media (min-width:900px){',
-    '#phc .phc-hero{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;min-height:clamp(460px,70vh,640px)}',
+    /* 21/12/2026 (Jonathan : « le titre est confiné à gauche, 4 lignes alors qu'il tiendrait sur 2 ») : la colonne du texte
+       prend la moitié de l'écran et le titre peut s'étaler (26 caractères par ligne, taille liée à la largeur) */
+    '#phc .phc-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;min-height:clamp(460px,70vh,640px)}',
+    '#phc .phc-hero h1{font-size:clamp(40px,4.3vw,72px)}',
+    '#phc .phc-desc{max-width:60ch}',
     '#phc .phc-hero-art{grid-column:2;grid-row:1;aspect-ratio:auto;height:100%;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 9%);mask-image:linear-gradient(to right,transparent 0%,#000 9%)}',
     '#phc .phc-hero-art::after{background:linear-gradient(to top,var(--bg) 0%,rgba(6,9,10,0) 30%)}',
     '#phc .phc-hero-copy{grid-column:1;grid-row:1;margin-top:64px;padding-right:0}',
@@ -210,6 +214,30 @@
     '#phc .phc-row h2 span{font-size:12px;font-weight:400;color:var(--muted)}',
     '#phc .phc-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:var(--gl);scrollbar-width:none;padding-left:var(--gl);padding-right:var(--gr);padding-block:6px 10px}',
     '#phc .phc-track::-webkit-scrollbar{display:none}',
+    /* Flèches des rangées (21/12/2026, Jonathan : « à la souris on ne peut pas faire défiler une rangée ») : posées dans les
+       marges, visibles au survol de la rangée, seulement là où il y a une souris et quelque chose à faire défiler */
+    '#phc .phc-rail{position:relative}',
+    '#phc .phc-fl{position:absolute;top:6px;bottom:10px;z-index:3;width:var(--gl);min-width:40px;display:none;align-items:center;justify-content:center;border:0;padding:0;cursor:pointer;color:var(--fg);opacity:0;transition:opacity .18s ease}',
+    '#phc .phc-fl svg{width:26px;height:26px;fill:none;stroke:currentColor;transition:transform .15s ease}',
+    '#phc .phc-fl-g{left:0;background:linear-gradient(to right,rgba(6,9,10,.92),rgba(6,9,10,0))}',
+    '#phc .phc-fl-d{right:0;width:var(--gr);background:linear-gradient(to left,rgba(6,9,10,.92),rgba(6,9,10,0))}',
+    /* dans la fiche, « À voir aussi » s'aligne sur le texte de la fiche (20 px), pas sur les marges de la page */
+    '#phc .phc-sheet .phc-row{--gl:20px;--gr:20px}',
+    '#phc .phc-sheet .phc-fl-g{background:linear-gradient(to right,rgba(15,21,23,.94),rgba(15,21,23,0))}',
+    '#phc .phc-sheet .phc-fl-d{background:linear-gradient(to left,rgba(15,21,23,.94),rgba(15,21,23,0))}',
+    '#phc .phc-fl-g svg{transform:rotate(90deg)}',
+    '#phc .phc-fl-d svg{transform:rotate(-90deg)}',
+    '#phc .phc-fl:hover svg{color:var(--accent)}',
+    '#phc .phc-fl-g:hover svg{transform:rotate(90deg) scale(1.25)}',
+    '#phc .phc-fl-d:hover svg{transform:rotate(-90deg) scale(1.25)}',
+    '@media (hover:hover) and (pointer:fine){#phc .phc-fl.phc-fl-on{display:flex}#phc .phc-rail:hover .phc-fl,#phc .phc-fl:focus-visible{opacity:1}}',
+    /* Barres de défilement (21/12/2026, Jonathan : « la barre de base, c'est moche ») : fines, sombres, arrondies */
+    '#phc,#phc *{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}',
+    '#phc .phc-track,#phc .phc-chips,#phc .phc-adm-tabs{scrollbar-width:none}',
+    '#phc::-webkit-scrollbar,#phc *::-webkit-scrollbar{width:8px;height:8px}',
+    '#phc::-webkit-scrollbar-track,#phc *::-webkit-scrollbar-track{background:transparent}',
+    '#phc::-webkit-scrollbar-thumb,#phc *::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:8px}',
+    '#phc::-webkit-scrollbar-thumb:hover,#phc *::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.36)}',
     '#phc .phc-card{position:relative;flex-shrink:0;width:clamp(236px,68vw,330px);scroll-snap-align:start;border:0;padding:0;background:none;cursor:pointer;text-align:left;display:grid;gap:8px;align-content:start}',
     '#phc .phc-thumb{position:relative;display:block;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:var(--surface);transition:transform .2s ease,box-shadow .2s ease}',
     '#phc .phc-thumb img{display:block;width:100%;height:100%;object-fit:cover}',
@@ -926,6 +954,45 @@
     root.setAttribute('aria-busy', 'true');
   }
 
+  // Une rangée qui défile : la piste et ses deux flèches (souris). Une flèche ne s'affiche que s'il reste à voir de son côté.
+  function rail(contenu) {
+    return '<div class="phc-rail"><button type="button" class="phc-fl phc-fl-g" data-fl="-1" aria-label="Voir les précédents" tabindex="-1">' + svg('down') + '</button>' +
+      '<div class="phc-track">' + contenu + '</div>' +
+      '<button type="button" class="phc-fl phc-fl-d" data-fl="1" aria-label="Voir les suivants" tabindex="-1">' + svg('down') + '</button></div>';
+  }
+  function majFleches(tr) {
+    var r = tr && tr.parentNode;
+    if (!r || !r.classList || !r.classList.contains('phc-rail')) return;
+    var max = tr.scrollWidth - tr.clientWidth, x = tr.scrollLeft;
+    var g = r.querySelector('.phc-fl-g'), d = r.querySelector('.phc-fl-d');
+    if (g) g.classList.toggle('phc-fl-on', max > 4 && x > 4);
+    if (d) d.classList.toggle('phc-fl-on', max > 4 && x < max - 4);
+  }
+  var flechesPrevues = false;
+  function toutesFleches() {
+    if (flechesPrevues) return; flechesPrevues = true;
+    (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(function () {
+      flechesPrevues = false;
+      [].forEach.call(root.querySelectorAll('.phc-rail > .phc-track'), majFleches);
+    });
+  }
+  // un seul écouteur pour toutes les rangées : le défilement d'une piste ne remonte pas, on l'attrape à la descente
+  root.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('phc-track')) majFleches(t);
+  }, { capture: true, passive: true });
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-fl]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var tr = b.parentNode && b.parentNode.querySelector('.phc-track');
+    if (!tr) return;
+    var pas = Math.max(240, Math.round(tr.clientWidth * 0.82)) * (b.getAttribute('data-fl') === '-1' ? -1 : 1);
+    try { tr.scrollBy({ left: pas, behavior: 'smooth' }); } catch (err) { tr.scrollLeft += pas; }
+  });
+  var redim = 0;
+  window.addEventListener('resize', function () { clearTimeout(redim); redim = setTimeout(toutesFleches, 150); }, { passive: true });
+
   function metaLine(v) {
     var bits = [];
     if (v.duration) bits.push('<span class="phc-dur">' + mmss(v.duration) + '</span>');
@@ -980,7 +1047,7 @@
   function row(title, items, note, extra) {
     if (!items.length && !extra) return '';
     return '<section class="phc-row"><h2>' + esc(title) + (note ? '<span>' + esc(note) + '</span>' : '') + '</h2>' +
-      '<div class="phc-track">' + items.map(card).join('') + (extra || '') + '</div></section>';
+      rail(items.map(card).join('') + (extra || '')) + '</section>';
   }
 
   function grid(title, items, note) {
@@ -1028,6 +1095,7 @@
 
   function renderAll() {
     renderHero(); renderChips(); renderRows();
+    toutesFleches();
     var hero = $('#phc-hero', root);
     if (hero) hero.hidden = view !== 'home';
     var chips = $('#phc-chips', root);
@@ -1071,11 +1139,12 @@
       '<div class="phc-tv">' + svg('tv') + '<div><b>Sur ta télé.</b> Lance la lecture sur ton téléphone, puis touche l\'icône Cast ou AirPlay du lecteur.</div></div>' +
       (v.url ? '<a class="phc-link" href="' + esc(v.url) + '">Chapitres et sources de ce documentaire</a>' : '') +
       '</div>' +
-      (more.length ? '<div class="phc-row" style="padding-bottom:22px"><h2>À voir aussi</h2><div class="phc-track">' + more.map(card).join('') + '</div></div>' : '') +
+      (more.length ? '<div class="phc-row" style="padding-bottom:22px"><h2>À voir aussi</h2>' + rail(more.map(card).join('')) + '</div>' : '') +
       '</div>';
     if (sc.hidden) pushLayer('sheet');
     sc.hidden = false;
     syncScrollLock();
+    toutesFleches();
     var b = $('.phc-play', sc);
     if (b) b.focus({ preventScroll: true });
   }
@@ -1552,7 +1621,7 @@
         var u = b.querySelector('use');
         if (u) u.setAttribute('href', on ? '#phc-check' : '#phc-plus');
       });
-      if (view === 'list') renderRows();
+      if (view === 'list') { renderRows(); toutesFleches(); }
     } else if (t.hasAttribute('data-cat')) {
       filter = t.getAttribute('data-cat');
       if (view !== 'all') { view = 'home'; setNav('home'); }

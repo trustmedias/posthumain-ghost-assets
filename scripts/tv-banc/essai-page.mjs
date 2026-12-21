@@ -261,6 +261,37 @@ try {
   check('retour en haut : animation reprise', (await etat()) === 'running', await etat());
   await t.ctx.close();
 
+  console.log('Rangées à la souris, titre, barres de défilement');
+  const DIX = Array.from({ length: 10 }, (_, i) => ({ id: 'r' + i, title: i ? 'Vidéo numéro ' + i : 'Et si les antibiotiques cessaient de marcher ?', url: 'https://posthumain.com/videos/r' + i + '/', feature_image: 'https://posthumain.com/content/images/2026/12/r' + i + '.jpg', custom_excerpt: 'Résumé', published_at: new Date(Date.now() - i * 864e5).toISOString(),
+    html: meta({ youtube: 'RRRRRRRRRR' + i, theme: 'ia', series: 'comment', duration: '400' }) }));
+  t = await ouvrir(browser, { posts: DIX });
+  const rang = t.page.locator('#phc .phc-rows .phc-rail').first();
+  const piste = rang.locator('.phc-track');
+  const droite = rang.locator('.phc-fl-d'), gauche = rang.locator('.phc-fl-g');
+  await t.page.waitForTimeout(200);
+  check('rangée qui déborde : flèche de droite prête, pas de flèche de gauche au départ', (await droite.evaluate((b) => b.classList.contains('phc-fl-on'))) && !(await gauche.evaluate((b) => b.classList.contains('phc-fl-on'))));
+  check('flèche invisible tant qu’on ne survole pas la rangée', (await droite.evaluate((b) => getComputedStyle(b).opacity)) === '0');
+  await piste.hover();
+  await t.page.waitForTimeout(350);
+  check('survol de la rangée : la flèche apparaît', (await droite.evaluate((b) => getComputedStyle(b).opacity)) === '1' && (await droite.evaluate((b) => getComputedStyle(b).display)) === 'flex');
+  await droite.click();
+  await t.page.waitForTimeout(900);
+  const x1 = await piste.evaluate((e) => e.scrollLeft);
+  check('clic sur la flèche : la rangée avance, sans ouvrir de fiche', x1 > 200 && (await t.page.locator('#phc .phc-sheet').count()) === 0, x1);
+  check('après avoir avancé : la flèche de gauche apparaît', await gauche.evaluate((b) => b.classList.contains('phc-fl-on')));
+  for (let k = 0; k < 6; k++) { if (await droite.evaluate((b) => b.classList.contains('phc-fl-on'))) { await droite.click(); await t.page.waitForTimeout(700); } }
+  check('au bout de la rangée : plus de flèche de droite', !(await droite.evaluate((b) => b.classList.contains('phc-fl-on'))));
+  await gauche.click(); await t.page.waitForTimeout(900);
+  check('flèche de gauche : la rangée recule', (await piste.evaluate((e) => e.scrollLeft)) < (await piste.evaluate((e) => e.scrollWidth - e.clientWidth)) - 100);
+  check('largeur du texte du haut : la moitié de l’écran (plus confiné à gauche)', (await t.page.locator('#phc .phc-hero-copy').first().evaluate((e) => e.getBoundingClientRect().width)) >= 600);
+  check('barre de défilement fine et sombre (fiche et page)', (await t.page.locator('#phc').first().evaluate((e) => getComputedStyle(e).scrollbarWidth)) === 'thin');
+  check('rangées à la souris : aucune erreur', t.erreurs.length === 0, t.erreurs);
+  await t.ctx.close();
+  t = await ouvrir(browser, { posts: DIX.slice(0, 2) });
+  await t.page.waitForTimeout(200);
+  check('rangée qui tient dans l’écran : aucune flèche', (await t.page.locator('#phc .phc-fl.phc-fl-on').count()) === 0, await t.page.locator('#phc .phc-fl.phc-fl-on').count());
+  await t.ctx.close();
+
   console.log('Lecteur : rien ne reste accroché après la lecture');
   if (!PJ) console.log('    (player.js absent : npm install --no-save --prefix scripts/revision-banc player.js@0.1.0 pour cet essai)');
   else {

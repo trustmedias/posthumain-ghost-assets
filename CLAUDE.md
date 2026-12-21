@@ -108,6 +108,10 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - **Économie des téléphones** : les animations lentes (image du haut, mosaïque de /tv/home) sont en pause dès qu'on ne les voit pas
   (lecteur ou fiche ouverts, bloc défilé hors de l'écran) ; à l'arrêt d'une vidéo Bunny, le lecteur player.js est rendu muet et
   détaché (il garde sinon un écouteur par vidéo regardée). Toute nouvelle animation : `transform` / `opacity`, et en pause hors écran.
+- **Mise en page** (21/12/2026, Jonathan : « le titre est confiné à gauche, 4 lignes alors qu'il tiendrait sur 2 ») : le titre du haut
+  de page s'étale (26 caractères par ligne, toute la largeur sur téléphone, la moitié de l'écran sur ordinateur) : 2 lignes de 390 à
+  2 400 px pour le titre du docu antibiotiques. Rangées : flèches dans les marges, à la souris seulement (`rail()`, `majFleches`), visibles
+  au survol et seulement s'il reste à voir de ce côté. Barres de défilement fines et sombres partout dans l'application.
 - Banc d'essai hors ligne (vraie page, faux serveurs) : `node scripts/tv-banc/essai-page.mjs` (tout doit être ✓ ; l'essai du lecteur
   demande `npm install --no-save --prefix scripts/revision-banc player.js@0.1.0`). Serveur : `deno run -A supabase/tests/tv-admin.test.ts`.
 - Déploiement de `tv-admin` : `index.ts`, `seo.ts`, `shared.ts`, `verify_jwt` désactivé. **`shared.ts` en ligne est une version plus ancienne
