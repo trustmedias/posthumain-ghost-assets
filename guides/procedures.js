@@ -41,9 +41,12 @@
       '.ph-etape.ph-fait .ph-et-t{opacity:.6}',
       // Bouton de fin d'étape (un <div>, pas un <p> : les encarts du site comptent les paragraphes)
       '.gh-content>.ph-et-fin{margin-top:18px}',
-      '.ph-et-fin button{font:inherit;font-size:13px;line-height:1.2;background:none;color:inherit;border:1px solid rgba(0,255,119,.38);border-radius:0;padding:9px 13px;cursor:pointer;-webkit-appearance:none;appearance:none}',
-      '.ph-et-fin button:hover{border-color:#00ff77}',
-      '.ph-et-fin button[aria-pressed="true"]{border-color:#00ff77;color:#00ff77;-webkit-text-fill-color:#00ff77}',
+      // Le thème impose à tout <button> un fond vert plein (!important) : ici, un bouton discret, à case à cocher.
+      '.gh-content .ph-et-fin button{font:inherit;font-size:13px!important;line-height:1.2;font-weight:400;text-transform:none;letter-spacing:0;background:transparent!important;color:#cfcfcf!important;-webkit-text-fill-color:#cfcfcf;border:1px solid rgba(0,255,119,.38);box-shadow:none;padding:8px 12px 8px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:9px;text-align:left;-webkit-appearance:none;appearance:none}',
+      '.ph-et-fin button::before{content:"";flex:0 0 auto;width:14px;height:14px;box-sizing:border-box;border:1px solid #00ff77}',
+      '.gh-content .ph-et-fin button:hover{border-color:#00ff77;color:#fff!important;-webkit-text-fill-color:#fff}',
+      '.gh-content .ph-et-fin button[aria-pressed="true"]{color:#00ff77!important;-webkit-text-fill-color:#00ff77}',
+      '.ph-et-fin button[aria-pressed="true"]::before{content:"\\2713";border:0;background:#00ff77;color:#060606;-webkit-text-fill-color:#060606;font-size:11px;line-height:14px;text-align:center;font-weight:700}',
       // Liste numérotée d'une étape : petites pastilles
       '.gh-content>ol.ph-et-ol{list-style:none;padding-left:0;counter-reset:phet}',
       'ol.ph-et-ol>li{counter-increment:phet;position:relative;padding-left:38px}',
@@ -55,8 +58,10 @@
       'html.white-mode body .ph-etape .ph-et-k{background:transparent!important;color:#00703c!important;-webkit-text-fill-color:#00703c!important}',
       'html.white-mode body .gh-content>.ph-etape.ph-fait{background:#fff!important}',
       'html.white-mode body .ph-etape.ph-fait .ph-et-n{background:#fff!important;color:#00703c!important;-webkit-text-fill-color:#00703c!important;box-shadow:inset 0 0 0 2px #00703c}',
-      'html.white-mode body .ph-et-fin button{border-color:rgba(0,112,60,.45)!important}',
-      'html.white-mode body .ph-et-fin button[aria-pressed="true"]{border-color:#00703c!important;color:#00703c!important;-webkit-text-fill-color:#00703c!important}',
+      'html.white-mode body .gh-content .ph-et-fin button{background:#fff!important;color:#333!important;-webkit-text-fill-color:#333!important;border-color:rgba(0,112,60,.45)!important}',
+      'html.white-mode body .gh-content .ph-et-fin button[aria-pressed="true"]{color:#00703c!important;-webkit-text-fill-color:#00703c!important}',
+      'html.white-mode body .ph-et-fin button::before{border-color:#00703c}',
+      'html.white-mode body .ph-et-fin button[aria-pressed="true"]::before{background:#00703c;color:#fff;-webkit-text-fill-color:#fff}',
       'html.white-mode body ol.ph-et-ol>li::before{border-color:#00703c;color:#00703c}',
       '@media(max-width:480px){.gh-content>.ph-etape{gap:12px;padding:12px 13px}.ph-etape .ph-et-n{width:36px;height:36px;font-size:18px}}',
       '@media print{.ph-et-fin{display:none}}'
@@ -133,7 +138,7 @@
       h.classList.toggle('ph-fait', !!oui);
       var p = h.querySelector('.ph-et-n'), n = (h.getAttribute('data-ph-etape') || ':').split(':')[1];
       if (p) p.textContent = oui ? '✓' : n;
-      if (b) { b.setAttribute('aria-pressed', oui ? 'true' : 'false'); b.textContent = oui ? '✓ Étape ' + n + ' faite' : 'Marquer l’étape ' + n + ' comme faite'; }
+      if (b) { b.setAttribute('aria-pressed', oui ? 'true' : 'false'); b.textContent = oui ? 'Étape ' + n + ' faite' : 'Marquer l’étape ' + n + ' comme faite'; }
     }
     function clic(e) {
       try {
