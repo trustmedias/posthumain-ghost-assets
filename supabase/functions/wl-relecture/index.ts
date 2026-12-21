@@ -49,7 +49,14 @@ async function modeleRelecture() { try { return modeleValide(await reglage("rele
 // le dit sa documentation, et chaque recherche coûte son prix plus le texte des résultats. Noté dans meta.recherches comme le modèle.
 const RECHERCHES_MAX = 15;
 const recherchesValides = (n: unknown) => { const v = Math.round(Number(n)); return v >= 1 && v <= RECHERCHES_MAX ? v : 0; };
-async function recherchesRelecture() { try { return recherchesValides(await reglage("relecture_recherches")) || RECHERCHES_MAX; } catch (_) { return RECHERCHES_MAX; } }
+// 22/12/2026 (Jonathan : « ça dépend de la longueur » ; « un plafond à 7 pour les actus et 11 pour les premiums ») : une enquête premium
+// (tag « premium ») a son propre plafond, « relecture_recherches_premium » ; absent, elle suit celui des autres articles. Sur 45
+// relectures, Opus 5.5 faisait 5 recherches en moyenne, 10 au plus, et plus de 6 une fois sur quatre.
+async function recherchesRelecture(premium = false) {
+  try { return (premium ? recherchesValides(await reglage("relecture_recherches_premium")) : 0) || recherchesValides(await reglage("relecture_recherches")) || RECHERCHES_MAX; } catch (_) { return RECHERCHES_MAX; }
+}
+// deno-lint-ignore no-explicit-any
+const estEnquetePremium = (p: any) => (p?.tags || []).some((t: any) => String(t?.slug) === "premium");
 // Graphiques refaits : Opus 5.5. Un graphique refait relit 230 000 à 410 000 jetons (boucle skill + exécution de code) pour en écrire
 // 2 000 à 3 000 : environ 1,40 €. Sonnet 5.5 essayé le 26/11/2026 (0,19 €, 93 000 jetons) et REFUSÉ par Jonathan le jour même : étiquette
 // « 1,9 millions » (valeur et unité collées sans accord) et échelle moins bien calée que la version d'Opus. Ne pas rebasculer sans nouvel essai
@@ -448,8 +455,8 @@ async function lancer(postId: string, qui: string, auto = false, essai = false, 
   // un essai qui nomme son modèle sert à comparer deux modèles sur le même texte : il se lance même si une relecture existe déjà
   if (enCours[0] && !(essai && modeleValide(modeleEssai))) return { ok: true, id: enCours[0].id, deja: enCours[0].statut };
   const modele = (essai && modeleValide(modeleEssai)) || await modeleRelecture();
-  const recherches = (essai && recherchesValides(recherchesEssai)) || await recherchesRelecture();
   const p = await lirePost(postId);
+  const recherches = (essai && recherchesValides(recherchesEssai)) || await recherchesRelecture(estEnquetePremium(p));
   // 25/10/2026 (Jonathan) : un article publié se relit sur demande (bouton) ; la relecture AUTOMATIQUE ne prend que les brouillons du jour.
   if (p.status === "published" && auto) throw new Error("article déjà publié : la relecture automatique ne prend que les brouillons");
   const blocs = extraireBlocs(p.lexical);
@@ -952,7 +959,7 @@ async function comparer(postId: string, qui: string, auto = false) {
   await texteSkill();   // échoue ici, avant toute écriture, si le skill de relecture n'est pas enregistré
   const p = c.p, o = c.origine;
   const meta = { titre: String(o.title || ""), extrait: String(o.custom_excerpt || ""), visibilite: p.visibility, cree: p.created_at, tags: (p.tags || []).map((t: { name: string }) => t.name).filter(Boolean),
-    titre_final: p.title || "", image: p.feature_image || "", url: p.url || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, skill: await reglage("relecture_skill_version"), modele: await modeleRelecture(), recherches: await recherchesRelecture() };
+    titre_final: p.title || "", image: p.feature_image || "", url: p.url || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, skill: await reglage("relecture_skill_version"), modele: await modeleRelecture(), recherches: await recherchesRelecture(estEnquetePremium(p)) };
   const ligne = { post_id: p.id, titre: p.title || "", statut: "relecture", auto, lance_par: qui, journaliste: c.journaliste, blocs: c.blocs, meta, humain: c.humain };
   const { data: row, error } = await db.from("wl_comparaisons").insert(ligne).select("id").limit(1);
   if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
