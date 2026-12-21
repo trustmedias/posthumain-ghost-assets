@@ -106,7 +106,7 @@ const ld = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exe
 check("VideoObject complet", ld["@type"] === "VideoObject" && ld.duration === "PT7M24S" && ld.embedUrl === "https://www.youtube.com/embed/ZSuYlUcFcg0" && ld.uploadDate && ld.thumbnailUrl.length === 2, ld);
 check("code injection existant conservé", posts[0].codeinjection_head.includes("<style>.x{}</style>"));
 const ld2 = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(posts[1].codeinjection_head)![1]);
-check("exclusivité : réservée aux abonnés, pas d'embed", ld2.isAccessibleForFree === false && !ld2.embedUrl && ld2.duration === "PT13M1S");
+check("exclusivité : réservée aux abonnés, lecteur Bunny sans jeton (exigé par Google)", ld2.isAccessibleForFree === false && ld2.requiresSubscription === true && ld2.embedUrl === "https://iframe.mediadelivery.net/embed/782049/aaaaaaaa-bbbb" && ld2.duration === "PT13M1S", ld2);
 check("/tv et /tv/home en noindex", pages[0].codeinjection_head.includes("noindex") && pages[1].codeinjection_head.includes("noindex"));
 check("/tv/home : FAQPage + liste des vidéos", pages[1].codeinjection_head.includes('"FAQPage"') && pages[1].codeinjection_head.includes('"ItemList"'));
 const before = puts;

@@ -7,6 +7,7 @@ export const TAG_FILTER = "tag:hash-version-longue";
 export const TV_PAGE_SLUG = "tv";
 export const LANDING_SLUG = "tv-home";
 export const LANDING_PATH = "/tv/home/";
+const BUNNY_EMBED = "https://iframe.mediadelivery.net/embed";
 const START = "<!-- ph-tv-seo:start -->";
 const END = "<!-- ph-tv-seo:end -->";
 
@@ -94,6 +95,10 @@ export function videoLd(p: any, meta: Meta, org: Org) {
   } else {
     ld.isAccessibleForFree = false;
     ld.requiresSubscription = true;
+    // 21/12/2026 : Google (Search Console, « Données structurées Vidéos ») exige contentUrl ou embedUrl. Le lecteur Bunny
+    // est donné SANS jeton : la bibliothèque a « Embed view token authentication », il ne lit rien sans le lien signé
+    // de tv-play (abonné vérifié). Rien ne fuit : bibliothèque et GUID sont déjà dans la page (fiche ph-video-meta).
+    if (meta.bunny) ld.embedUrl = `${BUNNY_EMBED}/${meta.bunny}`;
   }
   if (meta.series) ld.isPartOf = { "@type": "CreativeWorkSeries", name: SERIES_LABELS[meta.series] };
   return ld;
