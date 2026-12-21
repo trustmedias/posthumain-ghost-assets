@@ -44,6 +44,12 @@ const MODELE = "claude-opus-5-5";
 const MODELES_RELECTURE = ["claude-opus-5-5", "claude-opus-5-6"];
 const modeleValide = (m: unknown) => (MODELES_RELECTURE.includes(String(m || "")) ? String(m) : "");
 async function modeleRelecture() { try { return modeleValide(await reglage("relecture_modele")) || MODELE; } catch (_) { return MODELE; } }
+// Plafond de recherches web d'une relecture (réglage « relecture_recherches », 1 à 15 ; absent = 15, la valeur d'origine). Essai du
+// 21/12/2026 sur le même brouillon : Opus 5.5 a fait 4 recherches (1,50 €), Opus 5.6 les 15 permises (1,80 €) : il cherche plus, comme
+// le dit sa documentation, et chaque recherche coûte son prix plus le texte des résultats. Noté dans meta.recherches comme le modèle.
+const RECHERCHES_MAX = 15;
+const recherchesValides = (n: unknown) => { const v = Math.round(Number(n)); return v >= 1 && v <= RECHERCHES_MAX ? v : 0; };
+async function recherchesRelecture() { try { return recherchesValides(await reglage("relecture_recherches")) || RECHERCHES_MAX; } catch (_) { return RECHERCHES_MAX; } }
 // Graphiques refaits : Opus 5.5. Un graphique refait relit 230 000 à 410 000 jetons (boucle skill + exécution de code) pour en écrire
 // 2 000 à 3 000 : environ 1,40 €. Sonnet 5.5 essayé le 26/11/2026 (0,19 €, 93 000 jetons) et REFUSÉ par Jonathan le jour même : étiquette
 // « 1,9 millions » (valeur et unité collées sans accord) et échelle moins bien calée que la version d'Opus. Ne pas rebasculer sans nouvel essai
@@ -246,10 +252,10 @@ async function messageInitial(p: any, blocs: Bloc[]) {
   contenu[contenu.length - 1].cache_control = { type: "ephemeral" };
   return contenu;
 }
-async function paramsRequete(systemeTxt: string, messages: unknown[], modele = MODELE) {
+async function paramsRequete(systemeTxt: string, messages: unknown[], modele = MODELE, recherches: unknown = RECHERCHES_MAX) {
   return { model: modeleValide(modele) || MODELE, max_tokens: 48000, thinking: { type: "adaptive" }, output_config: { effort: "high" },
     system: [{ type: "text", text: systemeTxt, cache_control: { type: "ephemeral" } }],
-    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 15 }, { type: "web_fetch_20250910", name: "web_fetch", max_uses: 35, max_content_tokens: 8000 }, OUTIL],
+    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: recherchesValides(recherches) || RECHERCHES_MAX }, { type: "web_fetch_20250910", name: "web_fetch", max_uses: 35, max_content_tokens: 8000 }, OUTIL],
     tool_choice: { type: "auto" }, messages };
 }
 const anthropic = (path: string, init: RequestInit = {}, betas = "web-fetch-2025-09-10") => fetch("https://api.anthropic.com/v1/" + path, { ...init, signal: AbortSignal.timeout(60000),
@@ -338,7 +344,7 @@ async function paramsPour(row: any, messages: unknown[]) {
   if (estConv(row)) return await paramsConversion(String(row.titre || ""), messages);
   const s = await texteSkill();
   const kb = (await contexteKb(db, "redaction", String(row.titre || "")).catch(() => ({ texte: "" }))).texte;
-  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, row?.meta?.modele);
+  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, row?.meta?.modele, row?.meta?.recherches);
 }
 // deno-lint-ignore no-explicit-any
 async function messagesDepart(row: any) {
@@ -435,13 +441,14 @@ async function validerConversion(row: any, b: any, me: Membre) {
 }
 
 // ---------- Lancer une relecture ----------
-async function lancer(postId: string, qui: string, auto = false, essai = false, modeleEssai = "") {
+async function lancer(postId: string, qui: string, auto = false, essai = false, modeleEssai = "", recherchesEssai: unknown = 0) {
   // deno-lint-ignore no-explicit-any
   const { data: enCours0 } = await db.from("wl_relectures").select("id,statut,meta").eq("post_id", postId).in("statut", ["en_cours", "prete"]).order("created_at", { ascending: false }).limit(10);
   const enCours = (enCours0 || []).filter((r: { meta?: { mode?: string } }) => r.meta?.mode !== "actu_premium");   // une conversion en actu premium n'empêche pas une relecture
   // un essai qui nomme son modèle sert à comparer deux modèles sur le même texte : il se lance même si une relecture existe déjà
   if (enCours[0] && !(essai && modeleValide(modeleEssai))) return { ok: true, id: enCours[0].id, deja: enCours[0].statut };
   const modele = (essai && modeleValide(modeleEssai)) || await modeleRelecture();
+  const recherches = (essai && recherchesValides(recherchesEssai)) || await recherchesRelecture();
   const p = await lirePost(postId);
   // 25/10/2026 (Jonathan) : un article publié se relit sur demande (bouton) ; la relecture AUTOMATIQUE ne prend que les brouillons du jour.
   if (p.status === "published" && auto) throw new Error("article déjà publié : la relecture automatique ne prend que les brouillons");
@@ -456,12 +463,12 @@ async function lancer(postId: string, qui: string, auto = false, essai = false, 
   const meta = { ...(liens ? { liens, liens_le: new Date().toISOString() } : {}), titre: p.title || "", extrait: p.custom_excerpt || "", meta_title: p.meta_title || "", meta_description: p.meta_description || "", visibilite: p.visibility, statut: p.status,
     // deno-lint-ignore no-explicit-any
     ...((p.tags || []).some((t: any) => String(t.slug) === "premium") ? { premium: true } : {}),
-    og_title: p.og_title || "", twitter_title: p.twitter_title || "", image: p.feature_image || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, apercu: p.uuid ? SITE + "/p/" + p.uuid + "/" : "", skill: await reglage("relecture_skill_version"), modele, ...(essai ? { essai: true } : {}) };
+    og_title: p.og_title || "", twitter_title: p.twitter_title || "", image: p.feature_image || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, apercu: p.uuid ? SITE + "/p/" + p.uuid + "/" : "", skill: await reglage("relecture_skill_version"), modele, recherches, ...(essai ? { essai: true } : {}) };
   const { data: row, error } = await db.from("wl_relectures").insert({ post_id: p.id, titre: p.title || "", statut: "en_cours", auto, lance_par: qui, post_maj: p.updated_at, blocs, meta }).select("id").limit(1);
   if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
   const id = Number(row[0].id);
   try {
-    const batch = await soumettre(id, 0, await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, modele));
+    const batch = await soumettre(id, 0, await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, modele, recherches));
     await db.from("wl_relectures").update({ batch_id: batch, updated_at: new Date().toISOString() }).eq("id", id);
   } catch (e) {
     await db.from("wl_relectures").update({ statut: "erreur", erreur: court((e as Error).message, 400), updated_at: new Date().toISOString() }).eq("id", id);
@@ -936,7 +943,7 @@ async function paramsCmp(row: any, phase: string, messages: unknown[]) {
     tool_choice: { type: "auto" }, messages };
   const s = await texteSkill();
   const kb = (await contexteKb(db, "redaction", String(row.meta?.titre || "")).catch(() => ({ texte: "" }))).texte;
-  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, row?.meta?.modele);
+  return await paramsRequete(systeme(s.skill, s.guide, s.lundi, kb), messages, row?.meta?.modele, row?.meta?.recherches);
 }
 async function comparer(postId: string, qui: string, auto = false) {
   const { data: deja } = await db.from("wl_comparaisons").select("id,statut").eq("post_id", postId).in("statut", ["relecture", "jugement", "prete"]).order("created_at", { ascending: false }).limit(1);
@@ -945,7 +952,7 @@ async function comparer(postId: string, qui: string, auto = false) {
   await texteSkill();   // échoue ici, avant toute écriture, si le skill de relecture n'est pas enregistré
   const p = c.p, o = c.origine;
   const meta = { titre: String(o.title || ""), extrait: String(o.custom_excerpt || ""), visibilite: p.visibility, cree: p.created_at, tags: (p.tags || []).map((t: { name: string }) => t.name).filter(Boolean),
-    titre_final: p.title || "", image: p.feature_image || "", url: p.url || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, skill: await reglage("relecture_skill_version"), modele: await modeleRelecture() };
+    titre_final: p.title || "", image: p.feature_image || "", url: p.url || "", editeur: ghostUrl() + "/ghost/#/editor/post/" + p.id, skill: await reglage("relecture_skill_version"), modele: await modeleRelecture(), recherches: await recherchesRelecture() };
   const ligne = { post_id: p.id, titre: p.title || "", statut: "relecture", auto, lance_par: qui, journaliste: c.journaliste, blocs: c.blocs, meta, humain: c.humain };
   const { data: row, error } = await db.from("wl_comparaisons").insert(ligne).select("id").limit(1);
   if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
@@ -1091,7 +1098,7 @@ Deno.serve(async (req) => {
         let comparaisons: string[] = []; try { comparaisons = await suivreComparaisons(); comparaisons.push("auto : " + await comparaisonAuto()); } catch (e) { comparaisons.push("erreur : " + court((e as Error).message, 200)); }
         return out({ ok: true, lots, auto, comparaisons }); }
       // essai de bout en bout sur un article (même publié) : lecture seule, sans notification ; « valider » refuse un article publié
-      if (b.action === "essai") return out(await lancer(String(b.post_id || ""), "essai", false, true, String(b.modele || "")));
+      if (b.action === "essai") return out(await lancer(String(b.post_id || ""), "essai", false, true, String(b.modele || ""), b.recherches));
       if (b.action === "essai_conversion") return out(await lancerConversion(String(b.post_id || ""), "essai", true));
       // ⚖️ comparaison : diagnostic gratuit de l'historique d'un article (aucun appel à Claude), puis essai de bout en bout
       if (b.action === "diag_revisions") return out(await diagRevisions(String(b.post_id || "")));
