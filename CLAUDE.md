@@ -418,6 +418,35 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   CLS 0 partout, aucun décalage du texte lu. Le bouton est un `<div>`, jamais un `<p>` : les encarts (`articles.js`) ne se posent
   qu'entre deux paragraphes, donc jamais contre lui. Toute évolution : rejouer ces cas avant de changer le commit du footer.
 
+## Radar premium : sujets écartés, contre-épreuve, guide pratique (21/12/2026)
+
+- Jonathan, devant les propositions du 20/12/2026 (comparatif des abonnements IA, « où vivre dans 5 ans ») : « c'est vraiment de la
+  merde, il va falloir trouver pourquoi ». Trois causes, trois corrections, dans le workflow n8n « Posthumain — Radar + Usine articles »,
+  sur le chemin des jours premium seulement. **Six nœuds ajoutés, aucun nœud existant modifié** : les gros nœuds (« Evergreen — prépare
+  la demande », « — vivier », « — injecte sujets de fond », 12 à 25 Ko chacun) ne peuvent être réécrits qu'en entier par l'outil n8n ;
+  les compléments sont donc AJOUTÉS à leurs consignes par de petits nœuds, dont la source est dans `n8n/`. Si un jour on réécrit un
+  gros nœud, y fondre son complément et retirer le petit nœud.
+- **Sujets écartés** (`n8n/radar-convertisseur-complements.js`, nœud « Convertisseur — compléments », avant « Claude — Convertisseur ») :
+  le Convertisseur ne recevait que les sujets publiés ; il a reproposé deux sujets déjà écartés. Il reçoit toute la liste des 45 jours
+  (`skippedTitles`, 300 au plus : le 20/12 les deux versions déjà vues de « où vivre » étaient 145e et 185e).
+- **Contre-épreuve** (`n8n/radar-contre-epreuve-prepare.js`, `…-verdict.js`, nœuds « Contre-épreuve — prépare », « Contre-épreuve
+  nécessaire ? », « Claude — contre-épreuve », « Contre-épreuve — verdict », entre le Convertisseur et « Evergreen — injecte sujets de
+  fond ») : le Convertisseur notait ses propres remplacements, toujours 7, le seuil (14 sujets de suite). Ils sont rejugés par un
+  SECOND appel, même consigne, présentés comme des sujets de la rédaction ; c'est cette note qui décide. Second appel en panne : ils
+  restent sous le seuil, et « injecte » applique sa règle (le moins mauvais est proposé mais ne part jamais seul, alerte Telegram).
+  Un appel Opus de plus par Radar premium, seulement s'il y a des remplacements.
+- **Guide pratique** (`n8n/radar-guide-pratique.js`, nœud « Radar premium — guide pratique », avant « Claude — idées evergreen ») :
+  la règle du 27/10/2026 (un premium est d'abord une enquête) et le test « Claude le fait déjà ? » écartaient tout guide, alors que le
+  guide « travailleur 2.0 » a fait 4 payants. UN des 8 sujets proposés est un guide pratique sur un outil ou un usage récent ; le
+  Convertisseur (complément 3) le juge sur : vraiment nouveau, résultat concret, faisable depuis la France. Un seul, jamais deux. La
+  relance éventuelle (« Evergreen — tri ») repart de « prépare la demande », sans ce complément. Le format `guide` est posé par le
+  scoring quand l'angle l'annonce ; l'Usine prend alors le chemin « Guides : procédures » ci-dessus.
+- Essais hors ligne sur l'exécution réelle du 20/12/2026 (21 cas, dont le vrai nœud « injecte » nourri par la sortie du verdict) :
+  `/home/claude/guide/essai-radar.js` de la session du 21/12 ; non versé au dépôt (il lit des sorties d'exécution privées).
+  Premier passage réel : dimanche 27/12/2026 à 18 h.
+- Reste à corriger à la source, dans « Prepare brief redaction » : le cadrage premium (`Lecteur cible (IMPOSÉ)`, `Promesse à tenir`)
+  n'est plus appliqué, parce que le Radar écrit « Promesse (action) : » et que la lecture attend « Promesse : ».
+
 ## Articles animés au défilement : Motion (11/12/2026)
 
 - Idée de Jonathan : un article qui porte le tag interne `#motion` s'anime au défilement (cartes de chiffres, mots barrés, fonds,
