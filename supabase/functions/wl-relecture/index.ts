@@ -29,7 +29,7 @@ import { contexteKb } from "./kb.ts";
 import { blocsPayants, extraitGuide, marquerCoupure, messageConversion, normaliserCoupure, OUTIL_CONVERSION, poserCoupure, raisonRefus, systemeConversion } from "./premium.ts";
 import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, normaliserCorrections, remplacerImage, remplacerLegende } from "./blocs.ts";
 import { estProbleme, type Lien, noteLiensPourIA, urlsSources, verdictsLiens, verifierLiens } from "./liens.ts";
-import { bilan, changementsHumains, changementsIA, mapperVerdict, messageJuge, nbChangementsJournaliste, type Ordre, OUTIL_VERDICT, type Revision, systemeJuge, textesDe } from "./comparaison.ts";
+import { bilan, changementsHumains, changementsIA, mapperVerdict, messageJuge, messageJugeDuel, nbChangementsJournaliste, type Ordre, OUTIL_VERDICT, type Revision, systemeJuge, textesDe } from "./comparaison.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -1000,6 +1000,40 @@ async function comparer(postId: string, qui: string, auto = false) {
   }
   return { ok: true, id };
 }
+// 22/12/2026 (Jonathan : « faut que je sois vraiment convaincu que c'est beaucoup mieux ») : compter les corrections ne dit pas si
+// elles sont justes. Deux relectures du MÊME texte (deux modèles, deux réglages) passent devant le juge des comparaisons, à l'aveugle
+// (A / B) et avec ses vérifications web. La ligne vit dans wl_comparaisons en « jugement » (le tic la suit comme une autre), sous un
+// post_id « duel:… » pour ne jamais passer pour une comparaison avec la journaliste : dans le verdict, « ia » = la relecture
+// « nouveau », « journaliste » = la relecture « ancien ». À écarter une fois lue (elle fausserait le bilan IA / journaliste).
+async function duel(idAncien: number, idNouveau: number) {
+  const { data } = await db.from("wl_relectures").select("id,post_id,titre,blocs,meta,resultat").in("id", [idAncien, idNouveau]);
+  // deno-lint-ignore no-explicit-any
+  const A: any = (data || []).find((r: any) => Number(r.id) === idAncien), B: any = (data || []).find((r: any) => Number(r.id) === idNouveau);
+  if (!A || !B || !A.resultat || !B.resultat) return { ok: false, why: "relectures introuvables ou sans résultat" };
+  if (JSON.stringify(textesDe(A.blocs || [])) !== JSON.stringify(textesDe(B.blocs || []))) return { ok: false, why: "les deux relectures n’ont pas lu le même texte" };
+  // deno-lint-ignore no-explicit-any
+  const nouv = (v: any) => (typeof v === "string" ? v : String(v?.nouveau || ""));
+  // deno-lint-ignore no-explicit-any
+  const ia = (r: any) => ({ titre: nouv(r.resultat.titre), extrait: nouv(r.resultat.extrait), corrections: r.resultat.corrections || [], insertions: r.resultat.insertions || [] });
+  const m = A.meta || {}, titre = String(m.titre || A.titre || ""), extrait = String(m.extrait || "");
+  const ordre: Ordre = idNouveau % 2 === 0 ? "ia_B" : "ia_A";
+  const a = ia(A), b = ia(B);
+  const messages = [{ role: "user", content: messageJugeDuel({ titre, extrait, blocs: A.blocs || [], a: ordre === "ia_A" ? b : a, b: ordre === "ia_A" ? a : b }) }];
+  const ligne = { post_id: "duel:" + A.post_id, titre: A.titre || "", statut: "jugement", auto: false, lance_par: "essai", journaliste: "duel", ordre, blocs: A.blocs, ia: b,
+    meta: { titre, extrait, duel: { ancien: idAncien, nouveau: idNouveau, modele_ancien: m.modele || MODELE, modele_nouveau: B.meta?.modele || MODELE } },
+    humain: { changements: [], titre: null, extrait: null, versions: 0, versions_journaliste: 0, origine_le: "", fin_le: "" }, suite: { messages } };
+  const { data: row, error } = await db.from("wl_comparaisons").insert(ligne).select("id").limit(1);
+  if (error || !row || !row[0]) throw new Error("enregistrement impossible : " + (error && error.message));
+  const id = Number(row[0].id);
+  try {
+    const batch = await soumettre(id, 0, await paramsCmp(ligne, "jugement", messages), "cmpj");
+    await db.from("wl_comparaisons").update({ batch_id: batch, updated_at: new Date().toISOString() }).eq("id", id);
+  } catch (e) {
+    await db.from("wl_comparaisons").update({ statut: "erreur", erreur: court((e as Error).message, 400), updated_at: new Date().toISOString() }).eq("id", id);
+    throw e;
+  }
+  return { ok: true, id, ordre };
+}
 // Un lot est revenu : tour repris, ou passage de la relecture au jugement, ou verdict.
 // deno-lint-ignore no-explicit-any
 async function avancerComparaison(row: any, msg: any): Promise<string> {
@@ -1123,7 +1157,7 @@ Deno.serve(async (req) => {
   let b: any; try { b = await req.json(); } catch { return out({ ok: false, why: "bad_json" }, 400); }
   try {
     // pg_cron : suivi des lots + relecture automatique ; diagnostics (secret du réglage relecture_cron_secret)
-    if (["tic", "diag_blocs", "diag_outils", "essai", "essai_conversion", "direct_resultat", "essai_comparaison", "diag_revisions", "essai_graphique", "diag_liens", "essai_rejouer"].includes(b.action)) {
+    if (["tic", "diag_blocs", "diag_outils", "essai", "essai_conversion", "direct_resultat", "essai_comparaison", "diag_revisions", "essai_graphique", "diag_liens", "essai_rejouer", "essai_duel"].includes(b.action)) {
       const s = await reglage("relecture_cron_secret");
       if (!s || String(b.secret || "") !== s) return out({ ok: false, why: "unauthorized" }, 401);
       if (b.action === "direct_resultat") return out(await recevoirDirect(b));
@@ -1134,6 +1168,7 @@ Deno.serve(async (req) => {
       // essai de bout en bout sur un article (même publié) : lecture seule, sans notification ; « valider » refuse un article publié
       if (b.action === "essai") return out(await lancer(String(b.post_id || ""), "essai", false, true, String(b.modele || ""), b.recherches));
       if (b.action === "essai_rejouer") return out(await rejouer(Number(b.id), String(b.modele || ""), b.recherches));
+      if (b.action === "essai_duel") return out(await duel(Number(b.ancien), Number(b.nouveau)));
       if (b.action === "essai_conversion") return out(await lancerConversion(String(b.post_id || ""), "essai", true));
       // ⚖️ comparaison : diagnostic gratuit de l'historique d'un article (aucun appel à Claude), puis essai de bout en bout
       if (b.action === "diag_revisions") return out(await diagRevisions(String(b.post_id || "")));

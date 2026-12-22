@@ -163,6 +163,17 @@ export function messageJuge(x: { titre: string; extrait: string; blocs: Bloc[]; 
 }
 
 // ---------- Verdict : des lettres A / B aux vrais noms ----------
+// 22/12/2026 : duel de deux relectures d'IA du même premier jet (deux modèles ou deux réglages), jugé comme une comparaison ordinaire :
+// le juge ne voit que « Relecture A » et « Relecture B ».
+export function messageJugeDuel(x: { titre: string; extrait: string; blocs: Bloc[]; a: RelectureIA; b: RelectureIA }): string {
+  const champ = (avant: string, apres: string | undefined): Changement | null => (apres && apres.trim() && apres.trim() !== avant.trim() ? { avant, apres } : null);
+  const txt = (nom: string, r: RelectureIA) => relectureTxt(nom, champ(x.titre, r.titre), champ(x.extrait, r.extrait), changementsIA(r, x.blocs));
+  return [
+    "===== VERSION D'ORIGINE =====\nTitre : " + x.titre + "\nSous-titre : " + (x.extrait || "(vide)") + "\n\n" + textesDe(x.blocs).join("\n\n"),
+    txt("RELECTURE A", x.a), txt("RELECTURE B", x.b),
+    "Date du jour : " + new Date().toISOString().slice(0, 10) + ". Vérifie ce qui doit l'être, puis appelle « rendre_verdict » une seule fois.",
+  ].join("\n\n");
+}
 export type Notes = { faits: number; sources: number; style: number; lisibilite: number; globale: number };
 export type Verdict = { gagnant: "ia" | "journaliste" | "egalite"; resume: string; notes: { ia: Notes; journaliste: Notes }; points: { type: string; gravite: string; passage: string; explication: string; source: string }[]; limites: string };
 const note = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? Math.round(Math.min(10, Math.max(0, x)) * 10) / 10 : 0; };
