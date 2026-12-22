@@ -8,6 +8,7 @@
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
 import { CONSIGNE_DEPASSES, lireDepasses, type Paru, ranger, remplacer, suivre } from "./actualite.ts";
 import { corriger, recouvrements } from "./garde.ts";
+import { CONSIGNE_RELECTURE, type Correction, lireCorrections, placeLibre, tropTot } from "./placement.ts";
 import { apresToi, balisesPropres, finPropre, moinsDeBalises, sansChevrons } from "./replique.ts";
 import {
   alerte, attendre, config, cors, court, coutMois, db, deposer, dispo, egal, env, extraireJson, ghost, ia, journal, jourZurich, json, JOURS, moderer,
@@ -480,7 +481,8 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
     if (c.labo.type === "retard" && limite && e.statut === "direct") await attendre(Math.max(0, limite - Date.now() + 500)); // en préparation, un retard ne coûte rien : simple panne
     return null;
   }
-  const hist = await contexte(e, s.ordre);
+  // une réplique écrite en direct relit plus loin (22/12 : DeepSeek a redonné les « 600 000 paramètres » dits 20 répliques plus tôt)
+  const hist = await contexte(e, s.ordre, s.origine && s.origine !== "deroule" ? 30 : 20);
   const bloc = (e.deroule?.blocs || [])[s.bloc];
   const transcription = hist.length ? hist.map((h: Em) => `${nomVoix(c, h.voix)} : ${sansBalises(h.texte)}`).join("\n") : "(début de l'émission)";
   const { data: suiv } = await db.from("pc_segments").select("voix,meta,origine,texte").eq("emission_id", e.id).gt("ordre", s.ordre).neq("origine", "fond").not("statut", "in", "(coupe,erreur)").order("ordre").limit(1);
@@ -494,9 +496,9 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
   if (s.meta?.ouverture) jeu += `\nTU OUVRES L'ÉMISSION. Le générique chanté (« Bienvenue sur Le Plateau… Posthumain ! ») vient de retentir et ta voix arrive sur ses dernières notes : tu prends l'antenne comme un animateur radio, tout de suite, avec une vraie énergie. Commence par [excited], première phrase courte, chaleureuse et enthousiaste, sans « alors », « bon », « eh bien » ni temps mort. Ne répète pas « bienvenue sur Le Plateau » mot pour mot : le générique vient de le chanter.`;
   if (s.meta?.cloture) jeu += `\nTU FERMES L'ÉMISSION. Le générique de fin (« C'était Le Plateau… Posthumain ! ») part juste après ta dernière syllabe : termine sur un au revoir net et chaleureux, sans dire « c'était Le Plateau » (le générique le chante) et sans laisser ta phrase en suspens.`;
   // elle vient de réagir en fond pendant la réplique précédente : sa réplique part de là (comme quand on rit puis qu'on explique pourquoi)
-  const LIB_FOND: Record<string, string> = { rire: "tu viens de rire en fond : ta réplique garde ce ton amusé, dis pourquoi ça t'a fait rire", desaccord: "tu viens de marmonner ton désaccord en fond : ta réplique contredit franchement", impatience: "tu trépignais pour prendre la parole : tu attaques directement ton point", approbation: "tu approuvais en fond : tu renchéris en ajoutant quelque chose", surprise: "tu viens de t'étonner en fond : ta réplique part de cette surprise", hesitation: "tu hésitais en fond : tu nuances, pas convaincu·e", agacement: "tu soupirais d'agacement : ta réplique est piquante (sans méchanceté)", colere: "tu t'es emporté·e en fond : ta réplique est vive, puis tu te calmes avec une pointe d'humour" };
+  const LIB_FOND: Record<string, string> = { rire: "tu viens de rire en fond : ta réplique peut garder un ton amusé, sans expliquer ton rire ni dire que ça t'a fait rire", desaccord: "tu viens de marmonner ton désaccord en fond : ta réplique contredit franchement", impatience: "tu trépignais pour prendre la parole : tu attaques directement ton point", approbation: "tu approuvais en fond : tu renchéris en ajoutant quelque chose", surprise: "tu viens de t'étonner en fond : tu peux le laisser entendre en deux ou trois mots, seulement si ça a du sens après ce qui vient d'être dit", hesitation: "tu hésitais en fond : tu nuances, pas convaincu·e", agacement: "tu soupirais d'agacement : ta réplique est piquante (sans méchanceté)", colere: "tu t'es emporté·e en fond : ta réplique est vive, puis tu te calmes avec une pointe d'humour" };
   const reag = prec ? (fondsDe(prec).find((f) => f.voix === s.voix) || null) : null;
-  if (reag) jeu += `\n${LIB_FOND[reag.type] || ""}.`;
+  if (reag) jeu += `\nTon : ${LIB_FOND[reag.type] || ""}. La consigne de la régie et la réponse à ce qu'on vient de te dire passent avant ce ton.`;
   if (suivant?.meta?.interrompt) jeu += `\n${nomVoix(c, suivant.voix)} va te couper la parole : arrête ta réplique net au milieu d'une phrase, sur un tiret cadratin (—), comme quand on est interrompu.`;
   // 17/12/2026 (émission n° 12 : « GPT, à toi ! » et c'est Gemini qui répond ; après Fable, Opus pose une question à une IA et une autre
   // enchaîne sur autre chose) : chaque IA sait qui parle juste après elle. Après une intervention insérée (question, Fable, chat), la
@@ -508,7 +510,7 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
   if (s.origine && s.origine !== "deroule" && prec?.origine === "deroule" && suivant?.origine === "deroule" && String(suivant?.texte || "").trim())
     jeu += `\nNe commente pas la dernière réplique de ${nomVoix(c, prec.voix)} : la réplique déjà prête qui suit y répond (sinon on l'entendrait deux fois). Fais seulement ce que la régie te demande, puis rends la parole.`;
   const notes = contexteReplique(e, s, `${s.consigne || ""} ${prec ? sansBalises(prec.texte || "") : ""}`);
-  const user = `${notes ? "TES NOTES pour ce moment (ne les annonce pas, sers-t'en) :\n" + notes + "\n\n" : ""}${p.role === "maitre" && e.statut === "direct" && Number(e.auditeurs) >= AUDIENCE_DITE ? `EN CE MOMENT : ${e.auditeurs} personne${e.auditeurs > 1 ? "s" : ""} connectée${e.auditeurs > 1 ? "s" : ""} au direct${e.dossier?.record ? ` (record des émissions précédentes : ${e.dossier.record})` : ""}. N'en parle que si c'est remarquable (un record, une forte hausse) ou pour saluer ; jamais à chaque réplique.\n\n` : ""}Transcription récente de l'émission :\n${transcription}\n\n— À toi, ${p.nom}.${bloc ? ` Bloc en cours : « ${bloc.titre} »${bloc.conclusion ? " (CONCLUSION de l'émission)" : ""}.` : ""}\nConsigne de la régie pour ta réplique : ${s.consigne || "réagis naturellement à ce qui vient d'être dit"}${jeu}`;
+  const user = `${notes ? "TES NOTES pour ce moment (ne les annonce pas, sers-t'en) :\n" + notes + "\n\n" : ""}${p.role === "maitre" && e.statut === "direct" && Number(e.auditeurs) >= AUDIENCE_DITE ? `EN CE MOMENT : ${e.auditeurs} personne${e.auditeurs > 1 ? "s" : ""} connectée${e.auditeurs > 1 ? "s" : ""} au direct${e.dossier?.record ? ` (record des émissions précédentes : ${e.dossier.record})` : ""}. N'en parle que si c'est remarquable (un record, une forte hausse) ou pour saluer ; jamais à chaque réplique.\n\n` : ""}Transcription récente de l'émission :\n${transcription}\n\n— À toi, ${p.nom}.${bloc ? ` Bloc en cours : « ${bloc.titre} »${bloc.conclusion ? " (CONCLUSION de l'émission)" : ""}.` : ""}\nConsigne de la régie pour ta réplique : ${s.consigne || "réagis naturellement à ce qui vient d'être dit"}${jeu}\nSi l'on vient de te poser une question, réponds-y d'abord. Un fait ou un chiffre déjà donné dans la transcription ne se redit pas comme s'il était nouveau, et ne contredis pas un fait déjà établi par le dossier.`;
   const max = p.role === "manitou" ? Math.max(60, Math.round(c.manitou.mots_max * 2.2)) : 260;
   const r = await ia({ fournisseur: p.fournisseur, modele: p.modele, systeme: systemePerso(p, e, c), messages: [{ role: "user", content: user }], max, emissionId: e.id, cacheSysteme: true, effort: p.role === "manitou" ? "low" : undefined, timeoutMs: 45000, limite });
   if (r.erreur && !r.refus) { await journal(e.id, "erreur", `${p.nom} n'a pas pu écrire sa réplique : ${r.erreur}`); return null; }
@@ -516,6 +518,19 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
   try { texte = moinsDeBalises(texte, hist.slice(-4).map((h: Em) => String(h.texte || ""))) || texte; } catch (_) { /* jamais bloquant */ }
   if (p.role === "manitou") texte = finPropre(texte.split(/\s+/).slice(0, c.manitou.mots_max).join(" ")); // 4. jamais coupé en pleine phrase
   return { texte, refus: r.refus || !texte };
+}
+// Relecture du texte complet, une fois toutes les répliques écrites et avant « Émission prête » (23/12/2026, Jonathan : « des réponses à côté de
+// la plaque ») : chaque réplique est écrite séparément, personne ne relisait l'ensemble. Un appel ; jamais bloquant ; seules les répliques
+// corrigées sont redites par la voix.
+async function relire_script(e: Em, c: Config): Promise<Correction[]> {
+  const maitre = presentsDe(e, c).find((p) => p.role === "maitre");
+  if (!maitre) return [];
+  const l = (await segments(e)).filter((s) => s.origine === "deroule" && String(s.texte || "").trim() && s.statut !== "coupe" && s.statut !== "erreur");
+  const script = l.map((s, i) => `[${s.ordre}] ${nomVoix(c, s.voix)}${s.meta?.interrompt ? " (coupe la parole)" : ""}${l[i + 1]?.meta?.interrompt ? " (sera coupé)" : ""} : ${s.texte}`).join("\n");
+  const r = await ia({ fournisseur: maitre.fournisseur, modele: maitre.modele, systeme: CONSIGNE_RELECTURE, effort: "low", json: true, max: 6000, emissionId: e.id, timeoutMs: 75_000,
+    messages: [{ role: "user", content: `L'émission passe à l'antenne le ${dateFr(new Date(e.debut || Date.now()))} (heure de Paris).\n\nDOSSIER\n${sommaireDossier(e.dossier)}\n\nTEXTE DE L'ÉMISSION\n${script}` }] });
+  if (r.erreur) throw new Error(r.erreur);
+  return lireCorrections(extraireJson(r.texte), l).map((x) => ({ ...x, texte: nettoyerReplique(x.texte, c.personnages.find((p) => p.id === l.find((s) => Number(s.ordre) === x.ordre)?.voix) as Perso, 900, c.balises) })).filter((x) => sansBalises(x.texte).trim());
 }
 async function dire(e: Em, s: Seg, texte: string, c: Config, direct: boolean, limite?: number) {
   const p = c.personnages.find((x) => x.id === s.voix);
@@ -627,6 +642,16 @@ async function produireUne(e: Em, s: Seg, c: Config, direct: boolean, o: Prod = 
     // la voix se fabrique pendant que la réplique suivante s'écrit (deux à la fois au plus : limite d'ElevenLabs)
     if (o.lancer) o.lancer(s.id, voix); else await voix();
   }
+}
+// La voix de la prochaine réplique du déroulé après la place où tombera l'intervention : celui qui répond ne doit pas être celui qui parle
+// juste après (22/12 : DeepSeek répond à Jonathan, puis reprend aussitôt avec sa réplique suivante)
+async function voixApres(e: Em): Promise<string[]> {
+  try {
+    const l = (await segments(e)).filter((s) => !estFond(s) && s.statut !== "coupe" && s.statut !== "erreur"), now = Date.now();
+    let i = -1; l.forEach((s, k) => { const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0; if (dp && dp <= now + FIGE_MS + 20_000) i = k; });
+    const x = l.slice(placeLibre(l, Math.max(0, i)) + 1).find((s) => s.origine === "deroule");
+    return x ? [String(x.voix)] : [];
+  } catch (_) { return []; } // jamais bloquant : tirage au sort simple
 }
 function autreVoix(e: Em, c: Config, exclure: string[], maitreDabord = false): string {
   const pr = presentsDe(e, c).filter((p) => p.role !== "manitou" && !exclure.includes(p.id));
@@ -759,12 +784,8 @@ async function inserer(e: Em, items: { voix: string; origine: string; consigne?:
     // superposées dans le programme, rattrapées par la garde, 45 répliques décalées). Les téléphones programment 40 s à l'avance : même fenêtre.
     const fige = (s: Seg) => { const dp = s.debut_prevu ? Date.parse(s.debut_prevu) : 0; return !!dp && (s.statut === "joue" || dp <= now + 1500 || (s.statut === "pret" && dp <= now + FIGE_MS + 20_000)); };
     for (let k = segs.length - 1; k > i; k--) if (fige(segs[k])) { i = k; break; }
-    // jamais entre une question du déroulé (ou une phrase coupée « — ») et sa réponse (« DeepSeek, ça veut dire quoi ? » … la question
-    // de l'auditeur … la réponse) :
-    // on passe après la réponse, si elle n'est pas déjà figée elle aussi (sinon la règle du dessus l'a déjà dépassée)
-    const pose = (x: Seg | undefined) => !!x && x.origine === "deroule" && /(?:\?|[—–-])\s*["»”]?\s*$/.test(sansBalises(String(x.texte || "")) || "");
-    const suite = segs[i + 1];
-    if (pose(segs[i]) && suite && suite.origine === "deroule" && suite.bloc === segs[i].bloc && !estGenerique(suite, "fin")) i++;
+    // jamais entre une question (ou une phrase coupée) et sa suite, même quand plusieurs s'enchaînent (placement.ts)
+    i = placeLibre(segs, i);
   }
   while (i > 0 && estGenerique(segs[i], "fin")) i--; // jamais après le générique de fin : il reste le dernier son de l'émission
   // jamais avant la réplique d'ouverture (07/12/2026 : une question insérée pendant le générique passait avant l'animateur, qui disait
@@ -1048,7 +1069,7 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
     await prevenirChefs("🎙️ Intervention non diffusée", "Votre voix est arrivée alors que la conclusion avait commencé : elle n'est pas passée à l'antenne.");
   } else if (jo) {
     const jg = await jingleHumain(e, c);
-    const rep = autreVoix(e, c, [maitre.id]);
+    const rep = autreVoix(e, c, [maitre.id, ...await voixApres(e)]);
     // le sujet à l'antenne au moment où sa voix arrive : le plateau lui répond puis y revient (jamais « mais de quoi parle-t-il ? »)
     const tousJ = (await segments(e)).filter((s) => !estFond(s) && s.statut !== "coupe" && s.statut !== "erreur" && s.debut_prevu);
     const curJ = tousJ.filter((s) => Date.parse(s.debut_prevu) <= Date.now()).pop();
@@ -1100,9 +1121,10 @@ async function intervenir(e: Em, c: Config): Promise<boolean> {
   // l'antenne et le coût) ; les questions en attente partent à l'émission suivante à la fin du direct
   if (e.debut_reel && Date.now() > Date.parse(e.debut_reel) + Number(e.duree_min || 20) * 90_000) return false;
   // 3. questions du public (premium d'abord : priorité)
-  const q = qs.find((x: Em) => (x.source === "site" || x.source === "telegram" || x.source === "regie") && x.statut === "acceptee");
+  const segsQ = await segments(e), slugDe = (x: Em) => { const id = suivre(String(x.article_id || ""), e.dossier?.alias || {}); return id ? (e.dossier?.articles || []).find((a: Em) => String(a.id) === id)?.slug : null; };
+  const q = qs.find((x: Em) => (x.source === "site" || x.source === "telegram" || x.source === "regie") && x.statut === "acceptee" && !tropTot(segsQ, e.deroule?.blocs || [], slugDe(x), Date.now()));
   if (q) {
-    const rep = autreVoix(e, c, [maitre.id]);
+    const rep = autreVoix(e, c, [maitre.id, ...await voixApres(e)]);
     // sans prénom (case « citer mon prénom » décochée) : jamais nommé, ni deviné
     const qui = q.auteur_nom || (q.source === "telegram" ? "un auditeur sur Telegram" : q.premium ? "un abonné (qui préfère rester anonyme : ne donne aucun prénom)" : "un auditeur");
     // question VOCALE avec accord pour diffuser la voix : comme un appel à la radio. L'animateur prend l'appel, on entend l'auditeur
@@ -1623,6 +1645,20 @@ async function passage(id: number): Promise<boolean> {
     const segs = await segments(e);
     const actifs = segs.filter((s) => s.statut !== "coupe" && s.statut !== "erreur" && !estFond(s));
     const toutPret = actifs.length > 0 && actifs.every((s) => s.statut === "pret" || s.statut === "joue");
+    // relecture d'ensemble : une seule fois (notée AVANT l'appel : un passage tué ne la refait pas), s'il reste 8 minutes avant l'antenne
+    if (e.statut === "preparation" && e.etape === "ecriture" && toutPret && !e.deroule?.relu && (e.mode === "pilote" || !e.debut || Date.parse(e.debut) - Date.now() > 8 * 60_000)) {
+      if (Date.now() > debutPassage + 50_000) return true; // sur un passage neuf (15 s plus tard), avec tout son temps
+      await db.from("pc_emissions").update({ deroule: { ...(e.deroule || {}), relu: true } }).eq("id", id);
+      const corr = (await garde(id, "Relecture du texte", () => relire_script(e, c)) || []) as Correction[];
+      for (const x of corr) {
+        const s = segs.find((y) => y.origine === "deroule" && Number(y.ordre) === x.ordre);
+        if (!s) continue;
+        await db.from("pc_segments").delete().eq("emission_id", id).eq("origine", "fond").eq("meta->>parent", String(s.id)); // ses réactions de fond seront reposées
+        await db.from("pc_segments").update({ texte: x.texte, statut: "a_dire", audio_url: null, duree_ms: null }).eq("id", s.id).eq("statut", "pret");
+      }
+      await journal(id, "info", corr.length ? `Relecture du texte : ${corr.length} réplique(s) corrigée(s).` : "Relecture du texte : rien à corriger.", corr.length ? corr.map((x) => ({ ordre: x.ordre, pourquoi: x.pourquoi, avant: segs.find((y) => Number(y.ordre) === x.ordre)?.texte, apres: x.texte })) : undefined);
+      if (corr.length) return true; // les voix corrigées se font au passage suivant
+    }
     if (e.statut === "preparation" && e.etape === "ecriture" && toutPret) { await db.from("pc_emissions").update({ statut: "prete" }).eq("id", id); e.statut = "prete"; await journal(id, "info", "Émission prête."); }
     // ---- démarrage
     if ((e.statut === "preparation" || e.statut === "prete") && e.etape === "ecriture") {
@@ -1974,21 +2010,28 @@ Deno.serve(async (req) => {
   // { prises: [{ nom, voix, texte, direct?, reglages?, modele? }], urls: [{ nom, url }], question } ; l'IA ne reçoit ni le nom ni le texte
   if (action === "essai_voix") {
     const cle = env("GEMINI_API_KEY") || env("GOOGLE_API_KEY") || env("GOOGLE_AI_API_KEY");
+    const morceaux: Uint8Array[] = [];
     const faire = async (x: Em) => {
       try {
         let url = x.url ? String(x.url) : "", oct: Uint8Array;
         if (url) oct = new Uint8Array(await (await fetch(url, { signal: AbortSignal.timeout(20000) })).arrayBuffer());
-        else { const a = await parler(String(x.texte), String(x.voix), !!x.direct, null, 0, undefined, { reglages: x.reglages, modele: x.modele }); oct = a.octets; url = await deposer(nomFichier("essai-voix"), oct, "audio/mpeg"); }
+        else { const a = await parler(String(x.texte), String(x.voix), !!x.direct, null, 0, undefined, { reglages: x.reglages, modele: x.modele }); oct = a.octets; x.lue = a.voix; morceaux[x.rang] = oct; if (b.assembler) return { nom: x.nom, voix: a.voix, modele: a.modele, s: Math.round(a.duree_ms / 100) / 10 }; url = await deposer(nomFichier("essai-voix"), oct, "audio/mpeg"); }
         if (!b.question) return { nom: x.nom, url };
         let bin = ""; for (let i = 0; i < oct.length; i += 8192) bin += String.fromCharCode(...oct.subarray(i, i + 8192));
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${b.juge || "gemini-3.8-flash"}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cle }, signal: AbortSignal.timeout(60000),
           body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "audio/mpeg", data: btoa(bin) } }, { text: String(b.question) }] }], generationConfig: { temperature: 0 } }) });
-        const j = await r.json(); return { nom: x.nom, url, avis: (j?.candidates?.[0]?.content?.parts || []).map((p: Em) => p.text || "").join("").trim().slice(0, 700) || court(JSON.stringify(j?.error || j), 300) };
+        const j = await r.json(); return { nom: x.nom, url, voix: x.lue, avis: (j?.candidates?.[0]?.content?.parts || []).map((p: Em) => p.text || "").join("").trim().slice(0, 700) || court(JSON.stringify(j?.error || j), 300) };
       } catch (err) { return { nom: x.nom, erreur: court((err as Error)?.message || err, 200) }; }
     };
-    const l = [...(b.prises || []), ...(b.urls || [])].slice(0, 24), out: Em[] = [];
+    const l = [...(b.prises || []), ...(b.urls || [])].slice(0, 24).map((x: Em, rang: number) => ({ ...x, rang })), out: Em[] = [];
     for (let i = 0; i < l.length; i += 4) out.push(...await Promise.all(l.slice(i, i + 4).map(faire)));
-    return json({ ok: true, essais: out }, 200, h);
+    let ensemble = null; // les prises bout à bout, dans l'ordre, en un seul son à écouter
+    if (b.assembler) { const m = morceaux.filter(Boolean), t = new Uint8Array(m.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of m) { t.set(x, o); o += x.length; } ensemble = await deposer(nomFichier("essai-voix"), t, "audio/mpeg"); }
+    return json({ ok: true, essais: out, ensemble }, 200, h);
+  }
+  if (action === "essai_relecture") { // ce que la relecture corrigerait dans une émission déjà faite (rien n'est écrit)
+    const c = await config(), e = await relire(Number(b.id)); if (!e) return json({ ok: false }, 404, h);
+    return json({ ok: true, corrections: await relire_script(e, c) }, 200, h);
   }
   if (action === "essai_dossier") { // les articles que l'émission prendrait ce jour-là (rien n'est écrit dans l'émission), ou le jugement sur une liste d'articles
     const c = await config();

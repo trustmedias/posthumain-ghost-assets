@@ -456,6 +456,14 @@ export async function creditsVoix(): Promise<{ ok: boolean; reste: number; limit
 // parole : [début, fin] de la voix dans le fichier (ms), d'après l'alignement d'ElevenLabs — le fichier a du silence avant et après
 export type Audio = { octets: Uint8Array; duree_ms: number; type: string; modele: string; voix: string; parole?: [number, number] };
 // limite : heure (ms) à laquelle la voix doit être prête (direct) ; au-delà, abandon (le réalisateur met un filet à la place)
+// Ce que la voix LIT, quand ça diffère de ce qui est ÉCRIT (23/12/2026, Jonathan : « il dit chat comme l'animal », « des IA » sans la liaison).
+// Sous-titres, replay et mémoire gardent le vrai texte. Mesuré sur la voix d'Opus : « chat » était dit au hasard, « tchat » juste 3 fois sur 3.
+const ANIMAL = /(?<![\p{L}])(chatte|chatons?|chiens?|félins?|animal|animaux|vétérinaires?|croquettes?|miaul\p{L}*|ronron\p{L}*|souris|schr[öo]dinger)(?![\p{L}])/iu;
+export function pourLaVoix(t: string): string {
+  let s = String(t || "").replace(/[’ʼ]/g, "'").replace(/[\u00a0\u202f\u2009]/g, " ");
+  if (!ANIMAL.test(s)) s = s.replace(/(?<![\p{L}-])chat(?![\p{L}-])/gu, "tchat").replace(/(?<![\p{L}-])Chat(?![\p{L}-]|\s*GPT)/gu, "Tchat");
+  return s.replace(/(?<![\p{L}])(des|les|ces|mes|tes|ses|nos|vos|leurs|aux|deux|trois|plusieurs) (IA|I\.A\.)(?![\p{L}])/giu, "$1 z'IA");
+}
 // essai : texte lu tel quel, réglages de voix et modèle imposés (banc d'essai des voix seulement)
 export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0, limite?: number, essai_?: { reglages?: Record<string, unknown>; modele?: string }): Promise<Audio> {
   if (!voixDispo()) throw new Error("clé ElevenLabs absente");
