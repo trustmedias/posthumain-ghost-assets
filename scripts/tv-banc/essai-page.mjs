@@ -322,6 +322,19 @@ try {
   check('page d’accueil /tv/home : affichée, voile retiré, aucune erreur', await t.page.evaluate(() => document.documentElement.classList.contains('phtv-pret')) && t.erreurs.length === 0, t.erreurs);
   await t.ctx.close();
 
+  // Bandeau des chiffres (22/12/2026, Jonathan : une case seule et un grand vide sur téléphone) : jamais de case vide
+  for (const [w, cols] of [[320, 2], [390, 2], [510, 2], [700, 2], [768, 4], [1280, 4]]) {
+    t = await ouvrir(browser, { html: page_('<div id="ph-tv-landing"></div>'), attendre: '#phc .phl-stats', viewport: { width: w, height: 800 } });
+    const g = await t.page.locator('#phc .phl-stats').evaluate((e) => {
+      const r = e.getBoundingClientRect(), c = [...e.children].map((x) => x.getBoundingClientRect());
+      const premier = c.filter((x) => Math.abs(x.top - c[0].top) < 2).length;
+      return { cases: c.length, premier, plein: c.reduce((s, x) => s + x.width * x.height, 0) / (r.width * r.height), deborde: [...e.querySelectorAll('b,span')].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline') };
+    });
+    check(`page d’accueil ${w} px : chiffres sur ${cols} colonnes, aucune case vide`, g.premier === cols && g.plein > 0.96 && !g.deborde, g);
+    if (process.env.CAPTURE && (w === 390 || w === 1280)) await t.page.locator('#phc .phl-stats').screenshot({ path: `${process.env.CAPTURE}/stats-${w}.png` });
+    await t.ctx.close();
+  }
+
   console.log('Téléphone');
   t = await ouvrir(browser, { viewport: { width: 390, height: 844 } });
   check('téléphone : image sans texte en haut de page', (await hero(t.page)) === FOND + 'docu-abc.jpg', await hero(t.page));
