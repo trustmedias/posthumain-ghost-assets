@@ -456,11 +456,12 @@ export async function creditsVoix(): Promise<{ ok: boolean; reste: number; limit
 // parole : [début, fin] de la voix dans le fichier (ms), d'après l'alignement d'ElevenLabs — le fichier a du silence avant et après
 export type Audio = { octets: Uint8Array; duree_ms: number; type: string; modele: string; voix: string; parole?: [number, number] };
 // limite : heure (ms) à laquelle la voix doit être prête (direct) ; au-delà, abandon (le réalisateur met un filet à la place)
-export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0, limite?: number): Promise<Audio> {
+// essai : texte lu tel quel, réglages de voix et modèle imposés (banc d'essai des voix seulement)
+export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0, limite?: number, essai_?: { reglages?: Record<string, unknown>; modele?: string }): Promise<Audio> {
   if (!voixDispo()) throw new Error("clé ElevenLabs absente");
   if (!sansBalises(texte).trim()) throw new Error("texte vide (rien à dire après les balises)");
   const c = await config();
-  const modeles = [...new Set([direct ? c.voix_modele_direct : c.voix_modele, c.voix_modele, "eleven_v4", "eleven_v3", "eleven_multilingual_v2"].filter(Boolean))];
+  const modeles = essai_?.modele ? [essai_.modele] : [...new Set([direct ? c.voix_modele_direct : c.voix_modele, c.voix_modele, "eleven_v4", "eleven_v3", "eleven_multilingual_v2"].filter(Boolean))];
   let derniere = "";
   let voixEssai = voix;
   for (let essai = 0; essai < 2; essai++) {
@@ -470,7 +471,7 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
       if (resteAvant(limite) < 2500) throw new Error("ElevenLabs : délai dépassé" + (derniere ? " (" + derniere + ")" : ""));
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voixEssai)}/with-timestamps?output_format=mp3_44100_64`, {
         method: "POST", headers: { "xi-api-key": env("ELEVENLABS_API_KEY"), "Content-Type": "application/json" },
-        body: JSON.stringify({ text: texte, model_id: m, language_code: "fr" }), signal: AbortSignal.timeout(Math.max(2000, Math.min(90000, resteAvant(limite) - 500))),
+        body: JSON.stringify({ text: texte, model_id: m, language_code: "fr", ...(essai_?.reglages ? { voice_settings: essai_.reglages } : {}) }), signal: AbortSignal.timeout(Math.max(2000, Math.min(90000, resteAvant(limite) - 500))),
       }).catch((err) => new Response(JSON.stringify({ detail: { message: "réseau : " + court((err as Error)?.message || err, 80) } }), { status: 599 }));
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.audio_base64) {

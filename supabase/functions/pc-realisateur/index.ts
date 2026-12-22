@@ -1970,6 +1970,26 @@ Deno.serve(async (req) => {
   if (action === "memoire") { const c = await config(); const { data } = await db.from("pc_emissions").select("id,test").order("id", { ascending: false }).limit(1); const e = { id: Number(data?.[0]?.id || 0) + 1, test: b.test !== false, date_emission: b.date ? String(b.date).slice(0, 10) : undefined }; return json({ ok: true, memoire: await memoirePlateau(e, c), record: await recordAudience(e) }, 200, h); }
   // essais sans antenne (secret du cron) : le tri d'une liste de questions, ou la réponse qu'une IA ferait à une question dans une émission passée
   if (action === "essai_tri") { const c = await config(); return json({ ok: true, tri: await Promise.all((Array.isArray(b.textes) ? b.textes : []).slice(0, 12).map(async (t: unknown) => ({ texte: String(t), ...(await moderer(String(t).slice(0, 1200), c, null, "question", String(b.contexte || ""))) }))) }, 200, h); }
+  // banc d'essai des voix (secret du cron) : fabrique des prises ou prend des sons existants, et fait écouter chacun à une IA qui entend
+  // { prises: [{ nom, voix, texte, direct?, reglages?, modele? }], urls: [{ nom, url }], question } ; l'IA ne reçoit ni le nom ni le texte
+  if (action === "essai_voix") {
+    const cle = env("GEMINI_API_KEY") || env("GOOGLE_API_KEY") || env("GOOGLE_AI_API_KEY");
+    const faire = async (x: Em) => {
+      try {
+        let url = x.url ? String(x.url) : "", oct: Uint8Array;
+        if (url) oct = new Uint8Array(await (await fetch(url, { signal: AbortSignal.timeout(20000) })).arrayBuffer());
+        else { const a = await parler(String(x.texte), String(x.voix), !!x.direct, null, 0, undefined, { reglages: x.reglages, modele: x.modele }); oct = a.octets; url = await deposer(nomFichier("essai-voix"), oct, "audio/mpeg"); }
+        if (!b.question) return { nom: x.nom, url };
+        let bin = ""; for (let i = 0; i < oct.length; i += 8192) bin += String.fromCharCode(...oct.subarray(i, i + 8192));
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${b.juge || "gemini-3.8-flash"}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cle }, signal: AbortSignal.timeout(60000),
+          body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "audio/mpeg", data: btoa(bin) } }, { text: String(b.question) }] }], generationConfig: { temperature: 0 } }) });
+        const j = await r.json(); return { nom: x.nom, url, avis: (j?.candidates?.[0]?.content?.parts || []).map((p: Em) => p.text || "").join("").trim().slice(0, 700) || court(JSON.stringify(j?.error || j), 300) };
+      } catch (err) { return { nom: x.nom, erreur: court((err as Error)?.message || err, 200) }; }
+    };
+    const l = [...(b.prises || []), ...(b.urls || [])].slice(0, 24), out: Em[] = [];
+    for (let i = 0; i < l.length; i += 4) out.push(...await Promise.all(l.slice(i, i + 4).map(faire)));
+    return json({ ok: true, essais: out }, 200, h);
+  }
   if (action === "essai_dossier") { // les articles que l'émission prendrait ce jour-là (rien n'est écrit dans l'émission), ou le jugement sur une liste d'articles
     const c = await config();
     if (Array.isArray(b.ids)) {
