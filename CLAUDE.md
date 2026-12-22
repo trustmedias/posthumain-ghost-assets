@@ -303,6 +303,14 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   pour les interviews sans rayon), la journaliste corrige dans le studio photo (pastilles). Ordre : rayon principal de l'article, puis secondaire,
   puis les autres À DÉFAUT (choix de Jonathan : jamais d'article sans encart pour cause de rayon). La liste publique envoie `rayons` (table tag →
   rayon) ; ajouter un tag au vocabulaire de l'Usine = l'ajouter dans `RAYONS`.
+- **Mails faits à la main : iPhone et Outlook classique** (23/12/2026, mail de rappel de Noël, bugs vus par Jonathan) :
+  1. sur téléphone, Ghost force à 16 px tout `p`, `td`, `span`, `a`, `ul`, `ol` (`!important`) ; l'app Mail de l'iPhone l'applique, Gmail
+     l'ignore : le « 1 € » géant devenait minuscule. Tout texte qui a sa propre taille se met dans un `<div>`, le gras en `<strong>`,
+     jamais dans un `<span>` ;
+  2. Outlook classique ignore les marges d'un `<table>` et les `padding` d'un `<a>` : espaces = lignes de tableau de hauteur fixe
+     (`height`, `line-height`, `mso-line-height-rule:exactly`), boutons = `mso-padding-alt` sur la cellule ET `mso-padding-alt:0` sur le lien ;
+  3. un bloc coloré = UNE cellule de fond avec un tableau transparent dedans (une couleur par ligne laisse des filets sur téléphone).
+  Modèle à reprendre : `mails/noel-2026/rappel-v2.py`. Toujours vérifier dans l'app Mail de l'iPhone et dans Outlook classique.
 - **Gabarits des mails : jamais de nom de police entre guillemets** (30/11/2026) : Ghost transforme `font-family:'Fira Mono'` en CSS invalide
   dans le mail, et Gmail / Outlook (nouveau) jettent alors TOUT le style de l'élément (bouton bleu souligné, marges perdues). Écrire
   `font-family:Menlo,Consolas,monospace` ; le site remet Fira Mono (`policeSite` dans articles.js).
