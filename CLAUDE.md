@@ -182,6 +182,9 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   article (secret du tic, sans notification, lancé même si une relecture existe) : action `essai { post_id, modele, recherches }`.
   Sur un article déjà corrigé ou publié, rejouer plutôt la relecture d'origine sur le texte qu'elle avait lu : `essai_rejouer { id,
   modele, recherches }` (22/12/2026 ; écarter la ligne d'essai une fois lue).
+  Pour savoir si les corrections en plus sont JUSTES et pas seulement nombreuses : `essai_duel { ancien, nouveau }` envoie deux
+  relectures du même texte au juge des comparaisons, à l'aveugle (ligne `wl_comparaisons` sous un post_id « duel:… », verdict
+  « ia » = nouveau, « journaliste » = ancien ; à écarter une fois lue). Pour un duel honnête, rejouer les DEUX le même jour.
   Graphiques, conversion en actu premium, juge des comparaisons et légendes restent sur Opus 5.5. L'Usine (écriture) aussi : Opus 5.6
   écrit plus court, et la consigne officielle pour l'allonger coûte 15 à 25 % de plus.
 - Graphiques refaits : skill `generate-charts` de l'Usine (Skills API, version latest), en appel direct en tâche de fond (pas de lot),
