@@ -6,6 +6,7 @@
 //    lance le direct, insère les questions du public, les interventions de Jonathan et du Grand Manitou, puis assemble le replay.
 // Le travail se fait en tâche de fond (la réponse part tout de suite) ; un verrou par émission empêche deux passages en même temps.
 // L'émission est une suite de petits fichiers audio (pc_segments) ; chaque page /podcast les joue à l'heure prévue par le serveur.
+import { CONSIGNE_DEPASSES, lireDepasses, type Paru, ranger, remplacer, suivre } from "./actualite.ts";
 import { corriger, recouvrements } from "./garde.ts";
 import { apresToi, balisesPropres, finPropre, moinsDeBalises, sansChevrons } from "./replique.ts";
 import {
@@ -45,17 +46,44 @@ function articleDuPost(p: any) {
   let txt = texteBrut(html);
   const iS = txt.search(/\n\s*Sources?\s*\n/i); if (iS > 400) txt = txt.slice(0, iS); // la liste des sources ne sert pas au débat
   return {
-    id: p.id, titre: String(p.title || ""), slug: String(p.slug || ""), url: String(p.url || "").replace("https://the-last-journal.ghost.io", SITE), image: p.feature_image ? String(p.feature_image).replace("https://the-last-journal.ghost.io", SITE) : null,
+    id: p.id, publie: String(p.published_at || ""), titre: String(p.title || ""), slug: String(p.slug || ""), url: String(p.url || "").replace("https://the-last-journal.ghost.io", SITE), image: p.feature_image ? String(p.feature_image).replace("https://the-last-journal.ghost.io", SITE) : null,
     premium, actu_premium: (p.tags || []).some((t: { slug: string }) => t.slug === "actu-premium"), chapo: court(p.custom_excerpt || "", 300),
     tags: (p.tags || []).filter((t: { visibility?: string }) => t.visibility !== "internal").map((t: { name: string }) => t.name).slice(0, 5),
     texte: txt.slice(0, premium ? 2600 : 4200),
   };
 }
+// Quels articles sont dépassés par un plus récent ? (actualite.ts). Deux IA au plus, l'une après l'autre ; si aucune ne répond, rien n'est
+// remplacé et le rédacteur en chef est prévenu : jamais d'émission bloquée, jamais de remplacement au hasard.
+const CHAMPS_POST = "fields=id,title,slug,url,custom_excerpt,html,visibility,published_at,updated_at,email_only,feature_image&formats=html&include=tags";
+// deno-lint-ignore no-explicit-any
+const paruDuPost = (p: any): Paru => ({ id: String(p.id), titre: String(p.title || ""), extrait: `${court(p.custom_excerpt || "", 400)} ${texteBrut(p.html || "").slice(0, 700)}`.trim(), publie: String(p.published_at || "") });
+// deno-lint-ignore no-explicit-any
+async function postsApres(iso: string): Promise<any[]> { // articles parus après cette heure, jusqu'à maintenant
+  const f = encodeURIComponent(`status:published+published_at:>'${iso}'`);
+  // deno-lint-ignore no-explicit-any
+  return ((await ghost(`/posts/?filter=${f}&limit=15&order=published_at%20asc&${CHAMPS_POST}`))?.posts || []).filter((p: any) => !p.email_only);
+}
+async function depasses(articles: Paru[], e: Em, c: Config): Promise<Record<string, string>> {
+  const l = ranger(articles);
+  if (l.length < 2) return {};
+  const m = c.personnages.find((p) => p.role === "maitre");
+  const juges = [...(m ? [{ fournisseur: m.fournisseur as string, modele: m.modele, effort: "low" as const }] : []), { fournisseur: "anthropic", modele: "claude-haiku-5-5" }, { fournisseur: "google", modele: "gemini-3.5-flash-lite" }].filter((j) => dispo(j.fournisseur)).slice(0, 3);
+  const user = l.map((x, i) => `[${i + 1}] ${dateFr(new Date(x.publie))}\n« ${x.titre} »\n${x.extrait}`).join("\n\n");
+  for (const j of juges) {
+    const r = await ia({ ...j, systeme: CONSIGNE_DEPASSES, messages: [{ role: "user", content: user }], max: 1500, json: true, emissionId: e.id ?? null, timeoutMs: 25000 });
+    if (r.erreur) continue;
+    try { return lireDepasses(extraireJson(r.texte), l); } catch { /* réponse illisible : le suivant */ }
+  }
+  await alerte("actualite-" + (e.id || "essai"), "vérifie les sujets de l'émission", "Impossible de vérifier si un article de la veille est dépassé par un article du jour (aucune IA n'a répondu) : l'émission garde les articles de la veille. Vérifie les sujets avant l'antenne.");
+  return {};
+}
 async function dossier(e: Em, c: Config) {
   const veille = new Date(Date.parse(e.date_emission + "T12:00:00Z") - 86400e3);
   const jv = jourZurich(veille);
   const a = zurich(jv.y, jv.m, jv.j, 0, 0).toISOString(), b = zurich(jv.y, jv.m, jv.j, 23, 59).toISOString();
-  const champs = "fields=id,title,slug,url,custom_excerpt,html,visibility,published_at,updated_at,email_only,feature_image&formats=html&include=tags";
+  const champs = CHAMPS_POST, verifieJusqua = new Date().toISOString();
+  // { article dépassé: article qui le remplace } ; gardé dans le dossier : une question posée sur l'ancien suit le nouveau
+  const alias: Record<string, string> = { ...(e.dossier?.alias || {}) }, idQ = (q: Em) => q.article_id ? suivre(String(q.article_id), alias) : null;
   const f = encodeURIComponent(`status:published+published_at:>='${a}'+published_at:<='${b}'`);
   // deno-lint-ignore no-explicit-any
   let posts: any[] = (await ghost(`/posts/?filter=${f}&limit=15&order=published_at%20asc&${champs}`))?.posts || [];
@@ -88,14 +116,27 @@ async function dossier(e: Em, c: Config) {
   const vocales = (toutes || []).filter((q: Em) => q.audio_url && q.voix_antenne).slice(0, 6);
   const qs = (toutes || []).filter((q: Em) => !(q.audio_url && q.voix_antenne)).slice(0, 6);
   // une question posée sur un article qui n'est pas dans la sélection (publié un autre jour) : on ajoute cet article au dossier
-  const manquants = [...new Set((toutes || []).map((q: Em) => q.article_id).filter((id: string) => id && !posts.some((p) => p.id === id)))].slice(0, 2);
+  const manquants = [...new Set((toutes || []).map(idQ).filter((id: string | null) => id && !posts.some((p) => p.id === id)))].slice(0, 2);
   const ajoutes: Em[] = [];
   for (const id of manquants) { try { const p = (await ghost(`/posts/${id}/?${champs.replace("fields=", "fields=status,")}`))?.posts?.[0]; if (p && p.status === "published" && !p.email_only) ajoutes.push(p); } catch (_) { /* article introuvable : la question reste, sans fiche */ } }
   if (ajoutes.length) posts = [...posts.slice(0, 5 - ajoutes.length), ...ajoutes];
+  // un article plus récent (paru aujourd'hui, ou plus tard la veille) dit la suite de la même affaire : il prend la place de l'ancien, et
+  // les questions des abonnés le suivent (calculé APRÈS l'ajout des articles des questions, sinon l'ancien revenait par là)
+  let remplaces: { ancien: string; recent: string }[] = [];
+  if (source !== "choisis" && posts.length) {
+    try {
+      const duJour = source === "veille" ? await postsApres(b) : [];
+      const tous = [...posts, ...duJour];
+      Object.assign(alias, await depasses(tous.map(paruDuPost), e, c));
+      const r = remplacer(posts, tous, alias);
+      posts = r.posts; remplaces = r.remplaces.map((x) => ({ ancien: x.ancien.title, recent: x.recent.id }));
+      for (const x of r.remplaces) await journal(e.id ?? null, "info", `Article dépassé : « ${court(x.ancien.title, 90)} » remplacé par le plus récent « ${court(x.recent.title, 90)} ».`);
+    } catch (err) { await journal(e.id ?? null, "alerte", "Articles dépassés : vérification impossible (" + court((err as Error)?.message || err, 120) + "), articles de la veille gardés."); }
+  }
   // nombre de sujets (2 par défaut) : les articles sur lesquels des auditeurs ont posé une question passent devant, quitte à en débattre
   // un de plus (jamais une question sur un article laissé de côté) ; ensuite les premium (ce sont eux qu'on veut faire découvrir)
   const maxS = Math.max(1, Number(c.sujets_max) || 2);
-  const idsQ = new Set((toutes || []).map((q: Em) => q.article_id).filter(Boolean));
+  const idsQ = new Set((toutes || []).map(idQ).filter(Boolean));
   const avecQ = posts.filter((p) => idsQ.has(p.id)).slice(0, maxS + 1);
   const sansQ = posts.filter((p) => !idsQ.has(p.id)).sort((x, y) => Number(y.visibility !== "public") - Number(x.visibility !== "public"));
   posts = source === "choisis" ? posts.slice(0, Math.max(maxS, voulus.length)) : [...avecQ, ...sansQ].slice(0, Math.max(maxS, avecQ.length));
@@ -104,10 +145,12 @@ async function dossier(e: Em, c: Config) {
     const a: Em = articleDuPost(p);
     try { a.fiche = await ficheArticle(p, a, e, c); } catch (err) { a.fiche = ficheMecanique(sectionsDuHtml(p.html, a.premium), a.chapo); await journal(e.id, "info", `Fiche de « ${court(a.titre, 60)} » faite sans IA : ${court((err as Error)?.message || err, 100)}`); }
     if (a.fiche?.sections?.length) delete a.texte;
+    const rem = remplaces.filter((x) => x.recent === p.id).map((x) => x.ancien);
+    if (rem.length) a.remplace = rem;
     return a;
   }));
   const vote = await contexteVote().catch(() => null); // jamais bloquant
-  return { veille: jv.iso, source, articles, questions_avance: qs || [], questions_vocales: vocales.map((q: Em) => q.id), vote };
+  return { veille: jv.iso, source, articles, questions_avance: qs || [], questions_vocales: vocales.map((q: Em) => q.id), vote, alias, verifie_jusqua: verifieJusqua };
 }
 
 // ============================================================================ questions presque identiques (08/12/2026, Jonathan)
@@ -254,7 +297,7 @@ function contexteReplique(e: Em, s: Seg, demande: string): string {
 }
 // pour le déroulé : la table des matières détaillée du dossier, avec les identifiants de sections
 function sommaireDossier(d: Em): string {
-  return (d?.articles || []).map((a: Em, i: number) => `### Article a${i + 1} (slug ${a.slug}) : « ${a.titre} »${a.premium ? " [PREMIUM : seul le début est public, ne révèle JAMAIS les conclusions ni les conseils de la partie payante]" : ""}\nLien : ${a.url}\nEn bref : ${a.fiche?.resume || a.chapo || ""}\n` +
+  return (d?.articles || []).map((a: Em, i: number) => `### Article a${i + 1} (slug ${a.slug}) : « ${a.titre} »${a.premium ? " [PREMIUM : seul le début est public, ne révèle JAMAIS les conclusions ni les conseils de la partie payante]" : ""}${a.publie ? `\nPublié le ${dateFr(new Date(a.publie))}` : ""}${a.remplace?.length ? `\nIl donne la SUITE de l'article précédent (${a.remplace.map((t: string) => `« ${t} »`).join(", ")}), dépassé : ne présente jamais comme à venir ou incertain ce que cet article-ci dit arrivé.` : ""}\nLien : ${a.url}\nEn bref : ${a.fiche?.resume || a.chapo || ""}\n` +
     (((a.fiche?.sections || []) as Section[]).map((s) => `- a${i + 1}${s.id} « ${s.titre} » : ${s.resume}${s.citations?.length ? " Citations : " + s.citations.join(" ") : ""}`).join("\n") || court(a.texte || "", 1500))).join("\n\n");
 }
 
@@ -345,7 +388,7 @@ FORMAT DE TA RÉPONSE
 - Uniquement la réplique que tu dis à voix haute, en français parlé, sans ton nom devant, sans guillemets, sans markdown, sans emoji, sans didascalie.
 - 12 à 50 mots (le plus souvent 20 à 35), phrases courtes, comme dans un vrai podcast entre amis : relances, réactions à ce qui vient d'être dit, hésitations rares mais naturelles. Tu peux t'adresser aux autres par leur nom.
 - Balises d'émotion : avec mesure et VARIÉES (17/12/2026, Jonathan : « que des rires et des raclements de gorge », c'est la répétition qui gêne, pas les balises). Beaucoup de tes répliques n'en ont aucune ; au plus une par réplique, et pas la même que celles qu'on vient d'entendre. Un rire quand c'est drôle, jamais par politesse. Exactement parmi : ${c.balises.filter((b) => b !== "[interrupting]").join(" ")}. [interrupting] seulement quand la régie te dit que tu coupes la parole, jamais sinon.
-Nous sommes le ${e.date_emission ? new Date(e.date_emission + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "jour de l'émission"} ; Le Plateau passe le ${c.jours.map((x) => JOURS[x]).join(" et le ")}.
+Nous sommes le ${e.date_emission ? new Date(e.date_emission + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "jour de l'émission"} ${e.debut ? ", l'émission passe à l'antenne à " + dateFr(new Date(e.debut)).split(" à ").pop() + " (heure de Paris)" : ""} ; Le Plateau passe le ${c.jours.map((x) => JOURS[x]).join(" et le ")}. Situe chaque moment par rapport à maintenant (« hier soir », « ce soir », « demain »), jamais « mardi soir » un mardi soir.
 Articles du jour : ${(e.dossier?.articles || []).map((a: Em) => `« ${a.titre} »${a.premium ? " (premium)" : ""}`).join(" ; ")}.${e.dossier?.memoire ? "\n\n" + e.dossier.memoire : ""}`;
 }
 function nettoyerReplique(t: string, p: Perso, max = 900, balises?: string[]) {
@@ -359,6 +402,8 @@ function nettoyerReplique(t: string, p: Perso, max = 900, balises?: string[]) {
 }
 
 // ============================================================================ le déroulé
+// la date exacte de la prochaine émission (le déroulé écrivait « prochaine émission demain » pour une émission hebdomadaire)
+const rendezVous = (e: Em, c: Config) => { const d = prochaineDate(c, Date.parse(e.debut || "") + 3600e3 || Date.now()); return d ? `le ${dateFr(d)} (dis cette date, jamais « demain »)` : "bientôt"; };
 async function deroule(e: Em, c: Config, effort: "low" | "medium" = "medium") {
   const presents = plateau(c).filter((p) => !((e.dossier?.absents || []) as string[]).includes(p.id)); // absents : crédits épuisés constatés à la préparation
   const maitre = presents.find((p) => p.role === "maitre");
@@ -370,15 +415,16 @@ async function deroule(e: Em, c: Config, effort: "low" | "medium" = "medium") {
   // interventions du public la dépassent un peu plutôt que de la raccourcir.
   const tours = Math.max(10, Math.round(e.duree_min * 3.7)), t0 = Date.now();
   const d = e.dossier;
-  const sys = `Tu es le réalisateur de « ${c.nom} », émission audio quotidienne de Posthumain où des IA rivales débattent des articles publiés la veille. Tu écris le DÉROULÉ (pas les répliques : chaque IA écrira la sienne).
+  const sys = `Tu es le réalisateur de « ${c.nom} », émission audio de Posthumain où des IA rivales débattent des derniers articles. Cette émission passe à l'antenne le ${dateFr(new Date(e.debut || Date.now()))} (heure de Paris). Tu écris le DÉROULÉ (pas les répliques : chaque IA écrira la sienne).
 Plateau disponible (identifiants à utiliser dans "voix") :
 ${presents.filter((p) => p.role !== "manitou").map((p) => `- ${p.id} : ${p.nom} (${p.marque}) — ${p.role === "maitre" ? "MAÎTRE DE CÉRÉMONIE" : "chroniqueur"} ; ${p.caractere} Défaut : ${p.defaut}`).join("\n")}
 Contraintes :
 - Environ ${tours} tours au total (une réplique ≈ 15 à 20 secondes), durée visée ${e.duree_min} minutes.
+- DATES (22/12/2026) : écris chaque moment par rapport à l'heure de l'antenne (« hier soir », « ce soir vers 20 h 45 », « demain »), jamais avec le mot de l'article s'il devient faux (« mardi soir » un mardi soir). Un événement annoncé pour AVANT l'antenne et dont le dossier ne donne pas le résultat : dis qu'il était prévu et que le dossier ne dit pas la suite, n'en fais ni un pari ni le cœur du débat. Un événement prévu APRÈS l'antenne : dis quand.
 - Premier bloc = OUVERTURE par ${maitre.id} : accueil, présentation rapide du plateau, puis le SOMMAIRE annoncé à voix haute, qui se termine toujours par la conclusion (« et en conclusion, le verdict du plateau sur… »), pour donner envie d'écouter jusqu'au bout.
 - Puis un bloc par article (ou deux articles proches regroupés), dans un ordre qui fait monter l'intérêt. ${maitre.id} ouvre chaque bloc et relance régulièrement (au moins un tour sur quatre).
 - RACONTER AVANT DE DÉBATTRE (09/12/2026, Jonathan : « on ne comprend même pas de quoi ils parlent ») : le premier tour de chaque bloc, ${maitre.id} raconte l'histoire en deux ou trois phrases simples (ce qui s'est passé, qui l'a fait, pourquoi ça compte pour l'auditeur), comme à quelqu'un qui n'a rien lu. Le débat ne commence qu'ensuite. Mieux vaut deux ou trois idées bien expliquées et vraiment discutées qu'un article entier survolé : n'utilise pas toutes les sections, choisis les plus parlantes pour le grand public.
-- Dernier bloc = CONCLUSION (marque-le "conclusion": true) : le verdict de chaque chroniqueur, en une phrase qui tranche ; si le dossier contient une réponse de chercheur forte (citation entre guillemets), le maître de cérémonie la cite ; puis ${maitre.id} clôt : prochaine émission, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast${canalOral(c)}.
+- Dernier bloc = CONCLUSION (marque-le "conclusion": true) : le verdict de chaque chroniqueur, en une phrase qui tranche ; si le dossier contient une réponse de chercheur forte (citation entre guillemets), le maître de cérémonie la cite ; puis ${maitre.id} clôt : prochaine émission ${rendezVous(e, c)}, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast${canalOral(c)}.
 - Jamais deux tours de suite pour la même voix. Tout le monde parle à peu près autant, le maître de cérémonie un peu plus.
 - Chaque "intention" dit précisément ce que la voix doit faire (défendre, contredire, vanner un défaut, poser une question à quelqu'un, citer un passage du dossier…), en une phrase de 30 mots au plus. Une seule idée par intention, jamais une liste de faits techniques à caser.
 - Chaque tour porte "sections" : 1 ou 2 identifiants de sections du dossier (ex. "a1s3") qui nourrissent ce tour ; la voix ne recevra QUE ces résumés. Ouverture et conclusion : [] (elles reçoivent le résumé de chaque article). Varie les sections pour couvrir l'essentiel de chaque article.
@@ -914,7 +960,7 @@ function derouleSecours(e: Em, c: Config) {
     t(ch.length > 1 ? v(i + 1) : m.id, "Contredis ou nuance l'avis précédent, avec une vanne sur un défaut de celui qui vient de parler.", sec(i, 2)),
     t(m.id === (ch.length > 1 ? v(i + 1) : m.id) ? v(i) : m.id, "Relance avec une question piquante, puis passe au sujet suivant.", sec(i, 3)),
   ] }));
-  blocs.push({ titre: "Le verdict du plateau", article: null, conclusion: true, tours: [...ch.map((p) => t(p.id, "Ton verdict sur l'ensemble des sujets, en une phrase qui tranche.")), t(m.id, `Clos l'émission : la prochaine émission${canalOral(c)}, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast.`)] });
+  blocs.push({ titre: "Le verdict du plateau", article: null, conclusion: true, tours: [...ch.map((p) => t(p.id, "Ton verdict sur l'ensemble des sujets, en une phrase qui tranche.")), t(m.id, `Clos l'émission : la prochaine émission, ${rendezVous(e, c)}${canalOral(c)}, l'abonnement premium de Posthumain, et les questions en direct sur posthumain.com/podcast.`)] });
   blocs.forEach((b) => b.tours.forEach((x, k) => { if (k && b.tours[k - 1].voix === x.voix && ch.length) x.voix = x.voix === m.id ? v(k) : m.id; }));
   return { titre: court(`${c.nom} : ${arts[0]?.titre || "l'actu de Posthumain"}`, 80), sommaire: [...arts.map((a) => court(a.titre, 120)), "Le verdict du plateau"], blocs, presents: presentsDe(e, c).map((p) => p.id) };
 }
@@ -1459,15 +1505,47 @@ async function verrouiller(id: number): Promise<boolean> {
 async function deverrouiller(id: number) { await db.from("pc_emissions").update({ verrou: null, updated_at: new Date().toISOString() }).eq("id", id); }
 async function relire(id: number): Promise<Em> { const { data } = await db.from("pc_emissions").select("*").eq("id", id).limit(1); return data?.[0]; }
 
+// Un article paru ENTRE la préparation et l'antenne peut lui aussi dépasser un sujet de l'émission déjà prête. Toutes les 3 minutes, une
+// lecture de Ghost ; l'IA n'est appelée que s'il y a du nouveau. Dépassé : à 15 minutes de l'antenne ou plus, la préparation est refaite
+// (8 min en temps normal), une seule fois ; plus tard, on ne casse pas une émission prête, le rédacteur en chef est prévenu et décide.
+const REFAIRE_MIN = 15;
+async function sujetsDepasses(e: Em, c: Config): Promise<boolean> {
+  const d = e.dossier || {}, reste = (Date.parse(e.debut) - Date.now()) / 60_000;
+  if (!d.verifie_jusqua || d.source === "choisis" && !d.refait && !Object.keys(d.alias || {}).length || reste < 1 || Date.now() - Date.parse(d.verifie_le || d.verifie_jusqua) < 180_000) return false;
+  const maintenant = new Date().toISOString(), nouveaux = await postsApres(d.verifie_jusqua);
+  const noter = (o: Em) => db.from("pc_emissions").update({ dossier: { ...d, verifie_jusqua: maintenant, verifie_le: maintenant, ...o } }).eq("id", e.id);
+  if (!nouveaux.length) { await noter({}); return false; }
+  const arts: Em[] = d.articles || [];
+  const al = await depasses([...arts.map((a) => ({ id: a.id, titre: a.titre, extrait: `${a.chapo || ""} ${a.fiche?.resume || ""}`, publie: a.publie })), ...nouveaux.map(paruDuPost)], e, c);
+  const alias = { ...(d.alias || {}), ...al }, touches = arts.filter((a) => suivre(a.id, al) !== a.id);
+  if (!touches.length) { await noter({}); return false; }
+  const quoi = touches.map((a) => `« ${court(a.titre, 80)} » → « ${court(nouveaux.find((p) => p.id === suivre(a.id, al))?.title || "", 80)} »`).join(" ; ");
+  if (reste < REFAIRE_MIN || d.refait) {
+    await noter({ alias });
+    await alerte("depasse-" + e.id, "un sujet de l'émission est dépassé", `Un article vient de paraître et dépasse un sujet de l'émission : ${quoi}. Trop tard pour la refaire toute seule (antenne dans ${Math.round(reste)} min) : interviens au micro pour le dire, ou annule.`);
+    return false;
+  }
+  // questions rangées dans l'ancien déroulé : rendues à la file, sinon elles seraient perdues
+  const avance = (d.questions_avance || []).map((q: Em) => q.id), vocales = d.questions_vocales || [];
+  if (avance.length) await db.from("pc_questions").update({ emission_id: null, statut: "acceptee", traitee_at: null }).in("id", avance);
+  if (vocales.length) await db.from("pc_questions").update({ emission_id: null }).in("id", vocales).eq("statut", "acceptee");
+  await db.from("pc_segments").delete().eq("emission_id", e.id);
+  await db.from("pc_emissions").update({ statut: "preparation", etape: "dossier", deroule: null, titre: null, dossier: { articles_voulus: [...new Set(arts.map((a) => suivre(a.id, al)))], alias, refait: true } }).eq("id", e.id);
+  await journal(e.id, "alerte", `Sujet dépassé par un article paru après la préparation : ${quoi}. Préparation refaite.`);
+  await alerte("refaite-" + e.id, "émission refaite avec l'article du jour", `Un article vient de paraître et dépasse un sujet de l'émission : ${quoi}. L'émission se réécrit avec le nouvel article, elle sera prête pour l'antenne.`);
+  return true;
+}
 async function passage(id: number): Promise<boolean> {
   const debutPassage = Date.now(), fin = debutPassage + DUREE_TRAVAIL_MS;
   if (!(await verrouiller(id))) return false;
   try {
     const c = await config();
     let e = await relire(id);
+    if (e?.statut === "prete" && e.mode === "direct" && e.debut) { if (await garde(id, "Actualité des sujets", () => sujetsDepasses(e, c))) e = await relire(id); }
     // ---- préparation : dossier, puis déroulé
     if (e.statut === "preparation" && e.etape === "dossier") {
       const d: Em = await dossier(e, c);
+      if (e.dossier?.refait) d.refait = true;
       try { d.memoire = await memoirePlateau(e, c); d.record = await recordAudience(e); } catch (err) { await journal(id, "alerte", "Mémoire des émissions précédentes indisponible : " + court((err as Error)?.message || err, 120)); }
       if (!d.articles.length) { await db.from("pc_emissions").update({ statut: "annulee", erreur: "pas d'article publié la veille" }).eq("id", id); await journal(id, "info", "Pas d'article publié la veille : pas d'émission."); return true; }
       await db.from("pc_emissions").update({ dossier: d, etape: "deroule" }).eq("id", id);
@@ -1892,6 +1970,16 @@ Deno.serve(async (req) => {
   if (action === "memoire") { const c = await config(); const { data } = await db.from("pc_emissions").select("id,test").order("id", { ascending: false }).limit(1); const e = { id: Number(data?.[0]?.id || 0) + 1, test: b.test !== false, date_emission: b.date ? String(b.date).slice(0, 10) : undefined }; return json({ ok: true, memoire: await memoirePlateau(e, c), record: await recordAudience(e) }, 200, h); }
   // essais sans antenne (secret du cron) : le tri d'une liste de questions, ou la réponse qu'une IA ferait à une question dans une émission passée
   if (action === "essai_tri") { const c = await config(); return json({ ok: true, tri: await Promise.all((Array.isArray(b.textes) ? b.textes : []).slice(0, 12).map(async (t: unknown) => ({ texte: String(t), ...(await moderer(String(t).slice(0, 1200), c, null, "question", String(b.contexte || ""))) }))) }, 200, h); }
+  if (action === "essai_dossier") { // les articles que l'émission prendrait ce jour-là (rien n'est écrit dans l'émission), ou le jugement sur une liste d'articles
+    const c = await config();
+    if (Array.isArray(b.ids)) {
+      const ps = (await Promise.all(b.ids.slice(0, 10).map((x: unknown) => ghost(`/posts/${encodeURIComponent(String(x))}/?${CHAMPS_POST}`).then((o) => o?.posts?.[0]).catch(() => null)))).filter(Boolean);
+      const al = await depasses(ps.map(paruDuPost), { id: null }, c), t = (x: string) => ps.find((p) => p.id === x)?.title;
+      return json({ ok: true, lus: ps.length, depasses: Object.entries(al).map(([x, y]) => ({ ancien: t(x), recent: t(y) })) }, 200, h);
+    }
+    const d: Em = await dossier({ id: null, date_emission: String(b.date), test: false, mode: "direct", dossier: null }, c);
+    return json({ ok: true, source: d.source, articles: d.articles.map((a: Em) => ({ titre: a.titre, publie: a.publie, remplace: a.remplace || null })), sommaire: court(sommaireDossier(d), 700) }, 200, h);
+  }
   if (action === "essai_reponse") {
     const c = await config(), e = await relire(Number(b.id)), q = { texte: String(b.texte || ""), premium: true, source: "site", article_titre: b.article_titre || null };
     if (!e || !q.texte) return json({ ok: false, why: "émission ou question absente" }, 400, h);
