@@ -61,6 +61,15 @@ async function dossier(e: Em, c: Config) {
   let posts: any[] = (await ghost(`/posts/?filter=${f}&limit=15&order=published_at%20asc&${champs}`))?.posts || [];
   posts = posts.filter((p) => !p.email_only);
   let source = "veille";
+  // 22/12/2026 (première, Jonathan, 20 min avant l'antenne) : l'article de la veille annonçait une tentative de SpaceX que l'article du jour
+  // disait réussie. Articles imposés pour CETTE émission : dossier = { articles_voulus: [ids Ghost, dans l'ordre] }, étape « dossier ».
+  const voulus: string[] = Array.isArray(e.dossier?.articles_voulus) ? e.dossier.articles_voulus.map(String).filter((x: string) => /^[0-9a-f]{24}$/.test(x)).slice(0, 4) : [];
+  if (voulus.length) {
+    // deno-lint-ignore no-explicit-any
+    const choisis: any[] = [];
+    for (const id of voulus) { try { const p = (await ghost(`/posts/${id}/?${champs.replace("fields=", "fields=status,")}`))?.posts?.[0]; if (p && p.status === "published" && !p.email_only) choisis.push(p); } catch (_) { /* introuvable : les autres suffisent */ } }
+    if (choisis.length) { posts = choisis; source = "choisis"; }
+  }
   if (!posts.length && (e.test || e.mode === "pilote")) { // essai lancé à la main : les derniers articles publiés
     posts = ((await ghost(`/posts/?filter=${encodeURIComponent("status:published")}&limit=6&order=published_at%20desc&${champs}`))?.posts || []).filter((p: { email_only: boolean }) => !p.email_only).slice(0, e.mode === "pilote" ? 2 : 4);
     source = "derniers";
@@ -89,7 +98,7 @@ async function dossier(e: Em, c: Config) {
   const idsQ = new Set((toutes || []).map((q: Em) => q.article_id).filter(Boolean));
   const avecQ = posts.filter((p) => idsQ.has(p.id)).slice(0, maxS + 1);
   const sansQ = posts.filter((p) => !idsQ.has(p.id)).sort((x, y) => Number(y.visibility !== "public") - Number(x.visibility !== "public"));
-  posts = [...avecQ, ...sansQ].slice(0, Math.max(maxS, avecQ.length));
+  posts = source === "choisis" ? posts.slice(0, Math.max(maxS, voulus.length)) : [...avecQ, ...sansQ].slice(0, Math.max(maxS, avecQ.length));
   // chaque article : sa fiche section par section (faite une fois, gardée), à la place du texte complet
   const articles = await Promise.all(posts.slice(0, 5).map(async (p) => {
     const a: Em = articleDuPost(p);
@@ -1464,7 +1473,7 @@ async function passage(id: number): Promise<boolean> {
       if ((d.questions_vocales || []).length) await db.from("pc_questions").update({ emission_id: id }).in("id", d.questions_vocales);
       await garde(id, "Crédits ElevenLabs", () => verifierVoix(e));
       if (await garde(id, "Solde DeepSeek", () => verifierDeepseek(e, c))) { d.absents = ["deepseek"]; await db.from("pc_emissions").update({ dossier: d }).eq("id", id); }
-      await journal(id, "info", `Dossier : ${d.articles.length} article(s) (${d.source === "veille" ? "publiés la veille" : "derniers articles"}), fiches : ${d.articles.map((a: Em) => (a.fiche?.sections || []).length + " sections").join(", ")}.`);
+      await journal(id, "info", `Dossier : ${d.articles.length} article(s) (${d.source === "veille" ? "publiés la veille" : d.source === "choisis" ? "choisis à la main" : "derniers articles"}), fiches : ${d.articles.map((a: Em) => (a.fiche?.sections || []).length + " sections").join(", ")}.`);
       e = await relire(id);
       // le déroulé se fait TOUJOURS au passage suivant (15 s plus tard), sur un passage neuf : l'IA met ~90 s et a jusqu'à 128 s
       // (08/12/2026 : 87, 91, 94 s puis deux dépassements de l'ancienne limite de 95 s au test n° 10 → émission courte de secours)
