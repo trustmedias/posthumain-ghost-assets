@@ -28,7 +28,7 @@ import { equipe, parEmail, type Membre } from "./equipe.ts";
 import { contexteKb } from "./kb.ts";
 import { blocsPayants, extraitGuide, marquerCoupure, messageConversion, normaliserCoupure, OUTIL_CONVERSION, poserCoupure, raisonRefus, systemeConversion } from "./premium.ts";
 import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, normaliserCorrections, remplacerImage, remplacerLegende } from "./blocs.ts";
-import { estProbleme, type Lien, noteLiensPourIA, urlsSources, verdictsLiens, verifierLiens } from "./liens.ts";
+import { estProbleme, estTropLong, type Lien, nbPdfOuverts, NOTE_SANS_PDF, noteLiensPourIA, notePdfPourIA, REGLE_PDF, urlsSources, verdictsLiens, verifierLiens } from "./liens.ts";
 import { bilan, changementsHumains, changementsIA, mapperVerdict, messageJuge, messageJugeDuel, nbChangementsJournaliste, type Ordre, OUTIL_VERDICT, type Revision, systemeJuge, textesDe } from "./comparaison.ts";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
@@ -215,8 +215,9 @@ function systeme(skill: string, guide: string, lundi: string, kb: string) {
       "Titre, sous-titre (custom_excerpt), meta_title, meta_description : champs dédiés, vides s'ils ne changent pas. La vitrine suit le contenu. Donne aussi deux autres propositions de titre.",
       "Chaque correction a un « resume » d'une phrase (ce qui change et pourquoi), des « details » s'il y a plusieurs changements dans le bloc, ses « categories » et, pour un fait corrigé, l'URL de la source qui le justifie. Le rédacteur en chef valide chaque correction une par une sur son téléphone : ne touche pas un bloc sans raison, mais corrige vraiment tout ce qui doit l'être.",
       "La visibilité de l'article (premium ou non) et son statut ne changent jamais. Un article est premium seulement si sa visibilité est paid ou tiers.",
+      REGLE_PDF,
     ].map((x) => "- " + x).join("\n"),
-    "=== MÉTHODE : LA RELECTURE DU LUNDI ===\n1. Correction complète selon le skill revise-article ci-dessous (toutes ses passes, y compris la passe premium si l'article est premium, et sa vérification de préservation pour le texte que tu rends).\n2. Audit complet des sources, puis 3. audit des graphiques, selon les consignes de Jonathan plus bas. Outils : web_search et web_fetch. Ouvre CHAQUE URL de la liste des sources avec web_fetch. Le verdict « ok » veut dire que tu as ouvert la page EXACTE du lien et qu'elle soutient la phrase : des chiffres retrouvés ailleurs (index de recherche, autre page) ne suffisent pas. Un lien qui arrive sur une page d'accueil, même après une redirection, n'est jamais « ok » : trouve l'adresse exacte et corrige-le, ou remplace-le. Une page qui refuse le serveur (403, anti-robot) est « inaccessible » (lien sans doute valide), jamais déclarée morte. Les graphiques te sont joints en images après l'article ; un graphique dont l'image manque est « non_verifie ». Pour chaque graphique qui n'est pas « juste », écris dans « a_corriger » la seule chose à corriger, en une phrase (la note garde l'explication complète) ; la légende fait partie du graphique : si elle est fausse ou incomplète, donne la légende corrigée complète dans « legende_corrigee », même quand les chiffres du graphique sont bons.",
+    "=== MÉTHODE : LA RELECTURE DU LUNDI ===\n1. Correction complète selon le skill revise-article ci-dessous (toutes ses passes, y compris la passe premium si l'article est premium, et sa vérification de préservation pour le texte que tu rends).\n2. Audit complet des sources, puis 3. audit des graphiques, selon les consignes de Jonathan plus bas. Outils : web_search et web_fetch. Ouvre CHAQUE URL de la liste des sources avec web_fetch (sauf les PDF que la règle PDF du contrat interdit d'ouvrir). Le verdict « ok » veut dire que tu as ouvert la page EXACTE du lien et qu'elle soutient la phrase : des chiffres retrouvés ailleurs (index de recherche, autre page) ne suffisent pas ; seule exception, le gros PDF de la règle PDF. Un lien qui arrive sur une page d'accueil, même après une redirection, n'est jamais « ok » : trouve l'adresse exacte et corrige-le, ou remplace-le. Une page qui refuse le serveur (403, anti-robot) est « inaccessible » (lien sans doute valide), jamais déclarée morte. Les graphiques te sont joints en images après l'article ; un graphique dont l'image manque est « non_verifie ». Pour chaque graphique qui n'est pas « juste », écris dans « a_corriger » la seule chose à corriger, en une phrase (la note garde l'explication complète) ; la légende fait partie du graphique : si elle est fausse ou incomplète, donne la légende corrigée complète dans « legende_corrigee », même quand les chiffres du graphique sont bons.",
     "=== SKILL posthumain-revision:revise-article (SKILL.md) ===\n" + skill,
     "=== SKILL : references/revision-guide.md ===\n" + guide,
     "=== CONSIGNES DE JONATHAN (relecture du lundi ; elles priment sur le skill quand elles le contredisent) ===\n" + lundi,
@@ -248,7 +249,9 @@ async function messageInitial(p: any, blocs: Bloc[]) {
   // deno-lint-ignore no-explicit-any
   // liens morts ou en panne vus par la vérification directe du lab (liens.ts) : rien n'est ajouté s'il n'y en a pas
   const noteLiens = noteLiensPourIA(Array.isArray(p.liens) ? p.liens : null);
-  const contenu: any[] = [{ type: "text", text: entete + "\n" + blocs.map(blocPourIA).join("\n\n") + (noteLiens ? "\n\n" + noteLiens : "") }];
+  // 22/12/2026 : sources qui sont des PDF (poids vu par le lab) ; deuxième essai après « prompt is too long » : aucun PDF (meta.sans_pdf)
+  const notePdf = p.sans_pdf ? NOTE_SANS_PDF : notePdfPourIA(Array.isArray(p.liens) ? p.liens : null);
+  const contenu: any[] = [{ type: "text", text: entete + "\n" + blocs.map(blocPourIA).join("\n\n") + (noteLiens ? "\n\n" + noteLiens : "") + (notePdf ? "\n\n" + notePdf : "") }];
   const figs = blocs.filter((b) => b.t === "protege" && b.src && (b.genre === "graphique" || b.genre === "image")).sort((a, b) => (a.genre === "graphique" ? 0 : 1) - (b.genre === "graphique" ? 0 : 1)).slice(0, 8);
   for (const f of figs) {
     const img = await imageB64(String(f.src));
@@ -322,6 +325,7 @@ async function recevoirDirect(b: any) {
   const { data } = await db.from("wl_relectures").select("*").eq("id", id).limit(1);
   const row = data && data[0];
   if (!row || row.statut !== "en_cours" || row.batch_id !== ref.bid) return { ok: true, ignore: true };   // écartée ou déjà relancée entre-temps
+  if (!ok && await reessayerSansPdf(row, why)) return { ok: true, r: "relancée sans PDF" };
   if (!ok) { await db.from("wl_relectures").update({ statut: "erreur", erreur: why, updated_at: new Date().toISOString() }).eq("id", id); return { ok: true, r: "erreur" }; }
   return { ok: true, r: await terminer(row, msg) };
 }
@@ -596,7 +600,7 @@ async function terminer(row: any, msg: any) {
     // deno-lint-ignore no-explicit-any
     graphiques: (Array.isArray(o.graphiques) ? o.graphiques : []).slice(0, 12).map((x: any) => ({ bloc: Number(x?.bloc), verdict: court(x?.verdict, 20), note: court(x?.note, 700), a_corriger: court(x?.a_corriger, 400), legende_corrigee: court(x?.legende_corrigee, 600), a_refaire: x?.a_refaire === true, src: ((row.blocs || []).find((b: Bloc) => b.i === Number(x?.bloc)) || {}).src || "", refaire: specGraphique(x?.refaire) })),
     suggestions: liste(o.suggestions, 12, 600), a_verifier: liste(o.a_verifier, 12, 600), preservation: court(o.preservation, 1200),
-    stats: { tours: row.tours + 1, recherches: Number(msg.usage?.server_tool_use?.web_search_requests || 0), pages: nbFetch },
+    stats: { tours: row.tours + 1, recherches: Number(msg.usage?.server_tool_use?.web_search_requests || 0), pages: nbFetch, pdf: nbPdfOuverts(contenu), ...(row.meta?.sans_pdf ? { sans_pdf: true } : {}) },
   };
   await db.from("wl_relectures").update({ statut: "prete", resultat, cout_eur: cout, suite: null, erreur: null, updated_at: now }).eq("id", row.id);
   // vraie faute → graphique refait tout de suite (jamais bloquant pour la relecture)
@@ -605,6 +609,20 @@ async function terminer(row: any, msg: any) {
   const fautes = resultat.graphiques.filter((g: { a_refaire: boolean }) => g.a_refaire).length;
   if (!row.meta?.essai) await pushValideurs(row.id, "🖍️ Relecture prête", "« " + court(row.titre, 90) + " » : " + nb + " correction" + (nb > 1 ? "s" : "") + " à valider" + (fautes ? " · " + fautes + " graphique" + (fautes > 1 ? "s" : "") + " à refaire" : "") + ".");
   return "prête";
+}
+// 22/12/2026 — « prompt is too long » : un PDF trop lourd a rempli la requête (voir « PDF » dans liens.ts). La relecture repart UNE fois,
+// du début, par lot, avec l'interdiction d'ouvrir le moindre PDF. Une seconde erreur du même genre est une vraie erreur, affichée.
+// deno-lint-ignore no-explicit-any
+async function reessayerSansPdf(row: any, why: string): Promise<boolean> {
+  if (!row || estConv(row) || row.meta?.sans_pdf || !estTropLong(why)) return false;
+  try {
+    const meta = { ...(row.meta || {}), sans_pdf: true, erreur_1: court(why, 200) };
+    delete meta.direct; delete meta.lot_abandonne;
+    const messages = await messagesDepart({ ...row, meta });
+    const batch = await soumettre(row.id, 0, await paramsPour({ ...row, meta }, messages));
+    await db.from("wl_relectures").update({ statut: "en_cours", batch_id: batch, meta, tours: 0, suite: null, erreur: null, updated_at: new Date().toISOString() }).eq("id", row.id);
+    return true;
+  } catch (_) { return false; }   // la relance n'a pas pu partir : l'erreur d'origine est affichée
 }
 async function suivreLots() {
   const { data } = await db.from("wl_relectures").select("*").eq("statut", "en_cours").order("created_at").limit(10);
@@ -638,6 +656,7 @@ async function suivreLots() {
       let item: any = null; for (const l of lignes) { try { const o = JSON.parse(l); if (String(o.custom_id || "").startsWith("rl-" + row.id + "-")) item = o; } catch (_) { /* ligne suivante */ } }
       if (!item || item.result?.type !== "succeeded") {
         const why = item ? (item.result?.type === "errored" ? court(item.result?.error?.error?.message || item.result?.error?.message || "erreur", 300) : item.result?.type) : "résultat absent";
+        if (await reessayerSansPdf(row, String(why))) { res.push(row.id + " : requête trop longue, relancée sans PDF"); continue; }
         await db.from("wl_relectures").update({ statut: "erreur", erreur: "Correcteur : " + why, updated_at: new Date().toISOString() }).eq("id", row.id);
         res.push(row.id + " : erreur"); continue;
       }

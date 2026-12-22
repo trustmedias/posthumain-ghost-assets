@@ -215,6 +215,16 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   le site refuse ensuite les robots ; `verdictsLiens` interdit alors « vérifiée » dans l'audit. Essai libre : `diag_liens { urls }`. Les liens morts sont donnés au Correcteur (il propose un remplaçant, lui-même revérifié à la fin) et affichés
   dans l'écran de validation (« 🔗 Liens qui ne s'ouvrent pas »). Diagnostic gratuit (secret du tic) : action `diag_liens { post_id }`.
   Tests hors ligne : `deno test supabase/functions/wl-relecture/liens_test.ts`.
+- **📄 PDF : jamais un gros** (22/12/2026, `liens.ts`, bloc « PDF ») : premier jour sur Opus 5.6, la relecture de l'actu « robots et
+  panneaux solaires » a échoué (« prompt is too long: 1005094 tokens > 1000000 »). Le plafond `max_content_tokens` de web_fetch ne vaut
+  que pour le TEXTE : un PDF entre entier dans la requête, pages en images comprises (documentation d'Anthropic ; 500 Ko = environ
+  125 000 tokens), et un rapport annuel la remplit à lui seul. Cause très probable, non prouvée : un lot en erreur ne rend pas la liste
+  des pages ouvertes. Trois protections : 1. le lab note quelles sources sont des PDF et leur poids (`pdf`, `poids` dans `meta.liens`)
+  et le dit au Correcteur (`notePdfPourIA`) ; 2. règle du contrat (`REGLE_PDF`) : PDF courts seulement, jamais plus de 2 Mo
+  (`PDF_MAX_OCTETS`), 2 par relecture, sinon la page web qui donne le fait (verdict « ok » permis s'il est écrit dans la note) ;
+  3. si l'erreur arrive quand même, la relecture repart UNE fois, du début, sans aucun PDF (`reessayerSansPdf`, `meta.sans_pdf`,
+  `meta.erreur_1`). `resultat.stats.pdf` = nombre de PDF ouverts. À savoir : une relecture en erreur n'est PAS relancée par
+  l'automatique (l'article compte comme déjà tenté ce jour-là) : bouton « Relire ».
 - Déploiement : `index.ts`, `blocs.ts`, `premium.ts`, `comparaison.ts`, `equipe.ts`, `kb.ts`, `liens.ts` (copies identiques à celles de wl-tel).
 - **⚖️ IA contre la journaliste** (25/11/2026, `comparaison.ts`, table `wl_comparaisons`) : mesure si le Correcteur relit aussi bien que la
   journaliste les articles de l'Usine. Chaîne À PART des relectures : la version d'origine vient de l'historique Ghost (`post_revisions`,

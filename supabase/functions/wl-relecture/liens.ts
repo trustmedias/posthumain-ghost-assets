@@ -12,8 +12,9 @@
 // est signalée (« accueil »), quel que soit le code de réponse.
 
 export type EtatLien = "ok" | "accueil" | "mort" | "panne" | "protege" | "a_verifier";
-export type Lien = { n: number; url: string; domaine: string; etat: EtatLien; code: number; detail: string };
-export type Sonde = { code: number; detail: string; final?: string }; // final : adresse d'arrivée, redirections suivies
+// pdf / poids (22/12/2026) : la source est un fichier PDF, et son poids en octets quand le serveur le dit (voir « PDF » plus bas)
+export type Lien = { n: number; url: string; domaine: string; etat: EtatLien; code: number; detail: string; pdf?: boolean; poids?: number };
+export type Sonde = { code: number; detail: string; final?: string; pdf?: boolean; poids?: number }; // final : adresse d'arrivée, redirections suivies
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 export const ETIQUETTES: Record<EtatLien, string> = {
@@ -60,12 +61,47 @@ async function sonder(url: string, ms: number): Promise<Sonde> {
     const r = await fetch(url, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(ms),
       headers: { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.7" } });
     try { await r.body?.cancel(); } catch (_) { /* rien à lire */ }
-    return { code: r.status, detail: "erreur " + r.status, final: r.url || url };
+    return { code: r.status, detail: "erreur " + r.status, final: r.url || url, ...(r.status >= 200 && r.status < 300 ? pdfDe(r.headers.get("content-type"), r.headers.get("content-length"), r.url || url) : pdfDe(null, null, url)) };
   } catch (e) {
     const nom = (e as Error)?.name || "";
     return { code: 0, detail: nom === "TimeoutError" || nom === "AbortError" ? "aucune réponse en " + Math.round(ms / 1000) + " s" : "connexion impossible" };
   }
 }
+
+// ---------- PDF (22/12/2026) ----------
+// Le 22/12/2026, la relecture de l'actu « robots et panneaux solaires » a échoué : « prompt is too long: 1005094 tokens > 1000000 ».
+// Cause : le plafond de taille des pages (max_content_tokens) ne vaut que pour le texte. Un PDF ouvert par web_fetch entre ENTIER dans la
+// requête, pages en images comprises (documentation d'Anthropic : un article scientifique de 500 Ko = environ 125 000 tokens) ; un
+// rapport annuel la remplit à lui seul, et toute la relecture est perdue. Trois protections :
+// 1. le lab dit au Correcteur quelles sources sont des PDF et leur poids (notePdfPourIA) ;
+// 2. une règle du contrat du lab (REGLE_PDF) : petits PDF seulement, jamais un rapport entier ;
+// 3. si l'erreur arrive quand même, la relecture repart UNE fois, sans aucun PDF (NOTE_SANS_PDF, estTropLong ; index.ts).
+export const PDF_MAX_OCTETS = 2_000_000;   // 🎛️ au-delà, un PDF ne s'ouvre pas
+export const PDF_MAX_PAR_RELECTURE = 2;    // 🎛️ PDF ouverts par relecture, au plus
+export function pdfDe(type: string | null, longueur: string | null, url: string): { pdf?: boolean; poids?: number } {
+  let chemin = ""; try { chemin = new URL(url).pathname; } catch (_) { chemin = ""; }
+  if (!/application\/pdf/i.test(type || "") && !(/\.pdf$/i.test(chemin) && !/text\/html/i.test(type || ""))) return {};
+  const n = Number(longueur);
+  return { pdf: true, ...(Number.isFinite(n) && n > 0 ? { poids: n } : {}) };
+}
+const mo = (octets: number) => (octets < 100_000 ? "moins de 0,1" : String(Math.round(octets / 100_000) / 10).replace(".", ",")) + " Mo";
+export const REGLE_PDF = "PDF : la limite de taille des pages ne s'applique PAS aux PDF. Un PDF ouvert avec web_fetch entre EN ENTIER dans ta mémoire de travail, pages en images comprises : un rapport annuel ou un rapport d'étude la remplit à lui seul, et toute la relecture est alors perdue (c'est arrivé le 22/12/2026). N'ouvre donc un PDF que s'il est court : communiqué, résumé de quelques pages, article scientifique. Jamais un rapport annuel, un document boursier (10-K, 20-F, document d'enregistrement), un rapport d'étude complet, un livre blanc, une thèse ou un manuel, et jamais un PDF de plus de " + mo(PDF_MAX_OCTETS) + ". " + PDF_MAX_PAR_RELECTURE + " PDF au plus par relecture. À la place d'un gros PDF, ouvre la page web qui donne le fait : la page officielle de présentation du document, son communiqué, ou l'article qui le cite. Si une source de l'article est elle-même un gros PDF : vérifie le fait sur cette page web ; le verdict « ok » est alors permis à condition de l'écrire dans la note (« PDF non ouvert, trop lourd : vérifié sur … »), et tu peux proposer de remplacer le lien par cette page si elle porte le chiffre. Si aucune page ne le confirme : verdict « inaccessible » et une ligne dans « a_verifier ».";
+// Paragraphe ajouté au message du Correcteur, seulement si la carte des sources contient des PDF (sinon rien ne change).
+export function notePdfPourIA(liens: Lien[] | null | undefined): string {
+  const pdf = (liens || []).filter((l) => l.pdf);
+  if (!pdf.length) return "";
+  return [
+    "=== SOURCES QUI SONT DES FICHIERS PDF (vu par le lab en frappant à chaque lien) ===",
+    ...pdf.map((l) => "- Source " + l.n + " (" + (l.domaine || l.url) + ") : PDF" + (l.poids ? " de " + mo(l.poids) : ", poids inconnu") + " — " + (l.poids && l.poids > PDF_MAX_OCTETS ? "TROP LOURD : NE L'OUVRE PAS, vérifie le fait sur une page web" : l.poids ? "peut s'ouvrir s'il est court" : "ne l'ouvre que si c'est à l'évidence un document court") + " — " + l.url),
+    "Rappel de la règle PDF du contrat : " + PDF_MAX_PAR_RELECTURE + " PDF au plus par relecture, ceux-ci compris.",
+  ].join("\n");
+}
+// Deuxième essai après « prompt is too long » : plus aucun PDF.
+export const estTropLong = (why: unknown) => /prompt is too long/i.test(String(why || ""));
+export const NOTE_SANS_PDF = "=== DEUXIÈME ESSAI : AUCUN PDF ===\nUne première relecture de cet article vient d'échouer : un document trop lourd, ouvert avec web_fetch, a rempli toute la mémoire de travail. Cette fois, n'ouvre AUCUN fichier PDF, quelle que soit sa taille : aucune adresse qui finit par .pdf, aucun rapport, document boursier ou dossier à télécharger. Si une page s'annonce comme un PDF, ne l'ouvre pas. Vérifie chaque fait sur des pages web (page officielle de présentation du document, communiqué, article de presse qui le cite). Pour une source de l'article qui est un PDF : même règle que pour un gros PDF (vérification sur la page web, écrite dans la note ; sinon « inaccessible » et une ligne dans « a_verifier »).";
+// Nombre de PDF ouverts pendant une relecture (adresses des appels web_fetch) : noté dans les statistiques, pour suivre la règle.
+// deno-lint-ignore no-explicit-any
+export const nbPdfOuverts = (contenu: any[]) => (contenu || []).filter((c) => c?.type === "server_tool_use" && c?.name === "web_fetch" && /\.pdf([?#]|$)/i.test(String(c?.input?.url || ""))).length;
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -90,7 +126,7 @@ export async function verifierLiens(sources: { n: number; url: string }[], opts:
   if (!liste.length) return [];
   const parUrl = new Map<string, Promise<Sonde & { etat: EtatLien }>>();
   for (const s of liste) if (!parUrl.has(s.url)) parUrl.set(s.url, verifierUn(s.url, opts).catch(() => ({ code: -1, detail: "vérification impossible", etat: "a_verifier" as EtatLien })));
-  const tout = Promise.all(liste.map(async (s) => { const r = await parUrl.get(s.url)!; return { n: s.n, url: s.url, domaine: domaine(s.url), etat: r.etat, code: r.code, detail: r.detail }; }));
+  const tout = Promise.all(liste.map(async (s) => { const r = await parUrl.get(s.url)!; return { n: s.n, url: s.url, domaine: domaine(s.url), etat: r.etat, code: r.code, detail: r.detail, ...(r.pdf ? { pdf: true, ...(r.poids ? { poids: r.poids } : {}) } : {}) }; }));
   let minuteur: ReturnType<typeof setTimeout> | undefined;
   const limite = new Promise<null>((res) => { minuteur = setTimeout(() => res(null), opts.plafond ?? 30000); });
   try { return await Promise.race([tout, limite]); } finally { clearTimeout(minuteur); }
