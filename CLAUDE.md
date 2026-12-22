@@ -185,6 +185,11 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   Pour savoir si les corrections en plus sont JUSTES et pas seulement nombreuses : `essai_duel { ancien, nouveau }` envoie deux
   relectures du même texte au juge des comparaisons, à l'aveugle (ligne `wl_comparaisons` sous un post_id « duel:… », verdict
   « ia » = nouveau, « journaliste » = ancien ; à écarter une fois lue). Pour un duel honnête, rejouer les DEUX le même jour.
+  **Résultat des 5 duels du 22/12/2026** (guide premier employé IA, actu OpenAI, implant cérébral, robots sur Internet, peur d'oublier
+  de penser ; juge Opus 5.5, à l'aveugle, Opus 5.6 placé 3 fois en A et 2 fois en B) : Opus 5.6 gagne les 5 ; note globale 8,1 contre
+  6,7 en moyenne, faits 8,3 contre 6,7 ; 7 erreurs corrigées par lui seul (0 pour 5.5), 2 erreurs introduites, légères et de style
+  (6 pour 5.5, dont des faits périmés laissés en place). **Coût : +31 % sur ces 5 textes (5,81 € → 7,62 €), +44 % sur les 4 actus** :
+  il ouvre les 35 pages permises à chaque fois (5.5 : 13 à 27). Le levier de coût est donc le nombre de pages, pas les recherches.
   Graphiques, conversion en actu premium, juge des comparaisons et légendes restent sur Opus 5.5. L'Usine (écriture) aussi : Opus 5.6
   écrit plus court, et la consigne officielle pour l'allonger coûte 15 à 25 % de plus.
 - Graphiques refaits : skill `generate-charts` de l'Usine (Skills API, version latest), en appel direct en tâche de fond (pas de lot),
