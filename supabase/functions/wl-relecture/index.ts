@@ -1005,7 +1005,7 @@ async function comparer(postId: string, qui: string, auto = false) {
 // (A / B) et avec ses vérifications web. La ligne vit dans wl_comparaisons en « jugement » (le tic la suit comme une autre), sous un
 // post_id « duel:… » pour ne jamais passer pour une comparaison avec la journaliste : dans le verdict, « ia » = la relecture
 // « nouveau », « journaliste » = la relecture « ancien ». À écarter une fois lue (elle fausserait le bilan IA / journaliste).
-async function duel(idAncien: number, idNouveau: number) {
+async function duel(idAncien: number, idNouveau: number, place = "") {
   const { data } = await db.from("wl_relectures").select("id,post_id,titre,blocs,meta,resultat").in("id", [idAncien, idNouveau]);
   // deno-lint-ignore no-explicit-any
   const A: any = (data || []).find((r: any) => Number(r.id) === idAncien), B: any = (data || []).find((r: any) => Number(r.id) === idNouveau);
@@ -1016,7 +1016,8 @@ async function duel(idAncien: number, idNouveau: number) {
   // deno-lint-ignore no-explicit-any
   const ia = (r: any) => ({ titre: nouv(r.resultat.titre), extrait: nouv(r.resultat.extrait), corrections: r.resultat.corrections || [], insertions: r.resultat.insertions || [] });
   const m = A.meta || {}, titre = String(m.titre || A.titre || ""), extrait = String(m.extrait || "");
-  const ordre: Ordre = idNouveau % 2 === 0 ? "ia_B" : "ia_A";
+  // place « A » ou « B » : où mettre la relecture « nouveau », pour équilibrer une série de duels (sinon, selon son numéro)
+  const ordre: Ordre = place === "A" ? "ia_A" : place === "B" ? "ia_B" : idNouveau % 2 === 0 ? "ia_B" : "ia_A";
   const a = ia(A), b = ia(B);
   const messages = [{ role: "user", content: messageJugeDuel({ titre, extrait, blocs: A.blocs || [], a: ordre === "ia_A" ? b : a, b: ordre === "ia_A" ? a : b }) }];
   const ligne = { post_id: "duel:" + A.post_id, titre: A.titre || "", statut: "jugement", auto: false, lance_par: "essai", journaliste: "duel", ordre, blocs: A.blocs, ia: b,
@@ -1168,7 +1169,7 @@ Deno.serve(async (req) => {
       // essai de bout en bout sur un article (même publié) : lecture seule, sans notification ; « valider » refuse un article publié
       if (b.action === "essai") return out(await lancer(String(b.post_id || ""), "essai", false, true, String(b.modele || ""), b.recherches));
       if (b.action === "essai_rejouer") return out(await rejouer(Number(b.id), String(b.modele || ""), b.recherches));
-      if (b.action === "essai_duel") return out(await duel(Number(b.ancien), Number(b.nouveau)));
+      if (b.action === "essai_duel") return out(await duel(Number(b.ancien), Number(b.nouveau), String(b.place || "")));
       if (b.action === "essai_conversion") return out(await lancerConversion(String(b.post_id || ""), "essai", true));
       // ⚖️ comparaison : diagnostic gratuit de l'historique d'un article (aucun appel à Claude), puis essai de bout en bout
       if (b.action === "diag_revisions") return out(await diagRevisions(String(b.post_id || "")));
