@@ -82,7 +82,7 @@ export const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendre
 // ---------------------------------------------------------------------------- réglages
 export type Perso = {
   id: string; nom: string; genre: "f" | "m"; gain: number; role: "maitre" | "chroniqueur" | "manitou"; fournisseur: "anthropic" | "openai" | "google" | "deepseek";
-  modele: string; voix: string; emoji: string; couleur: string; marque: string; caractere: string; defaut: string; actif: boolean;
+  modele: string; voix: string; emoji: string; couleur: string; marque: string; stabilite?: number; caractere: string; defaut: string; actif: boolean;
 };
 export const DEFAUT = {
   actif: false,                         // émissions automatiques (désactivées tant que le pilote n'est pas validé)
@@ -143,7 +143,7 @@ export const DEFAUT = {
       // 09/12/2026 : l'ancien défaut (« ajoute des précautions avant chaque phrase ») devenait un tic à chaque réplique ; Jonathan aime
       // le côté présentateur dynamique (c'est une qualité) et les coupures de parole : le défaut va dans ce sens
       defaut: "Un peu trop pressé de relancer : il coupe parfois la parole au mauvais moment, et les autres le lui font remarquer.", actif: true },
-    { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", voix: "r77acJhQ7tAysM3mQTBA", /* Paula (accent parisien), choisie par Jonathan le 07/12/2026 : l'ancienne voix dérivait vers un accent canadien. Ce commentaire était en « // » et avalait la suite de la ligne : plus de marque « OpenAI » sous GPT (vu le 17/12/2026) */ gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
+    { id: "gpt", nom: "GPT", genre: "f", role: "chroniqueur", fournisseur: "openai", modele: "gpt-5-mini", stabilite: 0.8, /* 23/12/2026 : son accent varie d'une phrase à l'autre (entendu canadien par un auditeur) */ voix: "r77acJhQ7tAysM3mQTBA", /* Paula (accent parisien), choisie par Jonathan le 07/12/2026 : l'ancienne voix dérivait vers un accent canadien. Ce commentaire était en « // » et avalait la suite de la ligne : plus de marque « OpenAI » sous GPT (vu le 17/12/2026) */ gain: 1, emoji: "⚡", couleur: "#19c37d", marque: "OpenAI",
       caractere: "Chroniqueuse enthousiaste et rapide, toujours partante, adore les grandes annonces et les chiffres qui claquent, rit facilement.",
       defaut: "Reste très sûre d'elle, même quand elle se trompe, et s'emballe vite pour une annonce.", actif: true },
     { id: "gemini", nom: "Gemini", genre: "f", role: "chroniqueur", fournisseur: "google", modele: "gemini-3.8-flash", voix: "WQKwBV2Uzw1gSGr69N8I", gain: 1.2, /* +20 % : sa voix sortait moins fort que les autres (Jonathan, 08/12/2026) */ emoji: "✦", couleur: "#4c8df6", marque: "Google",
@@ -462,7 +462,7 @@ const ANIMAL = /(?<![\p{L}])(chatte|chatons?|chiens?|félins?|animal|animaux|vé
 export function pourLaVoix(t: string): string {
   let s = String(t || "").replace(/[’ʼ]/g, "'").replace(/[\u00a0\u202f\u2009]/g, " ");
   if (!ANIMAL.test(s)) s = s.replace(/(?<![\p{L}-])chat(?![\p{L}-])/gu, "tchat").replace(/(?<![\p{L}-])Chat(?![\p{L}-]|\s*GPT)/gu, "Tchat");
-  return s.replace(/(?<![\p{L}])(des|les|ces|mes|tes|ses|nos|vos|leurs|aux|deux|trois|plusieurs) (IA|I\.A\.)(?![\p{L}])/giu, "$1 z'IA");
+  return s.replace(/(?<![\p{L}])(des|les|ces|mes|tes|ses|nos|vos|leurs|aux|deux|trois|plusieurs) (IA|I\.A\.)(?![\p{L}])/giu, "$1 zia");
 }
 // essai : texte lu tel quel, réglages de voix et modèle imposés (banc d'essai des voix seulement)
 export async function parler(texte: string, voix: string, direct: boolean, emissionId: number | null, rang = 0, limite?: number, essai_?: { reglages?: Record<string, unknown>; modele?: string }): Promise<Audio> {
@@ -470,6 +470,8 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
   if (!sansBalises(texte).trim()) throw new Error("texte vide (rien à dire après les balises)");
   const c = await config();
   const modeles = essai_?.modele ? [essai_.modele] : [...new Set([direct ? c.voix_modele_direct : c.voix_modele, c.voix_modele, "eleven_v4", "eleven_v3", "eleven_multilingual_v2"].filter(Boolean))];
+  // une voix peut avoir sa propre stabilité (0 à 1, 0,5 d'origine) : plus haute = moins de variations d'une phrase à l'autre
+  const stabilite = Number(c.personnages.find((p) => p.voix === voix)?.stabilite || 0);
   let derniere = "";
   let voixEssai = voix;
   for (let essai = 0; essai < 2; essai++) {
@@ -479,7 +481,7 @@ export async function parler(texte: string, voix: string, direct: boolean, emiss
       if (resteAvant(limite) < 2500) throw new Error("ElevenLabs : délai dépassé" + (derniere ? " (" + derniere + ")" : ""));
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voixEssai)}/with-timestamps?output_format=mp3_44100_64`, {
         method: "POST", headers: { "xi-api-key": env("ELEVENLABS_API_KEY"), "Content-Type": "application/json" },
-        body: JSON.stringify({ text: texte, model_id: m, language_code: "fr", ...(essai_?.reglages ? { voice_settings: essai_.reglages } : {}) }), signal: AbortSignal.timeout(Math.max(2000, Math.min(90000, resteAvant(limite) - 500))),
+        body: JSON.stringify({ text: essai_ ? texte : pourLaVoix(texte), model_id: m, language_code: "fr", ...(essai_?.reglages ? { voice_settings: essai_.reglages } : !essai_ && /^eleven_v4/.test(m) && stabilite ? { voice_settings: { stability: stabilite } } : {}) }), signal: AbortSignal.timeout(Math.max(2000, Math.min(90000, resteAvant(limite) - 500))),
       }).catch((err) => new Response(JSON.stringify({ detail: { message: "réseau : " + court((err as Error)?.message || err, 80) } }), { status: 599 }));
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.audio_base64) {
