@@ -63,7 +63,7 @@
   var SERIES_ROWS_FROM = +CFG.series_rows_from || 10; // rangées par série à partir de N vidéos
   var HERO_PIN = String(CFG.hero_pin || '');          // vidéo forcée en grand format (sinon automatique)
   var SOON_TITLE = String(CFG.soon_title || 'Prochain doc');
-  var SOON_TEXT = String(CFG.soon_text || 'Un nouveau documentaire tous les deux jours');
+  var SOON_TEXT = String(CFG.soon_text || 'Un nouveau documentaire exclusif chaque mois');
   var ADMIN_URL = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/tv-admin';
   var ADMIN_EMAILS = ['jonathan.paiano@outlook.com']; // affichage du menu seulement : le serveur revérifie
   var GHOST_ADMIN = 'https://the-last-journal.ghost.io/ghost/#/editor/post/';
@@ -345,8 +345,10 @@
     '#phc .phl-ctas .phc-sub{width:auto;max-width:none}',
     '#phc .phl-small{font-size:13px;color:var(--muted)}',
     '#phc .phl-small a{color:var(--fg);font-weight:600}',
-    '#phc .phl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}',
-    '#phc .phl-stats div{background:var(--bg);padding:18px var(--gr) 18px var(--gl);display:grid;gap:2px}',
+    '#phc .phl-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}',
+    '#phc .phl-stats div{background:var(--bg);padding:18px var(--gr) 18px var(--gl);display:grid;gap:2px;align-content:start}',
+    '#phc .phl-stats div:last-child:nth-child(odd){grid-column:1/-1}',
+    '@media (min-width:760px){#phc .phl-stats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}#phc .phl-stats div:last-child:nth-child(odd){grid-column:auto}}',
     '#phc .phl-stats b{font-family:var(--display);font-weight:800;font-size:clamp(28px,5vw,40px);line-height:1;color:var(--fg)}',
     '#phc .phl-stats span{font-size:12.5px;color:var(--muted)}',
     '#phc .phl-sec{padding-block:44px 0}',
@@ -651,7 +653,7 @@
 
   var FAQ = [
     ['Qu\'est-ce que Posthumain TV ?', 'Posthumain TV réunit tous les documentaires de Posthumain sur l\'intelligence artificielle, la tech, la science et le futur, rangés par thème et lisibles en plein écran sur téléphone, ordinateur ou télévision.'],
-    ['Qu\'est-ce qu\'une exclusivité Posthumain TV ?', 'Chaque semaine, un documentaire de 12 à 14 minutes sort d\'abord sur Posthumain TV, réservé aux abonnés, trois mois avant sa mise en ligne sur YouTube.'],
+    ['Qu\'est-ce qu\'une exclusivité Posthumain TV ?', 'Chaque mois, un documentaire de 12 à 14 minutes sort d\'abord sur Posthumain TV, réservé aux abonnés, trois mois avant sa mise en ligne sur YouTube.'],
     ['Peut-on regarder Posthumain TV sur sa télé ?', 'Oui. Lancez la lecture sur votre téléphone puis envoyez-la sur la télévision avec Chromecast ou AirPlay, ou ouvrez posthumain.com/tv directement sur le navigateur de la télé.'],
     ['Combien coûte Posthumain TV ?', 'Posthumain TV est inclus dans l\'abonnement Posthumain, sans engagement, avec les enquêtes premium du site.'],
     ['Est-ce que je retrouve où j\'en étais ?', 'Oui. La lecture reprend là où vous vous êtes arrêté et votre liste est synchronisée entre tous vos appareils.']
@@ -721,24 +723,24 @@
       '<div class="phl-copy">' +
       '<div class="phc-eyebrow"><span class="phc-new">Posthumain TV</span><span>Documentaires · IA, tech, science</span></div>' +
       '<h1>Le futur,<br><em>en documentaires.</em></h1>' +
-      '<p class="phl-lead">Tous nos documentaires sur l\'intelligence artificielle, la tech et la science, rangés par thème, en plein écran sur ton téléphone, ton ordinateur ou ta télé. Et chaque semaine, un docu exclusif, trois mois avant YouTube.</p>' +
+      '<p class="phl-lead">Tous nos documentaires sur l\'intelligence artificielle, la tech et la science, rangés par thème, en plein écran sur ton téléphone, ton ordinateur ou ta télé. Et chaque mois, un docu exclusif, trois mois avant YouTube.</p>' +
       '<div class="phl-ctas">' + cta + '<a class="phc-btn phc-ghost" href="#phl-top">Voir ce qu\'il y a dedans</a></div>' + under +
       '</div></section>' +
       '<div class="phl-stats">' +
       '<div><b>' + videos.length + '</b><span>documentaires</span></div>' +
       (totalMin ? '<div><b>' + (totalMin >= 120 ? Math.round(totalMin / 60) + ' h' : totalMin + ' min') + '</b><span>de vidéo</span></div>' : '') +
       '<div><b>' + themesPresent.length + '</b><span>thèmes</span></div>' +
-      '<div><b>1/sem.</b><span>exclusivité, 3 mois avant YouTube</span></div>' +
+      '<div><b>1/mois</b><span>exclusivité, 3 mois avant YouTube</span></div>' +
       '</div>' +
       (ranked.length ? '<section class="phl-sec" id="phl-top"><h2>' + (realTop ? 'Les plus regardés' : 'À ne pas manquer') + '</h2>' +
         '<p class="phl-sub">' + (realTop ? 'Ce que les abonnés regardent en ce moment' : 'Nos documentaires du moment') + '</p>' +
         '<div class="phc-track">' + ranked.map(function (v, i) { return '<div class="phl-rank"><b aria-hidden="true">' + (i + 1) + '</b>' + lcard(v) + '</div>'; }).join('') + '</div></section>' : '') +
       lrow('Exclusivités Posthumain TV', 'En avant-première pour les abonnés, trois mois avant YouTube', excl) +
-      lrow('Nouveautés', 'Un nouveau documentaire tous les deux jours', videos.slice(0, 12), 'phl-new') +
+      lrow('Nouveautés', 'Nos derniers documentaires', videos.slice(0, 12), 'phl-new') +
       '<section class="phl-sec"><h2>Pensé pour regarder</h2><p class="phl-sub">Comme une plateforme de streaming, mais pour comprendre le monde qui vient</p><div class="phl-feats">' +
       '<div class="phl-feat">' + svg('tv') + '<b>Sur ta télé</b><p>Chromecast ou AirPlay depuis ton téléphone, ou directement dans le navigateur de la télé.</p></div>' +
       '<div class="phl-feat">' + svg('bookmark') + '<b>Ma liste, partout</b><p>Ta liste et ta progression te suivent sur tous tes appareils. Tu reprends là où tu t\'es arrêté.</p></div>' +
-      '<div class="phl-feat">' + svg('logo') + '<b>Exclusivités</b><p>Un documentaire de 12 à 14 minutes chaque semaine, réservé aux abonnés pendant trois mois.</p></div>' +
+      '<div class="phl-feat">' + svg('logo') + '<b>Exclusivités</b><p>Un documentaire de 12 à 14 minutes chaque mois, réservé aux abonnés pendant trois mois.</p></div>' +
       '<div class="phl-feat">' + svg('grid') + '<b>Rangé par thème</b><p>IA, énergie, santé, cerveau, espace, cyber : tout est classé, rien à chercher.</p></div>' +
       '</div></section>' +
       (themesPresent.length ? '<section class="phl-sec"><h2>Les thèmes</h2><div class="phl-themes">' + themesPresent.map(function (t) {
@@ -798,7 +800,7 @@
         '<ul>' +
         ((videos || []).some(function (v) { return v.source === 'bunny'; })
           ? '<li>' + svg('check') + 'Des documentaires exclusifs Posthumain TV, en avant-première 3 mois avant YouTube</li>' : '') +
-        '<li>' + svg('check') + 'Un nouveau documentaire de 7 minutes tous les deux jours</li>' +
+        '<li>' + svg('check') + 'Tous nos documentaires de 7 minutes, réunis au même endroit</li>' +
         '<li>' + svg('check') + 'Reprise là où tu t\'es arrêté, épisode suivant automatique</li>' +
         '<li>' + svg('check') + 'Les enquêtes premium du site incluses</li>' +
         '</ul>' +

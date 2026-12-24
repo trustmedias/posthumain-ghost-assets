@@ -162,7 +162,7 @@ export const FAQ: Array<[string, string]> = [
   ["Qu'est-ce que Posthumain TV ?",
     "Posthumain TV réunit tous les documentaires de Posthumain sur l'intelligence artificielle, la tech, la science et le futur, rangés par thème et lisibles en plein écran sur téléphone, ordinateur ou télévision."],
   ["Qu'est-ce qu'une exclusivité Posthumain TV ?",
-    "Chaque semaine, un documentaire de 12 à 14 minutes sort d'abord sur Posthumain TV, réservé aux abonnés, trois mois avant sa mise en ligne sur YouTube."],
+    "Chaque mois, un documentaire de 12 à 14 minutes sort d'abord sur Posthumain TV, réservé aux abonnés, trois mois avant sa mise en ligne sur YouTube."],
   ["Peut-on regarder Posthumain TV sur sa télé ?",
     "Oui. Lancez la lecture sur votre téléphone puis envoyez-la sur la télévision avec Chromecast ou AirPlay, ou ouvrez posthumain.com/tv directement sur le navigateur de la télé."],
   ["Combien coûte Posthumain TV ?",
