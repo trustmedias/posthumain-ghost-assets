@@ -76,12 +76,12 @@ async function reglages() {
 }
 const peutVoir = (moi: Membre, R: { acces: string[] }) => moi.chef || R.acces.includes(moi.id);
 
-// ---------- vidéos de Posthumain TV (documentaires, versions longues) dont la vidéo Bunny est encodée ; celles qui restent
+// ---------- documentaires (tv_videos) et versions longues (wl_longues), réunis par la vue wl_videos, dont la vidéo Bunny est encodée ; celles qui restent
 // « à revoir » sont choisies par aRevoir (revision.ts) : docu pas encore publié sur Posthumain TV, version longue pas encore sur YouTube ----------
 async function videos() {
   const depuis = new Date(Date.now() - 60 * 864e5).toISOString();
-  const { data } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,created_at,updated_at,published_at,youtube_id")
-    .in("status", ["ready", "live"]).not("bunny_guid", "is", null).or("ref.like.docu-*,ref.like.long-*").gte("created_at", depuis)
+  const { data } = await db.from("wl_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,created_at,updated_at,published_at,youtube_id,sortie,limite,close_le")
+    .in("status", ["ready", "live"]).not("bunny_guid", "is", null).gte("created_at", depuis)
     .order("created_at", { ascending: false }).limit(12);
   return (data || []).filter((v: any) => /^(docu|long)-/.test(String(v.ref || "")));
 }
@@ -131,7 +131,7 @@ async function etat(moi: Membre) {
     ok: true, droits: { voir: true, chef: moi.chef }, moi: moi.id, types: R.types, bareme: R.bareme, max: MAX_REMARQUES,
     acces: moi.chef ? R.acces : undefined,
     equipe: moi.chef ? eq.filter((m) => m.actif && !m.chef).map((m) => ({ id: m.id, nom: m.nom })) : undefined,
-    videos: vs.map((v: any) => ({ ref: v.ref, guid: v.bunny_guid, titre: v.title, kind: genre(v.ref), duree: v.duration, statut: v.status, le: v.updated_at || v.created_at, paye: pay.has(v.ref) })),
+    videos: vs.map((v: any) => ({ ref: v.ref, guid: v.bunny_guid, titre: v.title, kind: genre(v.ref), duree: v.duration, statut: v.status, le: v.updated_at || v.created_at, paye: pay.has(v.ref), limite: v.limite || undefined })),
     revisions: revs.map((r: any) => ({ ...r, nom: (eq.find((m) => m.id === r.membre) || { nom: r.membre }).nom })),
   };
 }
@@ -155,7 +155,7 @@ async function ouvrir(moi: Membre, b: any) {
     if (!rev || (rev.membre !== moi.id && !moi.chef)) throw new Error("révision introuvable");
   }
   const ref = rev ? String(rev.ref) : String(b.ref || ""), guid = rev ? String(rev.bunny_guid) : String(b.guid || "");
-  const { data: v0 } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,published_at,youtube_id").eq("ref", ref).limit(1);
+  const { data: v0 } = await db.from("wl_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,published_at,youtube_id,close_le").eq("ref", ref).limit(1);
   const v = v0 && v0[0];
   const enLigne = !!(v && v.bunny_guid && ["ready", "live"].includes(v.status));
   if (!rev) {
@@ -207,7 +207,7 @@ async function remarque(moi: Membre, b: any) {
   if (!peutVoir(moi, R)) throw new Error("accès réservé : demandez au rédacteur en chef");
   const rev = await maRevision(moi, Number(b.revision_id) || 0);
   if (rev.statut !== "en_cours") throw new Error("révision déjà envoyée : elle ne se modifie plus");
-  const { data: v0 } = await db.from("tv_videos").select("ref,duration,status,published_at,youtube_id").eq("ref", rev.ref).limit(1);
+  const { data: v0 } = await db.from("wl_videos").select("ref,duration,status,published_at,youtube_id,close_le").eq("ref", rev.ref).limit(1);
   if (definitive(v0 && v0[0])) throw new Error(DEJA_PUBLIEE);
   const p = remarquePropre(b, R.types, (v0 && v0[0] && v0[0].duration) || null);
   if (typeof p === "string") throw new Error(p);
@@ -266,7 +266,7 @@ async function envoyer(moi: Membre, b: any) {
   const { count } = await db.from("wl_remarques").select("id", { count: "exact", head: true }).eq("revision_id", rev.id);
   const n = count || 0;
   if (!n) throw new Error("ajoutez au moins une remarque avant d’envoyer");
-  const { data: v0 } = await db.from("tv_videos").select("ref,status,published_at,youtube_id").eq("ref", rev.ref).limit(1);
+  const { data: v0 } = await db.from("wl_videos").select("ref,status,published_at,youtube_id,close_le").eq("ref", rev.ref).limit(1);
   if (definitive(v0 && v0[0])) throw new Error(DEJA_PUBLIEE); // rien ne part à l’atelier pour une vidéo définitive
   const R = await reglages();
   if (!peutVoir(moi, R)) throw new Error("accès réservé : demandez au rédacteur en chef");

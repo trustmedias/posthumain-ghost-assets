@@ -64,7 +64,9 @@ Deno.test("à revoir : un docu jusqu'à sa publication sur Posthumain TV, une ve
     { ref: "long-prete", status: "ready" },
     { ref: "long-en-ligne-sans-youtube", status: "live", published_at: "2026-12-20T17:00:00Z", youtube_id: null },
     { ref: "long-sur-youtube", status: "live", youtube_id: "xyz" },
+    { ref: "long-avant-la-limite", status: "ready", close_le: "2027-01-01T11:30:00Z" },
+    { ref: "long-trop-tard", status: "ready", close_le: "2026-12-31T09:00:00Z" },
   ];
-  assertEquals(aRevoir(V).map((v) => v.ref), ["docu-retenu", "long-prete", "long-en-ligne-sans-youtube"]);
+  assertEquals(aRevoir(V, Date.parse("2026-12-31T12:00:00Z")).map((v) => v.ref), ["docu-retenu", "long-prete", "long-en-ligne-sans-youtube", "long-avant-la-limite"]);
   assertEquals([definitive(V[0]), definitive(V[1]), definitive(V[3]), definitive(null)], [false, true, true, false]);
 });

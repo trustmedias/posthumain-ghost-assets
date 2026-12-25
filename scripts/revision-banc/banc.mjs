@@ -34,7 +34,7 @@ setTimeout(function(){ R.ready(); }, window.RETARD || 150);
 </script>`;
 
 // ---------- faux serveur wl-revision (mêmes règles que index.ts, en mémoire) ----------
-const DEJA = 'cette vidéo est déjà publiée : elle ne se corrige plus';
+const DEJA = 'cette vidéo est déjà publiée ou en route vers la publication : elle ne se corrige plus';
 export function serveur(opts = {}) {
   const T = [{ id: 'anatomie', emoji: '🖐️', nom: 'Main, doigts ou corps déformé' }, { id: 'traversee', emoji: '👻', nom: 'Quelqu’un ou quelque chose traverse un objet' },
     { id: 'proportions', emoji: '📏', nom: 'Mauvaise taille ou proportion (lit, corps, objet)' }, { id: 'sens', emoji: '🤔', nom: 'Le plan ne colle pas à ce que dit la voix' },
@@ -55,7 +55,7 @@ export function serveur(opts = {}) {
     const moi = E.moi;
     if (b.action === 'etat') return { ok: true, droits: { voir: true, chef: E.chef }, moi, types: E.types, bareme: E.bareme, max: 100, acces: E.chef ? E.acces : undefined,
       equipe: E.chef ? [{ id: 'valisoa', nom: 'Valisoa Rasolofo' }] : undefined,
-      videos: E.videos.filter((v) => v.statut === 'ready').map((v) => ({ ref: v.ref, guid: v.guid, titre: v.titre, kind: 'docu', duree: v.duree, statut: v.statut, paye: E.payees.has(v.ref) })),
+      videos: E.videos.filter((v) => v.statut === 'ready').map((v) => ({ ref: v.ref, guid: v.guid, titre: v.titre, kind: /^long-/.test(v.ref) ? 'long' : 'docu', limite: v.limite, duree: v.duree, statut: v.statut, paye: E.payees.has(v.ref) })),
       revisions: E.revisions.filter((r) => E.chef || r.membre === moi).slice().reverse().map((r) => ({ ...r, ...compte(r.id), nom: NOMS[r.membre] || r.membre })) };
     if (b.action === 'ouvrir') {
       let rev = null, reprise = 0;

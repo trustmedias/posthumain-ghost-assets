@@ -77,6 +77,12 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   reste, ça reste YouTube ») : un docu y reste jusqu'à sa publication sur Posthumain TV (la suite est automatique, on ne le refait pas
   pour YouTube), une version longue jusqu'à YouTube. Règle unique : `definitive` dans `revision.ts` (testée), qui refuse aussi
   d'ouvrir, d'ajouter une remarque ou d'envoyer. Les révisions envoyées se relisent toujours. Les shorts n'entrent pas dans ce bureau.
+- **Versions longues YouTube** (25/12/2026, Jonathan : « il faut aussi que les versions longues passent par elle ») : l'usine les rend
+  jusqu'à 3 jours avant leur sortie et les dépose par la fonction `wl-longue` (table `wl_longues`, jamais `tv_videos` : rien de ce qui
+  publie les documentaires ne doit les voir). La vue `wl_videos` réunit les deux ; wl-revision ne lit qu'elle. Révision à envoyer avant
+  12:30 le jour de la sortie (`limite`) ; à 15:40 l'usine reprend la vidéo (`prise_le`). Trajet complet : `docs/version-longue-relue.md` du
+  dépôt posthumain-motion. pg_cron « writinglab-longues-sync » (n'appelle rien quand il n'y a rien à faire). Déploiement de `wl-longue` :
+  `index.ts`, `longue.ts`, `verify_jwt` désactivé. Tests : `deno test supabase/functions/wl-longue/longue_test.ts`.
 - Page (`app.js`, bloc « Révision vidéo ») — ne pas défaire :
   - l'écran de révision n'est JAMAIS repeint par un rafraîchissement du lab (`rvPeindre` ne pose l'écran qu'une fois par ouverture) :
     le lecteur ne se recharge pas, le texte en cours ne saute pas ; seuls `rvMaj('form' | 'liste' | 'pied' | 'barre' | 'tete')` redessinent ;

@@ -99,6 +99,16 @@ await cas('E', async () => {
   ok('E. publié entre-temps : remarque et envoi refusés, rien de perdu', !refusR.ok && !refusE.ok && /déjà publiée/.test(refusE.why) && srv.E.remarques.filter((m) => m.revision_id === 1).length === 2 && srv.E.revisions[0].statut === 'en_cours');
   ok('E. aucune erreur', !erreurs.length, erreurs); await browser.close();
 });
+// E2. version longue YouTube : pièces du barème « long », heure limite affichée
+await cas('E2', async () => {
+  const srv = serveur({ videos: [{ ref: 'long-x', guid: 'v1', titre: 'Comment une voiture voit la rue', duree: 340, statut: 'ready', limite: '2027-01-01T11:30:00Z' }] });
+  const { browser, page, erreurs } = await ouvrirLab(srv);
+  await ouvrirPanneau(page); await sleep(300);
+  const l = await page.$eval('.rv-v', (e) => e.textContent);
+  ok('E2. version longue proposée, 7 pièces', /Version longue/.test(l) && /🪙 7 pièces/.test(l) && /Réviser/.test(l), l);
+  ok('E2. heure limite en heure suisse', /à envoyer avant vendredi 1(er)? janvier.*12:30/.test(l), l);
+  ok('E2. aucune erreur', !erreurs.length, erreurs); await browser.close();
+});
 // F. téléphone
 await cas('F', async () => {
   const srv = serveur({ revisions: [{ id: 1, ref: 'docu-20261217-1952-x', bunny_guid: 'g2', kind: 'docu', titre: 'Et si les antibiotiques cessaient de marcher ?', membre: 'valisoa', statut: 'en_cours', pieces: 0 }],

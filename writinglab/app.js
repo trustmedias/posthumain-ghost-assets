@@ -2772,6 +2772,8 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     if (p.length === 1 && p[0].length > 2) { var d = p[0]; p = d.length > 4 ? [d.slice(0, -4), d.slice(-4, -2), d.slice(-2)] : [d.slice(0, -2), d.slice(-2)]; }
     return p.map(Number).reduce(function (a, x) { return a * 60 + x; }, 0);
   }
+  // Version longue : à envoyer avant l'heure limite (la vidéo sort le jour même sur YouTube, 25/12/2026)
+  function rvLimite(v) { var d = v.limite ? new Date(v.limite) : null; if (!d || isNaN(d)) return ''; return '⏰ à envoyer avant ' + d.toLocaleString('fr-FR', { timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' (heure suisse)'; }
   function rvStatutTxt(x) { return x.statut === 'en_traitement' && x.accords ? '⏳ attend l’accord du rédacteur en chef (' + x.accords + ' clip' + pl(x.accords) + ' à refaire)' : (RV_STATUT[x.statut] || x.statut); }
   function chargerRevision() {
     if (S.revLd) return S.revLd;
@@ -2816,7 +2818,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       else if (cur) { st = rvStatutTxt(cur) + (cur.pieces ? ' · 🪙 ' + cur.pieces : ''); bt = '<button class="btn small" data-act="rv-voir" data-id="' + cur.id + '">Voir</button>'; }
       else if (m.avant) { st = '✅ déjà revue · une version corrigée est en ligne'; bt = '<button class="btn small" data-act="rv-ouvrir" data-id="' + id + '" title="Revoir la nouvelle version (les pièces de cette vidéo sont déjà versées)">Revoir</button>'; }
       else { st = gain ? '🪙 ' + gain + ' pièces à l’envoi' : ''; bt = '<button class="btn go small" data-act="rv-ouvrir" data-id="' + id + '">▶ Réviser</button>'; }
-      s += '<div class="rv-v"><div class="rv-vt"><b>' + esc(v.titre || '') + '</b><span class="muted">' + (v.kind === 'long' ? '▶️ Version longue' : '📺 Documentaire') + (v.duree ? ' · ' + rvMmss(v.duree) : '') + (v.statut === 'ready' ? ' · pas encore publiée' : ' · en ligne') + '</span>' + (st ? '<span class="rv-st">' + st + '</span>' : '') + '</div>' + bt + '</div>';
+      s += '<div class="rv-v"><div class="rv-vt"><b>' + esc(v.titre || '') + '</b><span class="muted">' + (v.kind === 'long' ? '▶️ Version longue' : '📺 Documentaire') + (v.duree ? ' · ' + rvMmss(v.duree) : '') + (v.statut === 'ready' ? ' · pas encore publiée' : ' · en ligne') + '</span>' + (st ? '<span class="rv-st">' + st + '</span>' : '') + (rvLimite(v) && (!cur || cur.statut === 'en_cours') ? '<span class="rv-st">' + esc(rvLimite(v)) + '</span>' : '') + '</div>' + bt + '</div>';
     });
     var revs = (R.revisions || []).filter(function (x) { return x.statut !== 'en_cours'; });
     if (revs.length) {
