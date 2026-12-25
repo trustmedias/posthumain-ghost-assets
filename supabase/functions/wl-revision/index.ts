@@ -24,7 +24,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { equipe, type Membre } from "./equipe.ts";
 import { db, env, lecteurSigne, pousser } from "./socle.ts";
-import { acces, apresRefus, bareme, CAPTURE_MAX, genre, jobDe, MAX_REMARQUES, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
+import { acces, apresRefus, aRevoir, bareme, CAPTURE_MAX, genre, jobDe, MAX_REMARQUES, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
 
 const SITE = "https://posthumain.com";
 const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
@@ -76,10 +76,11 @@ async function reglages() {
 }
 const peutVoir = (moi: Membre, R: { acces: string[] }) => moi.chef || R.acces.includes(moi.id);
 
-// ---------- vidéos à revoir : documentaires (et plus tard versions longues) dont la vidéo Bunny est encodée ----------
+// ---------- vidéos de Posthumain TV (documentaires, versions longues) dont la vidéo Bunny est encodée ; celles qui restent
+// « à revoir » sont choisies par aRevoir (revision.ts) : pas encore parties sur YouTube ----------
 async function videos() {
   const depuis = new Date(Date.now() - 60 * 864e5).toISOString();
-  const { data } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,created_at,updated_at,published_at")
+  const { data } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,created_at,updated_at,published_at,youtube_id")
     .in("status", ["ready", "live"]).not("bunny_guid", "is", null).or("ref.like.docu-*,ref.like.long-*").gte("created_at", depuis)
     .order("created_at", { ascending: false }).limit(12);
   return (data || []).filter((v: any) => /^(docu|long)-/.test(String(v.ref || "")));
@@ -124,7 +125,8 @@ async function payees(membreId: string): Promise<Set<string>> {
 async function etat(moi: Membre) {
   const R = await reglages();
   if (!peutVoir(moi, R)) return { ok: true, droits: { voir: false, chef: false } };
-  const [vs, revs, eq, pay] = await Promise.all([videos(), revisionsDe(moi), equipe(db), payees(moi.id)]);
+  const [toutes, revs, eq, pay] = await Promise.all([videos(), revisionsDe(moi), equipe(db), payees(moi.id)]);
+  const vs = aRevoir(toutes, revs.filter((r: any) => r.membre === moi.id));
   return {
     ok: true, droits: { voir: true, chef: moi.chef }, moi: moi.id, types: R.types, bareme: R.bareme, max: MAX_REMARQUES,
     acces: moi.chef ? R.acces : undefined,

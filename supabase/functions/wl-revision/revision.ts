@@ -42,6 +42,15 @@ export function acces(v: unknown): string[] {
 export function genre(ref: string): "docu" | "long" { return /^long-/.test(ref) ? "long" : "docu"; }
 export function jobDe(ref: string): string { return ref.replace(/^(docu|long)-/, ""); }
 
+// Quelles vidéos sont « à revoir » ? Une vidéo le reste tant que sa version n'est pas définitive. Une fois partie sur YouTube
+// (youtube_id), elle ne peut plus être remplacée : plus rien n'est à corriger, elle quitte la liste (25/12/2026, Jonathan :
+// un documentaire corrigé, publié et envoyé sur YouTube « apparaît encore comme à corriger » ; la liste montrait tout ce qui
+// était en ligne depuis moins de 60 jours). Exception : la personne y a un brouillon qui contient au moins une remarque ;
+// il reste accessible, rien de ce qu'elle a écrit n'est perdu. Un brouillon vide ne retient pas la vidéo.
+export function aRevoir<V extends { ref: string; youtube_id?: string | null }>(videos: V[], miennes: { ref: string; statut: string; n?: number }[]): V[] {
+  return videos.filter((v) => !v.youtube_id || miennes.some((r) => r.ref === v.ref && r.statut === "en_cours" && (Number(r.n) || 0) > 0));
+}
+
 // Remarque reçue de la page : temps en secondes (0 à la durée de la vidéo + 1 s), type connu, texte nettoyé.
 export function remarquePropre(b: any, types: TypeBug[], duree: number | null): { t: number; type: string; texte: string } | string {
   const t = Math.round(Number(b?.t) * 100) / 100;

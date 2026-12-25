@@ -73,6 +73,10 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - **Clip IA payant** : l'atelier ne lance rien ; il pose la remarque en `attente_accord` avec `credits` ; le rédacteur en chef accorde ou
   refuse dans le bureau (action `accord`) ; accordée, elle redevient `a_traiter` (`accord = oui`) et l'atelier la reprend. Une révision
   `en_traitement` restée plus de 3 heures avec une remarque `a_traiter` est reprise au passage suivant (`prise_le`) : rien ne reste bloqué.
+- **Liste « À revoir »** (25/12/2026, Jonathan : un documentaire corrigé et parti sur YouTube « apparaît encore comme à corriger ») :
+  une vidéo y reste tant qu'on peut encore la remplacer ; dès qu'elle est sur YouTube (`tv_videos.youtube_id`), elle quitte la liste
+  (`aRevoir` dans `revision.ts`, testée). Seule exception : la personne y a un brouillon qui contient des remarques. Les révisions
+  envoyées restent sous « Révisions envoyées ». Un documentaire en avant-première (pas encore sur YouTube) reste donc à revoir.
 - Page (`app.js`, bloc « Révision vidéo ») — ne pas défaire :
   - l'écran de révision n'est JAMAIS repeint par un rafraîchissement du lab (`rvPeindre` ne pose l'écran qu'une fois par ouverture) :
     le lecteur ne se recharge pas, le texte en cours ne saute pas ; seuls `rvMaj('form' | 'liste' | 'pied' | 'barre' | 'tete')` redessinent ;
