@@ -160,7 +160,7 @@ async function pushValideurs(id: number, title: string, message: string) {
       }
     }
     await fetch(env("SUPABASE_URL") + "/functions/v1/wl-db", { method: "POST", signal: AbortSignal.timeout(15000), headers: { "Content-Type": "application/json", "x-tv-secret": env("TV_ADMIN_SECRET") },
-      body: JSON.stringify({ action: "push", to, title, message, ancre: "correcteur" }) });
+      body: JSON.stringify({ action: "push", to, title, message, ancre: "relecture-" + id }) }); // ouvre directement cette relecture (25/12/2026)
   } catch (_) { /* notification facultative */ }
 }
 async function pushChefs(title: string, message: string) {
@@ -1178,7 +1178,7 @@ function resumeLigne(r: any) {
     image: r.meta?.image || "", editeur: r.meta?.editeur || "", apercu: r.meta?.apercu || "", visibilite: r.meta?.visibilite || "",
     nb: (R.corrections || []).length + (R.insertions || []).length + (R.titre ? 1 : 0) + (R.extrait ? 1 : 0) + (R.meta_title ? 1 : 0) + (R.meta_description ? 1 : 0),
     graphiques_a_refaire: (R.graphiques || []).filter((g: { a_refaire: boolean }) => g.a_refaire).length, resume: R.resume || "", appliquees: r.appliquees || null,
-    graphes: (r.graphes || []).map((g: { k: number; statut: string }) => ({ k: g.k, statut: g.statut })) };
+    graphes: (r.graphes || []).map((g: { k: number; statut: string; erreur?: string }) => ({ k: g.k, statut: g.statut, erreur: g.erreur || null })) };
 }
 
 Deno.serve(async (req) => {

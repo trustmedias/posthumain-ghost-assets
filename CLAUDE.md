@@ -201,6 +201,12 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   et l'IA peut répondre « rien à changer », affiché en message sans rien proposer. Elle compare à la légende lue DANS l'article. Un graphique
   refait arrive avec sa propre légende : tant qu'il attend la validation, le lab le dit au lieu de réécrire celle de l'ancienne image. L'audit
   classe « juste » un graphique exact même si des chiffres plus récents existent (avant : « peut rester » et « à remplacer » à la fois).
+- **Refaire un graphique et partir** (25/12/2026, Jonathan : « j'aimerais pouvoir refaire le graphique, faire autre chose en même temps ou
+  quitter ») : la refonte se faisait déjà sur le serveur (30 à 50 s), mais l'écran ne le disait pas et fermer perdait les cases cochées. Une
+  pastille `fond({ libre: true })` suit l'avancement dans tout le lab (`rlGrapheEnFond`), sans avertissement quand on quitte ; `voir` ajoute le
+  bouton « Voir ». Les choix (cases, titre, légendes en cours) sont gardés dans le navigateur (`wl-rl-choix`), effacés une fois la relecture
+  validée ou écartée. La notification ouvre directement la relecture (`#relecture-<id>`). Une légende demandée se retrouve aussi au retour,
+  mais il faut garder le lab ouvert (appel direct). Banc : `node scripts/correcteur-banc/essai.mjs` (tout doit être ✓).
 - Relecture automatique (`relecture_auto` : `actif`, `jours`, `heure`) : les jours cochés, de l'heure réglée jusqu'à 19 h (au moins 4 h), chaque `tic`
   lance la relecture des brouillons du jour créés depuis plus de 20 minutes et pas encore relus (27/11/2026 : avant, 4 h seulement après l'heure).
   Seulement les articles de l'Usine : post présent dans `usine_rapports` ou dans un événement « brouillon » de `usine_evenements` ; un article
