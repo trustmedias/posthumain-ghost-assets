@@ -34,6 +34,7 @@ setTimeout(function(){ R.ready(); }, window.RETARD || 150);
 </script>`;
 
 // ---------- faux serveur wl-revision (mêmes règles que index.ts, en mémoire) ----------
+const DEJA = 'cette vidéo est déjà publiée : elle ne se corrige plus';
 export function serveur(opts = {}) {
   const T = [{ id: 'anatomie', emoji: '🖐️', nom: 'Main, doigts ou corps déformé' }, { id: 'traversee', emoji: '👻', nom: 'Quelqu’un ou quelque chose traverse un objet' },
     { id: 'proportions', emoji: '📏', nom: 'Mauvaise taille ou proportion (lit, corps, objet)' }, { id: 'sens', emoji: '🤔', nom: 'Le plan ne colle pas à ce que dit la voix' },
@@ -41,7 +42,7 @@ export function serveur(opts = {}) {
     { id: 'vide', emoji: '🧊', nom: 'Image figée, vide ou trop petite' }, { id: 'personnage', emoji: '🎭', nom: 'Personnage qui change ou ne ressemble pas' },
     { id: 'son', emoji: '🔊', nom: 'Voix, musique ou bruitage' }, { id: 'autre', emoji: '💬', nom: 'Autre' }];
   const E = { moi: opts.moi || 'valisoa', chef: !!opts.chef, types: T, bareme: { docu: 12, long: 7 }, acces: ['valisoa'], payees: new Set(opts.payees || []),
-    videos: opts.videos || [{ ref: 'docu-20261217-1952-x', guid: 'g2', titre: 'Et si les antibiotiques cessaient de marcher ?', duree: 851, statut: 'live' }],
+    videos: opts.videos || [{ ref: 'docu-20261217-1952-x', guid: 'g2', titre: 'Et si les antibiotiques cessaient de marcher ?', duree: 851, statut: 'ready' }],
     revisions: opts.revisions || [], remarques: opts.remarques || [], seq: 100, appels: [], retard: opts.retard || 30, panne: null };
   const mmss = (t) => { const s = Math.floor(t), m = Math.floor(s / 60), r = s % 60; return m + ':' + String(r).padStart(2, '0'); };
   const forme = (r) => ({ id: r.id, t: r.t, mmss: mmss(r.t), type: r.type, texte: r.texte || '', capture: r.capture ? 'https://exemple.test/capture.jpg' : '', statut: r.statut || 'a_traiter', reponse: r.reponse || '', credits: r.credits || 0, accord: r.accord || '' });
@@ -54,7 +55,7 @@ export function serveur(opts = {}) {
     const moi = E.moi;
     if (b.action === 'etat') return { ok: true, droits: { voir: true, chef: E.chef }, moi, types: E.types, bareme: E.bareme, max: 100, acces: E.chef ? E.acces : undefined,
       equipe: E.chef ? [{ id: 'valisoa', nom: 'Valisoa Rasolofo' }] : undefined,
-      videos: E.videos.filter((v) => ['ready', 'live'].includes(v.statut)).map((v) => ({ ref: v.ref, guid: v.guid, titre: v.titre, kind: 'docu', duree: v.duree, statut: v.statut, paye: E.payees.has(v.ref) })),
+      videos: E.videos.filter((v) => v.statut === 'ready').map((v) => ({ ref: v.ref, guid: v.guid, titre: v.titre, kind: 'docu', duree: v.duree, statut: v.statut, paye: E.payees.has(v.ref) })),
       revisions: E.revisions.filter((r) => E.chef || r.membre === moi).slice().reverse().map((r) => ({ ...r, ...compte(r.id), nom: NOMS[r.membre] || r.membre })) };
     if (b.action === 'ouvrir') {
       let rev = null, reprise = 0;
@@ -63,6 +64,7 @@ export function serveur(opts = {}) {
       const enLigne = !!(v && ['ready', 'live'].includes(v.statut));
       if (!rev) {
         if (!v) return { ok: false, why: 'vidéo introuvable' };
+        if (v.statut === 'live') return { ok: false, why: DEJA };
         const miennes = E.revisions.filter((r) => r.ref === ref && r.membre === moi).reverse();
         rev = miennes.find((r) => r.bunny_guid === guid);
         if (!rev) {
@@ -79,6 +81,7 @@ export function serveur(opts = {}) {
     if (b.action === 'remarque') {
       const rev = E.revisions.find((r) => r.id === b.revision_id); if (!rev || rev.membre !== moi) return { ok: false, why: 'révision introuvable' };
       if (rev.statut !== 'en_cours') return { ok: false, why: 'révision déjà envoyée : elle ne se modifie plus' };
+      if (E.videos.some((v) => v.ref === rev.ref && v.statut === 'live')) return { ok: false, why: DEJA };
       if (!E.types.some((t) => t.id === b.type)) return { ok: false, why: 'type de bug inconnu' };
       let m = b.id ? E.remarques.find((x) => x.id === b.id) : null;
       if (!m) { m = { id: ++E.seq, revision_id: rev.id, statut: 'a_traiter' }; E.remarques.push(m); }
@@ -90,6 +93,7 @@ export function serveur(opts = {}) {
     if (b.action === 'envoyer') {
       const rev = E.revisions.find((r) => r.id === b.revision_id); if (!rev) return { ok: false, why: 'révision introuvable' };
       const n = E.remarques.filter((m) => m.revision_id === rev.id).length; if (!n) return { ok: false, why: 'ajoutez au moins une remarque avant d’envoyer' };
+      if (E.videos.some((v) => v.ref === rev.ref && v.statut === 'live')) return { ok: false, why: DEJA };
       let pieces = 0; if (!E.chef && !E.payees.has(rev.ref)) { pieces = E.bareme.docu; E.payees.add(rev.ref); }
       rev.statut = 'envoyee'; rev.pieces = pieces; rev.envoyee_le = new Date().toISOString();
       return { ok: true, pieces, n };

@@ -1,6 +1,7 @@
 // Writinglab — 🎬 Révision vidéo : règles pures (testées hors ligne, sans Supabase ni Bunny). Voir index.ts.
 // deno-lint-ignore-file no-explicit-any
 
+export const DEJA_PUBLIEE = "cette vidéo est déjà publiée : elle ne se corrige plus";
 export const MAX_REMARQUES = 100;      // Jonathan : « jusqu'à 100 remarques, ça m'étonnerait qu'il y en ait plus »
 export const TEXTE_MAX = 1200;
 export const CAPTURE_MAX = 4 * 1024 * 1024;
@@ -42,14 +43,16 @@ export function acces(v: unknown): string[] {
 export function genre(ref: string): "docu" | "long" { return /^long-/.test(ref) ? "long" : "docu"; }
 export function jobDe(ref: string): string { return ref.replace(/^(docu|long)-/, ""); }
 
-// Quelles vidéos sont « à revoir » ? Une vidéo le reste tant que sa version n'est pas définitive. Une fois partie sur YouTube
-// (youtube_id), elle ne peut plus être remplacée : plus rien n'est à corriger, elle quitte la liste (25/12/2026, Jonathan :
-// un documentaire corrigé, publié et envoyé sur YouTube « apparaît encore comme à corriger » ; la liste montrait tout ce qui
-// était en ligne depuis moins de 60 jours). Exception : la personne y a un brouillon qui contient au moins une remarque ;
-// il reste accessible, rien de ce qu'elle a écrit n'est perdu. Un brouillon vide ne retient pas la vidéo.
-export function aRevoir<V extends { ref: string; youtube_id?: string | null }>(videos: V[], miennes: { ref: string; statut: string; n?: number }[]): V[] {
-  return videos.filter((v) => !v.youtube_id || miennes.some((r) => r.ref === v.ref && r.statut === "en_cours" && (Number(r.n) || 0) > 0));
+// Quelles vidéos sont « à revoir » ? Celles qui ne sont pas encore définitives (25/12/2026, Jonathan : « c'est la publication sur
+// Posthumain TV qui clôt la révision pour les docus ; pour le reste, ça reste YouTube »). Un documentaire publié part ensuite tout
+// seul sur YouTube, on ne le refait pas. published_at compte aussi : une vidéo en ligne remplacée repasse un moment par « ready ».
+// Les shorts ne passent pas par ce bureau (seules les ref docu-… et long-… y entrent).
+export type Etat = { ref: string; status?: string | null; published_at?: string | null; youtube_id?: string | null };
+export function definitive(v: Etat | null | undefined): boolean {
+  if (!v) return false;
+  return genre(v.ref) === "long" ? !!v.youtube_id : v.status === "live" || !!v.published_at;
 }
+export function aRevoir<V extends Etat>(videos: V[]): V[] { return videos.filter((v) => !definitive(v)); }
 
 // Remarque reçue de la page : temps en secondes (0 à la durée de la vidéo + 1 s), type connu, texte nettoyé.
 export function remarquePropre(b: any, types: TypeBug[], duree: number | null): { t: number; type: string; texte: string } | string {

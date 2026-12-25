@@ -1,6 +1,6 @@
 // deno test supabase/functions/wl-revision/revision_test.ts
 const assertEquals = (a: unknown, b: unknown) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error("attendu " + y + "\nobtenu  " + x); };
-import { acces, apresRefus, aRevoir, bareme, embedSigne, genre, jobDe, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
+import { acces, apresRefus, aRevoir, bareme, embedSigne, genre, jobDe, definitive, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
 
 const T = typesPropres('[{"id":"anatomie","emoji":"🖐️","nom":"Main"},{"id":"autre","emoji":"💬","nom":"Autre"},{"id":"sens","emoji":"🤔","nom":"Sens"}]');
 
@@ -55,14 +55,16 @@ Deno.test("clip refusé : la proposition de l'atelier reste, la décision s'ajou
   assertEquals(apresRefus(null), "Clip non refait : décision du rédacteur en chef.");
 });
 
-Deno.test("à revoir : une vidéo partie sur YouTube quitte la liste, sauf brouillon qui contient des remarques", () => {
-  const V = [{ ref: "docu-a", youtube_id: "abc" }, { ref: "docu-b", youtube_id: null }, { ref: "long-c" }, { ref: "docu-d", youtube_id: "xyz" }];
-  const refs = (m: { ref: string; statut: string; n?: number }[]) => aRevoir(V, m).map((v) => v.ref);
-  assertEquals(refs([]), ["docu-b", "long-c"]);
-  // brouillon vide (ouvert puis laissé) : ne retient pas la vidéo
-  assertEquals(refs([{ ref: "docu-a", statut: "en_cours", n: 0 }]), ["docu-b", "long-c"]);
-  // brouillon avec des remarques : la vidéo reste accessible pour que rien ne soit perdu
-  assertEquals(refs([{ ref: "docu-a", statut: "en_cours", n: 3 }]), ["docu-a", "docu-b", "long-c"]);
-  // révision déjà envoyée ou traitée : elle se relit dans « révisions envoyées », la vidéo ne revient pas
-  assertEquals(refs([{ ref: "docu-d", statut: "envoyee", n: 5 }, { ref: "docu-a", statut: "traitee", n: 2 }]), ["docu-b", "long-c"]);
+Deno.test("à revoir : un docu jusqu'à sa publication sur Posthumain TV, une version longue jusqu'à YouTube", () => {
+  const V = [
+    { ref: "docu-retenu", status: "ready", published_at: null, youtube_id: null },
+    { ref: "docu-avant-premiere", status: "live", published_at: "2026-12-20T17:00:00Z", youtube_id: null },
+    { ref: "docu-sur-youtube", status: "live", published_at: "2026-12-01T17:00:00Z", youtube_id: "abc" },
+    { ref: "docu-en-ligne-reencode", status: "ready", published_at: "2026-12-20T17:00:00Z" }, // remplacé après sa publication
+    { ref: "long-prete", status: "ready" },
+    { ref: "long-en-ligne-sans-youtube", status: "live", published_at: "2026-12-20T17:00:00Z", youtube_id: null },
+    { ref: "long-sur-youtube", status: "live", youtube_id: "xyz" },
+  ];
+  assertEquals(aRevoir(V).map((v) => v.ref), ["docu-retenu", "long-prete", "long-en-ligne-sans-youtube"]);
+  assertEquals([definitive(V[0]), definitive(V[1]), definitive(V[3]), definitive(null)], [false, true, true, false]);
 });

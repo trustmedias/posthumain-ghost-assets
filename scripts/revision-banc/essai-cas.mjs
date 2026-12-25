@@ -64,7 +64,8 @@ await cas('D', async () => {
 });
 // E. nouvelle version en ligne : brouillon repris, révision envoyée relue sur la nouvelle version, vidéo en préparation
 await cas('E', async () => {
-  const srv = serveur({ videos: [{ ref: 'docu-a', guid: 'g2', titre: 'Docu A (brouillon sur l’ancienne version)', duree: 851, statut: 'live' }, { ref: 'docu-b', guid: 'h2', titre: 'Docu B (déjà revu, version corrigée en ligne)', duree: 700, statut: 'live' },
+  const srv = serveur({ videos: [{ ref: 'docu-a', guid: 'g2', titre: 'Docu A (brouillon sur l’ancienne version)', duree: 851, statut: 'ready' }, { ref: 'docu-b', guid: 'h2', titre: 'Docu B (déjà revu, version corrigée en ligne)', duree: 700, statut: 'ready' },
+      { ref: 'docu-d', guid: 'm1', titre: 'Docu D (publié sur Posthumain TV)', duree: 700, statut: 'live' },
       { ref: 'docu-c', guid: 'k2', titre: 'Docu C (en préparation)', duree: 700, statut: 'encoding' }], payees: ['docu-b', 'docu-c'],
     revisions: [{ id: 1, ref: 'docu-a', bunny_guid: 'g1', kind: 'docu', titre: 'Docu A', membre: 'valisoa', statut: 'en_cours', pieces: 0 },
       { id: 2, ref: 'docu-b', bunny_guid: 'h1', kind: 'docu', titre: 'Docu B', membre: 'valisoa', statut: 'traitee', pieces: 12, envoyee_le: new Date(Date.now() - 2 * 864e5).toISOString(), bilan: '2 remarques corrigées.' },
@@ -76,6 +77,7 @@ await cas('E', async () => {
   const lignes = await page.$$eval('.rv-v', (l) => l.map((e) => e.textContent));
   ok('E. docu A : brouillon repris proposé', /Docu A.*commencée sur la version précédente.*Continuer/.test(lignes[0]), lignes[0]);
   ok('E. docu B : déjà revue, « Revoir » sans pièces', /Docu B.*déjà revue.*Revoir/.test(lignes[1]) && !/pièces à l’envoi/.test(lignes[1]), lignes[1]);
+  ok('E. docu D : publié sur Posthumain TV, plus dans la liste', !lignes.some((l) => /Docu D/.test(l)), lignes);
   ok('E. poste : rien à revoir (personne n’est relancé pour une version corrigée)', true);
   await photo(page, '20-versions-panneau');
   await page.click('.rv-v:nth-of-type(1) [data-act="rv-ouvrir"]'); await page.waitForSelector('.rv-m'); await sleep(600);
@@ -90,6 +92,11 @@ await cas('E', async () => {
   await page.click('[data-act="rv-voir"][data-id="3"]'); await page.waitForSelector('.rv-m'); await sleep(500);
   ok('E. vidéo en préparation : remarques lisibles, message clair', !!(await page.$('.rv-sans')) && !(await page.$('#rv-iframe')) && (await page.$$('.rv-m')).length === 1);
   await photo(page, '23-sans-lecteur');
+  await page.keyboard.press('Escape'); await sleep(300);
+  // publié pendant une révision ouverte : ni nouvelle remarque, ni envoi à l'atelier
+  srv.E.videos[0].statut = 'live';
+  const refusR = srv.traiter({ action: 'remarque', revision_id: 1, t: 12, type: 'son', texte: 'trop tard' }), refusE = srv.traiter({ action: 'envoyer', revision_id: 1 });
+  ok('E. publié entre-temps : remarque et envoi refusés, rien de perdu', !refusR.ok && !refusE.ok && /déjà publiée/.test(refusE.why) && srv.E.remarques.filter((m) => m.revision_id === 1).length === 2 && srv.E.revisions[0].statut === 'en_cours');
   ok('E. aucune erreur', !erreurs.length, erreurs); await browser.close();
 });
 // F. téléphone

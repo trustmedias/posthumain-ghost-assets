@@ -24,7 +24,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { equipe, type Membre } from "./equipe.ts";
 import { db, env, lecteurSigne, pousser } from "./socle.ts";
-import { acces, apresRefus, aRevoir, bareme, CAPTURE_MAX, genre, jobDe, MAX_REMARQUES, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
+import { acces, apresRefus, aRevoir, bareme, CAPTURE_MAX, DEJA_PUBLIEE, genre, jobDe, MAX_REMARQUES, definitive, mmss, refPayee, remarquePropre, typesPropres } from "./revision.ts";
 
 const SITE = "https://posthumain.com";
 const ORIGINES = ["https://posthumain.com", "https://www.posthumain.com"];
@@ -77,7 +77,7 @@ async function reglages() {
 const peutVoir = (moi: Membre, R: { acces: string[] }) => moi.chef || R.acces.includes(moi.id);
 
 // ---------- vidéos de Posthumain TV (documentaires, versions longues) dont la vidéo Bunny est encodée ; celles qui restent
-// « à revoir » sont choisies par aRevoir (revision.ts) : pas encore parties sur YouTube ----------
+// « à revoir » sont choisies par aRevoir (revision.ts) : docu pas encore publié sur Posthumain TV, version longue pas encore sur YouTube ----------
 async function videos() {
   const depuis = new Date(Date.now() - 60 * 864e5).toISOString();
   const { data } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,created_at,updated_at,published_at,youtube_id")
@@ -126,7 +126,7 @@ async function etat(moi: Membre) {
   const R = await reglages();
   if (!peutVoir(moi, R)) return { ok: true, droits: { voir: false, chef: false } };
   const [toutes, revs, eq, pay] = await Promise.all([videos(), revisionsDe(moi), equipe(db), payees(moi.id)]);
-  const vs = aRevoir(toutes, revs.filter((r: any) => r.membre === moi.id));
+  const vs = aRevoir(toutes);
   return {
     ok: true, droits: { voir: true, chef: moi.chef }, moi: moi.id, types: R.types, bareme: R.bareme, max: MAX_REMARQUES,
     acces: moi.chef ? R.acces : undefined,
@@ -155,11 +155,12 @@ async function ouvrir(moi: Membre, b: any) {
     if (!rev || (rev.membre !== moi.id && !moi.chef)) throw new Error("révision introuvable");
   }
   const ref = rev ? String(rev.ref) : String(b.ref || ""), guid = rev ? String(rev.bunny_guid) : String(b.guid || "");
-  const { data: v0 } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration").eq("ref", ref).limit(1);
+  const { data: v0 } = await db.from("tv_videos").select("ref,bunny_guid,bunny_library_id,title,status,duration,published_at,youtube_id").eq("ref", ref).limit(1);
   const v = v0 && v0[0];
   const enLigne = !!(v && v.bunny_guid && ["ready", "live"].includes(v.status));
   if (!rev) {
     if (!v) throw new Error("vidéo introuvable");
+    if (definitive(v)) throw new Error(DEJA_PUBLIEE); // une révision déjà envoyée se relit par son id
     const { data: r0 } = await db.from("wl_revisions").select("*").eq("ref", ref).eq("membre", moi.id).order("created_at", { ascending: false });
     const miennes = r0 || [];
     rev = miennes.find((x: any) => x.bunny_guid === guid) || null;
@@ -206,7 +207,8 @@ async function remarque(moi: Membre, b: any) {
   if (!peutVoir(moi, R)) throw new Error("accès réservé : demandez au rédacteur en chef");
   const rev = await maRevision(moi, Number(b.revision_id) || 0);
   if (rev.statut !== "en_cours") throw new Error("révision déjà envoyée : elle ne se modifie plus");
-  const { data: v0 } = await db.from("tv_videos").select("duration").eq("ref", rev.ref).limit(1);
+  const { data: v0 } = await db.from("tv_videos").select("ref,duration,status,published_at,youtube_id").eq("ref", rev.ref).limit(1);
+  if (definitive(v0 && v0[0])) throw new Error(DEJA_PUBLIEE);
   const p = remarquePropre(b, R.types, (v0 && v0[0] && v0[0].duration) || null);
   if (typeof p === "string") throw new Error(p);
   const id = Number(b.id) || 0;
@@ -264,6 +266,8 @@ async function envoyer(moi: Membre, b: any) {
   const { count } = await db.from("wl_remarques").select("id", { count: "exact", head: true }).eq("revision_id", rev.id);
   const n = count || 0;
   if (!n) throw new Error("ajoutez au moins une remarque avant d’envoyer");
+  const { data: v0 } = await db.from("tv_videos").select("ref,status,published_at,youtube_id").eq("ref", rev.ref).limit(1);
+  if (definitive(v0 && v0[0])) throw new Error(DEJA_PUBLIEE); // rien ne part à l’atelier pour une vidéo définitive
   const R = await reglages();
   if (!peutVoir(moi, R)) throw new Error("accès réservé : demandez au rédacteur en chef");
   // Pièces dès l'envoi (choix de Jonathan, 20/12/2026), une seule fois par vidéo et par personne (clé « revision:<ref>:<membre> »,
