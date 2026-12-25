@@ -3844,14 +3844,15 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // fond({ texte, fait(r) → texte, echec, qui?, bulle?, rouvrir?: function, p: function (t) → promesse })
   S.fonds = [];
   function fond(o) {
-    var t = { id: uid(), txt: o.texte, etat: 'cours', rouvrir: o.rouvrir || null };
+    var t = { id: uid(), txt: o.texte, etat: 'cours', rouvrir: o.rouvrir || null, libre: !!o.libre, voir: o.voir || null }; // libre (25/12/2026) : le travail se fait sur le serveur, on peut même quitter le lab
     t.maj = function (x) { t.txt = x; fondPeindre(); };
     S.fonds.push(t); if (o.qui) { S.busy[o.qui] = o.bulle || o.texte; paintFloor(); }
     fondPeindre();
     var fin = function () { if (o.qui) { delete S.busy[o.qui]; paintFloor(); paintPanel(); if (S.doc) paintDoc(); } };
     return Promise.resolve().then(function () { return o.p(t); }).then(function (r) {
-      if (r && r.ok === false) throw new Error(r.why || 'le Writinglab ne répond pas');
-      fin(); t.etat = 'ok'; t.txt = o.fait(r); fondPeindre(); setTimeout(function () { fondRetirer(t.id); }, 5000); return r;
+      if (r && r.ok === false) throw new Error(r.why || 'le Writinglab ne répond pas'); return r; // à part (25/12/2026) : sinon ce refus n'atteignait pas le « échec » plus bas et la pastille tournait sans fin
+    }).then(function (r) {
+      fin(); t.etat = 'ok'; t.txt = o.fait(r); fondPeindre(); setTimeout(function () { fondRetirer(t.id); }, t.voir && !S.rlD ? 60000 : 5000); return r;
     }, function (e) {
       fin(); t.etat = 'ko'; t.txt = String(o.echec || 'Échec').replace(/^⚠️\s*/, '') + ' : ' + ((e && e.message) || 'connexion perdue'); fondPeindre(); throw e;
     });
@@ -3861,18 +3862,27 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var c = S.root && S.root.querySelector('.fonds'); if (!c) return;
     c.innerHTML = S.fonds.map(function (t) {
       return '<div class="fond ' + t.etat + '" data-fd="' + t.id + '" role="status"><span class="fd-ic">' + (t.etat === 'cours' ? '<span class="fd-rd"></span>' : t.etat === 'ok' ? '✅' : '⚠️') + '</span>' +
-        '<span class="fd-t">' + esc(t.txt) + (t.etat === 'cours' ? '<span class="fd-s">Vous pouvez continuer : gardez juste le lab ouvert.</span>' : '') + '</span>' +
+        '<span class="fd-t">' + esc(t.txt) + (t.etat === 'cours' ? '<span class="fd-s">' + (t.libre ? 'Vous pouvez faire autre chose, ou quitter le lab : ça continue sans vous.' : 'Vous pouvez continuer : gardez juste le lab ouvert.') + '</span>' : '') + '</span>' +
+        (t.etat === 'ok' && t.voir ? '<button type="button" class="fd-b" data-act="fond-voir" data-id="' + t.id + '">Voir</button>' : '') +
         (t.etat === 'ko' && t.rouvrir ? '<button type="button" class="fd-b" data-act="fond-rouvrir" data-id="' + t.id + '">Rouvrir</button>' : '') +
         (t.etat !== 'cours' ? '<button type="button" class="fd-b x" data-act="fond-x" data-id="' + t.id + '" aria-label="Fermer">✕</button>' : '') + '</div>';
     }).join('');
+    fondPlacer();
   }
+  // Relecture ouverte : les pastilles se posent au-dessus de sa barre de boutons, jamais dessus (25/12/2026).
+  function fondPlacer() {
+    var c = S.root && S.root.querySelector('.fonds'); if (!c) return;
+    var f = S.rlD && S.rlD.bg && S.rlD.bg.querySelector('.rl-f'), y = f ? f.getBoundingClientRect().top : 0;
+    c.style.bottom = f && y > 0 && y < window.innerHeight ? Math.round(window.innerHeight - y + 10) + 'px' : '';
+  }
+  window.addEventListener('resize', fondPlacer);
   function fondRetirer(id) {
     var e = S.root && S.root.querySelector('.fond[data-fd="' + id + '"]'); if (e) e.classList.add('out');
     setTimeout(function () { S.fonds = S.fonds.filter(function (t) { return t.id !== id; }); fondPeindre(); }, e ? 300 : 0);
   }
   function rien() { /* l'échec est affiché dans la pastille */ }
   window.addEventListener('beforeunload', function (e) {
-    if (fondsEnCours() || S.prepVif > 0) { e.preventDefault(); e.returnValue = 'Un envoi ou une préparation est encore en cours dans le lab.'; return e.returnValue; }
+    if (S.fonds.some(function (t) { return t.etat === 'cours' && !t.libre; }) || S.prepVif > 0) { e.preventDefault(); e.returnValue = 'Un envoi ou une préparation est encore en cours dans le lab.'; return e.returnValue; }
   });
   // ---------- Menu des sections d'une fiche (01/12/2026, demande de Jonathan) ----------
   // Une fiche contient beaucoup de choses (réponse, citations, encart, fil, questions, historique) : un menu collé sous l'en-tête de la
@@ -5121,12 +5131,51 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     requestAnimationFrame(function () { bg.classList.add('on'); });
     rlRelireDetail();
   }
+  // Choix d'une relecture (cases, titre, légendes en cours) gardés dans le navigateur (25/12/2026, Jonathan : « refaire le graphique, faire
+  // autre chose en même temps ou quitter ») : fermer la fenêtre ou quitter le lab ne perd plus rien. Effacés une fois validée ou écartée.
+  var RL_GARDE = 'wl-rl-choix';
+  function rlGardes() { try { return JSON.parse(localStorage.getItem(RL_GARDE) || '{}') || {}; } catch (e) { return {}; } }
+  function rlGarder(D0) {
+    if (!D0 || !D0.choix || !D0.data || D0.data.statut !== 'prete') return;
+    var G = rlGardes(); G[D0.id] = { choix: D0.choix, leg: D0.leg || {}, le: Date.now() };
+    Object.keys(G).sort(function (a, b) { return G[b].le - G[a].le; }).slice(20).forEach(function (k) { delete G[k]; });
+    try { localStorage.setItem(RL_GARDE, JSON.stringify(G)); } catch (e) {}
+  }
+  function rlOublier(id) { var G = rlGardes(); if (!G[id]) return; delete G[id]; try { localStorage.setItem(RL_GARDE, JSON.stringify(G)); } catch (e) {} }
+  window.addEventListener('pagehide', function () { rlGarder(S.rlD); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) rlGarder(S.rlD); });
+  // Graphique refait : le serveur travaille seul (30 à 50 secondes) et prévient par notification. La pastille suit l'avancement où qu'on
+  // soit dans le lab ; « Voir » rouvre la relecture avec les choix d'avant.
+  function rlGrapheEnFond(idR, k, titre) {
+    var debut = Date.now();
+    fond({ qui: 'correcteur', bulle: 'refait un graphique', libre: true, texte: '🎨 Graphique en cours : « ' + titre + ' »…', echec: '⚠️ Graphique pas refait',
+      rouvrir: function () { rlOuvrir(idR); }, voir: function () { if (!S.rlD || S.rlD.id !== Number(idR)) rlOuvrir(idR); },
+      p: function () {
+        return new Promise(function (ok, ko) {
+          var encore = function () { setTimeout(voir, 8000); };
+          var voir = function () {
+            rlApi({ action: 'liste' }).then(function (r) {
+              var x = ((r && r.relectures) || []).filter(function (y) { return Number(y.id) === Number(idR); })[0], g = x && (x.graphes || []).filter(function (y) { return Number(y.k) === Number(k); })[0];
+              if (Date.now() - debut > 20 * 60000) return ko(new Error('toujours pas prêt : rouvrez la relecture'));
+              if (!r || !r.ok || (g && g.statut === 'en_cours')) return encore();
+              if (S.rlD && S.rlD.id === Number(idR)) rlRelireDetail();
+              if (g && g.statut === 'erreur') return ko(new Error(g.erreur || 'refonte impossible'));
+              ok({ ok: true });
+            }, encore);
+          };
+          encore();
+        });
+      },
+      fait: function () { chargerRelectures(); return 'Graphique refait, prêt à valider : « ' + titre + ' ».'; } }).catch(rien);
+  }
   function rlRelireDetail() {
     var D0 = S.rlD; if (!D0) return;
     rlApi({ action: 'detail', id: D0.id }).then(function (r) {
       if (S.rlD !== D0) return;
       if (!r || !r.ok) { D0.bg.querySelector('.rl').innerHTML = '<button class="if-x" data-act="rl-fermer" aria-label="Fermer">✕</button><p>⚠️ ' + esc((r && r.why) || 'lecture impossible') + '</p>'; return; }
-      D0.data = r.relecture; if (!D0.choix) D0.choix = rlChoixDefaut(r.relecture);
+      D0.data = r.relecture; var gd = !D0.choix && r.relecture.statut === 'prete' ? rlGardes()[D0.id] : null;
+      if (gd && gd.choix) { D0.choix = gd.choix; D0.leg = gd.leg || {}; }
+      if (!D0.choix) D0.choix = rlChoixDefaut(r.relecture);
       (r.relecture.graphes || []).forEach(function (g) { if (g.statut === 'pret' && D0.choix.g[g.k] === undefined) D0.choix.g[g.k] = true; }); // graphique refait arrivé entre-temps : coché
       rlPeindre();
       if ((r.relecture.graphes || []).some(function (g) { return g.statut === 'en_cours'; })) { clearTimeout(S.rlDT); S.rlDT = setTimeout(function () { if (S.rlD === D0) rlRelireDetail(); }, 30000); }
@@ -5140,7 +5189,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     return c;
   }
   function rlFermer(silencieux) {
-    var D0 = S.rlD; if (!D0) return; S.rlD = null; clearTimeout(S.rlDT);
+    var D0 = S.rlD; if (!D0) return; rlGarder(D0); S.rlD = null; clearTimeout(S.rlDT); fondPlacer();
     if (D0.bg && D0.bg.parentNode) D0.bg.parentNode.removeChild(D0.bg);
     if (!silencieux && D0.retour && D0.retour.focus && document.contains(D0.retour)) { try { D0.retour.focus({ preventScroll: true }); } catch (e) {} }
   }
@@ -5165,7 +5214,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     var D0 = S.rlD; if (!D0 || !D0.data) return;
     var el = D0.bg.querySelector('.rl'), keep = D0.bg.scrollTop;
     el.innerHTML = rlHTML(D0.data, D0.choix);
-    D0.bg.scrollTop = keep; markBusy();
+    D0.bg.scrollTop = keep; markBusy(); fondPlacer();
   }
   function rlHTML(x, C) {
     var R = x.resultat || {}, m = x.meta || {}, blocs = {}, prete = x.statut === 'prete', ap = x.appliquees || {};
@@ -5234,7 +5283,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
           (g.a_corriger && g.verdict !== 'juste' ? '<p class="rl-fix">✏️ <b>À corriger :</b> ' + esc(g.a_corriger) + '</p>' : '') +
           (g.note ? '<p class="rl-gn">' + (g.verdict !== 'juste' && !g.a_corriger ? rlSurligner(g.note) : esc(g.note)) + '</p>' : '') +
           '<div class="rl-gi">' + (g.src ? '<figure><img loading="lazy" alt="Graphique d’origine" src="' + esc(g.src) + '"><figcaption>avant</figcaption></figure>' : '') + (j && j.src ? '<figure><img loading="lazy" alt="Graphique refait" src="' + esc(j.src) + '"><figcaption>après</figcaption></figure>' : '') + '</div>';
-        if (j && j.statut === 'en_cours') h += '<p class="cz-s">🎨 Refonte en cours (quelques minutes)…</p>';
+        if (j && j.statut === 'en_cours') h += '<p class="cz-s">🎨 Refonte en cours, environ une minute. Vous pouvez fermer cette fenêtre ou quitter le lab : le graphique se fait sans vous, sa légende arrive avec lui, et vos cases cochées sont gardées.</p>';
         else if (j && j.statut === 'erreur') h += '<p class="cz-s" style="color:#ffb3bf">⚠️ ' + esc(j.erreur || 'refonte impossible') + '</p><button class="btn small" data-act="rl-refaire" data-id="' + k + '">🎨 Réessayer</button>';
         else if (j && j.statut === 'applique') h += '<p class="cz-s">✅ Graphique remplacé dans Ghost.</p>';
         else if (j && j.statut === 'pret') h += prete ? '<label class="rl-c"><input type="checkbox" data-rl="g-' + k + '"' + (C.g[k] !== false ? ' checked' : '') + '> Remplacer le graphique par la version corrigée</label>' : '<button class="btn small go" data-act="rl-appliquer-g" data-id="' + k + '">🎨 Remplacer dans Ghost</button>';
@@ -5301,7 +5350,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
         p: function () { return rlApi(b).then(function (r) { if (!r || !r.ok) throw new Error((r && r.why) || 'enregistrement impossible'); return r; }); },
         fait: function (r) {
           var a = r.appliquees || {}, n = (a.corrections || []).length + (a.insertions || []).length; cf = (a.conflits || []).length;
-          chargerRelectures(); chargerMarbre(); if (cf) setTimeout(function () { toast('⚠️ ' + cf + ' passage(s) modifié(s) dans Ghost entre-temps : non écrasé(s).', true); }, 400);
+          rlOublier(idR); chargerRelectures(); chargerMarbre(); if (cf) setTimeout(function () { toast('⚠️ ' + cf + ' passage(s) modifié(s) dans Ghost entre-temps : non écrasé(s).', true); }, 400);
           if (a.premium) return 'Actu premium en place dans Ghost : ' + n + ' réécriture' + pl(n) + ', coupure posée' + (a.airtable && a.airtable !== 'ok' ? ' · Radar non mis à jour (' + a.airtable + ')' : '') + '.';
           return 'Poussé dans Ghost : ' + n + ' correction' + pl(n) + (a.titre ? ', titre' : '') + ((a.graphiques || []).length ? ', ' + a.graphiques.length + ' graphique(s)' : '') + '.';
         } }).catch(rien);
@@ -7815,14 +7864,23 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'rl-ecarter':
         var ck14 = S.clicking;
         confirmer('Écarter cette relecture ?\n\nRien n’a été modifié dans Ghost ; vous pourrez relancer une relecture du brouillon.').then(function (ok) { if (!ok) return; S.clicking = ck14;
-          rlApi({ action: 'ecarter', id: Number(id) }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; } if (S.rlD && String(S.rlD.id) === String(id)) rlFermer(); toast('🗑️ Relecture écartée.'); chargerRelectures(); });
+          rlApi({ action: 'ecarter', id: Number(id) }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible'), true); return; } if (S.rlD && String(S.rlD.id) === String(id)) rlFermer(); rlOublier(id); toast('🗑️ Relecture écartée.'); chargerRelectures(); });
         });
         break;
       case 'rl-refaire':
-        if (S.rlD) rlApi({ action: 'refaire_graphique', id: S.rlD.id, k: Number(id) }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'refonte impossible'), true); return; } toast('🎨 Graphique en cours de refonte : quelques minutes, avec une notification.'); rlRelireDetail(); chargerRelectures(); });
+        if (S.rlD) { var D4 = S.rlD, t4 = (D4.data && D4.data.meta && D4.data.meta.titre) || (D4.data && D4.data.titre) || 'l’article'; rlApi({ action: 'refaire_graphique', id: D4.id, k: Number(id) }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'refonte impossible'), true); return; } rlGrapheEnFond(D4.id, id, t4); if (S.rlD === D4) rlRelireDetail(); chargerRelectures(); }); }
         break;
       case 'rl-leg-ia':
-        if (S.rlD) { var D5 = S.rlD; rlApi({ action: 'proposer_legende', id: D5.id, k: Number(id) }).then(function (r) { if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'légende impossible'), true); return; } D5.leg = D5.leg || {}; D5.leg[id] = r.legende; if (S.rlD === D5) rlPeindre(); toast('🪄 Nouvelle légende proposée : relisez-la, puis « Remplacer la légende dans l’article ».'); }); }
+        if (S.rlD) {
+          var D5 = S.rlD, t5 = (D5.data && D5.data.meta && D5.data.meta.titre) || (D5.data && D5.data.titre) || 'l’article';
+          fond({ qui: 'correcteur', bulle: 'écrit une légende', texte: '🪄 Nouvelle légende en cours : « ' + t5 + ' »…', echec: '⚠️ Légende inchangée', voir: function () { if (!S.rlD || S.rlD.id !== D5.id) rlOuvrir(D5.id); },
+            p: function () { return rlApi({ action: 'proposer_legende', id: D5.id, k: Number(id) }); },
+            fait: function (r) { // fenêtre fermée ou rouverte entre-temps : la proposition y est quand même
+              var D = S.rlD && S.rlD.id === D5.id ? S.rlD : D5; D.leg = D.leg || {}; D.leg[id] = r.legende;
+              if (D === S.rlD) { if (D.data) rlPeindre(); } else { var g5 = rlGardes()[D.id]; if (g5) { D.choix = g5.choix; D.leg = g5.leg || {}; D.leg[id] = r.legende; } rlGarder(D); }
+              return 'Nouvelle légende proposée : relisez-la, puis « Remplacer la légende dans l’article ».';
+            } }).catch(rien);
+        }
         break;
       case 'rl-leg-ok':
         if (S.rlD) { var D6 = S.rlD, tl = D6.bg && D6.bg.querySelector('#rl-leg-' + id), lg = tl ? tl.value.trim() : ''; if (!lg) { toast('La nouvelle légende est vide.', true); break; }
@@ -8196,6 +8254,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'fsec': fnavAller(Number(id) || 0); break;
       case 'fs-tog': var fsx = String(id).split('|'); fsBasculer(fsx[0], fsx[1]); break;
       case 'fond-x': fondRetirer(id); break;
+      case 'fond-voir': var tV = S.fonds.filter(function (x) { return x.id === id; })[0]; fondRetirer(id); if (tV && tV.voir) tV.voir(); break;
       case 'fond-rouvrir': var tR = S.fonds.filter(function (x) { return x.id === id; })[0]; fondRetirer(id); if (tR && tR.rouvrir) tR.rouvrir(); break;
       case 'voir-facture': masquerTip(); closeDoc(); S.ctab = 'factures'; openPanel('compta'); chargerFactures(); break;
       case 'fa-tarifs':
@@ -9169,6 +9228,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     else if (h === 'a-interviewer') act('a-interviewer', document.body);
     else if (h === 'sc' || h === 'mk') { S.tab = 'bureau'; render(); openPanel(h); }
     else if (h === 'radar' || h === 'marbre' || h === 'votes' || h === 'correcteur' || h === 'revision') { S.tab = 'bureau'; render(); openPanel(h); }
+    else if (/^relecture-\d+$/.test(h)) { S.tab = 'bureau'; render(); openPanel('correcteur'); rlOuvrir(h.slice(10)); }
     else if (h === 'factures' || h === 'pieces' || h === 'tableau') { S.tab = 'bureau'; S.ctab = h === 'tableau' ? 'bord' : h; render(); openPanel('compta'); }
     else return;
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
