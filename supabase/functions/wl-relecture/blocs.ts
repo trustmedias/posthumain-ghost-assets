@@ -257,6 +257,29 @@ export function remplacerLegende(lex: Any, src: string, legende: string): boolea
   img.caption = '<span style="white-space: pre-wrap;">' + escH(legende) + "</span>";
   return true;
 }
+// ---------- Réponse de l'IA pour une légende (25/12/2026) ----------
+// Avant, tout ce que l'IA répondait devenait la légende : un refus argumenté (« Je ne peux pas faire ce remplacement… ») a été posé sous
+// un graphique. La légende arrive maintenant dans un champ à part, et l'IA a le droit de dire qu'il n'y a rien à changer. Du texte libre
+// n'est jamais une légende.
+export const OUTIL_LEGENDE = {
+  name: "rendre_legende",
+  description: "Rend le résultat (un seul appel) : la nouvelle légende, ou le fait que la légende actuelle doit rester.",
+  input_schema: { type: "object", required: ["changer", "legende", "raison"], properties: {
+    changer: { type: "boolean", description: "Vrai si la légende actuelle doit changer pour décrire fidèlement le graphique joint. Faux si elle est déjà bonne, ou si le problème vient du graphique et non de sa légende." },
+    legende: { type: "string", description: "Si changer est vrai : la légende complète telle que le lecteur la lira, avec la source, rien d'autre. Vide sinon." },
+    raison: { type: "string", description: "Une phrase courte et simple pour le rédacteur en chef : ce qui change, ou pourquoi il n'y a rien à changer." } } },
+};
+export function lireReponseLegende(contenu: unknown, actuelle: string): { ok: true; legende: string } | { ok: false; why: string } {
+  const a = (Array.isArray(contenu) ? contenu : []).find((c: Any) => c?.type === "tool_use" && c.name === OUTIL_LEGENDE.name) as Any;
+  const o = a?.input;
+  if (!o || typeof o.changer !== "boolean") return { ok: false, why: "le Correcteur n’a pas rendu de légende : rien n’a changé, réessayez" };
+  const raison = court(o.raison, 220), legende = String(o.legende || "").trim().replace(/^[«"“]\s*|\s*[»"”]$/g, "");
+  const plat = (x: string) => x.replace(/\s+/g, " ").trim();
+  if (!o.changer || (legende && plat(legende) === plat(actuelle))) return { ok: false, why: "la légende actuelle est bonne, rien à changer" + (raison ? " : " + raison : "") };
+  if (!legende) return { ok: false, why: "le Correcteur n’a pas rendu de légende : rien n’a changé, réessayez" };
+  if (legende.length > 600) return { ok: false, why: "légende trop longue : rien n’a changé, réessayez" };
+  return { ok: true, legende };
+}
 // Dimensions d'une image JPEG ou PNG (en-tête seulement).
 export function dimensionsImage(b: Uint8Array): { largeur: number; hauteur: number } | null {
   if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) return { largeur: (b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0, hauteur: (b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) >>> 0 };
