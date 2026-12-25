@@ -196,6 +196,11 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   avec Opus 5.5 (`MODELE_GRAPHIQUE`, environ 1,40 € par graphique). Sonnet 5.5 essayé puis refusé le 26/11/2026 (« 1,9 millions », échelle
   moins bien calée) : ne pas rebasculer sans essai comparé à l'œil. Essai sans risque sur une relecture d'essai (secret du tic) :
   action `essai_graphique { id, k }`.
+- **Légende d'un graphique : jamais du texte libre de l'IA** (25/12/2026, Jonathan : « il m'a inséré sa réponse, genre je ne peux pas corriger
+  cette légende ») : `proposer_legende` reçoit la légende dans un champ à part (outil `rendre_legende`, `lireReponseLegende` dans `blocs.ts`),
+  et l'IA peut répondre « rien à changer », affiché en message sans rien proposer. Elle compare à la légende lue DANS l'article. Un graphique
+  refait arrive avec sa propre légende : tant qu'il attend la validation, le lab le dit au lieu de réécrire celle de l'ancienne image. L'audit
+  classe « juste » un graphique exact même si des chiffres plus récents existent (avant : « peut rester » et « à remplacer » à la fois).
 - Relecture automatique (`relecture_auto` : `actif`, `jours`, `heure`) : les jours cochés, de l'heure réglée jusqu'à 19 h (au moins 4 h), chaque `tic`
   lance la relecture des brouillons du jour créés depuis plus de 20 minutes et pas encore relus (27/11/2026 : avant, 4 h seulement après l'heure).
   Seulement les articles de l'Usine : post présent dans `usine_rapports` ou dans un événement « brouillon » de `usine_evenements` ; un article

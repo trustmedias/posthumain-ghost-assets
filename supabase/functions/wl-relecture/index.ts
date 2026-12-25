@@ -27,7 +27,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { equipe, parEmail, type Membre } from "./equipe.ts";
 import { contexteKb } from "./kb.ts";
 import { blocsPayants, extraitGuide, marquerCoupure, messageConversion, normaliserCoupure, OUTIL_CONVERSION, poserCoupure, raisonRefus, systemeConversion } from "./premium.ts";
-import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, normaliserCorrections, remplacerImage, remplacerLegende } from "./blocs.ts";
+import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, lireReponseLegende, normaliserCorrections, OUTIL_LEGENDE, remplacerImage, remplacerLegende } from "./blocs.ts";
 import { estProbleme, estTropLong, type Lien, nbPdfOuverts, NOTE_SANS_PDF, noteLiensPourIA, notePdfPourIA, REGLE_PDF, urlsSources, verdictsLiens, verifierLiens } from "./liens.ts";
 import { bilan, changementsHumains, changementsIA, mapperVerdict, messageJuge, messageJugeDuel, nbChangementsJournaliste, type Ordre, OUTIL_VERDICT, type Revision, systemeJuge, textesDe } from "./comparaison.ts";
 
@@ -193,7 +193,7 @@ const OUTIL = {
       categories: { type: "array", items: { type: "string" } }, resume: { type: "string" }, details: { type: "array", items: { type: "string" } } } } },
     sources_audit: { type: "array", description: "Une ligne par source de la liste (et par source ajoutée).", items: { type: "object", properties: { n: { type: "integer" }, url: { type: "string" },
       verdict: { type: "string", enum: ["ok", "corrigee", "remplacee", "ajoutee", "retiree", "inaccessible"] }, note: { type: "string", description: "La page soutient-elle la phrase, ce qu'elle dit de plus ou de contraire, titre et date exacts, ce qui a été fait." } } } },
-    graphiques: { type: "array", items: { type: "object", properties: { bloc: { type: "integer" }, verdict: { type: "string", enum: ["juste", "imprecision", "faute", "non_verifie"] }, note: { type: "string" }, a_refaire: { type: "boolean", description: "Vrai seulement pour une vraie faute (chiffre ou unité faux, source qui ne dit pas ce chiffre, graphique aberrant ou trompeur, contradiction avec le texte)." },
+    graphiques: { type: "array", items: { type: "object", properties: { bloc: { type: "integer" }, verdict: { type: "string", enum: ["juste", "imprecision", "faute", "non_verifie"], description: "« juste » dès que le graphique peut rester tel quel : chiffres exacts et légende fidèle. Des chiffres plus récents publiés depuis ne le rendent pas imprécis si sa période est affichée : signale-les dans la note." }, note: { type: "string", description: "Ce qui a été vérifié. Même conclusion que le verdict et a_corriger : le graphique reste, ou il change." }, a_refaire: { type: "boolean", description: "Vrai seulement pour une vraie faute (chiffre ou unité faux, source qui ne dit pas ce chiffre, graphique aberrant ou trompeur, contradiction avec le texte)." },
       a_corriger: { type: "string", description: "Pour tout graphique qui n'est pas « juste » : UNE phrase courte et directe qui dit seulement ce qu'il faut corriger (dans le graphique et/ou sa légende), sans rappeler ce qui va bien. Vide si le graphique est juste." },
       legende_corrigee: { type: "string", description: "Si la légende actuelle est fausse, imprécise, incomplète ou contredit le graphique ou sa source : la légende complète corrigée, prête à remplacer l'actuelle telle quelle (même style, avec la source). Vide si la légende est bonne." },
       refaire: { type: "object", description: "Pour tout graphique qui n'est pas « juste » : les données corrigées et sourcées du graphique refait.", properties: { titre: { type: "string" }, type: { type: "string", enum: ["barres", "barres_horizontales", "barres_groupees", "courbe"] }, unite: { type: "string" },
@@ -818,6 +818,14 @@ function graphiquesDans(lex: any, graphes: any[], ks: number[]): number[] {
   return faits;
 }
 
+// Le lab affiche « légende actuelle » d'après legende_appliquee : un graphique refait posé apporte la sienne (25/12/2026).
+// deno-lint-ignore no-explicit-any
+function legendesPosees(resultat: any, graphes: any[], ks: number[], qui: string) {
+  const R = resultat || {};
+  for (const g of graphes || []) if (ks.includes(g.k) && g.legende && R.graphiques?.[g.k]) R.graphiques[g.k] = { ...R.graphiques[g.k], legende_appliquee: { texte: g.legende, le: new Date().toISOString(), par: qui } };
+  return R;
+}
+
 // ---------- Légende d'un graphique (04/12/2026) ----------
 // Image actuelle du graphique k dans l'article : le graphique refait s'il a déjà été posé, sinon celui d'origine.
 // deno-lint-ignore no-explicit-any
@@ -826,11 +834,17 @@ function srcActuel(row: any, k: number): string {
   return j && j.statut === "applique" && j.src ? String(j.src) : String(g.src || "");
 }
 async function proposerLegende(id: number, k: number, qui: string) {
-  const { data } = await db.from("wl_relectures").select("id,titre,blocs,resultat,graphes").eq("id", id).limit(1);
+  const { data } = await db.from("wl_relectures").select("id,post_id,titre,resultat,graphes").eq("id", id).limit(1);
   const row = data && data[0]; if (!row) return { ok: false, why: "relecture introuvable" };
   const g = (row.resultat?.graphiques || [])[k]; if (!g) return { ok: false, why: "graphique introuvable" };
-  const src = srcActuel(row, k), bloc = (row.blocs || []).find((x: Bloc) => x.src === g.src) || {};
-  const actuelle = String(g.legende_appliquee?.texte || (bloc as Bloc).legende || "");
+  // Un graphique refait arrive avec SA légende (25/12/2026) : corriger celle de l'ancienne image n'aurait pas de sens.
+  const refait = (row.graphes || []).find((x: { k: number }) => x.k === k)?.statut;
+  if (refait === "pret") return { ok: false, why: "rien à faire ici : le graphique refait a déjà sa propre légende, elle sera posée avec lui quand vous validerez" };
+  if (refait === "en_cours") return { ok: false, why: "le graphique est en cours de refonte : il arrivera avec sa propre légende" };
+  // La légende lue DANS l'article (et non celle du jour de la relecture) : c'est elle qu'on remplace.
+  const src = srcActuel(row, k), bloc = extraireBlocs((await lirePost(row.post_id)).lexical).find((x: Bloc) => x.src === src);
+  if (!bloc) return { ok: false, why: "le graphique n’est plus dans l’article (remplacé ou supprimé)" };
+  const actuelle = String(bloc.legende || "");
   const contenu: unknown[] = [];
   if (/^https:\/\//.test(src)) contenu.push({ type: "image", source: { type: "url", url: src } });
   contenu.push({ type: "text", text: [
@@ -840,16 +854,15 @@ async function proposerLegende(id: number, k: number, qui: string) {
     g.a_corriger ? "Ce qu'il faut corriger : " + g.a_corriger : "",
     g.refaire?.source ? "Source exacte des chiffres : " + g.refaire.source : "",
     g.legende_corrigee ? "Légende proposée par l'audit : « " + g.legende_corrigee + " »" : "",
-    "Écris la légende corrigée de CE graphique (le graphique joint), en français, prête à remplacer l'actuelle telle quelle : même style et même longueur à peu près, avec la source. Corrige seulement ce que l'audit signale, ne change rien d'autre. Réponds par la légende seule, sans guillemets ni commentaire.",
+    "Le graphique joint reste tel qu'il est : la légende doit décrire ce qu'il montre (mêmes chiffres, même période, même source). Si l'audit demande de changer les données du graphique lui-même, cela ne concerne pas la légende.",
+    "Si la légende actuelle doit être corrigée : écris-la en français, même style et même longueur à peu près, avec la source, en ne changeant que ce que l'audit signale. Si elle décrit déjà bien le graphique joint : dis qu'il n'y a rien à changer. Rends ta réponse avec l'outil rendre_legende.",
   ].filter(Boolean).join("\n") });
-  const r = await anthropic("messages", { method: "POST", body: JSON.stringify({ model: MODELE, max_tokens: 2000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, messages: [{ role: "user", content: contenu }] }) });
+  const r = await anthropic("messages", { method: "POST", body: JSON.stringify({ model: MODELE, max_tokens: 2000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, tools: [OUTIL_LEGENDE], tool_choice: { type: "auto" }, messages: [{ role: "user", content: contenu }] }) });
   // deno-lint-ignore no-explicit-any
   const msg: any = await r.json().catch(() => ({}));
   if (!r.ok) return { ok: false, why: "le Correcteur n’a pas pu écrire la légende (" + r.status + ")" };
   try { const u = msg.usage || {}; await db.from("wl_couts").insert({ membre: qui || null, usage: "relecture_legende", modele: String(msg.model || MODELE), tokens_in: Number(u.input_tokens || 0) + Number(u.cache_read_input_tokens || 0) + Number(u.cache_creation_input_tokens || 0), tokens_out: Number(u.output_tokens || 0), cout_eur: Math.round(((Number(u.input_tokens || 0) * 4 + Number(u.output_tokens || 0) * 20) / 1e6) * 0.92 * 1e5) / 1e5 }); } catch (_) { /* coût non noté */ }
-  const texte = (msg.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("").trim().replace(/^[«"“]\s*|\s*[»"”]$/g, "");
-  if (!texte) return { ok: false, why: "réponse vide, réessayez" };
-  return { ok: true, legende: court(texte, 600) };
+  return lireReponseLegende(msg.content, actuelle);
 }
 async function appliquerLegende(id: number, k: number, legende: string, qui: string) {
   const texte = court(legende, 600);
@@ -906,7 +919,7 @@ async function valider(b: any, me: Membre) {
     } catch (e) { if ((e as { statut?: number }).statut === 409 && essai === 0) continue; throw e; }
     const appliquees = { corrections: res.appliquees.map((k) => cIdx[k]), insertions: res.inserees.map((k) => iIdx[k]), conflits: res.conflits.map((c) => ({ ...c, ref: (c.ref[0] === "c" ? "c" + cIdx[Number(c.ref.slice(1))] : "i" + iIdx[Number(c.ref.slice(1))]) })),
       titre: maj.title || null, extrait: !!maj.custom_excerpt, meta_title: !!maj.meta_title, meta_description: !!maj.meta_description, graphiques: gFaits };
-    if (gFaits.length) await db.from("wl_relectures").update({ graphes: (row.graphes || []).map((g: { k: number }) => (gFaits.includes(g.k) ? { ...g, statut: "applique" } : g)) }).eq("id", row.id);
+    if (gFaits.length) await db.from("wl_relectures").update({ resultat: legendesPosees(row.resultat, row.graphes, gFaits, me.id), graphes: (row.graphes || []).map((g: { k: number }) => (gFaits.includes(g.k) ? { ...g, statut: "applique" } : g)) }).eq("id", row.id);
     await db.from("wl_relectures").update({ statut: "validee", appliquees, validee_le: new Date().toISOString(), validee_par: me.id, updated_at: new Date().toISOString() }).eq("id", row.id);
     return { ok: true, id: row.id, appliquees };
   }
@@ -1254,7 +1267,7 @@ Deno.serve(async (req) => {
     if (b.action === "refaire_graphique") return out(await lancerGraphique(Number(b.id), Number(b.k)));
     // graphique refait poussé seul (la relecture a déjà été validée, ou l'on ne veut que lui)
     if (b.action === "appliquer_graphique") {
-      const { data } = await db.from("wl_relectures").select("id,post_id,graphes").eq("id", Number(b.id)).limit(1);
+      const { data } = await db.from("wl_relectures").select("id,post_id,resultat,graphes").eq("id", Number(b.id)).limit(1);
       const row = data && data[0]; if (!row) return out({ ok: false, why: "relecture introuvable" }, 404);
       const k = Number(b.k), g = (row.graphes || []).find((x: { k: number }) => x.k === k);
       if (!g || g.statut !== "pret") return out({ ok: false, why: "ce graphique refait n’est pas prêt" });
@@ -1264,7 +1277,7 @@ Deno.serve(async (req) => {
         if (!graphiquesDans(lex, row.graphes, [k]).length) return out({ ok: false, why: "le graphique d’origine n’est plus dans l’article (déjà remplacé ou supprimé)" });
         try { await ghost(`posts/${p.id}/`, "PUT", { posts: [{ lexical: JSON.stringify(lex), updated_at: p.updated_at }] }); }
         catch (e) { if ((e as { statut?: number }).statut === 409 && essai === 0) continue; throw e; }
-        await db.from("wl_relectures").update({ graphes: row.graphes.map((x: { k: number }) => (x.k === k ? { ...x, statut: "applique" } : x)) }).eq("id", row.id);
+        await db.from("wl_relectures").update({ resultat: legendesPosees(row.resultat, row.graphes, [k], me.id), graphes: row.graphes.map((x: { k: number }) => (x.k === k ? { ...x, statut: "applique" } : x)) }).eq("id", row.id);
         return out({ ok: true });
       }
       return out({ ok: false, why: "Ghost a refusé l’enregistrement : réessayez" });

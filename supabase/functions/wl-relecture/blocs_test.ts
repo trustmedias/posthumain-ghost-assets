@@ -98,3 +98,17 @@ Deno.test("graphique refait : l'image est remplacée à sa place, le reste ne bo
   const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 3, 232, 6, 64, 3]);
   egal(dimensionsImage(jpg), { largeur: 1600, hauteur: 1000 }, "dimensions JPEG");
 });
+
+Deno.test("légende : seule une légende rendue par l'outil est acceptée, jamais un refus en texte libre", async () => {
+  const { lireReponseLegende } = await import("./blocs.ts");
+  const act = "Au second semestre 2025, 30 %. – Source : Counterpoint. © Posthumain";
+  const outil = (input: unknown) => [{ type: "text", text: "Voici." }, { type: "tool_use", name: "rendre_legende", input }];
+  // le cas réel du 25/12/2026
+  egal(lireReponseLegende([{ type: "text", text: "Je ne peux pas faire ce remplacement sans rendre la légende fausse. La légende adaptée reste donc : " + act }], act).ok, false, "refus en texte libre");
+  egal(lireReponseLegende(outil({ changer: true, legende: "« Nouvelle légende. – Source : X »", raison: "date" }), act), { ok: true, legende: "Nouvelle légende. – Source : X" }, "légende rendue, guillemets retirés");
+  egal(lireReponseLegende(outil({ changer: false, legende: "", raison: "Elle décrit bien le graphique." }), act), { ok: false, why: "la légende actuelle est bonne, rien à changer : Elle décrit bien le graphique." }, "rien à changer");
+  egal(lireReponseLegende(outil({ changer: true, legende: act + " ", raison: "" }), act).ok, false, "légende identique");
+  egal(lireReponseLegende(outil({ changer: true, legende: "", raison: "" }), act).ok, false, "légende vide");
+  egal(lireReponseLegende(outil({ changer: true, legende: "x".repeat(601), raison: "" }), act).ok, false, "trop longue : refusée, jamais coupée");
+  egal(lireReponseLegende(undefined, act).ok, false, "réponse absente");
+});
