@@ -11,6 +11,8 @@
 //   due      { days_ahead? }                  → exclusivités arrivées (ou arrivant) au bout de leurs 3 mois
 //   promote  { guid, youtube_id, keep_bunny? } → bascule YouTube : page Ghost publique avec la vidéo YouTube,
 //              étiquette #posthumain-tv retirée, vidéo supprimée de Bunny ; le catalogue /tv suit tout seul.
+//   youtube_copy { job, asset_id|null, size?, run? } → (20/12/2026, jeton OIDC de GitHub Actions, pas de x-tv-secret)
+//              copie de moins de 1 Gio pour YouTube (limite de Postiz), prise par youtube_due à la place de la maîtresse.
 //   youtube_due  {}                          → (18/12/2026) le docu à envoyer sur YouTube maintenant (réservé : un seul
 //              envoi même si deux exécutions tombent ensemble) + ceux envoyés dont on attend l'identifiant YouTube.
 //              Réglage Videolab « Avant-première Posthumain TV » (formats.tv_avant_premiere, activé par défaut) :
@@ -31,7 +33,7 @@
 // L'état de Bunny est toujours relu par l'API avant d'agir : un faux webhook ne peut rien publier de travers.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import {
-  bunny, bunnyConfig, env, ghost, ghostUploadImage, hmacHex, json, safeEqual, sleep,
+  bunny, bunnyConfig, env, ghost, ghostUploadImage, githubRenderOk, hmacHex, json, safeEqual, sleep,
   exclusiveLexical, promotedLexical, THEMES, SERIES, EXCLUSIVE_TAG, LONG_TAG, VideoRow,
 } from "./shared.ts";
 
@@ -248,7 +250,7 @@ async function actionCreate(b: any) {
   return json({ ok: true, video: publicRow((await rowBy("key", key))!), release_code });
 }
 
-// ✅ de Jonathan : publie tout de suite une page retenue (hold). Code à usage unique donné par create.
+// ✅ de Jonathan : libère une page retenue (hold), publiée à sa date si elle est à venir, sinon tout de suite. Code à usage unique donné par create.
 async function actionRelease(b: any) {
   const ref = str(b.ref, 120), code = str(b.code, 64);
   if (!ref || !code) return json({ error: "ref_et_code_requis" }, 400);
@@ -257,8 +259,10 @@ async function actionRelease(b: any) {
   const rc = String((row as any).release_code || "");
   if (!(row as any).hold) return json({ ok: true, already: true, video: publicRow(row) });
   if (!rc || !safeEqual(code, rc)) return json({ error: "unauthorized" }, 401);
-  await update(row.key, { hold: false, release_code: null, publish_at: null });
-  const fresh = { ...(await rowBy("key", row.key))!, hold: false, publish_at: null } as VideoRow;
+  // Date de sortie à venir (docu rendu en avance, 26/12/2026) : la page est programmée à cette date ; passée : tout de suite.
+  const quand = row.publish_at && new Date(row.publish_at).getTime() > Date.now() + 60_000 ? row.publish_at : null;
+  await update(row.key, { hold: false, release_code: null, publish_at: quand });
+  const fresh = { ...(await rowBy("key", row.key))!, hold: false, publish_at: quand } as VideoRow;
   if (fresh.status === "ready") {
     await finalize(fresh, fresh.duration || 0);
   } else if (fresh.status === "fetching" || fresh.status === "encoding") {
@@ -391,6 +395,34 @@ async function avantPremiere(): Promise<boolean> {
   return typeof v === "boolean" ? v : true; // absent ou illisible : avant-première (comportement prévu depuis le début)
 }
 
+// Copie YouTube (20/12/2026) : Postiz refuse toute vidéo de plus de 1 Gio. La vidéo maîtresse d'un docu (15 Mbit/s, 1,6 Go
+// pour 14 min) reste celle de Bunny ; le rendu fabrique une copie de moins de 1 Gio, la range dans la même release et la
+// déclare ici (youtube_copy, jeton OIDC de GitHub Actions). L'envoi YouTube prend alors cette copie : même adresse
+// (lien vidéo de n8n), seul l'identifiant de l'asset change. Sans copie (vidéo assez petite) : la vidéo maîtresse.
+async function sourceYoutube(r: any): Promise<string> {
+  const src = String(r.source_url || "");
+  const job = String(r.ref || "").replace(/^(docu|long)-/, "");
+  if (!job || !/[?&]asset=\d+/.test(src)) return src;
+  const { data } = await db.from("tv_youtube_copies").select("asset_id").eq("job", job).maybeSingle();
+  const id = (data as any)?.asset_id;
+  return id ? src.replace(/([?&]asset=)\d+/, `$1${id}`) : src;
+}
+
+async function actionYoutubeCopy(b: any) {
+  const job = str(b.job, 120).replace(/-+$/, "");
+  if (!/^[a-z0-9][a-z0-9-]{5,119}$/.test(job)) return json({ error: "job_invalide" }, 400);
+  const asset = b.asset_id == null || b.asset_id === "" ? null : Number(b.asset_id);
+  if (asset !== null && !(Number.isSafeInteger(asset) && asset > 0)) return json({ error: "asset_invalide" }, 400);
+  if (asset === null) {
+    await db.from("tv_youtube_copies").delete().eq("job", job);
+    return json({ ok: true, job, copie: null });
+  }
+  const size = Number(b.size) || null;
+  const { error } = await db.from("tv_youtube_copies").upsert({ job, asset_id: asset, size, run: str(b.run, 300) || null, updated_at: new Date().toISOString() });
+  if (error) return json({ error: "db", detail: error.message }, 500);
+  return json({ ok: true, job, copie: asset });
+}
+
 async function actionYoutubeDue(_b: any) {
   const ap = await avantPremiere();
   const now = Date.now(), nowIso = new Date(now).toISOString();
@@ -409,7 +441,7 @@ async function actionYoutubeDue(_b: any) {
     if (got && got.length) {
       envoyer = {
         key: r.key, title: r.title, excerpt: r.excerpt, description: r.description, theme: r.theme, series: r.series,
-        source_url: r.source_url, feature_image: r.feature_image, thumbnail_url: r.thumbnail_url, ghost_url: r.ghost_url,
+        source_url: await sourceYoutube(r), feature_image: r.feature_image, thumbnail_url: r.thumbnail_url, ghost_url: r.ghost_url,
         duration: r.duration, published_at: r.published_at,
       };
       break;
@@ -525,6 +557,10 @@ Deno.serve(async (req) => {
   if (b?.action === "release") {
     try { return await actionRelease(b); } catch (e) { return json({ error: "internal", detail: String(e).slice(0, 500) }, 500); }
   }
+  if (b?.action === "youtube_copy") {
+    if (!(await githubRenderOk(req))) return json({ error: "unauthorized" }, 401);
+    try { return await actionYoutubeCopy(b); } catch (e) { return json({ error: "internal", detail: String(e).slice(0, 500) }, 500); }
+  }
   if (b?.action === "replace" || b?.action === "retire") {
     try { return b.action === "replace" ? await actionReplace(b) : await actionRetire(b); }
     catch (e) { return json({ error: "internal", detail: String(e).slice(0, 500) }, 500); }
@@ -544,7 +580,7 @@ Deno.serve(async (req) => {
         const g = Number.isFinite(Number(b.garder)) ? Math.max(5, Math.min(100, Math.round(Number(b.garder)))) : GARDER;
         return json({ ok: true, ...(await rotate(g)) });
       }
-      default: return json({ error: "action_inconnue", actions: ["create", "status", "due", "promote", "youtube_due", "youtube_note", "rotate", "sync", "release", "replace", "retire"] }, 400);
+      default: return json({ error: "action_inconnue", actions: ["create", "status", "due", "promote", "youtube_due", "youtube_note", "rotate", "sync", "release", "replace", "retire", "youtube_copy"] }, 400);
     }
   } catch (e) {
     return json({ error: "internal", detail: String(e).slice(0, 500) }, 500);

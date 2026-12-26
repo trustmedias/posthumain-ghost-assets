@@ -235,5 +235,23 @@ check("fiche YouTube + ancien id + vignette play (pas d'iframe)", lx3.length ===
 check("plus lisible sur Bunny via tv-play → 404", (await play("bn-" + guid, tAbo)).status === 404);
 check("promote rejoué → déjà fait", (await call({ action: "promote", guid, youtube_id: "dQw4w9WgXcQ" }, { secret: "s3cret" })).j.already === true);
 
+console.log("7. Docu rendu en avance : le ✅ programme la page à sa date");
+{
+  const avenir = new Date(Date.now() + 5 * 86400000).toISOString();
+  for (const [quand, attendu] of [[avenir, "scheduled"], ["2026-10-01T00:00:00Z", "published"]]) {
+    const ref = `docu-avance-${attendu}`;
+    const c = await call({ action: "create", ref, hold: true, title: "Docu en avance", video_url: "https://cdn.usine.test/d3.mp4", publish_at: quand }, { secret: "s3cret" });
+    bunnyVideos[0].status = 4; bunnyVideos[0].length = 700;
+    await call({ action: "sync" });
+    const l = table.find((r) => r.ref === ref)!;
+    check(`${attendu} : retenue, page en brouillon`, l.status === "ready" && posts[l.ghost_post_id].status === "draft" && l.publish_at !== null, l);
+    check("mauvais code → 401", (await call({ action: "release", ref, code: "faux" })).status === 401);
+    const r = await call({ action: "release", ref, code: c.j.release_code });
+    const at = new Date(l.published_at).getTime();
+    check(`✅ → page ${attendu}`, r.status === 200 && posts[l.ghost_post_id].status === attendu && l.status === "live" && l.hold === false && (attendu === "scheduled" ? l.published_at === avenir : Math.abs(at - Date.now()) < 60000), { r, l, s: posts[l.ghost_post_id].status });
+    check("90 jours comptés depuis la sortie", Math.abs(new Date(l.exclusive_until).getTime() - at - 90 * 86400000) < 1000, l);
+  }
+}
+
 console.log(fails ? `\n${fails} ÉCHEC(S)` : "\nTout est bon.");
 Deno.exit(fails ? 1 : 0);

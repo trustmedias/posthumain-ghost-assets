@@ -264,3 +264,21 @@ export function promotedLexical(row: VideoRow, youtubeId: string): string {
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json" } });
 }
+
+// ---------------------------------------------------------------------------
+// Jeton OIDC de GitHub Actions (20/12/2026) : le rendu (render.yml, dépôt trustmedias/posthumain-motion, branche main)
+// prouve qui il est sans aucun secret partagé. Sert à déclarer la copie YouTube d'un docu (action youtube_copy).
+const GH_JWKS = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
+export const GH_AUDIENCE = "posthumain-tv-video";
+export async function githubRenderOk(req: Request): Promise<boolean> {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!token || token.length > 8192) return false;
+  try {
+    const { payload } = await jwtVerify(token, GH_JWKS, {
+      issuer: "https://token.actions.githubusercontent.com", audience: GH_AUDIENCE, algorithms: ["RS256"],
+    });
+    const p = payload as Record<string, unknown>;
+    return p.repository === "trustmedias/posthumain-motion" && p.ref === "refs/heads/main" &&
+      String(p.job_workflow_ref || "").startsWith("trustmedias/posthumain-motion/.github/workflows/render.yml@");
+  } catch { return false; }
+}

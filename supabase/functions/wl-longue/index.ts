@@ -1,6 +1,7 @@
 // Writinglab — wl-longue : les versions longues YouTube à faire relire (25/12/2026, Jonathan). Aucune IA.
 // L'usine (n8n) rend la version longue avant sa sortie, la dépose ici, et la reprend le jour J, corrigée ou non.
 //   GET  ?d=AAAA-MM-JJ                       → { depot } : une version longue de ce jour est-elle déjà déposée ? (public, rien de sensible)
+//   GET  ?docu=AAAA-MM-JJ                    → { depot } : le documentaire de ce jour est-il déjà rendu et envoyé à Posthumain TV ?
 //   POST sync                                → fait avancer les encodages, ménage (pg_cron « writinglab-longues-sync »)
 //   POST remplacer { ref, code, video_url }  → l'atelier remplace la vidéo par la version corrigée (code de la ligne)
 // Avec l'en-tête x-tv-secret (même secret que tv-video, déjà connu de n8n) :
@@ -122,7 +123,14 @@ async function reprendre(b: any) {
 Deno.serve(async (req) => {
   try {
     if (req.method === "GET") {
-      const d = new URL(req.url).searchParams.get("d");
+      const q = new URL(req.url).searchParams, docu = q.get("docu");
+      if (docu !== null) { // documentaire de ce jour déjà rendu et envoyé à Posthumain TV ? (n8n, rendu en avance, 26/12/2026)
+        if (!estDate(docu)) return out({ ok: false, why: "docu=AAAA-MM-JJ" }, 400);
+        const { data, error } = await db.from("tv_videos").select("status").eq("sortie", docu).like("ref", "docu-%").not("status", "in", "(retired,error)").limit(1);
+        if (error) return out({ ok: false }, 500);
+        return out({ ok: true, docu, depot: !!(data && data.length) });
+      }
+      const d = q.get("d");
       if (!estDate(d)) return out({ ok: false, why: "d=AAAA-MM-JJ" }, 400);
       const { data, error } = await db.from("wl_longues").select("status").eq("sortie", d).not("status", "in", "(retiree,error)").limit(1);
       if (error) return out({ ok: false }, 500);
