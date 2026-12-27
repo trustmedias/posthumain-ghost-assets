@@ -102,6 +102,12 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
 - La procédure de la journaliste (`writinglab/procedures/revision-video.html` → PDF) est épinglée par commit dans `PROCEDURES` (app.js) :
   la changer = refaire le PDF, pousser, puis mettre le nouveau commit dans l'adresse.
 
+## Writinglab : ⚡ Speedy vidéo (27/12/2026)
+
+- Bouton sous chaque article PUBLIÉ, rédacteur en chef seul (`spBouton` / `spLancer` dans app.js) : crée une ligne `vl_speedy` par la fonction
+  Supabase `vl-speedy` et ouvre `/videolab/#speedy=<id>`. Script, tournage et montage vivent dans le dépôt `posthumain-motion`
+  (`docs/speedy.md`) : rien d'autre ici, aucune IA ni n8n appelés par le lab.
+
 ## Posthumain TV : la page /tv (`posthumain-tv.js`, fonction `tv-admin`, 21/12/2026)
 
 - **Mise en ligne de la page** : `posthumain-tv.js` est figé par commit dans le pied des pages Ghost `/tv` et `/tv/home`. Ne plus le
