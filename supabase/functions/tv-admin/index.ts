@@ -25,7 +25,7 @@ const ADMINS = (env("TV_ADMIN_EMAILS") || "jonathan.paiano@outlook.com").toLower
 
 const CATALOG_DEFAULTS = {
   theme_rows_from: 6, series_rows_from: 10, hero_pin: "",
-  soon_title: "Prochain doc", soon_text: "Un nouveau documentaire tous les deux jours",
+  soon_title: "Prochain doc", soon_text: "Un nouveau documentaire exclusif chaque mois",
 };
 
 function cors(origin: string): Record<string, string> {
