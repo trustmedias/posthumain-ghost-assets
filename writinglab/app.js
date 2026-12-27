@@ -1025,7 +1025,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       (a.statut === 'published' ? '<span class="tag g">publié ' + esc(when(a.publie_le)) + '</span>' : '<span class="tag ' + (a.statut === 'scheduled' ? 'b' : 'a') + '">' + (a.statut === 'scheduled' ? 'programmé' : 'brouillon') + '</span>') + (premium(a) ? '<span class="tag">premium</span>' : '') + (premium(a) && !n ? '<span class="tag g">🎙️ interviews à lancer</span>' : '') + (a.mien ? '<span class="tag g">le vôtre</span>' : '') + finiTag(a) + (n ? '<span class="tag">' + n + ' contact' + pl(n) + '</span>' : '') +
       '<br>' + esc((a.auteurs || []).join(', ')) + ' · modifié ' + esc(when(a.maj)) + ' · <a href="' + esc(a.editeur) + '" target="_blank" rel="noopener" data-stop="1">ouvrir dans Ghost</a>' + (premium(a) || n || prepEtat(a.id) ? '<div style="margin-top:8px">' + btnMails(a.id) + '</div>' : '') +
       (a.mien && !D().me.chef && a.statut !== 'published' && S.marbre && S.marbre.ok ? '<div style="margin-top:8px">' + finiBtn(a.id, finiDe(a.id)) + '</div>' : '') +
-      (D().me.chef ? '<div style="margin-top:8px">' + rlBouton(a.id) + ' ' + cvBouton(a.id, a.statut, a.visibilite) + ' ' + cmpBouton(a.id, a.statut) + ' ' + moBouton(a) + '</div>' : (rlBouton(a.id) ? '<div style="margin-top:8px">' + rlBouton(a.id) + '</div>' : '')) + '</div></div></div>';
+      (D().me.chef ? '<div style="margin-top:8px">' + rlBouton(a.id) + ' ' + cvBouton(a.id, a.statut, a.visibilite) + ' ' + cmpBouton(a.id, a.statut) + ' ' + moBouton(a) + ' ' + spBouton(a) + '</div>' : (rlBouton(a.id) ? '<div style="margin-top:8px">' + rlBouton(a.id) + '</div>' : '')) + '</div></div></div>';
   }
   // Onglet Articles (23/10/2026) : « Tous les brouillons » listait aussi les publiés. Trois onglets compacts (brouillons, programmés,
   // publiés) et une recherche qui filtre les trois (titre, auteur).
@@ -4634,6 +4634,26 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
     openPanel('correcteur');
     return cvLancer(String(p.article_id || ''), true).then(function (r) { if (r && !r.ok) throw new Error(r.why || 'conversion impossible'); return r || {}; });
   }
+  // ================= ⚡ Speedy (27/12/2026 ; fonction Supabase vl-speedy, dépôt posthumain-motion, docs/speedy.md) =================
+  // Jonathan : « un bouton que seulement moi vois, un petit bouton genre speedy vidéo […] quand je clique dessus, ça crée un script de vidéo
+  // virale, ça me met ça dans Video Lab ». Sous chaque article PUBLIÉ, rédacteur en chef seul (vérifié côté serveur). Le script est
+  // écrit par l'atelier Claude planifié (forfait, jamais l'API) ; la suite (tournage, montage, vidéo) se passe dans le Videolab.
+  var SPEEDY_FN = 'https://jfmzhndapfmvdhphuwfm.supabase.co/functions/v1/vl-speedy';
+  function spBouton(a) {
+    if (!D().me.chef || !a || a.statut !== 'published') return '';
+    return '<button class="btn small" data-act="sp-lancer" data-id="' + esc(a.id) + '" title="Script de 60 secondes, puis tu te filmes dans le Videolab : le montage se fait tout seul">⚡ Speedy vidéo</button>';
+  }
+  function spLancer(postId) {
+    var a = art(postId); if (!a) return;
+    return PHL.confirmer(S.root, 'Créer une vidéo Speedy ?\n\n« ' + a.titre + ' »\n\nL’atelier écrit un script de 60 secondes, puis tu te filmes dans le Videolab.', { ok: '⚡ Créer' }).then(function (ok) {
+      if (!ok) return;
+      return supa(SPEEDY_FN, { action: 'creer', post_id: postId }).then(function (r) {
+        if (!r || !r.ok) { toast('⚠️ ' + ((r && r.why) || 'impossible pour le moment'), true); return; }
+        toast(r.deja ? '⚡ Cette vidéo existe déjà : je l’ouvre.' : '⚡ Script demandé : direction le Videolab.');
+        setTimeout(function () { location.href = '/videolab/#speedy=' + r.projet.id; }, 500);
+      });
+    });
+  }
   // ================= ✨ Articles animés (Motion, 11/12/2026 ; fonction Supabase wl-motion) =================
   // Demande de Jonathan : sous chaque article, un bouton réservé pour l'instant au rédacteur en chef (vérifié côté serveur) qui transforme
   // un article normal en article animé au défilement (tag #motion, moteur motion/motion.js). L'IA choisit où poser les effets génériques
@@ -7838,6 +7858,7 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
       case 'rl-lancer': masquerTip(); rlLancer(id); break;
       case 'cv-lancer': masquerTip(); cvLancer(id); break;
       case 'mo-lancer': masquerTip(); moLancer(id); break;
+      case 'sp-lancer': masquerTip(); spLancer(id); break;
       case 'mo-retirer': masquerTip(); moRetirer(id); break;
       case 'mo-augmenter': masquerTip(); moAugmenter(id); break;
       case 'mo-sm': masquerTip(); moSmLancer(id); break;
