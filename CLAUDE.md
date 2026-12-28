@@ -529,6 +529,18 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 
 - Jonathan : « je vois les sujets premium proposés, je peux même pas les écarter ni en avoir un autre, je suis bloqué là ; le sujet part tout
   seul si j'utilise pas mon Telegram ». Tout se fait désormais depuis le lab (`panelRadar`, `rdPremium` dans app.js ; fonction `wl-radar`).
+- **Pas de validation, pas d'enquête** (28/12/2026, 16 h 27, après une enquête « jouets IA » écrite sans son accord : « si je les valide pas avant
+  16 h, elles ne sont pas faites, tout simplement ») : le passage du lundi à 16 h (nœud « Meilleur candidat ») n'écrit QUE le premium coché ;
+  sans case cochée il n'écrit rien et le dit (Telegram et Alertes). Ne jamais remettre de repli sur le n°1. Un sujet validé à la main n'est
+  plus écarté par l'anti-doublon. Seule exception, à confirmer par lui : l'enquête du public (vote), cochée d'office.
+- **Actus : le titre français d'abord**, celui de la source dessous (`rdTitre`, `rdInverse` dans app.js).
+- **Trouver les sujets premium** (28/12/2026, « ça trouve pas non plus des bons sujets ») : le générateur inventait sans rien lire, à partir de
+  nos anciens succès. « 🧪 Lab — matière du Radar premium » (action `matiere_premium` de wl-radar, secret serveur) lui donne les souhaits écrits
+  par les abonnés sur /vote et leurs votes, le résultat de TOUS les premiums de 7 mois (zéros compris) et les actus gratuites parues ;
+  « Radar premium — guide pratique » (`n8n/radar-guide-pratique.js`) REMPLACE sa consigne : 6 recherches web d'abord, 5 sujets sur 8 qui
+  fascinent, 1 guide, chaque sujet porté par un fait daté. Le juge (`n8n/radar-convertisseur-complements.js`) accepte la fascination comme
+  raison de payer, voit ces faits, et recale un premium qui étire une actu gratuite. L'ancienne consigne (« Evergreen — prépare la demande »)
+  ne sert plus qu'en secours. Pour changer le choix des sujets : ces deux fichiers, rien d'autre.
 - **« 💎 Le premium de la semaine » est à part de la file des actus**, et dit toujours ce qui partira et quand (proposé le dimanche à 18 h,
   écrit le lundi à 16 h, publié le dimanche suivant à 9 h). Un seul retenu à la fois : `retenirPremium` décoche les autres propositions du
   Radar ; un sujet imposé à la main reste en réserve, derrière (champ `Priorite`, lu par « Meilleur candidat »). Un premium ne part jamais

@@ -484,6 +484,7 @@
     "suite_texte_rattraper": "ouverture d'une fiche dont une réponse envoyée dans le fil date d'avant la conservation du texte : texte relu une fois dans les Éléments envoyés"
   },
   "interne_radar": {
+    "matiere_premium": "appelée par le Radar premium de n8n (secret serveur) : souhaits des abonnés, résultats des premiums, actus parues",
     "_pourquoi": "Actions de la fonction wl-radar (salle des décisions : Radar, Marbre, Usine). Ce ne sont pas des capacités de poste : boutons du lab avec validation humaine, ou appels serveur à serveur de l'Usine (x-tv-secret). Toute nouvelle action de wl-radar doit figurer ici avec sa raison, sinon le test échoue.",
     "diag": "état de configuration (aucun secret renvoyé)",
     "radar": "salle du Radar : sujets du jour, file, sujet voté",
@@ -556,7 +557,7 @@
       "id": "radar",
       "nom": "Le Radar",
       "emoji": "📡",
-      "aide": "Les sujets du jour repérés et notés par le Radar ; sans choix, l'Usine prend le sujet le mieux noté.",
+      "aide": "Les sujets du jour repérés et notés par le Radar ; sans choix, l'Usine prend l'actu la mieux notée ; une enquête premium n'est jamais écrite sans votre validation.",
       "actions": ["💎 Premium de la semaine : prendre un sujet proposé, l'écarter, en demander d'autres ou imposer le sien (rédacteur en chef)", "Choisir ou retirer des sujets de la file", "✖️ Écarter un sujet, le remettre depuis « Sujets écartés » (rédacteur en chef)", "🧠 Proposer un sujet à l'Usine : titre, angle, lien ; l'Assistant propose 3 titres et 3 angles (recherche web facultative) ; mettre en file ou envoyer à l'Usine maintenant (rédacteur en chef)", "🧠 Préparer titre et angle d'un sujet voté par le public ou d'un sujet du jour avant l'Usine","📡 Relancer le Radar (rédacteur en chef)", "🔄 Actualiser", "🏭 Lancer l'Usine maintenant, comme /usine (rédacteur en chef ; pas deux fois en 12 minutes)", "⚠️ Alertes de l'Usine : aucun candidat, anti-doublon, échecs, crédits OpenAI, pannes, avec « marquer lu » (rédacteur en chef)"],
       "acces": "tous"
     },
