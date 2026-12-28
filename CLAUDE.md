@@ -540,7 +540,11 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
   « Radar premium — guide pratique » (`n8n/radar-guide-pratique.js`) REMPLACE sa consigne : 6 recherches web d'abord, 5 sujets sur 8 qui
   fascinent, 1 guide, chaque sujet porté par un fait daté. Le juge (`n8n/radar-convertisseur-complements.js`) accepte la fascination comme
   raison de payer, voit ces faits, et recale un premium qui étire une actu gratuite. L'ancienne consigne (« Evergreen — prépare la demande »)
-  ne sert plus qu'en secours. Pour changer le choix des sujets : ces deux fichiers, rien d'autre.
+  ne sert plus qu'en secours. Pour changer le choix des sujets : ces deux fichiers.
+- **Ce qui lui est montré** : les 5 mieux notés par le juge, à partir de 6/10 (`n8n/radar-injecte.js`, nœud « Evergreen — injecte sujets de
+  fond », réécrit). Les anciens quotas (3 sujets, 1 bascule, 1 révélation, 1 hors IA) jetaient de bons sujets ; ils n'ont plus de raison
+  d'être depuis que rien ne part sans validation. « Parse scores -> records » (`n8n/radar-parse-scores.js`) garde la note du juge et le titre
+  tels quels (il ramenait un 8/10 à 34) et met le fait de départ dans la promesse : la carte du lab l'affiche (`rdAvis`), la rédaction le reçoit.
 - **« 💎 Le premium de la semaine » est à part de la file des actus**, et dit toujours ce qui partira et quand (proposé le dimanche à 18 h,
   écrit le lundi à 16 h, publié le dimanche suivant à 9 h). Un seul retenu à la fois : `retenirPremium` décoche les autres propositions du
   Radar ; un sujet imposé à la main reste en réserve, derrière (champ `Priorite`, lu par « Meilleur candidat »). Un premium ne part jamais
