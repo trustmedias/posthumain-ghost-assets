@@ -113,6 +113,39 @@ async function file() {
   recs.sort((a: any, b: any) => (b.priorite - a.priorite) || (b.score - a.score) || ((Date.parse(b.cree) || 0) - (Date.parse(a.cree) || 0)));
   return recs;
 }
+// ---------- Matière du Radar premium (28/12/2026) ----------
+// Jonathan : « ça trouve pas non plus des bons sujets ». Le générateur inventait à partir de nos anciens succès seulement (donc toujours
+// travail, argent, enfants). Il reçoit désormais : ce que les abonnés demandent (page /vote), le résultat de TOUS nos premiums des
+// 7 derniers mois, échecs compris, et les actus gratuites déjà parues. Aucun nom de lecteur ne sort. Une lecture en échec = liste vide.
+async function matierePremium() {
+  const j = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
+  const jour = (d: unknown) => String(d || "").slice(0, 10), net = (t: unknown, n: number) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const sur = async <T>(p: () => Promise<T>, vide: T) => { try { return await p(); } catch (e) { console.warn("matiere_premium", String(e)); return vide; } };
+  const [voeux, sujets, gagnants, actus, resultats] = await Promise.all([
+    // deno-lint-ignore no-explicit-any
+    sur(async () => { const { data, error } = await db.from("vote_propositions").select("titre,detail,created_at").neq("statut", "ecartee").order("created_at", { ascending: false }).limit(60); if (error) throw error; return (data || []).map((x: any) => ({ t: net(x.titre, 200), d: net(x.detail, 240) })); }, []),
+    sur(async () => {
+      const { data, error } = await db.from("vote_sujets").select("id,titre,created_at").neq("statut", "ecarte").order("created_at", { ascending: false }).limit(12); if (error) throw error;
+      const { data: v, error: e2 } = await db.from("vote_votes").select("cible_id").eq("cible_type", "sujet").limit(5000); if (e2) throw e2;
+      // deno-lint-ignore no-explicit-any
+      return (data || []).map((x: any) => ({ t: net(x.titre, 200), votes: (v || []).filter((y: any) => String(y.cible_id) === String(x.id)).length }));
+    }, []),
+    // deno-lint-ignore no-explicit-any
+    sur(async () => { const { data, error } = await db.from("vote_tours").select("gagnant_titre,gagnant_votes,test").not("gagnant_titre", "is", null).order("ouvert_le", { ascending: false }).limit(12); if (error) throw error; return (data || []).filter((x: any) => !x.test).map((x: any) => ({ t: net(x.gagnant_titre, 200), votes: Number(x.gagnant_votes) || 0 })); }, []),
+    sur(async () => {
+      const r = await air("Radar" + q("AND({Type}='actu',OR({Status}='drafted',{Status}='approved',{Status}='published'))", "&pageSize=100" + SORT_CREE));
+      // deno-lint-ignore no-explicit-any
+      return (r.records || []).map((x: any) => ({ t: net(x.fields?.Angle || x.fields?.Title, 200), le: jour(x.fields?.CreatedAt) })).filter((x: any) => x.t);
+    }, []),
+    sur(async () => {
+      const r = await air("ConvLeaderboard" + q(`AND({Bucket}='premium',IS_AFTER({PublishedAt},'${j(210)}'))`, "&pageSize=100&sort%5B0%5D%5Bfield%5D=PublishedAt&sort%5B0%5D%5Bdirection%5D=desc"));
+      // Un premium de moins de 14 jours n'a pas fini d'être mesuré : il est marqué, jamais compté comme un échec.
+      // deno-lint-ignore no-explicit-any
+      return (r.records || []).map((x: any) => ({ t: net(x.fields?.Title, 200), le: jour(x.fields?.PublishedAt), payants: Number(x.fields?.ConvJ14) || 0, partiel: String(x.fields?.PublishedAt || "") > j(14) })).filter((x: any) => x.t);
+    }, []),
+  ]);
+  return { ok: true, voeux, sujets, gagnants, actus, resultats };
+}
 // ---------- Premium de la semaine (28/12/2026) ----------
 // Proposé le dimanche à 18 h, rédigé le lundi à 16 h, publié le dimanche suivant à 9 h. Le lab le montre à part de la file des actus :
 // mêlé à elle, il annonçait « part au prochain passage (8 h 30 ou 12 h) », ce qui est faux pour un premium.
@@ -406,6 +439,11 @@ Deno.serve(async (req) => {
   if (b.action === "evenement") {
     if (!egal(req.headers.get("x-tv-secret") || "", env("TV_ADMIN_SECRET"))) return out({ ok: false, why: "unauthorized" }, 401);
     try { return out(await recevoirEvenement(b)); } catch (e) { return out({ ok: false, why: String((e as Error)?.message || e).slice(0, 200) }); }
+  }
+  // Radar premium (serveur à serveur, 28/12/2026) : la matière donnée au générateur de sujets et au juge.
+  if (b.action === "matiere_premium") {
+    if (!egal(req.headers.get("x-tv-secret") || "", env("TV_ADMIN_SECRET"))) return out({ ok: false, why: "unauthorized" }, 401);
+    try { return out(await matierePremium()); } catch (e) { return out({ ok: false, why: String((e as Error)?.message || e).slice(0, 200) }); }
   }
   // Visuel réseaux (serveur à serveur) : étape suivante d'une tâche lancée par « 🔁 Refaire le visuel » (03/12/2026).
   if (b.action === "visuel_etape") {

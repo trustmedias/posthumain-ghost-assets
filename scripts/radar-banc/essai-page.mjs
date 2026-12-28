@@ -11,7 +11,7 @@ async function lab({ mobile = false, chef = true, vide = false, quand = '2026-12
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined }), ctx = await browser.newContext(mobile ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } });
   await ctx.clock.install({ time: new Date(quand) }); await ctx.clock.resume();
   const erreurs = [], recus = [], me = { id: chef ? 'jonathan' : 'valisoa', nom: chef ? 'Jonathan' : 'Valisoa', role: chef ? 'chef' : 'journaliste', chef };
-  let L = vide ? [S('a1', 'Une actu', 'actu', 50)] : [S('p1', 'Premier premium proposé', 'premium', 80), S('p2', 'Deuxième premium proposé', 'premium', 70), S('a1', 'Un troisième pouce robotisé', 'actu', 54), S('a2', 'Un anneau géant dans l’espace', 'actu', 44)], cours = '';
+  let L = vide ? [S('a1', 'Une actu', 'actu', 50)] : [S('p1', 'Premier premium proposé', 'premium', 80), S('p2', 'Deuxième premium proposé', 'premium', 70), S('a1', 'Un troisième pouce robotisé', 'actu', 54), S('a2', 'Giant ring built in orbit', 'actu', 44, { angle: "Un anneau géant assemblé en orbite" })], cours = '';
   const etat = () => ({ ok: true, chef, sujets: L.filter((x) => x.statut === 'new'), file: L.filter((x) => x.statut === 'new' && x.choisir), votes: [], ecartes: L.filter((x) => x.statut === 'skipped'), premium_en_cours: cours, at: new Date().toISOString() });
   const J = (o) => ({ contentType: 'application/json', body: JSON.stringify(o) });
   await ctx.route('**/*', (route) => { const u = route.request().url();
@@ -38,12 +38,13 @@ const texte = (p) => p.evaluate(() => document.querySelector('#wl .pb').innerTex
 const photo = async (p, n) => { await p.evaluate(() => { const e = document.querySelector('#wl .pb .cz-t'); if (e) e.scrollIntoView({ block: 'start' }); }); await sleep(250); await p.screenshot({ path: OUT + n + '.png' }); };
 for (const mobile of [false, true]) { const m = mobile ? 'tel' : 'ordi'; console.log(mobile ? '\nTéléphone' : 'Ordinateur');
   const L = await lab({ mobile }), p = L.p; let t = await texte(p);
-  dit(/le n°1 part tout seul/i.test(t) && /aujourd’hui à 16 h/.test(t), 'lundi 13 h : l’écran dit ce qui part et quand');
+  dit(/aucune enquête n’est écrite/i.test(t) && /aujourd’hui à 16 h/.test(t), 'lundi 13 h : l’écran dit ce qui part et quand');
   dit(t.indexOf('Le premium de la semaine') < t.indexOf('File de rédaction') && /File de rédaction \(0\)/i.test(t), 'le premium est à part, en premier'); dit(/passages du jour sont terminés/.test(t), 'après 12 h : l’écran dit qu’aucune actu ne part plus');
   dit((await p.$$('[data-act="rd-ecarter"]')).length === 4, 'un bouton « Écarter » sur chaque sujet'); await photo(p, m + '-1-choix');
+  dit((await L.noms('#wl .rd-t')).some((x) => /^Un anneau géant assemblé en orbite$/.test(x)) && (await L.noms('#wl .rd-src')).includes('Giant ring built in orbit') && (await L.noms('#wl .rd-t')).includes('Premier premium proposé'), 'actu : le titre français en gros, la source dessous ; premium : inchangé');
   dit(await p.evaluate(() => document.querySelector('#wl .pb').scrollWidth <= document.querySelector('#wl .pb').clientWidth + 1), 'rien ne déborde');
   await clic(p, '[data-act="rd-prendre"][data-id="p2"]'); await sleep(700); t = await texte(p); dit(/C’est réglé/.test(t) && /Deuxième premium/.test(t.split('Imposer')[0]) && /File de rédaction \(0\)/i.test(t), 'prendre le 2e : confirmé, pas mélangé à la file des actus'); await photo(p, m + '-2-retenu');
-  await clic(p, '[data-act="rd-retirer"][data-id="p2"]'); await sleep(600); dit(/le n°1 part tout seul/i.test(await texte(p)), 'annuler le choix');
+  await clic(p, '[data-act="rd-retirer"][data-id="p2"]'); await sleep(600); dit(/aucune enquête n’est écrite/i.test(await texte(p)), 'annuler le choix');
   await clic(p, '[data-act="rd-ecarter"][data-id="p1"]'); await sleep(600); await clic(p, '[data-act="rd-ecarter"][data-id="p2"]'); await sleep(600); await clic(p, '[data-act="rd-ecarter"][data-id="a1"]'); await sleep(600); t = await texte(p);
   dit(/rien ne sera écrit aujourd’hui à 16 h/.test(t) && /Sujets écartés \(3\)/i.test(t), 'tout écarté d’un clic : plus rien ne part'); await photo(p, m + '-3-ecartes');
   await clic(p, '[data-act="rd-remettre"][data-id="a1"]'); await sleep(600); dit(/Sujets écartés \(2\)/i.test(await texte(p)), 'remettre un sujet');

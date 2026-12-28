@@ -6,7 +6,7 @@ const cle = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulus
 const jwk = { ...(await crypto.subtle.exportKey("jwk", cle.publicKey)), kid: "k" };
 const b64 = (x) => btoa(typeof x === "string" ? x : String.fromCharCode(...x)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const jeton = async (sub) => { const a = b64(JSON.stringify({ alg: "RS512", kid: "k" })) + "." + b64(JSON.stringify({ sub, exp: Date.now() / 1000 + 600, iss: "https://posthumain.com/members/api" })); return a + "." + b64(new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cle.privateKey, new TextEncoder().encode(a)))); };
-let R, reglages, usine, appels;
+let R, reglages, usine, appels, panne = false;
 const rec = (n, f) => ({ id: "rec" + String(n).padStart(14, "0"), fields: { Status: "new", CreatedAt: new Date(Date.now() - 3600e3).toISOString(), ...f } });
 const neuf = () => { usine = 200; appels = []; reglages = {}; R = [
   rec(1, { Title: "Premium A", Type: "premium", Source: "EVERGREEN", Score: 70, Rationale: "motif A" }), rec(2, { Title: "Premium B", Type: "premium", Source: "EVERGREEN", Score: 67 }),
@@ -19,6 +19,7 @@ const filtre = (f) => R.filter((x) => { const g = x.fields, v = String(g.URL || 
   if (f === "AND({Status}='new',{Type}='premium',NOT({Choisir}))") return g.Status === "new" && g.Type === "premium" && !g.Choisir;
   if (f.startsWith("AND(LEFT({URL}")) return v && ["new", "skipped"].includes(g.Status);
   if (f.startsWith("AND({Status}='skipped',FIND('[écarté depuis le Radar le '")) return g.Status === "skipped" && String(g.Rationale || "").includes("[écarté depuis le Radar le ");
+  if (f.startsWith("AND({Type}='actu',OR({Status}='drafted'")) return g.Type === "actu" && ["drafted", "approved", "published"].includes(g.Status);
   throw new Error("formule inconnue du banc : " + f); });
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(typeof u === "string" ? u : u.url), m = (o.method || u.method || "GET").toUpperCase(), corps = o.body ? JSON.parse(o.body) : null;
@@ -26,8 +27,13 @@ globalThis.fetch = async (u, o = {}) => {
   if (url.hostname === "base.test") {
     if (url.pathname.endsWith("/wl_equipe")) return J([{ id: "jonathan", nom: "Jonathan", email: "chef@test.fr", role: "chef", actif: true }, { id: "valisoa", nom: "Valisoa", email: "j@test.fr", role: "journaliste", actif: true }]);
     if (url.pathname.endsWith("/wl_reglages")) { if (m === "POST") { for (const x of [].concat(corps)) reglages[x.cle] = x.valeur; return new Response(null, { status: 201 }); } const c = (url.searchParams.get("cle") || "").replace("eq.", ""); return J(c in reglages ? [{ valeur: reglages[c] }] : []); }
+    if (url.pathname.endsWith("/vote_propositions")) return panne ? J({ message: "panne" }, 500) : J([{ titre: "Lire dans les  pensées ?", detail: "Neuralink", created_at: "2026-12-01", membre_nom: "Secret" }]);
+    if (url.pathname.endsWith("/vote_sujets")) return J([{ id: 7, titre: "Implants" }, { id: 8, titre: "Agents" }]);
+    if (url.pathname.endsWith("/vote_votes")) return J([{ cible_id: 7 }, { cible_id: 7 }, { cible_id: 8 }]);
+    if (url.pathname.endsWith("/vote_tours")) return J([{ gagnant_titre: "Télépathie", gagnant_votes: 9, test: false }, { gagnant_titre: "Essai", gagnant_votes: 1, test: true }]);
     return J([]);
   }
+  if (url.hostname === "api.airtable.com" && url.pathname.endsWith("/ConvLeaderboard")) return J({ records: [{ fields: { Title: "Récent", ConvJ14: 0, PublishedAt: new Date(Date.now() - 3 * 864e5).toISOString() } }, { fields: { Title: "Ancien", ConvJ14: 6, PublishedAt: new Date(Date.now() - 90 * 864e5).toISOString() } }] });
   if (url.hostname === "api.airtable.com") {
     const id = url.pathname.split("/")[4];
     if (m === "POST") { const n = rec(50 + R.length, {}); Object.assign(n.fields, corps.fields); R.push(n); return J(n); }
@@ -62,4 +68,9 @@ R.push(rec(20, { Title: "Neuf", Type: "premium", Source: "EVERGREEN", Score: 80,
 for (const [c, n] of [[404, "webhook absent"], [0, "réseau coupé"]]) { neuf(); usine = c; r = await ap({ action: "autres_premiums" }); dit(!r.ok && f(1).Status === "new" && f(1).Rationale === "motif A" && f(2).Status === "new" && !reglages.radar_premium_lance_le, n + " : tout est remis en place, on peut réessayer (" + r.why + ")"); }
 neuf(); for (const a of ["ecarter", "remettre", "autres_premiums", "choisir"]) { r = await ap({ action: a, id: id(1) }, jour); dit(!r.ok && f(1).Status === "new", "journaliste, " + a + " : refusé"); }
 r = await ap({ action: "radar" }, "faux.jeton.x"); dit(!r.ok, "jeton invalide : refusé");
+const mat = async (sec) => await (await gere(new Request("https://f.test", { method: "POST", headers: sec ? { "x-tv-secret": sec } : {}, body: JSON.stringify({ action: "matiere_premium" }) }))).json();
+neuf(); dit(!(await mat("")).ok && !(await mat("faux")).ok, "matière du Radar premium : secret exigé");
+r = await mat("sec"); dit(r.ok && r.voeux[0].t === "Lire dans les pensées ?" && !JSON.stringify(r).includes("Secret") && r.sujets[0].votes === 2 && r.gagnants.length === 1 && r.actus[0].t === "Rédigé", "matière : souhaits sans nom de lecteur, votes, actus déjà parues");
+dit(r.resultats[0].partiel === true && r.resultats[1].partiel === false && r.resultats[1].payants === 6, "matière : premium de moins de 14 jours marqué partiel");
+panne = true; r = await mat("sec"); panne = false; dit(r.ok && !r.voeux.length && r.actus.length === 1, "matière : une lecture en panne ne vide pas les autres");
 console.log(ko ? "\n" + ko + " échec(s)" : "\nTout est ✓"); Deno.exit(ko ? 1 : 0);
