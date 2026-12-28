@@ -532,7 +532,7 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - **Pas de validation, pas d'enquête** (28/12/2026, 16 h 27, après une enquête « jouets IA » écrite sans son accord : « si je les valide pas avant
   16 h, elles ne sont pas faites, tout simplement ») : le passage du lundi à 16 h (nœud « Meilleur candidat ») n'écrit QUE le premium coché ;
   sans case cochée il n'écrit rien et le dit (Telegram et Alertes). Ne jamais remettre de repli sur le n°1. Un sujet validé à la main n'est
-  plus écarté par l'anti-doublon. Seule exception, à confirmer par lui : l'enquête du public (vote), cochée d'office.
+  plus écarté par l'anti-doublon. Seule exception, confirmée par lui le 28/12/2026 : l'enquête du public (vote), cochée d'office, part toute seule.
 - **Actus : le titre français d'abord**, celui de la source dessous (`rdTitre`, `rdInverse` dans app.js).
 - **Trouver les sujets premium** (28/12/2026, « ça trouve pas non plus des bons sujets ») : le générateur inventait sans rien lire, à partir de
   nos anciens succès. « 🧪 Lab — matière du Radar premium » (action `matiere_premium` de wl-radar, secret serveur) lui donne les souhaits écrits
