@@ -4,6 +4,10 @@
 // 2. il notait ses propres idées (toutes à 7, le seuil) : sa note ne compte plus, un second lecteur les juge à l'aveugle
 //    (nœuds « Contre-épreuve — … » juste après lui) ;
 // 3. il recalait tout guide au critère « je demande à mon IA » : un guide pratique à jour se juge autrement.
+// 28/12/2026 (Jonathan : « ChatGPT médecin », encore) : le juge ne recevait que 120 titres mélangés et nos 6 derniers premiums, et la
+// règle « déjà traité » ne visait que SES idées, jamais les candidats. Il reçoit désormais tous nos premiums (lus par « Radar premium —
+// guide pratique ») et note 2 au plus toute redite, candidat ou remplacement ; la contre-épreuve reprend la même consigne. Il propose
+// aussi toujours 8 remplacements quand il en manque : le tri est plus dur, il faut plus de matière pour garder 3 sujets.
 // Le texte est AJOUTÉ à la consigne construite par « Evergreen — vivier » (rien n'y est remplacé).
 // Ne bloque jamais : à la moindre erreur, la demande repart inchangée.
 const inp = $json;
@@ -16,11 +20,15 @@ try {
     // Toute la liste (45 jours, du plus récent au plus ancien) : le 20/12, les deux versions déjà écartées de « où vivre » étaient 145e et 185e.
     ecartes = ecartes.slice(0, 300).map((t) => String(t || "").trim()).filter(Boolean);
     const seuil = Number(inp.seuil) || 7;
+    let ecrits = [];
+    try { ecrits = $("Radar premium — guide pratique").first().json.premiumsEcrits || []; } catch (e) { ecrits = []; }
     const txt = [
       "COMPLÉMENTS DU 21/12/2026 (demande de Jonathan). Ils précisent ce qui précède et l'emportent en cas de différence.",
       "1. SUJETS DÉJÀ PROPOSÉS À LA RÉDACTION ET ÉCARTÉS : la rédaction a déjà vu les sujets ci-dessous ces dernières semaines et ne les a pas retenus. Ils sont interdits pour tes remplacements au même titre que les sujets déjà traités : ni repris, ni reformulés, ni tournés vers une autre cible ou un autre angle." + NL + (ecartes.length ? ecartes.map((t) => "- " + t).join(NL) : "(aucun)"),
       "2. TU NE NOTES PLUS TES PROPRES IDÉES : la note que tu donnes à tes remplacements ne compte pas. Chacun est jugé ensuite par un second lecteur qui ne sait pas d'où il vient, avec les mêmes critères que toi, et jeté sous " + seuil + ". Inutile de les défendre : ne propose que des sujets qui survivront à ce jugement, et laisse \"score\" à 0 dans \"remplacements\".",
-      "3. GUIDES PRATIQUES : un candidat ou un remplacement qui s'annonce comme un guide à suivre, sur un outil ou un usage de l'IA apparu ou transformé ces derniers mois, ne tombe pas au critère 2 comme les autres. Une IA en donne une version approximative ; ce que le lecteur achète, c'est une procédure vérifiée ce mois-ci, étape par étape, avec ce qui est réellement ouvert en France et à quel prix. Juge-le sur trois points : l'outil ou l'usage est-il vraiment nouveau (pas un tutoriel qui aurait pu paraître l'an dernier) ; le résultat obtenu à la fin est-il concret et désirable pour un lecteur grand public ; peut-il le faire lui-même, depuis la France, sans compétence technique. Trois oui : 7 ou plus. Un guide vague, sur un outil ancien ou pour spécialistes : 5 au plus. Au plus un guide parmi tes remplacements."
+      "3. GUIDES PRATIQUES : un candidat ou un remplacement qui s'annonce comme un guide à suivre, sur un outil ou un usage de l'IA apparu ou transformé ces derniers mois, ne tombe pas au critère 2 comme les autres. Une IA en donne une version approximative ; ce que le lecteur achète, c'est une procédure vérifiée ce mois-ci, étape par étape, avec ce qui est réellement ouvert en France et à quel prix. Juge-le sur trois points : l'outil ou l'usage est-il vraiment nouveau (pas un tutoriel qui aurait pu paraître l'an dernier) ; le résultat obtenu à la fin est-il concret et désirable pour un lecteur grand public ; peut-il le faire lui-même, depuis la France, sans compétence technique. Trois oui : 7 ou plus. Un guide vague, sur un outil ancien ou pour spécialistes : 5 au plus. Au plus un guide parmi tes remplacements.",
+      "4. REDITES : un abonné ne paie pas deux fois pour le même article. Avant de noter, compare chaque sujet, candidat comme remplacement, à la liste complète de nos premiums ci-dessous. S'il pose la même question au même lecteur, ou lui rend le même service, qu'un premium déjà écrit, même avec d'autres mots, un autre exemple ou un autre outil, il est noté 2 au plus, si séduisant soit-il, et la raison nomme ce premium. Un grand thème commun ne suffit pas à faire une redite : la question et ce que le lecteur en retire doivent se recouvrir. Cette règle passe avant la règle 3 : un guide qui refait un guide est une redite." + NL + "Tous nos premiums déjà écrits, du plus récent au plus ancien :" + NL + (ecrits.length ? ecrits.map((t) => "- " + t).join(NL) : "(liste indisponible)"),
+      "5. NOMBRE DE REMPLACEMENTS : dès qu'il manque un candidat au seuil, propose 8 remplacements (ce nombre remplace celui donné plus haut), vraiment différents les uns des autres : beaucoup seront écartés ensuite."
     ].join(NL + NL);
     return [{ json: Object.assign({}, inp, { convBody: Object.assign({}, cb, { system: cb.system + NL + NL + txt }), complements: true, ecartesTransmis: ecartes.length }) }];
   }

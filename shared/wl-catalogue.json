@@ -496,8 +496,9 @@
     "imposer": "« Proposer un sujet à l'Usine » → « Mettre en file » pour un nouveau sujet (rédacteur en chef)",
     "proposer": "« Proposer un sujet à l'Usine » → « Demander titres et angles à l'assistant » (3 titres, 3 angles, recherche web facultative ; rien n'est écrit) — aussi lancé par la capacité sujet_usine de l'Assistant (exécuteur page sujetUsine)",
     "preciser": "« Préparer titre et angle » d'un sujet déjà dans le Radar (sujet voté par le public, sujet du jour), puis mise en file (rédacteur en chef)",
-    "ecarter": "sujet du public : « Ne pas l'écrire » (rédacteur en chef)",
-    "remettre": "sujet du public : « Le remettre » (rédacteur en chef)",
+    "ecarter": "« Écarter » un sujet du jour ou un premium proposé ; sujet du public : « Ne pas l'écrire » (rédacteur en chef)",
+    "remettre": "« Remettre » un sujet écarté ; sujet du public : « Le remettre » (rédacteur en chef)",
+    "autres_premiums": "« Proposer d'autres sujets » premium : écarte les propositions non retenues et relance le Radar premium de l'Usine (1 exécution n8n, rédacteur en chef)",
     "relancer_radar": "« Relancer le Radar » (rédacteur en chef, confirmation)",
     "lancer_usine": "« Lancer l'Usine maintenant » = /usine (rédacteur en chef, confirmation, verrou de 12 minutes, l'Usine garde ses propres garde-fous)",
     "marbre": "le Marbre : brouillons de l'Usine, rapports, #fini, publiés du jour",
@@ -556,7 +557,7 @@
       "nom": "Le Radar",
       "emoji": "📡",
       "aide": "Les sujets du jour repérés et notés par le Radar ; sans choix, l'Usine prend le sujet le mieux noté.",
-      "actions": ["Choisir ou retirer des sujets de la file", "🧠 Proposer un sujet à l'Usine : titre, angle, lien ; l'Assistant propose 3 titres et 3 angles (recherche web facultative) ; mettre en file ou envoyer à l'Usine maintenant (rédacteur en chef)", "🧠 Préparer titre et angle d'un sujet voté par le public ou d'un sujet du jour avant l'Usine","📡 Relancer le Radar (rédacteur en chef)", "🔄 Actualiser", "🏭 Lancer l'Usine maintenant, comme /usine (rédacteur en chef ; pas deux fois en 12 minutes)", "⚠️ Alertes de l'Usine : aucun candidat, anti-doublon, échecs, crédits OpenAI, pannes, avec « marquer lu » (rédacteur en chef)"],
+      "actions": ["💎 Premium de la semaine : prendre un sujet proposé, l'écarter, en demander d'autres ou imposer le sien (rédacteur en chef)", "Choisir ou retirer des sujets de la file", "✖️ Écarter un sujet, le remettre depuis « Sujets écartés » (rédacteur en chef)", "🧠 Proposer un sujet à l'Usine : titre, angle, lien ; l'Assistant propose 3 titres et 3 angles (recherche web facultative) ; mettre en file ou envoyer à l'Usine maintenant (rédacteur en chef)", "🧠 Préparer titre et angle d'un sujet voté par le public ou d'un sujet du jour avant l'Usine","📡 Relancer le Radar (rédacteur en chef)", "🔄 Actualiser", "🏭 Lancer l'Usine maintenant, comme /usine (rédacteur en chef ; pas deux fois en 12 minutes)", "⚠️ Alertes de l'Usine : aucun candidat, anti-doublon, échecs, crédits OpenAI, pannes, avec « marquer lu » (rédacteur en chef)"],
       "acces": "tous"
     },
     {

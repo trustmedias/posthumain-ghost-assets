@@ -525,6 +525,27 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - Choix de Jonathan : sources officielles seulement pour commencer (tutoriels de sites tiers refusés) ; une seule vraie photo dans un
   guide qui a des captures. Le contrôle ne sait pas si l'interface a changé depuis la capture : la journaliste le vérifie.
 
+## Writinglab : la salle du Radar (28/12/2026)
+
+- Jonathan : « je vois les sujets premium proposés, je peux même pas les écarter ni en avoir un autre, je suis bloqué là ; le sujet part tout
+  seul si j'utilise pas mon Telegram ». Tout se fait désormais depuis le lab (`panelRadar`, `rdPremium` dans app.js ; fonction `wl-radar`).
+- **« 💎 Le premium de la semaine » est à part de la file des actus**, et dit toujours ce qui partira et quand (proposé le dimanche à 18 h,
+  écrit le lundi à 16 h, publié le dimanche suivant à 9 h). Un seul retenu à la fois : `retenirPremium` décoche les autres propositions du
+  Radar ; un sujet imposé à la main reste en réserve, derrière (champ `Priorite`, lu par « Meilleur candidat »). Un premium ne part jamais
+  « maintenant » : /usine n'écrit que des actus.
+- **Écarter** : tous les sujets, d'un clic, sans confirmation ; ils se remettent depuis « 🗑️ Sujets écartés » (8 jours). Trace
+  `[écarté depuis le Radar le JJ/MM]` dans `Rationale`, retirée quand on remet. Un sujet écarté n'est plus reproposé par le Radar premium.
+- **« 🔄 Proposer d'autres sujets »** (action `autres_premiums`) : écarte les premiums non retenus puis appelle le webhook n8n
+  « 🧪 Lab — Radar premium (webhook) » (`posthumain-radar-premium`, en-tête x-tv-secret) ; 1 exécution, 5 à 7 minutes, une fois par quart
+  d'heure ; Usine muette = tout est remis en place. Dans n8n, l'horaire du dimanche et ce webhook passent par le nœud NEUTRE
+  « ⏰ Radar premium — dimanche 18:00 » : cinq nœuds lisent ce nom, ne pas le renommer. « Archiver anciens candidats » ne touche alors
+  qu'aux premiums (les actus du matin servent encore au passage de 12 h).
+- **Redites** : le 27/12 le Radar a reproposé « ChatGPT médecin », écrit le 10/11. Le juge ne voyait que 120 titres mélangés et 6 premiums, et
+  l'anti-doublon Haiku 10 (il était 12e). « Radar premium — guide pratique » lit maintenant TOUS les premiums écrits (`premiumsEcrits`) et
+  « Convertisseur — compléments » les donne au juge et à la contre-épreuve : une redite est notée 2 au plus.
+- Bancs hors ligne, à rejouer avant toute évolution (tout doit être ✓) : `deno run -A scripts/radar-banc/essai-serveur.mjs` (vrai
+  `index.ts`) et `node scripts/radar-banc/essai-page.mjs` (vraie `app.js`, ordinateur et téléphone).
+
 ## Radar premium : sujets écartés, contre-épreuve, guide pratique (21/12/2026)
 
 - Jonathan, devant les propositions du 20/12/2026 (comparatif des abonnements IA, « où vivre dans 5 ans ») : « c'est vraiment de la
