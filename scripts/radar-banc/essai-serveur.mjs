@@ -1,6 +1,6 @@
 // Banc d'essai hors ligne de wl-radar (28/12/2026) : le VRAI index.ts, faux Airtable, fausse base, fausse Usine, jeton signé ici.
 // deno run -A scripts/radar-banc/essai-serveur.mjs   (tout doit être ✓). Rien ne sort : toute adresse inconnue est refusée.
-for (const [k, v] of Object.entries({ SUPABASE_URL: "https://base.test", SUPABASE_SERVICE_ROLE_KEY: "x", AIRTABLE_TOKEN: "t", TV_ADMIN_SECRET: "sec" })) Deno.env.set(k, v);
+for (const [k, v] of Object.entries({ SUPABASE_URL: "https://base.test", SUPABASE_SERVICE_ROLE_KEY: "x", AIRTABLE_TOKEN: "t", TV_ADMIN_SECRET: "sec", GHOST_ADMIN_API_KEY: "ab:" + "cd".repeat(32) })) Deno.env.set(k, v);
 let ko = 0; const dit = (ok, t) => { if (!ok) ko++; console.log((ok ? "✓ " : "✗ ") + t); };
 const cle = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-512" }, true, ["sign", "verify"]);
 const jwk = { ...(await crypto.subtle.exportKey("jwk", cle.publicKey)), kid: "k" };
@@ -40,6 +40,7 @@ globalThis.fetch = async (u, o = {}) => {
     if (id) { const x = R.find((y) => y.id === id); if (!x) return J({ error: "NOT_FOUND" }, 404); if (m === "PATCH") Object.assign(x.fields, corps.fields); return J(structuredClone(x)); }
     return J({ records: structuredClone(filtre(url.searchParams.get("filterByFormula"))) });
   }
+  if (url.hostname === "the-last-journal.ghost.io" && /tag:premium\+status:\[draft,scheduled,published\]/.test(url.searchParams.get("filter"))) return J({ posts: [{ title: "Télépathie, brouillon", status: "draft", created_at: "2026-12-02T10:00:00Z" }] });
   if (url.pathname === "/webhook/posthumain-radar-premium") { appels.push(new Headers(o.headers).get("x-tv-secret")); if (usine === 0) throw new Error("réseau"); return J({}, usine); }
   throw new Error("adresse non prévue : " + url);
 };
@@ -71,6 +72,7 @@ r = await ap({ action: "radar" }, "faux.jeton.x"); dit(!r.ok, "jeton invalide : 
 const mat = async (sec) => await (await gere(new Request("https://f.test", { method: "POST", headers: sec ? { "x-tv-secret": sec } : {}, body: JSON.stringify({ action: "matiere_premium" }) }))).json();
 neuf(); dit(!(await mat("")).ok && !(await mat("faux")).ok, "matière du Radar premium : secret exigé");
 r = await mat("sec"); dit(r.ok && r.voeux[0].t === "Lire dans les pensées ?" && !JSON.stringify(r).includes("Secret") && r.sujets[0].votes === 2 && r.gagnants.length === 1 && r.actus[0].t === "Rédigé", "matière : souhaits sans nom de lecteur, votes, actus déjà parues");
+dit(r.ecrits.length === 1 && r.ecrits[0].t === "Télépathie, brouillon", "matière : un premium encore en brouillon compte comme déjà écrit");
 dit(r.resultats[0].partiel === true && r.resultats[1].partiel === false && r.resultats[1].payants === 6, "matière : premium de moins de 14 jours marqué partiel");
 panne = true; r = await mat("sec"); panne = false; dit(r.ok && !r.voeux.length && r.actus.length === 1, "matière : une lecture en panne ne vide pas les autres");
 console.log(ko ? "\n" + ko + " échec(s)" : "\nTout est ✓"); Deno.exit(ko ? 1 : 0);

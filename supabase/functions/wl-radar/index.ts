@@ -121,7 +121,11 @@ async function matierePremium() {
   const j = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
   const jour = (d: unknown) => String(d || "").slice(0, 10), net = (t: unknown, n: number) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
   const sur = async <T>(p: () => Promise<T>, vide: T) => { try { return await p(); } catch (e) { console.warn("matiere_premium", String(e)); return vide; } };
-  const [voeux, sujets, gagnants, actus, resultats] = await Promise.all([
+  const [ecrits, voeux, sujets, gagnants, actus, resultats] = await Promise.all([
+    // Tous nos premiums, brouillons compris, lus dans Ghost : Airtable oubliait un premium rédigé mais pas encore publié (la télépathie,
+    // enquête votée par les abonnés, a été reproposée le 28/12 alors qu'elle attendait en brouillon).
+    // deno-lint-ignore no-explicit-any
+    sur(async () => { const r: any = await ghost(`posts/?filter=${encodeURIComponent("tag:premium+status:[draft,scheduled,published]")}&limit=100&order=created_at%20desc&fields=id,title,created_at,status`); return (r.posts || []).map((x: any) => ({ t: net(x.title, 200), le: jour(x.created_at) })).filter((x: any) => x.t); }, []),
     // deno-lint-ignore no-explicit-any
     sur(async () => { const { data, error } = await db.from("vote_propositions").select("titre,detail,created_at").neq("statut", "ecartee").order("created_at", { ascending: false }).limit(60); if (error) throw error; return (data || []).map((x: any) => ({ t: net(x.titre, 200), d: net(x.detail, 240) })); }, []),
     sur(async () => {
@@ -144,7 +148,7 @@ async function matierePremium() {
       return (r.records || []).map((x: any) => ({ t: net(x.fields?.Title, 200), le: jour(x.fields?.PublishedAt), payants: Number(x.fields?.ConvJ14) || 0, partiel: String(x.fields?.PublishedAt || "") > j(14) })).filter((x: any) => x.t);
     }, []),
   ]);
-  return { ok: true, voeux, sujets, gagnants, actus, resultats };
+  return { ok: true, ecrits, voeux, sujets, gagnants, actus, resultats };
 }
 // ---------- Premium de la semaine (28/12/2026) ----------
 // Proposé le dimanche à 18 h, rédigé le lundi à 16 h, publié le dimanche suivant à 9 h. Le lab le montre à part de la file des actus :
