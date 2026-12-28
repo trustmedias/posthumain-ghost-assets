@@ -8,15 +8,8 @@
 const inp = $("Evergreen — prépare la demande").first().json;
 const M = ($json && $json.ok === true) ? $json : {};
 const NL = String.fromCharCode(10);
-let premiumsEcrits = [];
-try {
-  if (inp.premium === true) {
-    const cfg = $("Config radar").first().json;
-    const f = encodeURIComponent("AND({Type}='premium',OR({Status}='drafted',{Status}='approved',{Status}='published'))");
-    const r = await this.helpers.httpRequest({ method: "GET", url: "https://api.airtable.com/v0/" + cfg.POSTHUMAIN_AIRTABLE_BASE + "/Radar?filterByFormula=" + f + "&pageSize=100&sort%5B0%5D%5Bfield%5D=CreatedAt&sort%5B0%5D%5Bdirection%5D=desc&fields%5B%5D=Title&fields%5B%5D=CreatedAt", headers: { Authorization: "Bearer " + cfg.POSTHUMAIN_AIRTABLE_TOKEN }, json: true, timeout: 10000 });
-    premiumsEcrits = (r.records || []).map((x) => { const g = x.fields || {}; const t = String(g.Title || "").trim().slice(0, 200); return t ? t + (g.CreatedAt ? " (" + String(g.CreatedAt).slice(0, 10) + ")" : "") : ""; }).filter(Boolean);
-  }
-} catch (e) { premiumsEcrits = []; }
+// Tous nos premiums, brouillons compris (lus dans Ghost par le lab, pas dans Airtable qui en oubliait).
+const premiumsEcrits = (M.ecrits || []).map((x) => x.t + " (" + x.le + ")");
 const L = (l, f) => (Array.isArray(l) && l.length) ? l.map((x) => "- " + f(x)).join(NL) : "(liste indisponible)";
 const voeux = L(M.voeux, (x) => x.t + (x.d ? " — " + x.d : ""));
 const votes = L([].concat((M.gagnants || []).map((x) => ({ t: x.t, v: x.votes, g: 1 })), (M.sujets || []).map((x) => ({ t: x.t, v: x.votes }))), (x) => x.t + " (" + x.v + " vote" + (x.v > 1 ? "s" : "") + (x.g ? ", sujet gagnant" : "") + ")");

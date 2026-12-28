@@ -536,7 +536,7 @@ avec `index.ts`, `lexique.ts`, `types.ts`, `equipe.ts` et `kb.ts` (copie de `_sh
 - **Actus : le titre français d'abord**, celui de la source dessous (`rdTitre`, `rdInverse` dans app.js).
 - **Trouver les sujets premium** (28/12/2026, « ça trouve pas non plus des bons sujets ») : le générateur inventait sans rien lire, à partir de
   nos anciens succès. « 🧪 Lab — matière du Radar premium » (action `matiere_premium` de wl-radar, secret serveur) lui donne les souhaits écrits
-  par les abonnés sur /vote et leurs votes, le résultat de TOUS les premiums de 7 mois (zéros compris) et les actus gratuites parues ;
+  par les abonnés sur /vote et leurs votes, tous nos premiums lus dans Ghost, brouillons compris (Airtable en oubliait), le résultat de TOUS les premiums de 7 mois (zéros compris) et les actus gratuites parues ;
   « Radar premium — guide pratique » (`n8n/radar-guide-pratique.js`) REMPLACE sa consigne : 6 recherches web d'abord, 5 sujets sur 8 qui
   fascinent, 1 guide, chaque sujet porté par un fait daté. Le juge (`n8n/radar-convertisseur-complements.js`) accepte la fascination comme
   raison de payer, voit ces faits, et recale un premium qui étire une actu gratuite. L'ancienne consigne (« Evergreen — prépare la demande »)
