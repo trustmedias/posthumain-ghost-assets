@@ -70,7 +70,11 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   Donc : le lecteur montre toujours la version EN LIGNE ; un brouillon commencé sur la version d'avant est repris sur la nouvelle à
   l'ouverture (jamais perdu) ; une révision envoyée se relit par son id (`ouvrir { revision_id }`, bouton « Voir »), le rédacteur en chef
   lit celles de toute l'équipe (lecture seule).
-- **Clip IA payant** : l'atelier ne lance rien ; il pose la remarque en `attente_accord` avec `credits` ; le rédacteur en chef accorde ou
+- **Les remarques du rédacteur en chef valent accord** (29/12/2026, Jonathan : « il faut absolument que ça parte seul quand ça vient de moi ») :
+  colonne `accord_auto` de la vue `wl_revisions_a_traiter` (rôle `chef` de `wl_equipe`), et déclencheur `wl_remarques_accord_chef` qui
+  transforme tout `attente_accord` d'une telle remarque en `a_traiter` + `accord = oui` (jusqu'à 750 crédits par révision). L'accord
+  ci-dessous ne concerne donc que les remarques des journalistes.
+- **Clip IA payant** (remarque d'une journaliste) : l'atelier ne lance rien ; il pose la remarque en `attente_accord` avec `credits` ; le rédacteur en chef accorde ou
   refuse dans le bureau (action `accord`) ; accordée, elle redevient `a_traiter` (`accord = oui`) et l'atelier la reprend. Une révision
   `en_traitement` restée plus de 3 heures avec une remarque `a_traiter` est reprise au passage suivant (`prise_le`) : rien ne reste bloqué.
 - **Liste « À revoir »** (25/12/2026, Jonathan : « c'est la publication sur Posthumain TV qui clôt la révision pour les docus ; pour le
