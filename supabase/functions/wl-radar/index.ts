@@ -103,7 +103,7 @@ function premiumRetenu(x: any, now: Date): boolean {
 function sujet(r: any) {
   const f = r.fields || {};
   return { id: r.id, titre: f.Title || "", url: f.URL || "", type: f.Type || "actu", actu_premium: !!f.ActuPremium, format: f.Format || "", score: Number(f.Score) || 0,
-    angle: f.Angle || "", rationale: String(f.Rationale || "").slice(0, 600), source: f.Source || "", choisir: !!f.Choisir, priorite: Number(f.Priorite) || 0,
+    angle: f.Angle || "", rationale: String(f.Rationale || "").slice(0, f.Type === "premium" ? 3000 : 600), source: f.Source || "", choisir: !!f.Choisir, priorite: Number(f.Priorite) || 0,
     statut: f.Status || "", cree: f.CreatedAt || null, ghost_id: f.GhostPostId || "", couverture_ref: f.CoverReference || "", newsletter: f.PlannedNewsletter || "",
     vote: String(f.URL || "").startsWith(VOTE_PREFIX), manuel: /\[MANUEL/.test(String(f.Rationale || "")) };
 }

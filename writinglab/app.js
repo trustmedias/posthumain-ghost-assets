@@ -2454,12 +2454,22 @@ CSS += "#wl .pt-ry{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}#wl .pt 
   // (champ Angle) ; le titre de la source, souvent en anglais, passe dessous. Premium, sujet du public ou sujet imposé : son titre.
   function rdInverse(x) { return !!(x && x.type !== 'premium' && !x.vote && x.source && x.source !== 'EVERGREEN' && x.angle && x.angle !== x.titre); }
   function rdTitre(x) { return rdInverse(x) ? x.angle : ((x && x.titre) || '(sans titre)'); }
+  // Sujet premium : l'avis du juge et le fait trouvé sur le web, lus dans Rationale (28/12/2026), pour choisir en connaissance de cause.
+  function rdAvis(x) {
+    var r = String(x.rationale || ''), j = r.match(/Convertisseur (\d+)\/10(?: : ([^|]*))?/), p = r.match(/Promesse(?: \([a-z]+\))? : ([^|]*)/), h = '';
+    var t = p ? p[1].split(' Point de départ, à vérifier : ') : [], f = (t[1] || '').replace(/^FAIT : /, '').split(/\s*ENQUÊTE : /);
+    if (t[0]) h += '<div class="rd-a">' + esc(t[0].trim()) + '</div>';
+    if (j) h += '<div class="rd-a">⚖️ <b>Le juge : ' + j[1] + '/10.</b> ' + esc((j[2] || '').trim()) + '</div>';
+    if (f[0]) h += '<details class="cz-d"><summary>🔎 Le fait de départ' + (f[1] ? ' et l’enquête à mener' : '') + '</summary><div class="rd-a">' + esc(f[0].trim()) + '</div>' + (f[1] ? '<div class="rd-a"><b>À enquêter :</b> ' + esc(f[1].trim()) + '</div>' : '') + '</details>';
+    return h;
+  }
   function rdCarte(x, n, chef, enFile) {
     var t = rdType(x), lien = x.url && /^https?:\/\//i.test(x.url) && !x.vote ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">source</a>' : '';
     var h = '<div class="cz-l rd-c' + (x.vote ? ' rd-vote' : '') + '"><div class="rd-h">' + (n ? '<span class="rd-n">' + n + '</span>' : '') + '<div style="flex:1"><div class="rd-t">' + esc(rdTitre(x)) + '</div>' + (rdInverse(x) ? '<div class="cz-s rd-src">' + esc(x.titre) + '</div>' : '') +
       '<div class="cz-s">' + (x.vote ? '<span class="tag g">🗳️ Choisi par le public</span> <span class="tag b">enquête supplémentaire</span> ' : '') + '<span class="tag ' + t[2] + '">' + t[0] + ' ' + t[1] + '</span>' + (x.format && x.format !== 'actu' ? ' <span class="tag">' + esc(String(x.format).toUpperCase()) + '</span>' : '') +
       (x.score ? ' · score <b>' + x.score + '</b>' : '') + (x.source === 'EVERGREEN' ? ' · 💎 sujet de fond' : '') + (x.manuel ? ' · 🔒 hors IA' : '') + (lien ? ' · ' + lien : '') + (x.choisir && !enFile && !x.vote ? ' · <span class="tag g">✓ en file</span>' : '') + '</div></div></div>';
     if (x.angle && x.angle !== x.titre && !rdInverse(x)) h += '<div class="rd-a">' + esc(x.angle) + '</div>';
+    if (x.type === 'premium' && !x.vote) h += rdAvis(x);
     if (chef) {
       if (x.vote) h += '<div class="row" style="gap:6px;margin-top:8px">' + (x.statut === 'skipped' ? '<span class="cz-s">Écarté : il ne sera pas écrit.</span><button class="btn small" data-act="rd-remettre" data-id="' + esc(x.id) + '">↩️ Le remettre</button>' : '<span class="cz-s">Sans action de votre part, l’Usine l’écrit en plus du sujet du jour.</span><button class="btn small" data-act="su-cible" data-id="' + esc(x.id) + '">🧠 Préparer titre et angle</button><button class="btn small red" data-act="rd-ecarter" data-id="' + esc(x.id) + '">✖️ Ne pas l’écrire</button>') + '</div>';
       else if (x.type === 'premium') h += '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">' + (x.choisir ? '<button class="btn small" data-act="rd-retirer" data-id="' + esc(x.id) + '">Annuler ce choix</button>' : '<button class="btn small go" data-act="rd-prendre" data-id="' + esc(x.id) + '">✅ Prendre celui-ci</button>') + '<button class="btn small" data-act="su-cible" data-id="' + esc(x.id) + '">🧠 Changer titre ou angle</button><button class="btn small red" data-act="rd-ecarter" data-id="' + esc(x.id) + '">✖️ Écarter</button></div>';
