@@ -11,6 +11,9 @@
 //   - /file, /inverser       → file = Choisir=1 ET Status='new', triée Priorite desc, Score desc, CreatedAt desc ; ordre = champ Priorite
 //   - Approuver              → PATCH { Status:'approved' } (publié au batch de 18 h 30)
 //   - sujet écarté           → { Status:'skipped', Choisir:false } (comme « Gere echec redaction » et « Archiver anciens candidats »)
+//     28/12/2026 (Jonathan : « je peux même pas les écarter, je suis bloqué là ») : tout sujet s'écarte et se remet, avec une trace
+//     dans Rationale (TRACE_RADAR) ; le Radar premium ne le repropose plus.
+//   - /premium N            → choisir un sujet premium : un seul retenu à la fois parmi ceux du Radar
 //   - brouillon écarté (Marbre) → { Status:'skipped', Choisir:false, Rationale += « [écarté depuis le Marbre le JJ/MM] » }
 // « Relancer le Radar » est la seule action qui coûte une exécution n8n : on poste au webhook Telegram de l'Usine
 // (posthumain-enquete) la même mise à jour qu'un « /radar » tapé par Jonathan dans son chat ; l'Usine n'est pas modifiée.
@@ -109,6 +112,30 @@ async function file() {
   const recs = (r.records || []).map(sujet);
   recs.sort((a: any, b: any) => (b.priorite - a.priorite) || (b.score - a.score) || ((Date.parse(b.cree) || 0) - (Date.parse(a.cree) || 0)));
   return recs;
+}
+// ---------- Premium de la semaine (28/12/2026) ----------
+// Proposé le dimanche à 18 h, rédigé le lundi à 16 h, publié le dimanche suivant à 9 h. Le lab le montre à part de la file des actus :
+// mêlé à elle, il annonçait « part au prochain passage (8 h 30 ou 12 h) », ce qui est faux pour un premium.
+const USINE_RADAR_PREMIUM = "https://trustmedias.app.n8n.cloud/webhook/posthumain-radar-premium";
+const TRACE_RADAR = "[écarté depuis le Radar le ";
+const DUREE_RADAR_PREMIUM = 15 * 60e3; // une recherche de sujets dure 5 à 7 minutes ; au-delà, on ne l'annonce plus en cours
+const estPremium = (s: any) => s.type === "premium" && !s.vote;
+async function ecarterSujet(id: string, rationale: string) {
+  const jour = new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "2-digit", month: "2-digit" }).format(new Date()).replace(/\.$/, "").replace(".", "/");
+  return await patch(id, { Status: "skipped", Choisir: false, Rationale: (rationale.trim() + " " + TRACE_RADAR + jour + "]").trim() });
+}
+const sansTrace = (t: string) => t.replace(/\s*\[écarté depuis le Radar le [^\]]*\]/g, "").trim();
+async function brutUn(id: string) {
+  if (!/^rec[A-Za-z0-9]{10,20}$/.test(id)) throw new Error("identifiant de sujet invalide");
+  return await air("Radar/" + id);
+}
+// Un premium retenu à la fois : les autres propositions du Radar sont décochées (elles restent proposées). Un sujet imposé à la main
+// reste coché pour une semaine suivante, mais passe derrière (Priorite), comme le lit « Meilleur candidat ».
+async function retenirPremium(id: string) {
+  const autres = (await file()).filter((x: any) => estPremium(x) && x.id !== id);
+  for (const x of autres) if (x.source === "EVERGREEN") await patch(x.id, { Choisir: false });
+  const reste = autres.filter((x: any) => x.source !== "EVERGREEN");
+  return reste.length ? 1 + Math.max(...reste.map((x: any) => x.priorite || 0)) : 0;
 }
 async function lireUn(id: string) {
   if (!/^rec[A-Za-z0-9]{10,20}$/.test(id)) throw new Error("identifiant de sujet invalide");
@@ -398,7 +425,7 @@ Deno.serve(async (req) => {
   const qui = await membre(String(b.token || "")).catch(() => null);
   if (!qui) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
   const chef = !!qui.chef;
-  const ecrit = ["proposer", "preciser", "choisir", "decocher", "ecarter", "remettre", "imposer", "ordre", "approuver", "approuver_fini", "ecarter_brouillon", "relancer_radar", "lancer_usine", "publier_maintenant", "refaire_visuel", "alertes", "alertes_lu", "reglage_radar", "valider_special", "annuler_special", "inscriptions"];
+  const ecrit = ["proposer", "preciser", "choisir", "decocher", "ecarter", "remettre", "imposer", "ordre", "approuver", "approuver_fini", "ecarter_brouillon", "relancer_radar", "autres_premiums", "lancer_usine", "publier_maintenant", "refaire_visuel", "alertes", "alertes_lu", "reglage_radar", "valider_special", "annuler_special", "inscriptions"];
   if (ecrit.includes(String(b.action)) && !chef) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);
   try {
     // État de configuration (aucune valeur de secret n'est renvoyée).
@@ -406,13 +433,18 @@ Deno.serve(async (req) => {
 
     // Salle du Radar : le lot du jour (Status 'new' : l'Usine archive les anciens candidats à chaque Radar), la file, le sujet voté.
     if (b.action === "radar") {
-      const [lot, fl, votes] = await Promise.all([
+      const [lot, fl, votes, ec, lance] = await Promise.all([
         air("Radar" + q("{Status}='new'", "&maxRecords=60" + SORT_SCORE)),
         file(),
         air("Radar" + q(`AND(LEFT({URL},${VOTE_PREFIX.length})='${VOTE_PREFIX}',OR({Status}='new',{Status}='skipped'))`, "&maxRecords=5" + SORT_CREE)).catch(() => ({ records: [] })),
+        air("Radar" + q(`AND({Status}='skipped',FIND('${TRACE_RADAR}',{Rationale}),IS_AFTER({CreatedAt},DATEADD(NOW(),-8,'days')))`, "&maxRecords=20" + SORT_CREE)).catch(() => ({ records: [] })),
+        reglage("radar_premium_lance_le").catch(() => ""),
       ]);
       const sujets = (lot.records || []).map(sujet).filter((s: any) => !s.vote);
-      return out({ ok: true, chef, sujets, file: fl, votes: (votes.records || []).map(sujet), at: new Date().toISOString() });
+      // Recherche de sujets premium en cours : lancée il y a moins de 15 minutes et aucun sujet du Radar arrivé depuis.
+      const t0 = Date.parse(lance) || 0;
+      const premium_en_cours = t0 && Date.now() - t0 < DUREE_RADAR_PREMIUM && !sujets.some((s: any) => estPremium(s) && s.source === "EVERGREEN" && (Date.parse(s.cree) || 0) > t0) ? new Date(t0).toISOString() : "";
+      return out({ ok: true, chef, sujets, file: fl, votes: (votes.records || []).map(sujet), ecartes: (ec.records || []).map(sujet).filter((s: any) => !s.vote), premium_en_cours, at: new Date().toISOString() });
     }
     // Coche un sujet du Radar (= /ecrire N [type]).
     if (b.action === "choisir") {
@@ -423,6 +455,7 @@ Deno.serve(async (req) => {
       if (t === "actu-premium") { fields.Type = "actu"; fields.ActuPremium = true; }
       else if (t === "premium") { fields.Type = "premium"; fields.ActuPremium = false; }
       else if (t === "actu") { fields.Type = "actu"; fields.ActuPremium = false; }
+      if (!s.vote && (fields.Type || s.type) === "premium") { const p = await retenirPremium(s.id); if (p > s.priorite) fields.Priorite = p; }
       return out({ ok: true, sujet: await patch(s.id, fields), file: await file() });
     }
     // Retire un sujet de la file sans l'écarter (il redevient un simple candidat du jour).
@@ -431,16 +464,42 @@ Deno.serve(async (req) => {
       if (s.statut !== "new") return out({ ok: false, why: "ce sujet n’est plus dans la file (statut : " + s.statut + ")" });
       return out({ ok: true, sujet: await patch(s.id, { Choisir: false }), file: await file() });
     }
-    // Sujet voté par le public : « Ne pas l'écrire » / « Le remettre » (tant qu'il n'est pas rédigé).
+    // Écarter n'importe quel sujet du Radar / le remettre (tant qu'il n'est pas rédigé). Sujet voté par le public : « Ne pas l'écrire ».
     if (b.action === "ecarter") {
-      const s = await lireUn(String(b.id));
+      const raw = await brutUn(String(b.id)), s = sujet(raw);
       if (s.statut !== "new") return out({ ok: false, why: "déjà " + (s.statut === "skipped" ? "écarté" : "pris par l’Usine (" + s.statut + ")") });
+      if (!s.vote) return out({ ok: true, sujet: await ecarterSujet(s.id, String(raw.fields?.Rationale || "")), file: await file() });
       return out({ ok: true, sujet: await patch(s.id, { Status: "skipped", Choisir: false }) });
     }
     if (b.action === "remettre") {
-      const s = await lireUn(String(b.id));
+      const raw = await brutUn(String(b.id)), s = sujet(raw);
       if (s.statut !== "skipped") return out({ ok: false, why: s.statut === "new" ? "il est déjà en file" : "déjà rédigé (" + s.statut + ")" });
+      // Un sujet ordinaire redevient une simple proposition ; seul le sujet du public, choisi d'avance, repart coché.
+      if (!s.vote) return out({ ok: true, sujet: await patch(s.id, { Status: "new", Choisir: false, Rationale: sansTrace(String(raw.fields?.Rationale || "")) }), file: await file() });
       return out({ ok: true, sujet: await patch(s.id, { Status: "new", Choisir: true }) });
+    }
+    // « Proposer d'autres sujets » premium (28/12/2026) : écarte les propositions non retenues (elles se remettent) puis relance le Radar
+    // premium de l'Usine (1 exécution n8n, 5 à 7 minutes, au plus une fois tous les quarts d'heure). Usine muette : tout est remis en place.
+    if (b.action === "autres_premiums") {
+      const sec = env("TV_ADMIN_SECRET");
+      if (!sec) return out({ ok: false, why: "secret TV_ADMIN_SECRET absent de Supabase" });
+      const last = Date.parse(await reglage("radar_premium_lance_le")) || 0;
+      if (Date.now() - last < DUREE_RADAR_PREMIUM) return out({ ok: false, why: "une recherche a été lancée il y a moins de 15 minutes" });
+      const poser = (v: string) => db.from("wl_reglages").upsert({ cle: "radar_premium_lance_le", valeur: v, updated_at: new Date().toISOString() }, { onConflict: "cle" });
+      await poser(new Date().toISOString());
+      const lot = ((await air("Radar" + q("AND({Status}='new',{Type}='premium',NOT({Choisir}))", "&maxRecords=20"))).records || []).filter((x: any) => !sujet(x).vote);
+      const faits: any[] = [];
+      let r: Response | null = null, erreur = "";
+      try {
+        for (const x of lot) { await ecarterSujet(x.id, String(x.fields?.Rationale || "")); faits.push(x); }
+        r = await fetch(USINE_RADAR_PREMIUM, { method: "POST", headers: { "Content-Type": "application/json", "x-tv-secret": sec }, body: JSON.stringify({ source: "writinglab" }), signal: AbortSignal.timeout(20000) });
+      } catch (e) { erreur = String((e as Error).message || e).slice(0, 120); }
+      if (!r || !r.ok) {
+        for (const x of faits) await patch(x.id, { Status: "new", Choisir: false, Rationale: String(x.fields?.Rationale || "") }).catch(() => null);
+        await poser("");
+        return out({ ok: false, why: "l’Usine ne répond pas (" + (r ? r.status : erreur || "réseau") + ") : vos sujets sont toujours là" });
+      }
+      return out({ ok: true, ecartes: faits.length, why: "Recherche lancée : de nouveaux sujets premium arrivent d’ici 5 à 7 minutes" });
     }
     // Impose un sujet neuf (= /ecrire sujet|url|type + angle) ou une enquête (= /enquete sujet|url + angle).
     if (b.action === "imposer") {
@@ -454,6 +513,7 @@ Deno.serve(async (req) => {
       if (angle) fields.Angle = angle;
       if (t === "actu-premium") fields.ActuPremium = true;
       if (lien) fields.URL = lien;
+      if (t === "premium") { const p = await retenirPremium(""); if (p) fields.Priorite = p; } // le dernier premium imposé passe devant
       const r = await air("Radar", { method: "POST", body: JSON.stringify({ fields, typecast: true }) });
       return out({ ok: true, sujet: sujet(r), file: await file() });
     }
@@ -475,6 +535,7 @@ Deno.serve(async (req) => {
       if (t === "actu-premium") { fields.Type = "actu"; fields.ActuPremium = true; }
       else if (t === "premium") { fields.Type = "premium"; fields.ActuPremium = false; }
       else if (t === "actu") { fields.Type = "actu"; fields.ActuPremium = false; }
+      if (!s.vote && (fields.Type || s.type) === "premium") { const p = await retenirPremium(s.id); if (p > s.priorite) fields.Priorite = p; }
       return out({ ok: true, sujet: await patch(s.id, fields), file: await file() });
     }
     // Réordonne la file (généralise /inverser) : ids dans l'ordre voulu → Priorite décroissante.
