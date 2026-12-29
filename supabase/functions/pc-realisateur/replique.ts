@@ -55,7 +55,10 @@ export function apresToi(nomDe: (id: string) => string, s: { voix: string; origi
   // 18/12/2026 (essai n° 14) : une question d'auditeur sur le sujet précédent, puis Gemini enchaîne avec sa réplique déjà prête sur le sujet en
   // cours (« même pas un record ») : tout le monde a cru qu'elle parlait encore du robot. Qui rend la parole RAMÈNE le sujet en quelques mots.
   const suite = String(suivant.texte || "").replace(/\[[a-z ]{3,20}\]\s*/gi, "").replace(/\s+/g, " ").trim().slice(0, 260);
+  // 29/12/2026 (émission n° 17) : « DeepSeek, pourquoi ce blocage ? » et DeepSeek parle des chances de survie. Chaque IA inventait sa question
+  // de relance sans savoir ce que la régie avait prévu pour la suivante (trois fois ce soir-là). Elle connaît maintenant ce plan.
+  const plan = suivant.origine === "deroule" ? String(suivant.consigne || "").replace(/\s+/g, " ").trim().slice(0, 260) : "";
   return dejaEcrite
     ? `\nJuste après toi, ${nom} reprend le fil du débat avec une réplique déjà prête : « ${suite} ». Ne pose aucune nouvelle question et ne lance aucun nouveau sujet (personne n'y répondrait). Termine en rendant la parole à ${nom}, et à personne d'autre, en RAMENANT LE SUJET de cette réplique en quelques mots, pour que l'auditeur comprenne qu'on y revient (« ${nom}, on revient à … », « revenons à …, ${nom} ? ») ; ne dis rien de ce qu'elle va dire.`
-    : `\nJuste après toi, c'est ${nom} qui parle. Tu n'es pas obligé de passer la parole ; mais si tu poses une question à quelqu'un ou si tu donnes la parole à la fin de ta réplique, c'est à ${nom}, jamais à un autre.`;
+    : `\nJuste après toi, c'est ${nom} qui parle. Tu n'es pas obligé de passer la parole ; mais si tu poses une question à quelqu'un ou si tu donnes la parole à la fin de ta réplique, c'est à ${nom}, jamais à un autre.${plan ? `\nLa régie a prévu ceci pour ${nom} : « ${plan} ». Si tu lui poses une question, ce doit être celle à laquelle cette réplique-là répond vraiment ; sinon, finis sans question, sur ton idée. Garde ce plan pour toi : ne donne ni ses chiffres ni sa réponse, et ne dis pas ce que ${nom} va dire.` : ""}`;
 }

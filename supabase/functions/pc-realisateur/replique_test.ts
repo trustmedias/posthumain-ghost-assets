@@ -64,3 +64,11 @@ Deno.test("balises variées : une seule par réplique, jamais la même que les r
   eq(moinsDeBalises("[laughs] Encore ?", ["[laughs] Ha !", "x", "y", "z"]), "Encore ?");
   eq(moinsDeBalises("[interrupting] Attends ! [laughs] Non."), "[interrupting] Attends ! [laughs] Non.");
 });
+
+Deno.test("après toi : la question suit le plan de la réplique d'après (29/12 : « pourquoi ce blocage ? » et des chances de survie)", () => {
+  const plan = "Explique pourquoi c'est grave : 90 % de survie si on le trouve tôt.";
+  const a = apresToi(nom, { voix: "gemini", origine: "deroule" }, { voix: "gpt", origine: "deroule", texte: null, consigne: plan });
+  if (!a.includes(plan) || !/répond vraiment/.test(a) || !/ni ses chiffres/.test(a)) throw new Error(a);
+  // intervention insérée (données d'un auditeur) : sa consigne n'est jamais montrée à une autre IA
+  if (/CONSIGNE/.test(apresToi(nom, { voix: "opus", origine: "manitou" }, { voix: "manitou", origine: "manitou", texte: null, consigne: "CONSIGNE" }))) throw new Error("fuite");
+});

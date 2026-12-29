@@ -485,7 +485,7 @@ async function ecrire(e: Em, s: Seg, c: Config, limite?: number): Promise<{ text
   const hist = await contexte(e, s.ordre, s.origine && s.origine !== "deroule" ? 30 : 20);
   const bloc = (e.deroule?.blocs || [])[s.bloc];
   const transcription = hist.length ? hist.map((h: Em) => `${nomVoix(c, h.voix)} : ${sansBalises(h.texte)}`).join("\n") : "(début de l'émission)";
-  const { data: suiv } = await db.from("pc_segments").select("voix,meta,origine,texte").eq("emission_id", e.id).gt("ordre", s.ordre).neq("origine", "fond").not("statut", "in", "(coupe,erreur)").order("ordre").limit(1);
+  const { data: suiv } = await db.from("pc_segments").select("voix,meta,origine,texte,consigne").eq("emission_id", e.id).gt("ordre", s.ordre).neq("origine", "fond").not("statut", "in", "(coupe,erreur)").order("ordre").limit(1);
   const suivant = suiv?.[0];
   const prec = hist[hist.length - 1];
   let jeu = "";
@@ -2028,6 +2028,14 @@ Deno.serve(async (req) => {
     let ensemble = null; // les prises bout à bout, dans l'ordre, en un seul son à écouter
     if (b.assembler) { const m = morceaux.filter(Boolean), t = new Uint8Array(m.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of m) { t.set(x, o); o += x.length; } ensemble = await deposer(nomFichier("essai-voix"), t, "audio/mpeg"); }
     return json({ ok: true, essais: out, ensemble }, 200, h);
+  }
+  if (action === "essai_ecriture") { // réécrit des répliques d'une émission déjà faite, sans rien enregistrer ni dire : { id, ordres, fois }
+    const c = await config(), e = await relire(Number(b.id)); if (!e) return json({ ok: false }, 404, h);
+    const l = await segments(e), out: Em[] = [];
+    await Promise.all((b.ordres || []).slice(0, 10).flatMap((o: number) => Array.from({ length: Math.min(4, Number(b.fois) || 1) }, async () => {
+      const s = l.find((x) => Number(x.ordre) === Number(o) && x.origine === "deroule"); if (s) out.push({ ordre: o, voix: s.voix, texte: (await ecrire(e, s, c))?.texte });
+    })));
+    return json({ ok: true, essais: out.sort((x, y) => x.ordre - y.ordre) }, 200, h);
   }
   if (action === "essai_relecture") { // ce que la relecture corrigerait dans une émission déjà faite (rien n'est écrit)
     const c = await config(), e = await relire(Number(b.id)); if (!e) return json({ ok: false }, 404, h);
