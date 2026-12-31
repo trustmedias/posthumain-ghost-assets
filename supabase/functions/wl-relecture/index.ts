@@ -24,7 +24,7 @@
 // consignes du lundi sont dans wl_reglages (relecture_skill, relecture_guide, relecture_lundi, relecture_skill_version) : jamais dans
 // ce dépôt public. Ils sont recopiés AUTOMATIQUEMENT à chaque fusion sur main du dépôt du skill (GitHub Action, action skill_maj).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { equipe, parEmail, type Membre } from "./equipe.ts";
+import { equipe, parEmail, parId, type Membre } from "./equipe.ts";
 import { contexteKb } from "./kb.ts";
 import { blocsPayants, extraitGuide, marquerCoupure, messageConversion, normaliserCoupure, OUTIL_CONVERSION, poserCoupure, raisonRefus, systemeConversion } from "./premium.ts";
 import { appliquer, blocPourIA, type Bloc, court, dimensionsImage, extraireBlocs, lireReponseLegende, normaliserCorrections, OUTIL_LEGENDE, remplacerImage, remplacerLegende } from "./blocs.ts";
@@ -91,6 +91,18 @@ async function membre(token: string): Promise<Membre | null> {
   if (!ok || !payload.exp || payload.exp * 1000 < Date.now()) return null;
   if (payload.iss && !/^https:\/\/(posthumain\.com|the-last-journal\.ghost\.io)\//.test(String(payload.iss))) return null;
   return await parEmail(db, String(payload.sub || ""));
+}
+// 31/12/2026 (Jonathan : Vega « doit reprendre les fonctions du Writing Lab qu'il va commander ») : Vega, son assistant sur os.posthumain.com, transmet ses ordres au
+// Correcteur au lieu de les recopier. Elle envoie la connexion Supabase de Jonathan (b.vega) et la base dit elle-même si c'est bien le
+// rédacteur en chef (fonction vega_chief) : aucune clé de plus. Seuls les gestes ci-dessous passent par là, aucun réglage.
+const GESTES_VEGA = ["porte", "valider", "refaire_graphique", "appliquer_graphique", "proposer_legende", "appliquer_legende"];
+async function chefParVega(jeton: string, action: string): Promise<Membre | null> {
+  if (!GESTES_VEGA.includes(action) || jeton.split(".").length !== 3) return null;
+  const r = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/vega_chief", { method: "POST", signal: AbortSignal.timeout(6000), headers: { apikey: env("SUPABASE_ANON_KEY"), Authorization: "Bearer " + jeton, "Content-Type": "application/json" }, body: "{}" });
+  if (!r.ok) return null;
+  const id = await r.json();
+  const m = typeof id === "string" && id ? await parId(db, id) : null;
+  return m?.chef ? m : null;
 }
 
 // ---------- Ghost Admin ----------
@@ -1237,8 +1249,9 @@ Deno.serve(async (req) => {
       await ecrireReglage("relecture_skill_version", court(b.version || "", 200));
       return out({ ok: true, skill: skill.length, guide: guide.length, version: court(b.version || "", 200) });
     }
-    const me = await membre(String(b.token || "")).catch(() => null);
+    const me = await (b.vega ? chefParVega(String(b.vega), String(b.action)) : membre(String(b.token || ""))).catch(() => null);
     if (!me) return out({ ok: false, why: "accès réservé à l’équipe" }, 401);
+    if (b.action === "porte") return out({ ok: true });   // Vega demande si ses ordres sont acceptés
     let joursJ: number[] = [];
     if (!me.chef) {
       if (!["liste", "detail", "valider", "refaire_graphique", "appliquer_graphique", "proposer_legende", "appliquer_legende"].includes(String(b.action))) return out({ ok: false, why: "réservé au rédacteur en chef" }, 403);

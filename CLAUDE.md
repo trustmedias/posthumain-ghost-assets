@@ -260,6 +260,10 @@ chaque poste déclare `connaissances` (id ou `null`). `supabase/functions/_share
   3. si l'erreur arrive quand même, la relecture repart UNE fois, du début, sans aucun PDF (`reessayerSansPdf`, `meta.sans_pdf`,
   `meta.erreur_1`). `resultat.stats.pdf` = nombre de PDF ouverts. À savoir : une relecture en erreur n'est PAS relancée par
   l'automatique (l'article compte comme déjà tenté ce jour-là) : bouton « Relire ».
+- **Vega commande le Correcteur** (31/12/2026, demande de Jonathan) : son assistant (os.posthumain.com, dépôt `posthumanos`, fonction
+  `vega-ateliers`) envoie `vega` (sa connexion Supabase) à la place de `token` ; la base confirme avec `vega_chief` que c'est le rédacteur en
+  chef. Gestes permis : `GESTES_VEGA`. Vega lit aussi `wl_relectures` (`resultat`, `graphes`, `blocs`, `meta`) : garder ces noms, ou
+  adapter `vega-ateliers/logic.ts` en même temps.
 - Déploiement : `index.ts`, `blocs.ts`, `premium.ts`, `comparaison.ts`, `equipe.ts`, `kb.ts`, `liens.ts` (copies identiques à celles de wl-tel).
 - **⚖️ IA contre la journaliste** (25/11/2026, `comparaison.ts`, table `wl_comparaisons`) : mesure si le Correcteur relit aussi bien que la
   journaliste les articles de l'Usine. Chaîne À PART des relectures : la version d'origine vient de l'historique Ghost (`post_revisions`,
